@@ -51,13 +51,17 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         const sin = Math.sin(boid.headingRadians);
         const x = offsetX + boid.x * scale;
         const y = offsetY + boid.y * scale;
+        const noseX = x + cos * BOID_LENGTH_PIXELS * 0.6;
+        const noseY = y + sin * BOID_LENGTH_PIXELS * 0.6;
+        const tailX = x - cos * BOID_LENGTH_PIXELS * 0.4;
+        const tailY = y - sin * BOID_LENGTH_PIXELS * 0.4;
         boids.poly([
-          x + cos * BOID_LENGTH_PIXELS * 0.6,
-          y + sin * BOID_LENGTH_PIXELS * 0.6,
-          x - cos * BOID_LENGTH_PIXELS * 0.4 - sin * BOID_HALF_WIDTH_PIXELS,
-          y - sin * BOID_LENGTH_PIXELS * 0.4 + cos * BOID_HALF_WIDTH_PIXELS,
-          x - cos * BOID_LENGTH_PIXELS * 0.4 + sin * BOID_HALF_WIDTH_PIXELS,
-          y - sin * BOID_LENGTH_PIXELS * 0.4 - cos * BOID_HALF_WIDTH_PIXELS,
+          noseX,
+          noseY,
+          tailX - sin * BOID_HALF_WIDTH_PIXELS,
+          tailY + cos * BOID_HALF_WIDTH_PIXELS,
+          tailX + sin * BOID_HALF_WIDTH_PIXELS,
+          tailY - cos * BOID_HALF_WIDTH_PIXELS,
         ]);
       }
       boids.fill(BOID_COLOUR);

@@ -38,11 +38,13 @@ export interface World {
 }
 
 const TWO_PI = Math.PI * 2;
+// Room for a few Spawns before the buffers first have to grow.
+const MIN_BOID_CAPACITY = 16;
 
 export function createWorld(conditions: InitialConditions): World {
   const { width, height } = conditions;
   const random = createRandom(conditions.randomSeed);
-  const boids = createBoidBuffers(Math.max(16, conditions.boidCount));
+  const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, conditions.boidCount));
   const pendingActions: Action[] = [];
   let tick = 0;
 
@@ -59,7 +61,7 @@ export function createWorld(conditions: InitialConditions): World {
   }
 
   function step(): void {
-    while (pendingActions.length > 0 && pendingActions[0]?.tick === tick) {
+    while (pendingActions[0]?.tick === tick) {
       const action = pendingActions.shift();
       if (action) apply(action);
     }
