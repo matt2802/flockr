@@ -7,15 +7,23 @@ export interface InitialConditions {
   readonly width: number;
   readonly height: number;
   readonly boidCount: number;
+  /** Whether Boids leaving one edge reappear on the opposite one. Off by default: the edges are Walls. */
+  readonly wraparound?: boolean;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
-export type Action = {
-  readonly type: "spawn";
-  readonly tick: number;
-  readonly x: number;
-  readonly y: number;
-};
+export type Action =
+  | {
+      readonly type: "spawn";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+    }
+  | {
+      readonly type: "setWraparound";
+      readonly tick: number;
+      readonly wraparound: boolean;
+    };
 
 export interface BoidSnapshot {
   readonly x: number;
@@ -27,6 +35,8 @@ export interface WorldSnapshot {
   readonly tick: number;
   readonly width: number;
   readonly height: number;
+  /** True when the edges wrap around; false when they are Walls. */
+  readonly wraparound: boolean;
   readonly boids: readonly BoidSnapshot[];
 }
 
@@ -47,6 +57,7 @@ export function createWorld(conditions: InitialConditions): World {
   const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, conditions.boidCount));
   const pendingActions: Action[] = [];
   let tick = 0;
+  let wraparound = conditions.wraparound ?? false;
 
   for (let i = 0; i < conditions.boidCount; i++) {
     addBoid(boids, random() * width, random() * height, random() * TWO_PI);
@@ -57,6 +68,9 @@ export function createWorld(conditions: InitialConditions): World {
       case "spawn":
         addBoid(boids, clamp(action.x, 0, width), clamp(action.y, 0, height), random() * TWO_PI);
         break;
+      case "setWraparound":
+        wraparound = action.wraparound;
+        break;
     }
   }
 
@@ -65,7 +79,7 @@ export function createWorld(conditions: InitialConditions): World {
       const action = pendingActions.shift();
       if (action) apply(action);
     }
-    moveBoids(boids, width, height, random);
+    moveBoids(boids, width, height, wraparound, random);
     tick++;
   }
 
@@ -93,7 +107,7 @@ export function createWorld(conditions: InitialConditions): World {
           headingRadians: boids.heading[i] ?? 0,
         });
       }
-      return { tick, width, height, boids: snapshotBoids };
+      return { tick, width, height, wraparound, boids: snapshotBoids };
     },
   };
 }
@@ -134,12 +148,25 @@ function grow(buffer: Float64Array, capacity: number): Float64Array {
   return grown;
 }
 
-function moveBoids(boids: BoidBuffers, width: number, height: number, random: Random): void {
+function moveBoids(
+  boids: BoidBuffers,
+  width: number,
+  height: number,
+  wraparound: boolean,
+  random: Random,
+): void {
   const { x: xs, y: ys, heading: headings } = boids;
   for (let i = 0; i < boids.count; i++) {
     let heading = (headings[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     let x = (xs[i] ?? 0) + Math.cos(heading) * BOID_SPEED;
     let y = (ys[i] ?? 0) + Math.sin(heading) * BOID_SPEED;
+
+    if (wraparound) {
+      xs[i] = wrapCoordinate(x, width);
+      ys[i] = wrapCoordinate(y, height);
+      headings[i] = wrapAngle(heading);
+      continue;
+    }
 
     // Walls reflect a Boid back in, mirroring its heading like a ball off a cushion.
     if (x < 0 || x > width) {
@@ -159,6 +186,13 @@ function moveBoids(boids: BoidBuffers, width: number, height: number, random: Ra
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+/** Brings a coordinate that has left the World back in from the opposite edge. */
+function wrapCoordinate(value: number, size: number): number {
+  if (value < 0) return value + size;
+  if (value >= size) return value - size;
+  return value;
 }
 
 function wrapAngle(radians: number): number {

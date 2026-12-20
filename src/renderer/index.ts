@@ -3,6 +3,8 @@ import type { WorldSnapshot } from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
+// Wrapping edges are drawn faintly: they mark where the World repeats, not a solid Wall.
+const WRAPPING_EDGE_ALPHA = 0.35;
 const BOID_COLOUR = 0x7fd4ff;
 const BOID_LENGTH_PIXELS = 9;
 const BOID_HALF_WIDTH_PIXELS = 3.5;
@@ -43,7 +45,11 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       walls
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
-        .stroke({ color: WALL_COLOUR, width: 2 });
+        .stroke({
+          color: WALL_COLOUR,
+          width: 2,
+          alpha: snapshot.wraparound ? WRAPPING_EDGE_ALPHA : 1,
+        });
 
       boids.clear();
       for (const boid of snapshot.boids) {

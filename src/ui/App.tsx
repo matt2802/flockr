@@ -1,16 +1,23 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createWorld, type World } from "../core";
 import { createRenderer, type Renderer } from "../renderer";
+import { ControlPanel, type TimeSpeed } from "./ControlPanel";
 
 const TICKS_PER_SECOND = 60;
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 // Caps catch-up after the tab was hidden, so the sim doesn't stall the page churning ticks.
-const MAX_TICKS_PER_FRAME = 5;
+const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
+// Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
+const PANEL_REFRESH_MS = 100;
 
 const DEFAULT_WORLD = { width: 1600, height: 900, boidCount: 120 };
 
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
+  const speedRef = useRef<TimeSpeed>(1);
+  const [world, setWorld] = useState<World>();
+  const [speed, setSpeed] = useState<TimeSpeed>(1);
+  const [wraparound, setWraparound] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -26,7 +33,9 @@ export function App() {
         return;
       }
       renderer = created;
-      runWorld(createWorld({ randomSeed: randomSeedFromUrl(), ...DEFAULT_WORLD }), created);
+      const newWorld = createWorld({ randomSeed: randomSeedFromUrl(), ...DEFAULT_WORLD });
+      runWorld(newWorld, created, () => speedRef.current);
+      setWorld(newWorld);
     });
 
     return () => {
@@ -35,14 +44,54 @@ export function App() {
     };
   }, []);
 
-  return <div ref={hostRef} style={{ width: "100%", height: "100%" }} />;
+  useEffect(() => {
+    if (!world) return;
+    const refresh = () => {
+      setWraparound(world.snapshot().wraparound);
+    };
+    refresh();
+    const interval = setInterval(refresh, PANEL_REFRESH_MS);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [world]);
+
+  function changeSpeed(next: TimeSpeed): void {
+    speedRef.current = next;
+    setSpeed(next);
+  }
+
+  function toggleWraparound(): void {
+    if (!world) return;
+    const snapshot = world.snapshot();
+    // Stamped with the next tick to run, so the toggle takes effect immediately and replays exactly.
+    world.submit({ type: "setWraparound", tick: snapshot.tick, wraparound: !snapshot.wraparound });
+    setWraparound(!snapshot.wraparound);
+  }
+
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
+      <ControlPanel
+        speed={speed}
+        onSpeedChange={changeSpeed}
+        wraparound={wraparound}
+        onWraparoundToggle={toggleWraparound}
+      />
+    </div>
+  );
 }
 
-/** Advances the World at a fixed tick rate, however fast the display refreshes. */
-function runWorld(world: World, renderer: Renderer): void {
+/**
+ * Advances the World at a fixed tick rate scaled by the time speed, however fast the display
+ * refreshes. Speed only changes how many ticks run per frame, never what a tick does (ADR 0002).
+ */
+function runWorld(world: World, renderer: Renderer, currentSpeed: () => TimeSpeed): void {
   let pendingMs = 0;
   renderer.onFrame((elapsedMs) => {
-    pendingMs = Math.min(pendingMs + elapsedMs, MAX_TICKS_PER_FRAME * MS_PER_TICK);
+    const speed = currentSpeed();
+    const maxPendingMs = MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED * MS_PER_TICK * speed;
+    pendingMs = Math.min(pendingMs + elapsedMs * speed, maxPendingMs);
     const ticks = Math.floor(pendingMs / MS_PER_TICK);
     pendingMs -= ticks * MS_PER_TICK;
     world.advance(ticks);
