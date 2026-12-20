@@ -329,8 +329,8 @@ const SIGHT_RANGE_SQUARED = SIGHT_RANGE * SIGHT_RANGE;
 
 /**
  * Works out how far separation, alignment and cohesion turn each Boid, from the flockmates (Boids
- * of its own Species) in its Sight. Every Boid steers from the same start-of-tick state, so the order Boids are visited in
- * never changes the outcome.
+ * of its own Species) in its Sight. Every Boid steers from the same start-of-tick state, so the
+ * order Boids are visited in never changes the outcome.
  */
 function steerBoids(
   boids: BoidBuffers,
