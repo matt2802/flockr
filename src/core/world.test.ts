@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import { createWorld, type World, type WorldSnapshot } from ".";
+
+const conditions = { width: 400, height: 300, boidCount: 50 };
+
+function expectInside(snapshot: WorldSnapshot): void {
+  const escaped = snapshot.boids.filter(
+    (boid) => boid.x < 0 || boid.x > snapshot.width || boid.y < 0 || boid.y > snapshot.height,
+  );
+  expect(escaped, `Boids outside the World at tick ${snapshot.tick}`).toEqual([]);
+}
+
+describe("World", () => {
+  it("starts at tick 0 with the requested Boids inside the World", () => {
+    const snapshot = createWorld({ randomSeed: 1, ...conditions }).snapshot();
+
+    expect(snapshot.tick).toBe(0);
+    expect(snapshot.width).toBe(400);
+    expect(snapshot.height).toBe(300);
+    expect(snapshot.boids).toHaveLength(50);
+    expectInside(snapshot);
+  });
+
+  it("advances by the requested number of ticks", () => {
+    const world = createWorld({ randomSeed: 1, ...conditions });
+
+    world.advance(10);
+    world.advance(5);
+
+    expect(world.snapshot().tick).toBe(15);
+  });
+
+  it("moves Boids as ticks advance", () => {
+    const world = createWorld({ randomSeed: 1, ...conditions });
+    const before = world.snapshot();
+
+    world.advance(1);
+
+    expect(world.snapshot().boids).not.toEqual(before.boids);
+  });
+
+  it("gives identical snapshots for the same random seed and actions", () => {
+    const run = () => {
+      const world = createWorld({ randomSeed: 42, ...conditions });
+      world.submit({ type: "spawn", tick: 3, speciesId: 0, x: 100, y: 100 });
+      world.submit({ type: "spawn", tick: 120, speciesId: 0, x: 200, y: 50 });
+      world.advance(500);
+      return world.snapshot();
+    };
+
+    expect(run()).toEqual(run());
+  });
+
+  it("gives the same outcome however the ticks are batched", () => {
+    const inOneGo = createWorld({ randomSeed: 7, ...conditions });
+    inOneGo.submit({ type: "spawn", tick: 25, speciesId: 0, x: 10, y: 10 });
+    inOneGo.advance(100);
+
+    const tickByTick = createWorld({ randomSeed: 7, ...conditions });
+    tickByTick.submit({ type: "spawn", tick: 25, speciesId: 0, x: 10, y: 10 });
+    for (let i = 0; i < 100; i++) tickByTick.advance(1);
+
+    expect(tickByTick.snapshot()).toEqual(inOneGo.snapshot());
+  });
+
+  it("diverges for different random seeds", () => {
+    const a = createWorld({ randomSeed: 1, ...conditions });
+    const b = createWorld({ randomSeed: 2, ...conditions });
+
+    a.advance(100);
+    b.advance(100);
+
+    expect(a.snapshot().boids).not.toEqual(b.snapshot().boids);
+  });
+
+  it("Spawns a Boid at the tick its action is stamped with", () => {
+    const world = createWorld({ randomSeed: 1, ...conditions });
+    world.submit({ type: "spawn", tick: 10, speciesId: 0, x: 123, y: 45 });
+
+    world.advance(10);
+    expect(world.snapshot().boids).toHaveLength(50);
+
+    world.advance(1);
+    expect(world.snapshot().boids).toHaveLength(51);
+  });
+
+  it("rejects an action stamped with a tick that has already run", () => {
+    const world = createWorld({ randomSeed: 1, ...conditions });
+    world.advance(5);
+
+    expect(() => world.submit({ type: "spawn", tick: 4, speciesId: 0, x: 0, y: 0 })).toThrow(
+      RangeError,
+    );
+  });
+
+  it("keeps Boids inside a walled World", () => {
+    const world = createWorld({ randomSeed: 99, width: 60, height: 40, boidCount: 200 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 0, y: 0 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 60, y: 40 });
+
+    for (let tick = 0; tick < 2_000; tick++) {
+      world.advance(1);
+      expectInside(world.snapshot());
+    }
+  });
+
+  it("keeps a Spawned Boid inside the World even when placed outside it", () => {
+    const world = createWorld({ randomSeed: 5, width: 50, height: 50, boidCount: 0 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: -20, y: 80 });
+
+    world.advance(1);
+
+    expect(world.snapshot().boids).toHaveLength(1);
+    expectInside(world.snapshot());
+  });
+
+  it("gives the same snapshot after N ticks whatever the time speed", () => {
+    // Each list is the ticks run per display frame: pause is 0, slow motion mixes 0 and 1.
+    const runAtSpeed = (ticksPerFrame: readonly number[]) => {
+      const world = createWorld({ randomSeed: 11, ...conditions });
+      world.submit({ type: "spawn", tick: 40, speciesId: 0, x: 50, y: 60 });
+      world.submit({ type: "setWraparound", tick: 90, wraparound: true });
+      let remaining = 300;
+      for (let frame = 0; remaining > 0; frame++) {
+        const ticks = Math.min(remaining, ticksPerFrame[frame % ticksPerFrame.length] ?? 0);
+        world.advance(ticks);
+        remaining -= ticks;
+      }
+      return world.snapshot();
+    };
+
+    const normal = runAtSpeed([1]);
+    expect(runAtSpeed([0, 0, 1])).toEqual(normal);
+    expect(runAtSpeed([0, 1, 0, 0])).toEqual(normal);
+    expect(runAtSpeed([8])).toEqual(normal);
+    expect(runAtSpeed([0, 3, 5, 0, 2])).toEqual(normal);
+  });
+});
+
+describe("World edges", () => {
+  const small = { width: 30, height: 30, boidCount: 20 };
+
+  // A Boid crossed an edge if it jumped from within one tick's travel of one edge to the other.
+  function crossedAnEdge(before: WorldSnapshot, after: WorldSnapshot): boolean {
+    const nearEdge = 3;
+    return before.boids.some((boid, i) => {
+      const next = after.boids[i];
+      if (!next) return false;
+      const wrappedX =
+        (boid.x > before.width - nearEdge && next.x < nearEdge) ||
+        (boid.x < nearEdge && next.x > before.width - nearEdge);
+      const wrappedY =
+        (boid.y > before.height - nearEdge && next.y < nearEdge) ||
+        (boid.y < nearEdge && next.y > before.height - nearEdge);
+      return wrappedX || wrappedY;
+    });
+  }
+
+  function countEdgeCrossings(world: World, ticks: number): number {
+    let crossings = 0;
+    let before = world.snapshot();
+    for (let i = 0; i < ticks; i++) {
+      world.advance(1);
+      const after = world.snapshot();
+      expectInside(after);
+      if (crossedAnEdge(before, after)) crossings++;
+      before = after;
+    }
+    return crossings;
+  }
+
+  it("are Walls by default", () => {
+    const world = createWorld({ randomSeed: 3, ...small });
+
+    expect(world.snapshot().wraparound).toBe(false);
+    expect(countEdgeCrossings(world, 1_000)).toBe(0);
+  });
+
+  it("wrap a Boid leaving one edge round to the opposite edge when wraparound is on", () => {
+    const world = createWorld({ randomSeed: 3, ...small, wraparound: true });
+
+    expect(world.snapshot().wraparound).toBe(true);
+    expect(countEdgeCrossings(world, 1_000)).toBeGreaterThan(0);
+  });
+
+  it("switch to wraparound from the tick the toggle is stamped with", () => {
+    const world = createWorld({ randomSeed: 3, ...small });
+    world.submit({ type: "setWraparound", tick: 500, wraparound: true });
+
+    expect(countEdgeCrossings(world, 500)).toBe(0);
+    expect(world.snapshot().wraparound).toBe(false);
+
+    world.advance(1);
+    expect(world.snapshot().wraparound).toBe(true);
+    expect(countEdgeCrossings(world, 1_000)).toBeGreaterThan(0);
+  });
+
+  it("switch back to Walls from the tick the toggle is stamped with", () => {
+    const world = createWorld({ randomSeed: 3, ...small, wraparound: true });
+    world.submit({ type: "setWraparound", tick: 200, wraparound: false });
+
+    world.advance(200);
+    expect(world.snapshot().wraparound).toBe(true);
+
+    world.advance(1);
+    expect(world.snapshot().wraparound).toBe(false);
+    expect(countEdgeCrossings(world, 1_000)).toBe(0);
+  });
+
+  it("leave every tick before a toggle unchanged", () => {
+    const plain = createWorld({ randomSeed: 8, ...conditions });
+    const toggled = createWorld({ randomSeed: 8, ...conditions });
+    toggled.submit({ type: "setWraparound", tick: 150, wraparound: true });
+
+    plain.advance(150);
+    toggled.advance(150);
+
+    expect(toggled.snapshot()).toEqual(plain.snapshot());
+  });
+});
