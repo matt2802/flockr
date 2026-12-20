@@ -425,16 +425,20 @@ const OBSTACLE_EDGE_GAP = 0.01;
 // Points tried around each Obstacle's edge when the nearest edge point lies inside another.
 const EDGE_SAMPLES = 32;
 
-/** The index of the first Obstacle with (x, y) strictly inside it, or -1. */
-function obstacleContaining(obstacles: readonly Obstacle[], x: number, y: number): number {
+/** The first Obstacle with (x, y) strictly inside it, if any. */
+function obstacleContaining(
+  obstacles: readonly Obstacle[],
+  x: number,
+  y: number,
+): Obstacle | undefined {
   for (let k = 0; k < obstacles.length; k++) {
     const obstacle = obstacles[k];
     if (!obstacle) continue;
     const dx = x - obstacle.x;
     const dy = y - obstacle.y;
-    if (dx * dx + dy * dy < obstacle.radius * obstacle.radius) return k;
+    if (dx * dx + dy * dy < obstacle.radius * obstacle.radius) return obstacle;
   }
-  return -1;
+  return undefined;
 }
 
 function isFree(
@@ -445,7 +449,11 @@ function isFree(
   y: number,
 ): boolean {
   return (
-    x >= 0 && x <= width && y >= 0 && y <= height && obstacleContaining(obstacles, x, y) === -1
+    x >= 0 &&
+    x <= width &&
+    y >= 0 &&
+    y <= height &&
+    obstacleContaining(obstacles, x, y) === undefined
   );
 }
 
@@ -476,8 +484,9 @@ function nearestFreePoint(
     const dx = x - obstacle.x;
     const dy = y - obstacle.y;
     const distance = Math.hypot(dx, dy);
-    if (distance > 0)
+    if (distance > 0) {
       consider(obstacle.x + (dx / distance) * reach, obstacle.y + (dy / distance) * reach);
+    }
     for (let s = 0; s < EDGE_SAMPLES; s++) {
       const angle = (s / EDGE_SAMPLES) * TWO_PI;
       consider(obstacle.x + Math.cos(angle) * reach, obstacle.y + Math.sin(angle) * reach);
@@ -699,7 +708,7 @@ function moveBoids(
     }
 
     // Steering normally keeps Boids clear of Obstacles; this is the guarantee for when it can't.
-    const obstacle = obstacles[obstacleContaining(obstacles, x, y)];
+    const obstacle = obstacleContaining(obstacles, x, y);
     if (obstacle) {
       // Slide along the Obstacle's edge: put the Boid just outside it, heading along the edge.
       const dx = x - obstacle.x;
