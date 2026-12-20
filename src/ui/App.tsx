@@ -64,9 +64,10 @@ export function App() {
   function toggleWraparound(): void {
     if (!world) return;
     const snapshot = world.snapshot();
+    const next = !snapshot.wraparound;
     // Stamped with the next tick to run, so the toggle takes effect immediately and replays exactly.
-    world.submit({ type: "setWraparound", tick: snapshot.tick, wraparound: !snapshot.wraparound });
-    setWraparound(!snapshot.wraparound);
+    world.submit({ type: "setWraparound", tick: snapshot.tick, wraparound: next });
+    setWraparound(next);
   }
 
   return (
