@@ -1,0 +1,191 @@
+# Flockr
+
+An interactive 2D sandbox of flocking **Boids** whose behaviour evolves on its own while the user watches and meddles. There are no goals, scores or fail states: the point is to be fun to watch and to mess with.
+
+## Language
+
+### The world
+
+**Sandbox**:
+The whole interactive experience: a **World** the user can watch, alter and steer, with no objectives.
+_Avoid_: Game, level, scenario
+
+**World**:
+The bounded 2D space that everything lives in. Its edges are **Walls** by default, or wrap around when wrapping is switched on.
+_Avoid_: Map, arena, canvas
+
+**Wall**:
+An edge of the **World** that **Boids** cannot pass, and that acts like an **Obstacle**.
+
+**Obstacle**:
+A user-placed solid shape that **Boids** steer around and cannot pass through.
+_Avoid_: Rock, barrier
+
+### Creatures
+
+**Boid**:
+A single autonomous creature in the **World**. It belongs to exactly one **Species**.
+_Avoid_: Agent, bird, particle, entity
+
+**Species**:
+A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such: how Species treat each other emerges from **Cues**.
+_Avoid_: Type, team, faction, class
+
+**Predator** / **Prey**:
+Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
+
+**Sight**:
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other.
+_Avoid_: Perception, vision, FOV
+
+**Appearance**:
+How a **Boid** looks, derived entirely from its **Traits**: herbivores round and friendly, carnivores and scavengers sharp and mean-looking. Every **Cue** another Boid reacts to is visible in its Appearance.
+_Avoid_: Skin, sprite, look
+
+**Flocking Rule**:
+One of the steering tendencies that make up a **Boid's** behaviour towards its own **Species**, such as cohesion, separation or alignment. How strongly a **Boid** follows each rule is a **Trait**.
+_Avoid_: Force, behaviour
+
+**Food**:
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**.
+_Avoid_: Plants, resources, pellets
+
+**Food Patch**:
+A region of the **World** where **Food** regrows. The user can paint them.
+
+**Hazard**:
+A user-placed zone that drains **Energy** from **Boids** inside it.
+_Avoid_: Danger zone, Repeller, trap
+
+**Shelter**:
+A user-placed zone that hides the **Boids** inside it from **Sight**, except at very short range.
+_Avoid_: Cover, safe zone
+
+**Carcass**:
+The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid.
+_Avoid_: Corpse, body
+
+### Evolution
+
+**Energy**:
+A **Boid's** store of life. Living and moving spend it, eating gains it, reaching enough triggers **Reproduction**, and running out causes **Death**.
+_Avoid_: Health, HP, fitness
+
+**Genome**:
+The full set of **Traits** a **Boid** inherits from its parent.
+_Avoid_: DNA, genes, stats
+
+**Trait**:
+One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost.
+_Avoid_: Stat, attribute, parameter
+
+**Attitude**:
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Hazards**, **Shelter** and the **Player**.
+_Avoid_: Relationship, disposition, preference
+
+**Cue**:
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** signal (how carnivorous it looks), and the size of its group.
+_Avoid_: Signal, feature, tag
+
+**Reproduction**:
+A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**. It happens continuously, with no generations.
+_Avoid_: Breeding, spawning
+
+**Child**:
+A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**.
+_Avoid_: Offspring
+
+**Diet**:
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+_Avoid_: Food type, carnivory
+
+**Bite**:
+The act of eating another **Boid**: draining **Energy** from it and keeping what is drained. It is also the physical **Trait** that sets how much one Bite drains. Bites from several **Boids** stack, and any Boid can Bite what attacks it. A Boid never Bites its own **Species**.
+_Avoid_: Attack, damage, hit
+
+**Toughness**:
+A physical **Trait** that reduces how much **Energy** each **Bite** drains from a **Boid**.
+_Avoid_: Armour, defence, health
+
+**Drive**:
+A transient internal state that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**.
+_Avoid_: Mood, state, emotion
+
+**Hunger**:
+The **Drive** that rises as **Energy** falls, making a **Boid** bolder towards **Food** and prey.
+
+**Alarm**:
+The **Drive** that spikes when a **Boid** sees a flockmate **Bitten**, and that spreads through the flock.
+_Avoid_: Panic, fear
+
+**Confidence**:
+The **Drive** that rises with the size of a **Boid's** own group and falls with the size of the group it faces.
+_Avoid_: Courage, morale
+
+**Lineage Depth**:
+The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**. It is a per-Boid count, not a global generation clock.
+_Avoid_: Generation
+
+**Mutation**:
+A small random change to a **Trait** during **Reproduction**.
+
+**Death**:
+A **Boid** leaving the **World**, when its **Energy** runs out, whether from starvation or from being **Bitten**.
+
+**Extinct**:
+The state of a **Species** with no living **Boids**. It stays known, keeping its last **Genome** and its **Seed**, and either can be used to **Spawn** it again.
+_Avoid_: Deleted, dead
+
+### The user's influence
+
+**Player**:
+The user's presence inside the **World**: a creature that follows the pointer and that every **Species** holds an **Attitude** towards. It is in one of two modes, **Scare** or **Hunt**. "The user" means the person; "the Player" means this in-world presence.
+_Avoid_: Hand, cursor, god
+
+**Scare**:
+The **Player** mode (the default) in which **Boids** react to the Player but none die.
+
+**Hunt**:
+The **Player** mode in which **Boids** touching the Player die, applying real selection pressure.
+
+**Spawn**:
+The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**.
+_Avoid_: Create, add
+
+**Seed**:
+The starting **Genome** given to a **Species** when it is created, from which evolution proceeds.
+_Avoid_: Starting stats, preset
+
+**Template**:
+A named, reusable **Seed**, such as "grazer" or "hunter".
+_Avoid_: Preset, archetype
+
+**Species Edit**:
+A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.
+_Avoid_: Tweak, override
+
+**Species Code**:
+A short, copyable text code that carries everything needed to recreate a varied population of a **Species** in another **World**: its name, colour, **Seed**, deepest **Lineage Depth**, and the average and spread of each **Trait**.
+_Avoid_: Export, save file, seed string
+
+**Environment**:
+The **World**-wide conditions that shape selection without touching any **Genome**, such as **Food** regrowth rate, how quickly **Carcasses** fade, the **Energy** cost of moving, and mutation rate. Users can adjust them at any time.
+_Avoid_: Settings, globals
+
+### Watching
+
+**Food Web**:
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, **Carcasses**, or **Bites** on each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
+_Avoid_: Relationships, food chain, interaction matrix
+
+**Species Card**:
+A live summary of a **Species**: its population and its average **Traits** and **Attitudes**, with their trends.
+
+**Population Graph**:
+A chart of each **Species'** population over time.
+
+**Event**:
+A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
+
+**Event Feed**:
+The running log of **Events**, so that cause and effect can be read side by side.
