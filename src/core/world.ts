@@ -200,6 +200,7 @@ function grow(buffer: Float64Array, capacity: number): Float64Array {
 
 // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
 const SIGHT_CONE_MIN_COSINE = Math.cos(SIGHT_CONE_WIDTH_RADIANS / 2);
+const SIGHT_RANGE_SQUARED = SIGHT_RANGE * SIGHT_RANGE;
 
 /**
  * Works out how far separation, alignment and cohesion turn each Boid, from the flockmates in its
@@ -259,7 +260,7 @@ function steerBoids(
         else if (dy < -height / 2) dy += height;
       }
       const distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared > SIGHT_RANGE * SIGHT_RANGE || distanceSquared === 0) continue;
+      if (distanceSquared > SIGHT_RANGE_SQUARED || distanceSquared === 0) continue;
       const distance = Math.sqrt(distanceSquared);
       if ((dx * forwardX + dy * forwardY) / distance < SIGHT_CONE_MIN_COSINE) continue;
 

@@ -110,16 +110,19 @@ function runWorld(world: World, renderer: Renderer, currentSpeed: () => TimeSpee
 
 /** `?seed=123` replays a particular World; otherwise each visit gets a fresh one. */
 function randomSeedFromUrl(): number {
-  const param = new URLSearchParams(window.location.search).get("seed");
-  const fromUrl = param === null || param === "" ? NaN : Number(param);
-  return Number.isInteger(fromUrl) ? fromUrl : Math.floor(Math.random() * 2 ** 32);
+  return integerFromUrl("seed") ?? Math.floor(Math.random() * 2 ** 32);
 }
 
 /** `?boids=2000` starts the World with that many Boids, e.g. to check the performance target. */
 function boidCountFromUrl(): number {
-  const param = new URLSearchParams(window.location.search).get("boids");
+  const fromUrl = integerFromUrl("boids");
+  if (fromUrl === undefined || fromUrl < 0) return DEFAULT_BOID_COUNT;
+  return Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL);
+}
+
+/** The named query parameter as an integer, or undefined when it is missing or not one. */
+function integerFromUrl(name: string): number | undefined {
+  const param = new URLSearchParams(window.location.search).get(name);
   const fromUrl = param === null || param === "" ? NaN : Number(param);
-  return Number.isInteger(fromUrl) && fromUrl >= 0
-    ? Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL)
-    : DEFAULT_BOID_COUNT;
+  return Number.isInteger(fromUrl) ? fromUrl : undefined;
 }

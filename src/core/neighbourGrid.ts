@@ -21,9 +21,10 @@ export function createNeighbourGrid(width: number, height: number, reach: number
   const rows = Math.max(1, Math.floor(height / reach));
   const cellWidth = width / columns;
   const cellHeight = height / rows;
+  const cellCount = columns * rows;
   // cellStart[c] .. cellStart[c + 1] indexes into `members` for the Boids in cell c.
-  const cellStart = new Int32Array(columns * rows + 1);
-  const cellFill = new Int32Array(columns * rows);
+  const cellStart = new Int32Array(cellCount + 1);
+  const cellFill = new Int32Array(cellCount);
   let cellOf = new Int32Array(0);
   let members = new Int32Array(0);
   let found = new Int32Array(0);
@@ -71,7 +72,7 @@ export function createNeighbourGrid(width: number, height: number, reach: number
         cellOf[i] = cell;
         cellStart[cell + 1] = (cellStart[cell + 1] ?? 0) + 1;
       }
-      for (let c = 0; c < columns * rows; c++) {
+      for (let c = 0; c < cellCount; c++) {
         cellStart[c + 1] = (cellStart[c + 1] ?? 0) + (cellStart[c] ?? 0);
       }
       cellFill.fill(0);

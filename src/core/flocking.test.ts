@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type WorldSnapshot } from ".";
+import { createWorld, type BoidPlacement, type BoidSnapshot, type WorldSnapshot } from ".";
 
 const EAST = 0;
 const NORTH_EAST = -Math.PI / 4;
@@ -13,13 +13,25 @@ const watcher: BoidPlacement = { x: 200, y: 200, headingRadians: EAST };
  * its heading alone. The watcher draws the same wander on its first tick either way, so the
  * difference is the steering alone.
  */
-function turnFrom(other: BoidPlacement): number {
+function turnFrom(
+  other: BoidPlacement,
+  {
+    watching = watcher,
+    wraparound = false,
+  }: { watching?: BoidPlacement; wraparound?: boolean } = {},
+): number {
   const heading = (boids: readonly BoidPlacement[]) => {
-    const world = createWorld({ randomSeed: 1, width: 400, height: 400, boids });
+    const world = createWorld({ randomSeed: 1, width: 400, height: 400, wraparound, boids });
     world.advance(1);
     return world.snapshot().boids[0]?.headingRadians ?? NaN;
   };
-  return heading([watcher, other]) - heading([watcher]);
+  return heading([watching, other]) - heading([watching]);
+}
+
+/** The watcher as the World reports it before any tick. */
+function watcherSnapshot(): BoidSnapshot | undefined {
+  const world = createWorld({ randomSeed: 1, width: 400, height: 400, boids: [watcher] });
+  return world.snapshot().boids[0];
 }
 
 /** Average agreement in heading (1 = identical, 0 = unrelated) between Boids near each other. */
@@ -38,12 +50,7 @@ function neighbourAlignment(snapshot: WorldSnapshot, range: number): number {
 
 describe("Sight", () => {
   it("is reported for each Boid as a range and a cone width", () => {
-    const boid = createWorld({
-      randomSeed: 1,
-      width: 400,
-      height: 400,
-      boids: [watcher],
-    }).snapshot().boids[0];
+    const boid = watcherSnapshot();
 
     expect(boid?.sightRange).toBeGreaterThan(0);
     expect(boid?.sightConeWidthRadians).toBeGreaterThan(0);
@@ -51,12 +58,7 @@ describe("Sight", () => {
   });
 
   it("lets a Boid ignore another Boid beyond its Sight range", () => {
-    const range = createWorld({
-      randomSeed: 1,
-      width: 400,
-      height: 400,
-      boids: [watcher],
-    }).snapshot().boids[0]?.sightRange;
+    const range = watcherSnapshot()?.sightRange;
     if (range === undefined) throw new Error("no Boid");
 
     expect(turnFrom({ x: watcher.x + range + 5, y: watcher.y, headingRadians: NORTH })).toBe(0);
@@ -100,20 +102,11 @@ describe("Flocking Rules", () => {
 
   it("steers a Boid by the flockmates it sees across a wrapping edge", () => {
     const edgeWatcher: BoidPlacement = { x: 395, y: 200, headingRadians: EAST };
-    const heading = (boids: readonly BoidPlacement[]) => {
-      const world = createWorld({
-        randomSeed: 1,
-        width: 400,
-        height: 400,
-        wraparound: true,
-        boids,
-      });
-      world.advance(1);
-      return world.snapshot().boids[0]?.headingRadians ?? NaN;
-    };
     // Just across the edge, ahead and to the north: cohesion turns the watcher north.
-    const turn =
-      heading([edgeWatcher, { x: 25, y: 180, headingRadians: EAST }]) - heading([edgeWatcher]);
+    const turn = turnFrom(
+      { x: 25, y: 180, headingRadians: EAST },
+      { watching: edgeWatcher, wraparound: true },
+    );
 
     expect(turn).toBeLessThan(0);
   });
