@@ -1,6 +1,6 @@
 # Emergent behaviour through continuous, energy-based selection
 
-Flockr's appeal is a world that changes on its own: red *learns* to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Bite and Toughness are evolved Traits. Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out. There are no generations, no fitness function and no resets.
+Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Bite and Toughness are evolved Traits. Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out. There are no generations, no fitness function and no resets.
 
 A Boid recognises its own Species and nothing else. Its Attitudes towards other Boids respond to visible Cues (relative size, whether the other is approaching, and so on), never to Species identity. So "red hunts blue" is never stored anywhere: it is observed behaviour, measured and shown to the user. Predator, Prey, pack hunter and solo hunter are labels for what we observe, not types in the model.
 

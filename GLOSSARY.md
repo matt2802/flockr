@@ -21,6 +21,14 @@ An edge of the **World** that **Boids** cannot pass, and that acts like an **Obs
 A user-placed solid shape that **Boids** steer around and cannot pass through.
 _Avoid_: Rock, barrier
 
+**Tick**:
+One fixed-length step of the **World's** simulation. All time inside the World is counted in Ticks; speeding up or slowing down time changes how many Ticks run per second, never what a Tick does.
+_Avoid_: Frame, turn, step
+
+**Random Seed**:
+The number a **World's** random generator starts from. The same Random Seed and the same user actions replay the same World exactly. It is unrelated to a **Species'** **Seed**.
+_Avoid_: Seed (that means a starting **Genome**)
+
 ### Creatures
 
 **Boid**:

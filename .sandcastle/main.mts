@@ -40,8 +40,7 @@ const copyToWorktree = ["node_modules"];
 // Git helpers (host side)
 // ---------------------------------------------------------------------------
 
-const git = (...args: string[]): string =>
-  execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = (...args: string[]): string => execFileSync("git", args, { encoding: "utf8" }).trim();
 
 const commitsBetween = (from: string, to: string): string =>
   git("log", "--reverse", "--format=- %h %s", `${from}..${to}`);
