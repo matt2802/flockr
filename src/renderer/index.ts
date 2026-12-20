@@ -1,5 +1,5 @@
 import { Application, Graphics } from "pixi.js";
-import type { WorldSnapshot } from "../core";
+import type { BoidSnapshot, WorldSnapshot } from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -8,6 +8,11 @@ const WRAPPING_EDGE_ALPHA = 0.35;
 const BOID_COLOUR = 0x7fd4ff;
 const BOID_LENGTH_PIXELS = 9;
 const BOID_HALF_WIDTH_PIXELS = 3.5;
+// How close, in screen pixels, the pointer must be to a Boid to show its Sight cone.
+const HOVER_REACH_PIXELS = 12;
+const SIGHT_CONE_COLOUR = 0x7fd4ff;
+const SIGHT_CONE_FILL_ALPHA = 0.12;
+const SIGHT_CONE_EDGE_ALPHA = 0.4;
 
 export interface Renderer {
   /** Calls back once per display frame with the milliseconds since the last one. */
@@ -23,8 +28,21 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   host.appendChild(app.canvas);
 
   const walls = new Graphics();
+  const sightCone = new Graphics();
   const boids = new Graphics();
-  app.stage.addChild(walls, boids);
+  app.stage.addChild(walls, sightCone, boids);
+
+  // Where the pointer is on screen, or undefined when it is off the canvas. Hovering is a view
+  // concern: it reads snapshots and never touches the World.
+  let pointer: { x: number; y: number } | undefined;
+  app.stage.eventMode = "static";
+  app.stage.hitArea = app.screen;
+  app.stage.on("pointermove", (event) => {
+    pointer = { x: event.global.x, y: event.global.y };
+  });
+  app.canvas.addEventListener("pointerleave", () => {
+    pointer = undefined;
+  });
 
   return {
     onFrame(callback) {
@@ -71,10 +89,56 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         ]);
       }
       boids.fill(BOID_COLOUR);
+
+      sightCone.clear();
+      const hovered =
+        pointer &&
+        nearestBoid(
+          snapshot,
+          (pointer.x - offsetX) / scale,
+          (pointer.y - offsetY) / scale,
+          HOVER_REACH_PIXELS / scale,
+        );
+      if (hovered) {
+        const x = offsetX + hovered.x * scale;
+        const y = offsetY + hovered.y * scale;
+        const halfWidth = hovered.sightConeWidthRadians / 2;
+        sightCone
+          .moveTo(x, y)
+          .arc(
+            x,
+            y,
+            hovered.sightRange * scale,
+            hovered.headingRadians - halfWidth,
+            hovered.headingRadians + halfWidth,
+          )
+          .closePath()
+          .fill({ color: SIGHT_CONE_COLOUR, alpha: SIGHT_CONE_FILL_ALPHA })
+          .stroke({ color: SIGHT_CONE_COLOUR, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
+      }
     },
 
     destroy() {
       app.destroy({ removeView: true }, { children: true });
     },
   };
+}
+
+/** The Boid closest to (x, y) in World units, if any lies within `reach`. */
+function nearestBoid(
+  snapshot: WorldSnapshot,
+  x: number,
+  y: number,
+  reach: number,
+): BoidSnapshot | undefined {
+  let nearest: BoidSnapshot | undefined;
+  let nearestDistanceSquared = reach * reach;
+  for (const boid of snapshot.boids) {
+    const distanceSquared = (boid.x - x) ** 2 + (boid.y - y) ** 2;
+    if (distanceSquared <= nearestDistanceSquared) {
+      nearest = boid;
+      nearestDistanceSquared = distanceSquared;
+    }
+  }
+  return nearest;
 }

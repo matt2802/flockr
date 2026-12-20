@@ -10,7 +10,10 @@ const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
 
-const DEFAULT_WORLD = { width: 1600, height: 900, boidCount: 120 };
+const WORLD_SIZE = { width: 1600, height: 900 };
+const DEFAULT_BOID_COUNT = 400;
+// Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
+const MAX_BOID_COUNT_FROM_URL = 10_000;
 
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -33,7 +36,11 @@ export function App() {
         return;
       }
       renderer = created;
-      const newWorld = createWorld({ randomSeed: randomSeedFromUrl(), ...DEFAULT_WORLD });
+      const newWorld = createWorld({
+        randomSeed: randomSeedFromUrl(),
+        ...WORLD_SIZE,
+        boidCount: boidCountFromUrl(),
+      });
       runWorld(newWorld, created, () => speedRef.current);
       setWorld(newWorld);
     });
@@ -106,4 +113,13 @@ function randomSeedFromUrl(): number {
   const param = new URLSearchParams(window.location.search).get("seed");
   const fromUrl = param === null || param === "" ? NaN : Number(param);
   return Number.isInteger(fromUrl) ? fromUrl : Math.floor(Math.random() * 2 ** 32);
+}
+
+/** `?boids=2000` starts the World with that many Boids, e.g. to check the performance target. */
+function boidCountFromUrl(): number {
+  const param = new URLSearchParams(window.location.search).get("boids");
+  const fromUrl = param === null || param === "" ? NaN : Number(param);
+  return Number.isInteger(fromUrl) && fromUrl >= 0
+    ? Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL)
+    : DEFAULT_BOID_COUNT;
 }
