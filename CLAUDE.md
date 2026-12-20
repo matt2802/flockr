@@ -1,3 +1,7 @@
+## Coding standards
+
+Before writing or reviewing code, read `docs/coding-standards.md`: the pure sim core, module seams, the hot path, and testing through the seam.
+
 ## Agent skills
 
 ### Issue tracker
