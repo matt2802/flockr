@@ -24,6 +24,23 @@ const MAX_BOID_COUNT_FROM_URL = 10_000;
 const BRUSH_RADIUS = 40;
 const BRUSH_SPACING = 20;
 const BOIDS_PER_BRUSH_DAB = 4;
+// Each dab of the Obstacle brush places one disc. With discs this size at the brush spacing, they
+// overlap into a solid stroke.
+const OBSTACLE_BRUSH_RADIUS = 20;
+
+/** The brush outline each tool shows around the pointer, in World units; undefined for none. */
+function brushRadiusFor(tool: Tool): number | undefined {
+  switch (tool) {
+    case "clickSpawn":
+      return undefined;
+    case "drawObstacle":
+      return OBSTACLE_BRUSH_RADIUS;
+    case "brushSpawn":
+    case "brushRemove":
+    case "removeObstacle":
+      return BRUSH_RADIUS;
+  }
+}
 
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -90,7 +107,7 @@ export function App() {
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
-    renderer?.setBrushRadius(tool === "clickSpawn" ? undefined : BRUSH_RADIUS);
+    renderer?.setBrushRadius(brushRadiusFor(tool));
   }, [renderer, tool, selectedSpeciesId]);
 
   useEffect(() => {
@@ -121,6 +138,12 @@ export function App() {
           break;
         case "brushRemove":
           world.submit({ type: "removeBoids", tick, x, y, radius: BRUSH_RADIUS });
+          break;
+        case "drawObstacle":
+          world.submit({ type: "placeObstacle", tick, x, y, radius: OBSTACLE_BRUSH_RADIUS });
+          break;
+        case "removeObstacle":
+          world.submit({ type: "removeObstacles", tick, x, y, radius: BRUSH_RADIUS });
           break;
       }
       lastDab = { x, y };

@@ -21,5 +21,14 @@ export const SEPARATION_WEIGHT = 3;
 export const ALIGNMENT_WEIGHT = 0.8;
 export const COHESION_WEIGHT = 1;
 
+/** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
+export const AVOIDANCE_LOOKAHEAD = 50;
+
+/** The gap, in World units, a Boid aims to leave between itself and an Obstacle it passes. */
+export const OBSTACLE_CLEARANCE = 10;
+
+/** How hard a nearby Wall pushes a Boid's steering away from it, against its Flocking Rules. */
+export const WALL_AVOIDANCE_WEIGHT = 4;
+
 /** The Species a World starts with when it is given none. */
 export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;

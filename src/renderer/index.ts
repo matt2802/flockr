@@ -3,6 +3,7 @@ import type { BoidSnapshot, WorldSnapshot } from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
+const OBSTACLE_COLOUR = 0x3a4458;
 // Wrapping edges are drawn faintly: they mark where the World repeats, not a solid Wall.
 const WRAPPING_EDGE_ALPHA = 0.35;
 const BOID_LENGTH_PIXELS = 9;
@@ -46,10 +47,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   host.appendChild(app.canvas);
 
   const walls = new Graphics();
+  const obstacles = new Graphics();
+  // Obstacles may reach past the World's edges; only the part inside the World is drawn.
+  const obstacleMask = new Graphics();
+  obstacles.mask = obstacleMask;
   const sightCone = new Graphics();
   const boids = new Graphics();
   const brush = new Graphics();
-  app.stage.addChild(walls, sightCone, boids, brush);
+  app.stage.addChild(walls, obstacleMask, obstacles, sightCone, boids, brush);
 
   // Where the pointer is on screen, or undefined when it is off the canvas. Hovering is a view
   // concern: it reads snapshots and never touches the World.
@@ -123,6 +128,21 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           width: 2,
           alpha: snapshot.wraparound ? WRAPPING_EDGE_ALPHA : 1,
         });
+
+      obstacleMask
+        .clear()
+        .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
+        .fill(0xffffff);
+      obstacles.clear();
+      for (const obstacle of snapshot.obstacles) {
+        obstacles.circle(
+          offsetX + obstacle.x * scale,
+          offsetY + obstacle.y * scale,
+          obstacle.radius * scale,
+        );
+      }
+      // One fill for every Obstacle, so overlapping ones read as a single shape.
+      if (snapshot.obstacles.length > 0) obstacles.fill(OBSTACLE_COLOUR);
 
       // One fill per Species, so each is tinted by its colour without a fill call per Boid.
       const boidsBySpecies = snapshot.species.map((): BoidSnapshot[] => []);

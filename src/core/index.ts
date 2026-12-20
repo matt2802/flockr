@@ -5,6 +5,7 @@ export type {
   BoidPlacement,
   BoidSnapshot,
   InitialConditions,
+  Obstacle,
   SpeciesDefinition,
   SpeciesSnapshot,
   World,

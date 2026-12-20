@@ -3,7 +3,7 @@ import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
 import { buttonStyle, panelStyle } from "./styles";
 
 /** What a press or drag on the World does. */
-export type Tool = "clickSpawn" | "brushSpawn" | "brushRemove";
+export type Tool = "clickSpawn" | "brushSpawn" | "brushRemove" | "drawObstacle" | "removeObstacle";
 
 const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly title: string }[] = [
   {
@@ -17,6 +17,12 @@ const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly ti
     title: "Drag to Spawn Boids of the selected Species",
   },
   { tool: "brushRemove", label: "Remove brush", title: "Drag to remove Boids of any Species" },
+  { tool: "drawObstacle", label: "Draw Obstacle", title: "Drag to draw Obstacles" },
+  {
+    tool: "removeObstacle",
+    label: "Remove Obstacle",
+    title: "Drag to remove the Obstacles the brush touches",
+  },
 ];
 
 const NEW_SPECIES_COLOUR = "#ffd166";
