@@ -21,7 +21,17 @@ function turnFrom(
   }: { watching?: BoidPlacement; wraparound?: boolean } = {},
 ): number {
   const heading = (boids: readonly BoidPlacement[]) => {
-    const world = createWorld({ randomSeed: 1, width: 400, height: 400, wraparound, boids });
+    const world = createWorld({
+      randomSeed: 1,
+      width: 400,
+      height: 400,
+      wraparound,
+      species: [
+        { name: "Blue", colour: "#7fd4ff" },
+        { name: "Coral", colour: "#ff8a7a" },
+      ],
+      boids,
+    });
     world.advance(1);
     return world.snapshot().boids[0]?.headingRadians ?? NaN;
   };
@@ -98,6 +108,14 @@ describe("Flocking Rules", () => {
     expect(
       turnFrom({ x: watcher.x + 30, y: watcher.y + 20, headingRadians: EAST }),
     ).toBeGreaterThan(0);
+  });
+
+  it("apply only between Boids of the same Species", () => {
+    // Close enough ahead for separation, alignment and cohesion all to turn the watcher.
+    const near = { x: watcher.x + 10, y: watcher.y - 8, headingRadians: NORTH_EAST };
+
+    expect(turnFrom({ ...near, speciesId: 0 })).not.toBe(0);
+    expect(turnFrom({ ...near, speciesId: 1 })).toBe(0);
   });
 
   it("steers a Boid by the flockmates it sees across a wrapping edge", () => {

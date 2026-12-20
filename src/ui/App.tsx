@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { createWorld, type World } from "../core";
-import { createRenderer, type Renderer } from "../renderer";
+import { createWorld, type SpeciesDefinition, type SpeciesSnapshot, type World } from "../core";
+import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
 import { ControlPanel, type TimeSpeed } from "./ControlPanel";
+import { SpeciesPanel, type Tool } from "./SpeciesPanel";
 
 const TICKS_PER_SECOND = 60;
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
@@ -11,50 +12,70 @@ const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 const PANEL_REFRESH_MS = 100;
 
 const WORLD_SIZE = { width: 1600, height: 900 };
+const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = [
+  { name: "Blue", colour: "#7fd4ff" },
+  { name: "Coral", colour: "#ff8a7a" },
+];
 const DEFAULT_BOID_COUNT = 400;
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
+
+// Brushes, in World units. A drag applies the brush again each time the pointer has moved this far.
+const BRUSH_RADIUS = 40;
+const BRUSH_SPACING = 20;
+const BOIDS_PER_BRUSH_DAB = 4;
 
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<TimeSpeed>(1);
   const [world, setWorld] = useState<World>();
+  const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   const [wraparound, setWraparound] = useState(false);
+  const [species, setSpecies] = useState<readonly SpeciesSnapshot[]>([]);
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
+  const [tool, setTool] = useState<Tool>("clickSpawn");
+  // Every createSpecies action comes from here, and the core numbers Species in creation order, so
+  // this predicts the id the next one gets even before its tick has run.
+  const nextSpeciesIdRef = useRef(DEFAULT_WORLD_SPECIES.length);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     let cancelled = false;
-    let renderer: Renderer | undefined;
+    let created: Renderer | undefined;
 
-    void createRenderer(host).then((created) => {
+    void createRenderer(host).then((newRenderer) => {
       // React may unmount (or StrictMode remount) before PixiJS finishes initialising.
       if (cancelled) {
-        created.destroy();
+        newRenderer.destroy();
         return;
       }
-      renderer = created;
+      created = newRenderer;
       const newWorld = createWorld({
         randomSeed: randomSeedFromUrl(),
         ...WORLD_SIZE,
+        species: DEFAULT_WORLD_SPECIES,
         boidCount: boidCountFromUrl(),
       });
-      runWorld(newWorld, created, () => speedRef.current);
+      runWorld(newWorld, newRenderer, () => speedRef.current);
       setWorld(newWorld);
+      setRenderer(newRenderer);
     });
 
     return () => {
       cancelled = true;
-      renderer?.destroy();
+      created?.destroy();
     };
   }, []);
 
   useEffect(() => {
     if (!world) return;
     const refresh = () => {
-      setWraparound(world.snapshot().wraparound);
+      const snapshot = world.snapshot();
+      setWraparound(snapshot.wraparound);
+      setSpecies(snapshot.species);
     };
     refresh();
     const interval = setInterval(refresh, PANEL_REFRESH_MS);
@@ -62,6 +83,63 @@ export function App() {
       clearInterval(interval);
     };
   }, [world]);
+
+  // The latest tool and Species, read by the pointer handler that the renderer keeps for good.
+  const toolRef = useRef(tool);
+  const selectedSpeciesIdRef = useRef(selectedSpeciesId);
+  useEffect(() => {
+    toolRef.current = tool;
+    selectedSpeciesIdRef.current = selectedSpeciesId;
+    renderer?.setBrushRadius(tool === "clickSpawn" ? undefined : BRUSH_RADIUS);
+  }, [renderer, tool, selectedSpeciesId]);
+
+  useEffect(() => {
+    if (!world || !renderer) return;
+    let lastDab: { x: number; y: number } | undefined;
+
+    // Stamped with the next tick to run, so the action takes effect immediately and replays exactly.
+    function dab(x: number, y: number): void {
+      if (!world) return;
+      const tick = world.snapshot().tick;
+      const speciesId = selectedSpeciesIdRef.current;
+      switch (toolRef.current) {
+        case "clickSpawn":
+          if (speciesId !== undefined) world.submit({ type: "spawn", tick, speciesId, x, y });
+          break;
+        case "brushSpawn":
+          if (speciesId !== undefined) {
+            world.submit({
+              type: "spawn",
+              tick,
+              speciesId,
+              x,
+              y,
+              count: BOIDS_PER_BRUSH_DAB,
+              radius: BRUSH_RADIUS,
+            });
+          }
+          break;
+        case "brushRemove":
+          world.submit({ type: "removeBoids", tick, x, y, radius: BRUSH_RADIUS });
+          break;
+      }
+      lastDab = { x, y };
+    }
+
+    return renderer.onPointer((pointer: WorldPointer) => {
+      if (pointer.kind === "down") {
+        dab(pointer.x, pointer.y);
+      } else if (pointer.kind === "up") {
+        lastDab = undefined;
+      } else if (
+        lastDab &&
+        toolRef.current !== "clickSpawn" &&
+        Math.hypot(pointer.x - lastDab.x, pointer.y - lastDab.y) >= BRUSH_SPACING
+      ) {
+        dab(pointer.x, pointer.y);
+      }
+    });
+  }, [world, renderer]);
 
   function changeSpeed(next: TimeSpeed): void {
     speedRef.current = next;
@@ -77,6 +155,13 @@ export function App() {
     setWraparound(next);
   }
 
+  function createSpecies(definition: SpeciesDefinition): void {
+    if (!world) return;
+    world.submit({ type: "createSpecies", tick: world.snapshot().tick, ...definition });
+    setSelectedSpeciesId(nextSpeciesIdRef.current);
+    nextSpeciesIdRef.current++;
+  }
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
@@ -85,6 +170,14 @@ export function App() {
         onSpeedChange={changeSpeed}
         wraparound={wraparound}
         onWraparoundToggle={toggleWraparound}
+      />
+      <SpeciesPanel
+        species={species}
+        selectedSpeciesId={selectedSpeciesId}
+        onSelectSpecies={setSelectedSpeciesId}
+        onCreateSpecies={createSpecies}
+        tool={tool}
+        onToolChange={setTool}
       />
     </div>
   );

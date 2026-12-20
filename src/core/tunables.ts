@@ -20,3 +20,6 @@ export const SEPARATION_RANGE = 20;
 export const SEPARATION_WEIGHT = 3;
 export const ALIGNMENT_WEIGHT = 0.8;
 export const COHESION_WEIGHT = 1;
+
+/** The Species a World starts with when it is given none. */
+export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;

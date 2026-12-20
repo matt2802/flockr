@@ -42,8 +42,8 @@ describe("World", () => {
   it("gives identical snapshots for the same random seed and actions", () => {
     const run = () => {
       const world = createWorld({ randomSeed: 42, ...conditions });
-      world.submit({ type: "spawn", tick: 3, x: 100, y: 100 });
-      world.submit({ type: "spawn", tick: 120, x: 200, y: 50 });
+      world.submit({ type: "spawn", tick: 3, speciesId: 0, x: 100, y: 100 });
+      world.submit({ type: "spawn", tick: 120, speciesId: 0, x: 200, y: 50 });
       world.advance(500);
       return world.snapshot();
     };
@@ -53,11 +53,11 @@ describe("World", () => {
 
   it("gives the same outcome however the ticks are batched", () => {
     const inOneGo = createWorld({ randomSeed: 7, ...conditions });
-    inOneGo.submit({ type: "spawn", tick: 25, x: 10, y: 10 });
+    inOneGo.submit({ type: "spawn", tick: 25, speciesId: 0, x: 10, y: 10 });
     inOneGo.advance(100);
 
     const tickByTick = createWorld({ randomSeed: 7, ...conditions });
-    tickByTick.submit({ type: "spawn", tick: 25, x: 10, y: 10 });
+    tickByTick.submit({ type: "spawn", tick: 25, speciesId: 0, x: 10, y: 10 });
     for (let i = 0; i < 100; i++) tickByTick.advance(1);
 
     expect(tickByTick.snapshot()).toEqual(inOneGo.snapshot());
@@ -75,7 +75,7 @@ describe("World", () => {
 
   it("Spawns a Boid at the tick its action is stamped with", () => {
     const world = createWorld({ randomSeed: 1, ...conditions });
-    world.submit({ type: "spawn", tick: 10, x: 123, y: 45 });
+    world.submit({ type: "spawn", tick: 10, speciesId: 0, x: 123, y: 45 });
 
     world.advance(10);
     expect(world.snapshot().boids).toHaveLength(50);
@@ -88,13 +88,15 @@ describe("World", () => {
     const world = createWorld({ randomSeed: 1, ...conditions });
     world.advance(5);
 
-    expect(() => world.submit({ type: "spawn", tick: 4, x: 0, y: 0 })).toThrow(RangeError);
+    expect(() => world.submit({ type: "spawn", tick: 4, speciesId: 0, x: 0, y: 0 })).toThrow(
+      RangeError,
+    );
   });
 
   it("keeps Boids inside a walled World", () => {
     const world = createWorld({ randomSeed: 99, width: 60, height: 40, boidCount: 200 });
-    world.submit({ type: "spawn", tick: 0, x: 0, y: 0 });
-    world.submit({ type: "spawn", tick: 0, x: 60, y: 40 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 0, y: 0 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 60, y: 40 });
 
     for (let tick = 0; tick < 2_000; tick++) {
       world.advance(1);
@@ -104,7 +106,7 @@ describe("World", () => {
 
   it("keeps a Spawned Boid inside the World even when placed outside it", () => {
     const world = createWorld({ randomSeed: 5, width: 50, height: 50, boidCount: 0 });
-    world.submit({ type: "spawn", tick: 0, x: -20, y: 80 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: -20, y: 80 });
 
     world.advance(1);
 
@@ -116,7 +118,7 @@ describe("World", () => {
     // Each list is the ticks run per display frame: pause is 0, slow motion mixes 0 and 1.
     const runAtSpeed = (ticksPerFrame: readonly number[]) => {
       const world = createWorld({ randomSeed: 11, ...conditions });
-      world.submit({ type: "spawn", tick: 40, x: 50, y: 60 });
+      world.submit({ type: "spawn", tick: 40, speciesId: 0, x: 50, y: 60 });
       world.submit({ type: "setWraparound", tick: 90, wraparound: true });
       let remaining = 300;
       for (let frame = 0; remaining > 0; frame++) {

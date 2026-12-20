@@ -5,6 +5,8 @@ export type {
   BoidPlacement,
   BoidSnapshot,
   InitialConditions,
+  SpeciesDefinition,
+  SpeciesSnapshot,
   World,
   WorldSnapshot,
 } from "./world";
