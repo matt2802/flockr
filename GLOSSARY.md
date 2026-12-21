@@ -42,6 +42,9 @@ _Avoid_: Type, team, faction, class
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
 
+**Scavenger**:
+A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
+
 **Sight**:
 What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both.
 _Avoid_: Perception, vision, FOV
@@ -55,7 +58,7 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches when its **Attitude** towards Food is to chase, gaining Energy scaled by the herbivore end of its **Diet**.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches when its **Attitude** towards Food is to chase, gaining Energy scaled by the herbivore end of its **Diet**. Boids touching the same Food share it equally.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
@@ -112,7 +115,7 @@ The act of eating another **Boid**: draining **Energy** from it and keeping what
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** each **Bite** drains from a **Boid**.
+A physical **Trait** that reduces how much **Energy** each **Bite** drains from a **Boid** by dividing it, not subtracting from it: a Bite drains its strength ÷ (1 + Toughness), so Toughness 1 halves it. A pack of weak Bites therefore still wears down tough **Prey**, just more slowly.
 _Avoid_: Armour, defence, health
 
 **Drive**:
@@ -197,3 +200,7 @@ A notable moment in the **World**: one **Species** starting or stopping hunting 
 
 **Event Feed**:
 The running log of **Events**, so that cause and effect can be read side by side.
+
+**Trails**:
+Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
+_Avoid_: Tails, motion blur

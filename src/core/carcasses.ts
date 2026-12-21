@@ -47,7 +47,9 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 
 /**
  * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y) with `energyLeft`.
- * It holds Energy in proportion to the Boid's size, plus whatever Energy the Boid had left.
+ * It holds Energy in proportion to the Boid's size, plus whatever Energy the Boid had left. Death
+ * comes only once a Boid's Energy runs out, so that is nothing today; it is there for any Death
+ * that leaves Energy behind, such as one in the Player's Hunt mode.
  */
 export function leaveCarcass(
   supply: CarcassSupply,
