@@ -1,6 +1,6 @@
 // Headless balance harness for the default World (#17). It runs the default World through the
 // core's public interface for a number of ticks, across several Random Seeds and Food regrowth
-// rates, and prints each Species' population over time. Retune the numbers in
+// rates, and prints each Species' population over time and how many Speciations happened. Retune the numbers in
 // src/core/tunables.ts and run it again:
 //
 //   npm run balance
@@ -38,6 +38,8 @@ interface RunResult {
   readonly food: readonly number[];
   /** Per Species, the average of each of `Options.traits` at the end, or null if Extinct. */
   readonly endTraits: readonly (readonly number[] | null)[];
+  /** How many Species were founded by Speciation during the run. */
+  readonly speciations: number;
 }
 
 const DEFAULT_OPTIONS: Options = {
@@ -106,6 +108,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     endTraits: end.species.map(({ averageTraits }) =>
       averageTraits === null ? null : options.traits.map((name) => averageTraits[name]),
     ),
+    speciations: end.species.filter((species) => species.parentSpeciesId !== null).length,
   };
 }
 
@@ -158,14 +161,15 @@ function printReport(results: readonly RunResult[], options: Options): void {
   );
   for (const rate of options.rates) {
     const runs = results.filter((run) => run.rate === rate);
-    const names = runs[0]?.speciesNames ?? [];
+    // Only the Species the default World starts with are in every run; Speciation adds others.
+    const names = (runs[0]?.speciesNames ?? []).slice(0, DEFAULT_WORLD.species?.length ?? 0);
     const mutation = options.mutation === undefined ? "default" : options.mutation;
     console.log(
       `\n=== Food regrowth ${rate}×, Mutation rate ${mutation}, ${options.ticks} ticks ===`,
     );
     console.log(`${row("tick", ticks)}   end ${options.traits.join(" / ")}`);
     for (const run of runs) {
-      names.forEach((name, s) => {
+      run.speciesNames.forEach((name, s) => {
         const traits = run.endTraits[s];
         const end = traits ? traits.map((t) => t.toFixed(2)).join(" / ") : "Extinct";
         const populations = run.populations.map((p) => p[s] ?? 0);
@@ -173,6 +177,9 @@ function printReport(results: readonly RunResult[], options: Options): void {
       });
       console.log(row(`seed ${run.seed} total`, run.populations.map(sum)));
       console.log(row(`seed ${run.seed} Food`, run.food));
+      console.log(
+        `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
+      );
     }
     console.log("mean over seeds");
     names.forEach((name, s) => {
@@ -195,6 +202,10 @@ function printReport(results: readonly RunResult[], options: Options): void {
         "  total",
         totals.map((t) => t / runs.length),
       ),
+    );
+    const speciations = runs.map((run) => run.speciations);
+    console.log(
+      `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
   }
 }
