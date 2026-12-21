@@ -217,8 +217,32 @@ export const MOVEMENT_ENERGY_PER_UNIT = 0.01;
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 
-/** Largest change to a Boid's heading that the Flocking Rules can make in one tick. */
-export const BOID_MAX_TURN_RADIANS_PER_TICK = 0.1;
+/**
+ * Mass per square unit of size: a Boid's body is a disc of radius size, so its Mass grows with the
+ * disc's area. Set so that a default Seed's Boid, with no Toughness, has a Mass of 1 (ADR 0003).
+ */
+export const MASS_PER_SQUARE_SIZE = 1 / DEFAULT_SEED.size ** 2;
+
+/**
+ * Mass each unit of Toughness adds, whatever the Boid's size: 4 Toughness doubles a default Seed's
+ * Mass. Added rather than multiplied, so a tiny Boid can't make itself safe from every lone Bite
+ * for almost nothing.
+ */
+export const MASS_PER_TOUGHNESS = 0.25;
+
+/**
+ * The most a Boid can turn in one tick as its speed × Mass falls towards nothing. Heavier and
+ * faster Boids turn less (SPEED_MASS_HALVING_TURN), so their Turning Circle is wider.
+ */
+export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
+
+/**
+ * The speed × Mass at which a Boid can turn only half of LIGHTEST_TURN_RADIANS_PER_TICK in a tick.
+ * Set at a default Seed's (whose Mass is 1), so a default Boid turns at most 0.1 radians a tick, as
+ * every Boid did before Mass; a Boid with twice its speed × Mass turns a third less, and with five
+ * times only a third as much.
+ */
+export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
 
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;

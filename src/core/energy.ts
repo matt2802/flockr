@@ -1,7 +1,7 @@
-import { appendBoid, keepBoids, type BoidBuffers } from "./boids";
+import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, type CarcassSupply } from "./carcasses";
 import type { Environment } from "./environment";
-import { livingEnergyPerTickOf, mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import type { Random } from "./random";
 import { MOVEMENT_ENERGY_PER_UNIT, REPRODUCTION_ENERGY } from "./tunables";
@@ -69,7 +69,7 @@ export function reproduceBoids(boids: BoidBuffers, environment: Environment, ran
     // Read after appending, which may have replaced the buffer to fit the Child.
     const { traits } = boids;
     mutateTraits(traits, i * TRAIT_COUNT, child * TRAIT_COUNT, environment.mutationRate, random);
-    boids.livingEnergyPerTick[child] = livingEnergyPerTickOf(traits, child * TRAIT_COUNT);
+    deriveFromGenome(boids, child);
     boids.heading[child] = random() * TWO_PI;
   }
 }
