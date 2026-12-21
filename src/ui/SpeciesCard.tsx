@@ -141,13 +141,22 @@ const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", p
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
+  /** The Species it split from by Speciation, if it did. */
+  readonly parentSpecies?: SpeciesSnapshot | undefined;
+}
+
+/** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
+function formatTicks(ticks: number): string {
+  const seconds = Math.floor(ticks / TICKS_PER_SECOND);
+  const minutes = Math.floor(seconds / 60);
+  return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
 }
 
 /**
- * A live summary of one Species: its population, its average Traits with their Spread beside its
- * Seed, and how far its deepest line has evolved.
+ * A live summary of one Species: where it split from, its population, its average Traits with
+ * their Spread beside its Seed, and how far its deepest line has evolved.
  */
-export function SpeciesCard({ species }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   return (
@@ -169,6 +178,24 @@ export function SpeciesCard({ species }: SpeciesCardProps) {
             : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
         </span>
       </div>
+      {parentSpecies && (
+        <div
+          style={mutedStyle}
+          title="The Species this one split from by Speciation, and the time into the run at normal speed."
+        >
+          Split from{" "}
+          <span
+            style={{
+              display: "inline-block",
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: parentSpecies.colour,
+            }}
+          />{" "}
+          {parentSpecies.name} at {formatTicks(species.foundedTick)}
+        </div>
+      )}
       <table style={{ borderCollapse: "collapse", width: "100%" }}>
         <thead>
           <tr style={mutedStyle}>

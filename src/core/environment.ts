@@ -27,6 +27,12 @@ export interface Environment {
    * each tick. Slower fading leaves more for scavengers.
    */
   readonly carcassFadeTicks: number;
+  /**
+   * How far a Child and its parent must both have diverged from their Species' average Traits for
+   * the Child to found a new Species (Speciation). Divergence runs from 0 (the average itself) to
+   * 1, so lower values split Species more often, and 1 never does.
+   */
+  readonly speciationThreshold: number;
 }
 
 const ENVIRONMENT_PARTS = Object.keys(DEFAULT_ENVIRONMENT) as (keyof Environment)[];
