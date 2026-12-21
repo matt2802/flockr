@@ -1,7 +1,7 @@
 import { attitudeTowardsBoid, mayChaseBoids, type CueSource } from "./attitudes";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { biteShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { DEFAULT_SEED } from "./tunables";
 
@@ -106,7 +106,7 @@ export function recordBite(
  * and never more than the Energy it had. So a lone Bite no stronger than the Toughness drains
  * nothing, while a pack whose Bites each fall short still drains the target once their total
  * gets past it. Each Bite drains its share of that in proportion to its strength, and its biter
- * keeps what it drained, scaled by the carnivore end of its Diet; the rest is lost.
+ * keeps what it drained, scaled by the carnivore end of its Diet's curve; the rest is lost.
  * `targetEnergy` holds the targets' Energy, the first `targetCount` of which can be Bitten.
  */
 export function settleBites(
@@ -146,7 +146,8 @@ export function settleBites(
     const t = target[b] ?? 0;
     const drained = (bite[b] ?? 0) * (grantedByTarget[t] ?? 0);
     targetEnergy[t] = (targetEnergy[t] ?? 0) - drained;
-    energy[i] = (energy[i] ?? 0) + drained * (traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
+    const diet = traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
+    energy[i] = (energy[i] ?? 0) + drained * biteShareOf(diet);
   }
   ledger.count = 0;
 }

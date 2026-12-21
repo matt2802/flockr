@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome } from ".";
+import { createWorld, TRAIT_NAMES, type BoidPlacement, type Genome } from ".";
 
 const roomy = { randomSeed: 1, width: 400, height: 400 };
 
@@ -173,6 +173,59 @@ describe("Species statistics", () => {
     expect(blue?.averageTraits?.size).toBeCloseTo(14 / 3);
     expect(coral?.population).toBe(0);
     expect(coral?.averageTraits).toBeNull();
+  });
+
+  it("give every Trait a Spread of 0 for a Species whose Boids all share one Genome", () => {
+    // Values that don't divide back exactly after summing, so only a careful Spread is exactly 0.
+    const shared = { speed: 0.1, size: 3.3, diet: 0.7, cohesionWeight: 1.1 };
+    const world = createWorld({
+      ...roomy,
+      species: [
+        { name: "Blue", colour: "#7fd4ff", seed: shared },
+        { name: "Coral", colour: "#ff8a7a" },
+      ],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0 },
+        { x: 200, y: 100, headingRadians: 0 },
+        { x: 300, y: 100, headingRadians: 0 },
+      ],
+    });
+
+    const [blue, coral] = world.snapshot().species;
+    for (const name of TRAIT_NAMES) expect(blue?.traitSpread?.[name]).toBe(0);
+    expect(coral?.traitSpread).toBeNull();
+  });
+
+  it("measure each Trait's Spread across the Species' living Boids", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [{ name: "Blue", colour: "#7fd4ff", seed: { speed: 2, size: 4 } }],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0, genome: { speed: 1 } },
+        { x: 300, y: 300, headingRadians: 0, genome: { speed: 3 } },
+      ],
+    });
+
+    const blue = world.snapshot().species[0];
+    // Speeds 1 and 3 lie 1 either side of their average of 2.
+    expect(blue?.traitSpread?.speed).toBeCloseTo(1);
+    expect(blue?.traitSpread?.size).toBe(0);
+  });
+
+  it("show a Spread once Mutation has acted on a Species", () => {
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0.1 },
+      boids: [{ x: 200, y: 200, headingRadians: 0, energy: 5000 }],
+    });
+    expect(world.snapshot().species[0]?.traitSpread?.speed).toBe(0);
+
+    world.advance(3);
+
+    const species = world.snapshot().species[0];
+    expect(species?.population).toBeGreaterThan(1);
+    expect(species?.traitSpread?.speed).toBeGreaterThan(0);
+    expect(species?.traitSpread?.size).toBeGreaterThan(0);
   });
 
   it("follow the population live as Boids are Spawned and removed", () => {

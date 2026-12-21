@@ -130,12 +130,15 @@ describe("eating Food", () => {
     expect(energyGainedFromFood({ diet: 1 })).toBeCloseTo(0, 9);
   });
 
-  it("Energy from Food scales with the herbivore end of Diet", () => {
+  it("a generalist gains less than half the Energy from Food that a herbivore does", () => {
     // Diet steers nothing here, so both Boids take the same path and eat the same Food.
     const herbivore = energyGainedFromFood({ diet: 0 });
     const generalist = energyGainedFromFood({ diet: 0.5 });
+    const leaningHerbivore = energyGainedFromFood({ diet: 0.25 });
     expect(generalist).toBeGreaterThan(0);
-    expect(generalist).toBeCloseTo(herbivore / 2, 9);
+    expect(generalist).toBeLessThan(herbivore / 2);
+    expect(leaningHerbivore).toBeGreaterThan(generalist);
+    expect(leaningHerbivore).toBeLessThan(herbivore);
   });
 
   it("a Boid that doesn't chase Food leaves it uneaten", () => {
@@ -171,7 +174,8 @@ describe("eating Food", () => {
     const westFirst = gains([west, east]);
     const eastFirst = gains([east, west]);
 
-    expect(alone).toBeGreaterThan(0);
+    // A pure herbivore keeps the whole Food's Energy, FOOD_ENERGY, whatever the Diet curve.
+    expect(alone).toBeCloseTo(10, 9);
     expect(westFirst.get(497)).toBeCloseTo(alone / 2, 9);
     expect(westFirst.get(503)).toBeCloseTo(alone / 2, 9);
     expect(eastFirst.get(497)).toBeCloseTo(alone / 2, 9);
