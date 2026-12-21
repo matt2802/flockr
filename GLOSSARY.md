@@ -217,7 +217,7 @@ _Avoid_: Relationships, food chain, interaction matrix
 A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
 
 **Population Graph**:
-A chart of each **Species'** population over time.
+A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
