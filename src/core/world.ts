@@ -497,8 +497,8 @@ export function createWorld(conditions: InitialConditions): World {
   }
 
   /**
-   * Called once a frame by the renderer as well as by panels, so it reuses whatever hasn't changed
-   * since the last snapshot: every Boid's Genome, each Species' population history and Seed.
+   * The renderer takes one every frame, so it reuses whatever hasn't changed since the last one:
+   * every Boid's Genome, each Species' population history and Seed, and the Environment.
    */
   function takeSnapshot(): WorldSnapshot {
     const populations = countPopulations(boids, species.length);
