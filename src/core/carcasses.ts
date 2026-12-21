@@ -104,7 +104,8 @@ export interface CarcassEaters extends BiteEaters {
 /**
  * Every Boid whose Attitude towards Carcasses is to chase Bites each Carcass its body touches, as
  * it would a live Boid: the Bites stack, never drain more than a Carcass holds, and each biter
- * keeps what it drains scaled by the carnivore end of its Diet's curve. A Carcass has no
+ * keeps what it drains scaled by the carnivore end of its Diet's curve, in its Gut as far as there
+ * is room. A Carcass has no
  * Toughness and never Bites back. Like a live Boid, a Boid never Bites the Carcass of its own
  * Species. Uses a ledger of its own, since its targets are Carcasses rather than Boids. Run after
  * moving, with the Carcasses indexed this tick.

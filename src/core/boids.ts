@@ -7,6 +7,7 @@ import {
   type Genome,
 } from "./genome";
 import { reproductionEnergyOf } from "./energyCapacity";
+import { digestionEnergyPerTickOf } from "./gut";
 import { massOf, maxTurnRadiansPerTickOf } from "./mass";
 
 /**
@@ -33,6 +34,13 @@ export interface BoidBuffers {
    * is added, like its Mass.
    */
   maxTurnRadiansPerTick: Float64Array;
+  /**
+   * The Energy each Boid has eaten and not yet digested, already scaled by its Diet (ADR 0005). It
+   * holds up to the Boid's Gut capacity, in proportion to its Mass.
+   */
+  gut: Float64Array;
+  /** How much each Boid digests per tick, worked out once when it is added, like its Mass. */
+  digestionEnergyPerTick: Float64Array;
   lineageDepth: Int32Array;
   x: Float64Array;
   y: Float64Array;
@@ -65,6 +73,8 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     livingEnergyPerTick: new Float64Array(capacity),
     mass: new Float64Array(capacity),
     maxTurnRadiansPerTick: new Float64Array(capacity),
+    gut: new Float64Array(capacity),
+    digestionEnergyPerTick: new Float64Array(capacity),
     lineageDepth: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
@@ -99,7 +109,7 @@ export function addBoid(
 
 /**
  * Works out everything about Boid `i` that follows from its Genome alone, once its Traits are
- * written: what living costs it, its Mass and its Turning Circle. Its Genome never changes, so this
+ * written: what living costs it, its Mass, its Turning Circle and how fast it digests. Its Genome never changes, so this
  * runs once, when it is added.
  */
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
@@ -115,6 +125,7 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
     traits[base + TRAIT_INDEX.speed] ?? 0,
     mass,
   );
+  boids.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
 }
 
 /**
@@ -139,6 +150,8 @@ export function appendBoid(
     boids.livingEnergyPerTick = growFloat64(boids.livingEnergyPerTick, capacity);
     boids.mass = growFloat64(boids.mass, capacity);
     boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
+    boids.gut = growFloat64(boids.gut, capacity);
+    boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
@@ -152,6 +165,8 @@ export function appendBoid(
   const i = boids.count;
   boids.species[i] = speciesId;
   boids.energy[i] = energy;
+  // Every Boid starts with nothing in its Gut, a Child included: its parent keeps its own.
+  boids.gut[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   boids.x[i] = x;
   boids.y[i] = y;
@@ -174,6 +189,8 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.livingEnergyPerTick[kept] = boids.livingEnergyPerTick[i] ?? 0;
     boids.mass[kept] = boids.mass[i] ?? 0;
     boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
+    boids.gut[kept] = boids.gut[i] ?? 0;
+    boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;

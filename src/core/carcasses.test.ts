@@ -39,7 +39,10 @@ function placed(
 const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, bite: 1 };
 
 interface Feast {
-  /** Energy the eater gained from the Carcass: its Energy against a run where it ignores Carcasses. */
+  /**
+   * Energy the eater gained from the Carcass, counting what is still in its Gut: its Energy against
+   * a run where it ignores Carcasses.
+   */
   readonly eaterGain: number;
   /** Energy the Carcass lost to Bites: its Energy against a run with no eater beside it. */
   readonly carcassLoss: number;
@@ -62,7 +65,11 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
     // The first tick kills the Boid and leaves its Carcass; eating starts on the next.
     world.advance(1 + ticks);
     const { boids, carcasses } = world.snapshot();
-    return { eaterEnergy: boids[0]?.energy ?? NaN, carcassEnergy: carcasses[0]?.energy ?? 0 };
+    const eater = boids[0];
+    return {
+      eaterEnergy: (eater?.energy ?? NaN) + (eater?.gut ?? NaN),
+      carcassEnergy: carcasses[0]?.energy ?? 0,
+    };
   }
   const eating = run(eater, true);
   const ignoring = run({ ...eater, carcassAttitude: 0 }, true);
@@ -201,7 +208,8 @@ describe("Carcasses", () => {
     });
     world.advance(1);
     const held = world.snapshot().carcasses[0]?.energy ?? NaN;
-    const before = world.snapshot().boids.map((boid) => boid.energy);
+    // Counting what is in each Gut, where eating puts Energy before Digestion turns it into Energy.
+    const before = world.snapshot().boids.map((boid) => boid.energy + boid.gut);
     // Two Bites of 10 ask for more than a size-1 Carcass holds.
     expect(held).toBeLessThan(20);
 
@@ -211,7 +219,7 @@ describe("Carcasses", () => {
     for (const [i, boid] of boids.entries()) {
       // Each got half of what the Carcass held, less one tick of living and moving, which costs
       // far less than one Energy.
-      const spent = (before[i] ?? NaN) + held / 2 - boid.energy;
+      const spent = (before[i] ?? NaN) + held / 2 - (boid.energy + boid.gut);
       expect(spent).toBeGreaterThan(0);
       expect(spent).toBeLessThan(0.5);
     }

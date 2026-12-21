@@ -205,9 +205,30 @@ export const REPRODUCTION_ENERGY_PER_MASS = 200;
 
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
- * Boid can always reach it (ADR 0003). Energy gained beyond the capacity is lost.
+ * Boid can always reach it (ADR 0003). Digestion pauses at the capacity, so what a Boid eats waits
+ * in its Gut (ADR 0005).
  */
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
+
+/**
+ * The Energy a Boid's Gut holds per unit of Mass (ADR 0005): five whole Food for a default Seed's
+ * Boid (Mass 1), and one for a Boid of size 1.8 or so. Until Mouthfuls, a Boid eats a Food only if
+ * its Gut has room for all of it, so a Boid whose Gut holds less than one Food can't eat Food.
+ */
+export const GUT_CAPACITY_PER_MASS = 50;
+
+/**
+ * The Energy Digestion moves from a Boid's Gut into its Energy each tick, per unit of Mass raised to
+ * DIGESTION_MASS_EXPONENT (ADR 0005). It caps how fast any Boid can gain Energy: a default Seed's
+ * Boid digests a Food in 20 ticks, about 30 times what living and moving cost it.
+ */
+export const DIGESTION_ENERGY_PER_MASS = 0.5;
+
+/**
+ * The power of Mass that Digestion grows with. Below 1, like living costs, so a bigger Boid digests
+ * more per tick but less for its size, and takes longer to empty its bigger Gut.
+ */
+export const DIGESTION_MASS_EXPONENT = 0.75;
 
 /** Energy every Boid spends each tick just by being alive, whatever its Genome. */
 export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
