@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  MAX_LIVING_SPECIES,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
@@ -169,6 +170,61 @@ describe("Speciation", () => {
     const { species } = world.snapshot();
     expect(boidsOf(world.snapshot(), 1).map((boid) => boid.lineageDepth)).toEqual([1, 2]);
     expect(species[1]?.deepestLineageDepth).toBe(2);
+  });
+
+  it("follows a Speciation threshold change from the tick it is stamped with", () => {
+    const world = splitting({ environment: { mutationRate: 0, speciationThreshold: 1 } });
+    world.submit({
+      type: "setEnvironment",
+      tick: 1,
+      environment: { speciationThreshold: THRESHOLD },
+    });
+
+    // The divergent Boid reproduces on tick 0, before the change: its Child stays in its Species.
+    world.advance(1);
+    expect(world.snapshot().species).toHaveLength(1);
+
+    // Both divergent Boids reproduce on tick 1, after the change: each new Child founds a Species.
+    world.advance(1);
+    const { environment, species } = world.snapshot();
+    expect(environment.speciationThreshold).toBe(THRESHOLD);
+    expect(species.map((entry) => entry.foundedTick)).toEqual([0, 1, 1]);
+  });
+
+  it("keeps the Speciation threshold inside its bounds", () => {
+    const world = createWorld(roomy);
+    world.submit({ type: "setEnvironment", tick: 0, environment: { speciationThreshold: 5 } });
+
+    world.advance(1);
+
+    expect(world.snapshot().environment.speciationThreshold).toBe(1);
+  });
+
+  it("founds no Species while the World has its most living Species", () => {
+    // Every Species but the first has one Boid of its own, out of the way.
+    const worldWith = (speciesCount: number) => {
+      const species = Array.from({ length: speciesCount }, (_, id) => ({
+        name: `Species ${id}`,
+        colour: "#ff8a7a",
+      }));
+      const others = species.slice(1).map((_, i) => ({
+        x: 100 + 100 * i,
+        y: 900,
+        headingRadians: EAST,
+        speciesId: i + 1,
+        energy: 150,
+      }));
+      const world = splitting({
+        species,
+        boids: [parent({ genome: DIVERGENT }), ...crowd(), ...others],
+      });
+      world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
+      world.advance(2);
+      return world.snapshot().species.length;
+    };
+
+    expect(worldWith(MAX_LIVING_SPECIES - 1)).toBe(MAX_LIVING_SPECIES);
+    expect(worldWith(MAX_LIVING_SPECIES)).toBe(MAX_LIVING_SPECIES);
   });
 
   describe("a new Species and its parent Species", () => {
