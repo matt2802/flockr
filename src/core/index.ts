@@ -6,6 +6,8 @@ export { massAndTurningCircleOf } from "./mass";
 export type { MassAndTurningCircle } from "./mass";
 export { reproductionAndCapacityOf } from "./energyCapacity";
 export type { ReproductionAndCapacity } from "./energyCapacity";
+export { gutAndDigestionOf } from "./gut";
+export type { GutAndDigestion } from "./gut";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {

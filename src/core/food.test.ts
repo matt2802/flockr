@@ -109,7 +109,10 @@ describe("eating Food", () => {
     const unfed = createWorld(conditions);
     fed.advance(ticks);
     unfed.advance(ticks);
-    return (fed.snapshot().boids[0]?.energy ?? NaN) - (unfed.snapshot().boids[0]?.energy ?? NaN);
+    // Counting what is still in its Gut, waiting to be digested.
+    const eater = fed.snapshot().boids[0];
+    const fedEnergy = (eater?.energy ?? NaN) + (eater?.gut ?? NaN);
+    return fedEnergy - (unfed.snapshot().boids[0]?.energy ?? NaN);
   }
 
   it("a herbivore-Diet Boid gains Energy from the Food it touches, and the Food is gone", () => {
@@ -150,7 +153,7 @@ describe("eating Food", () => {
     const slow = { speed: 0.2, diet: 0 };
     const west: BoidPlacement = { x: 497, y: 500, headingRadians: EAST, genome: slow };
     const east: BoidPlacement = { x: 503, y: 500, headingRadians: Math.PI, genome: slow };
-    /** Energy each Boid gained from the Food in one tick, by its x position. */
+    /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
       const conditions = { ...empty, boids, environment: { foodRegrowthRate: 0 } };
       const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 0.01 }] });
@@ -165,7 +168,7 @@ describe("eating Food", () => {
           .snapshot()
           .boids.map((boid, i) => [
             Math.round(boid.x),
-            boid.energy - (unfedBoids[i]?.energy ?? NaN),
+            boid.energy + boid.gut - (unfedBoids[i]?.energy ?? NaN),
           ]),
       );
     }

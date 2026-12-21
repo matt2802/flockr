@@ -1,8 +1,8 @@
 import { attitudeTowardsBoid, mayChaseBoids, type CueSource } from "./attitudes";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { gainEnergy, type EnergyStores } from "./energyCapacity";
 import { biteShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { fillGut, type GutStores } from "./gut";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { DEFAULT_SEED } from "./tunables";
 
@@ -16,13 +16,15 @@ export const CONTACT_CELL_SIZE = 2 * DEFAULT_SEED.size;
 const MIN_LEDGER_CAPACITY = 16;
 
 /** What a Bite reads and changes of the Boids that Bite: the core's per-Boid buffers. */
-export interface BiteEaters extends EnergyStores {
+export interface BiteEaters extends GutStores {
   readonly traits: Float64Array;
 }
 
 /** What Biting other Boids reads and changes of them: the core's per-Boid buffers. */
 export interface BitingBoids extends CueSource, BiteEaters {
   readonly count: number;
+  /** What a Bite drains: the Energy itself, not the Gut. */
+  readonly energy: Float64Array;
   readonly species: Int32Array;
   readonly x: Float64Array;
   readonly y: Float64Array;
@@ -105,9 +107,9 @@ export function recordBite(
  * total of all the Bites on it this tick, not off each Bite: it drains max(0, total − Toughness),
  * and never more than the Energy it had. So a lone Bite no stronger than the Toughness drains
  * nothing, while a pack whose Bites each fall short still drains the target once their total
- * gets past it. Each Bite drains its share of that in proportion to its strength, and its biter
- * keeps what it drained, scaled by the carnivore end of its Diet's curve and up to its Energy
- * Capacity; the rest is lost.
+ * gets past it. Each Bite drains its share of that in proportion to its strength, whatever its
+ * biter can hold, and its biter keeps what it drained, scaled by the carnivore end of its Diet's
+ * curve, in its Gut as far as there is room (ADR 0005); the rest is lost.
  * `targetEnergy` holds the targets' Energy, the first `targetCount` of which can be Bitten.
  */
 export function settleBites(
@@ -148,7 +150,7 @@ export function settleBites(
     const drained = (bite[b] ?? 0) * (grantedByTarget[t] ?? 0);
     targetEnergy[t] = (targetEnergy[t] ?? 0) - drained;
     const diet = traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
-    gainEnergy(biters, i, drained * biteShareOf(diet));
+    fillGut(biters, i, drained * biteShareOf(diet));
   }
   ledger.count = 0;
 }

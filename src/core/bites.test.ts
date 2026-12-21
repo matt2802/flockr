@@ -40,17 +40,21 @@ function placed(
   };
 }
 
-/** Each Boid's Energy after `ticks` ticks, in placement order. */
+/**
+ * Each Boid's Energy after `ticks` ticks, in placement order, counting what is still in its Gut:
+ * what a biter keeps goes into its Gut first, and Digestion turns it into Energy only over time.
+ */
 function energiesAfter(conditions: InitialConditions, ticks: number): number[] {
   const world = createWorld(conditions);
   world.advance(ticks);
-  return world.snapshot().boids.map((boid) => boid.energy);
+  return world.snapshot().boids.map((boid) => boid.energy + boid.gut);
 }
 
 /**
  * Energy each Boid gained from Bites over `ticks` ticks, in placement order (negative for Energy
- * drained from it): its Energy against a run with the same Boids spread far apart, which spends
- * the same on living and moving because that charge never depends on where a Boid goes.
+ * drained from it), counting what is still in its Gut: against a run with the same Boids spread
+ * far apart, which spends the same on living and moving because that charge never depends on where
+ * a Boid goes.
  */
 function energyFromBites(boids: readonly BoidPlacement[], ticks = 20): number[] {
   const together = energiesAfter({ ...roomy, boids }, ticks);

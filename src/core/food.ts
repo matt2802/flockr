@@ -1,8 +1,8 @@
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { gainEnergy, type EnergyStores } from "./energyCapacity";
 import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { discsOverlap, TWO_PI, type Disc } from "./geometry";
+import { fillGut, roomInGut, type GutStores } from "./gut";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
@@ -186,7 +186,7 @@ export function indexFood(supply: FoodSupply): void {
 }
 
 /** What eating Food reads and changes of the Boids: the core's per-Boid buffers. */
-export interface FoodEaters extends EnergyStores {
+export interface FoodEaters extends GutStores {
   readonly count: number;
   readonly traits: Float64Array;
   readonly x: Float64Array;
@@ -194,11 +194,12 @@ export interface FoodEaters extends EnergyStores {
 }
 
 /**
- * Every Boid whose Attitude towards Food is to chase eats each Food its body touches, gaining
- * FOOD_ENERGY scaled by the herbivore end of its Diet's curve, up to its Energy Capacity. Like a Bite, eating needs a chasing
- * Attitude, so a Boid that ignores or flees Food never eats it. Boids touching the same Food share
- * it equally, so the order Boids are visited in never changes who gets what. Called in the hot
- * path, so it allocates nothing once its buffers have grown to fit.
+ * Every Boid whose Attitude towards Food is to chase eats each Food its body touches, if its Gut has
+ * room for all of it: FOOD_ENERGY scaled by the herbivore end of its Diet's curve goes into its Gut
+ * (ADR 0005). A Boid whose Gut has no room leaves the Food for others. Like a Bite, eating needs a
+ * chasing Attitude, so a Boid that ignores or flees Food never eats it. Boids eating the same Food
+ * share it equally, so the order Boids are visited in never changes who gets what. Called in the
+ * hot path, so it allocates nothing once its buffers have grown to fit.
  */
 export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBounds): void {
   if (supply.count === 0) return;
@@ -210,6 +211,11 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
     if ((traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0) <= 0) continue;
     const x = xs[i] ?? 0;
     const y = ys[i] ?? 0;
+    // It eats a Food only while its Gut has room for all of it, counted before any is shared, so a
+    // Boid touching several Food never takes more than it can hold. Until Mouthfuls (ADR 0005).
+    const meal = FOOD_ENERGY * foodShareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
+    let room = roomInGut(boids, i);
+    if (room <= 0 || room < meal) continue;
     const reach = (traits[traitBase + TRAIT_INDEX.size] ?? 0) + FOOD_RADIUS;
     const reachSquared = reach * reach;
     const candidates = grid.collectNear(x, y, reach, bounds.wraparound);
@@ -221,6 +227,8 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
       if (dx * dx + dy * dy > reachSquared) continue;
       recordTouch(supply, i, k);
       eaterCount[k] = (eaterCount[k] ?? 0) + 1;
+      room -= meal;
+      if (room <= 0 || room < meal) break;
     }
   }
   if (supply.touchCount === 0) return;
@@ -230,7 +238,7 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
     const i = touchingBoid[m] ?? 0;
     const k = touchedFood[m] ?? 0;
     const diet = traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
-    gainEnergy(boids, i, (FOOD_ENERGY * foodShareOf(diet)) / (eaterCount[k] ?? 1));
+    fillGut(boids, i, (FOOD_ENERGY * foodShareOf(diet)) / (eaterCount[k] ?? 1));
   }
 
   // Keeps the Food no Boid touched, in order so replays match, and clears the counts.

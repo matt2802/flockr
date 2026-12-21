@@ -17,6 +17,7 @@ import {
 } from "./food";
 import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
+import { digest } from "./gut";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -237,6 +238,11 @@ export interface BoidSnapshot {
   readonly genome: Genome;
   /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
+  /**
+   * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
+   * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
+   */
+  readonly gut: number;
   /**
    * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
    * placed Boid, its parent's plus one for a Child.
@@ -560,6 +566,9 @@ export function createWorld(conditions: InitialConditions): World {
     // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
     biteBoids(boids, contactGrid, bites, bounds);
     biteCarcasses(carcasses, boids, carcassBites, bounds);
+    // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
+    // spending, so that it can save a Boid on its last legs.
+    digest(boids);
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
     spendEnergy(boids, environment, carcasses);
@@ -618,6 +627,7 @@ export function createWorld(conditions: InitialConditions): World {
         headingRadians: boids.heading[i] ?? 0,
         genome: genomeOf(boids, i),
         energy: boids.energy[i] ?? 0,
+        gut: boids.gut[i] ?? 0,
         lineageDepth,
       };
     }
