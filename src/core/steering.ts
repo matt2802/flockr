@@ -17,7 +17,6 @@ import {
 } from "./sight";
 import {
   AVOIDANCE_LOOKAHEAD,
-  BOID_MAX_TURN_RADIANS_PER_TICK,
   BOID_WANDER_RADIANS_PER_TICK,
   GROUP_RANGE,
   OBSTACLE_CLEARANCE,
@@ -80,6 +79,7 @@ export function steerBoids(
     forwardY: forwardYs,
     nextGroupSize,
     traits,
+    maxTurnRadiansPerTick,
   } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
@@ -231,8 +231,11 @@ export function steerBoids(
       desiredHeading = Math.atan2(desire.y, desire.x);
     }
 
+    // However it wants to turn, a Boid turns no more than its Turning Circle allows, even to avoid
+    // a Wall or an Obstacle: moveBoids keeps it out of those when it can't turn in time.
     const turn = wrapAngle(desiredHeading - heading);
-    turns[i] = clamp(turn, -BOID_MAX_TURN_RADIANS_PER_TICK, BOID_MAX_TURN_RADIANS_PER_TICK);
+    const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
+    turns[i] = clamp(turn, -maxTurn, maxTurn);
   }
 
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.

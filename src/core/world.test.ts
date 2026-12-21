@@ -100,7 +100,7 @@ describe("World", () => {
       world.submit({
         type: "setEnvironment",
         tick: 100,
-        environment: { speciationThreshold: 0.08 },
+        environment: { speciationThreshold: 0.06 },
       });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });

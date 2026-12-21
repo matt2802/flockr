@@ -250,7 +250,13 @@ export function App() {
         species={species}
         sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
       />
-      {selectedSpecies && <SpeciesCard species={selectedSpecies} parentSpecies={parentSpecies} />}
+      {selectedSpecies && snapshot && (
+        <SpeciesCard
+          species={selectedSpecies}
+          parentSpecies={parentSpecies}
+          boids={snapshot.boids}
+        />
+      )}
     </div>
   );
 }
