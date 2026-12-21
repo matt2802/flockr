@@ -135,6 +135,20 @@ describe("Speciation", () => {
     expect(species[0]).toMatchObject({ parentSpeciesId: null, foundedTick: 0 });
   });
 
+  it("starts a new Species' population history at the first sample after its founding", () => {
+    const world = splitting();
+    world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
+    const interval = world.snapshot().populationSampleIntervalTicks;
+
+    world.advance(2 * interval);
+
+    // Founded on tick 0, after that tick's sample: it has only the samples at I and 2I.
+    const [parentSpecies, founded] = world.snapshot().species;
+    expect(parentSpecies?.populationHistory).toHaveLength(3);
+    expect(founded?.foundedTick).toBe(0);
+    expect(founded?.populationHistory).toHaveLength(2);
+  });
+
   it("never splits a Species whose Boids all drift together", () => {
     const drifted = Array.from({ length: 8 }, (_, i) =>
       parent({ x: 100 + 100 * i, genome: DIVERGENT }),
