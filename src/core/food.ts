@@ -1,9 +1,11 @@
+import type { WorldBounds } from "./bounds";
+import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
-import { nearestOffset } from "./geometry";
+import { discsOverlap, TWO_PI, type Disc } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
+import { SIGHT_CELL_SIZE } from "./sight";
 import {
-  DEFAULT_SEED,
   FOOD_CAP_PER_SQUARE_UNIT,
   FOOD_ENERGY,
   FOOD_RADIUS,
@@ -14,14 +16,10 @@ import {
  * A disc of the World where Food regrows. Painting overlapping discs builds larger shapes. Food
  * grows only where a Boid could reach it: inside the World and outside every Obstacle.
  */
-export interface FoodPatch {
-  readonly x: number;
-  readonly y: number;
-  readonly radius: number;
-}
+export type FoodPatch = Disc;
 
 /** A Food Patch as the World knows it. */
-interface GrowingPatch extends FoodPatch {
+interface GrowingPatch extends Disc {
   /** The most Food it holds at once, in proportion to its area. */
   readonly foodCap: number;
   /** How much Food it holds now. */
@@ -42,12 +40,20 @@ export interface FoodSupply {
   y: Float64Array;
   /** The index in `patches` of the Patch each Food grew in. */
   patch: Int32Array;
-  /** Marks the Food eaten this tick, which stay in place until every Boid has eaten. */
-  eaten: Uint8Array;
+  /**
+   * How many Boids touch each Food this tick, counted before any is eaten. Zero outside eating,
+   * which uses it to share a Food between every Boid touching it.
+   */
+  eaterCount: Int32Array;
+  /**
+   * Every (Boid, Food) touch found this tick, written down so that Food is shared out once all
+   * are known, as Bites are. Holds `touchCount` of them; reused across ticks.
+   */
+  touchingBoid: Int32Array;
+  touchedFood: Int32Array;
+  touchCount: number;
   /** Finds the Food near a point. Indexed once a tick, before any Boid looks for Food. */
   readonly grid: NeighbourGrid;
-  readonly width: number;
-  readonly height: number;
 }
 
 /** Whether Food may grow at (x, y): inside the World and outside every Obstacle. */
@@ -55,7 +61,8 @@ export type FoodGround = (x: number, y: number) => boolean;
 
 // Room for a few Patches' worth of Food before the arrays first have to grow.
 const MIN_FOOD_CAPACITY = 64;
-const TWO_PI = Math.PI * 2;
+// Room for a few Boids touching Food each tick before the touch list first has to grow.
+const MIN_TOUCH_CAPACITY = 16;
 
 export function createFoodSupply(width: number, height: number): FoodSupply {
   return {
@@ -64,12 +71,11 @@ export function createFoodSupply(width: number, height: number): FoodSupply {
     x: new Float64Array(MIN_FOOD_CAPACITY),
     y: new Float64Array(MIN_FOOD_CAPACITY),
     patch: new Int32Array(MIN_FOOD_CAPACITY),
-    eaten: new Uint8Array(MIN_FOOD_CAPACITY),
-    // Cells as wide as a typical Sight range, as for Boids, so that looking for Food in Sight
-    // mostly visits the nine cells around a Boid.
-    grid: createNeighbourGrid(width, height, DEFAULT_SEED.sightRange),
-    width,
-    height,
+    eaterCount: new Int32Array(MIN_FOOD_CAPACITY),
+    touchingBoid: new Int32Array(MIN_TOUCH_CAPACITY),
+    touchedFood: new Int32Array(MIN_TOUCH_CAPACITY),
+    touchCount: 0,
+    grid: createNeighbourGrid(width, height, SIGHT_CELL_SIZE),
   };
 }
 
@@ -96,33 +102,26 @@ export function fillFoodPatch(
   }
 }
 
-/** Removes every Food Patch that overlaps the disc of `radius` around (x, y), and its Food. */
-export function eraseFoodPatches(supply: FoodSupply, x: number, y: number, radius: number): void {
+/** Removes every Food Patch that overlaps `brush`, and its Food. */
+export function eraseFoodPatches(supply: FoodSupply, brush: Disc): void {
   const { patches } = supply;
   // Where each Patch moves to once the erased ones are gone, or -1 if it is erased.
   const newIndex = new Int32Array(patches.length);
   let keptPatches = 0;
   patches.forEach((patch, p) => {
-    const erased = Math.hypot(patch.x - x, patch.y - y) < patch.radius + radius;
+    const erased = discsOverlap(patch, brush);
     newIndex[p] = erased ? -1 : keptPatches;
     if (!erased) patches[keptPatches++] = patch;
   });
   patches.length = keptPatches;
-  keepFood(supply, (k) => {
-    const p = newIndex[supply.patch[k] ?? 0] ?? -1;
-    supply.patch[k] = p;
-    return p !== -1;
-  });
-}
-
-/** Keeps the Food `keep` accepts, visited once each in order, and their order so replays match. */
-function keepFood(supply: FoodSupply, keep: (index: number) => boolean): void {
+  // Keeps the Food of the Patches left, in order so replays match, renumbering their Patches.
   let kept = 0;
   for (let k = 0; k < supply.count; k++) {
-    if (!keep(k)) continue;
+    const p = newIndex[supply.patch[k] ?? 0] ?? -1;
+    if (p === -1) continue;
     supply.x[kept] = supply.x[k] ?? 0;
     supply.y[kept] = supply.y[k] ?? 0;
-    supply.patch[kept] = supply.patch[k] ?? 0;
+    supply.patch[kept] = p;
     kept++;
   }
   supply.count = kept;
@@ -168,24 +167,16 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
   if (!ground(x, y)) return;
   if (supply.count === supply.x.length) {
     const capacity = supply.x.length * 2;
-    supply.x = growFloat(supply.x, capacity);
-    supply.y = growFloat(supply.y, capacity);
-    const grownPatch = new Int32Array(capacity);
-    grownPatch.set(supply.patch);
-    supply.patch = grownPatch;
-    supply.eaten = new Uint8Array(capacity);
+    supply.x = growFloat64(supply.x, capacity);
+    supply.y = growFloat64(supply.y, capacity);
+    supply.patch = growInt32(supply.patch, capacity);
+    supply.eaterCount = new Int32Array(capacity);
   }
   supply.x[supply.count] = x;
   supply.y[supply.count] = y;
   supply.patch[supply.count] = p;
   supply.count++;
   patch.foodCount++;
-}
-
-function growFloat(buffer: Float64Array, capacity: number): Float64Array {
-  const grown = new Float64Array(capacity);
-  grown.set(buffer);
-  return grown;
 }
 
 /** Files every Food into the grid by position. Call once a tick, before any Boid looks for Food. */
@@ -202,51 +193,72 @@ export interface FoodEaters {
   readonly y: Float64Array;
 }
 
-// Where each Trait eating reads sits within a Boid's stretch of the Trait buffer.
-const SIZE = TRAIT_INDEX.size;
-const DIET = TRAIT_INDEX.diet;
-const FOOD_ATTITUDE = TRAIT_INDEX.foodAttitude;
-
 /**
  * Every Boid whose Attitude towards Food is to chase eats each Food its body touches, gaining
  * FOOD_ENERGY scaled by the herbivore end of its Diet. Like a Bite, eating needs a chasing
- * Attitude, so a Boid that ignores or flees Food never eats it. Boids eat in index order, so where
- * two touch the same Food, the earlier one gets it. Called in the hot path; allocates only when
- * some Food was eaten.
+ * Attitude, so a Boid that ignores or flees Food never eats it. Boids touching the same Food share
+ * it equally, so the order Boids are visited in never changes who gets what. Called in the hot
+ * path, so it allocates nothing once its buffers have grown to fit.
  */
-export function eatFood(supply: FoodSupply, boids: FoodEaters, wraparound: boolean): void {
+export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBounds): void {
   if (supply.count === 0) return;
   const { traits, energy, x: xs, y: ys } = boids;
-  const { x: foodXs, y: foodYs, eaten, patch: foodPatch, patches, grid, width, height } = supply;
-  let eatenCount = 0;
+  const { x: foodXs, y: foodYs, eaterCount, grid } = supply;
+  supply.touchCount = 0;
   for (let i = 0; i < boids.count; i++) {
     const traitBase = i * TRAIT_COUNT;
-    if ((traits[traitBase + FOOD_ATTITUDE] ?? 0) <= 0) continue;
+    if ((traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0) <= 0) continue;
     const x = xs[i] ?? 0;
     const y = ys[i] ?? 0;
-    const reach = (traits[traitBase + SIZE] ?? 0) + FOOD_RADIUS;
+    const reach = (traits[traitBase + TRAIT_INDEX.size] ?? 0) + FOOD_RADIUS;
     const reachSquared = reach * reach;
-    const energyPerFood = FOOD_ENERGY * (1 - (traits[traitBase + DIET] ?? 0));
-    const candidates = grid.collectNear(x, y, reach, wraparound);
+    const candidates = grid.collectNear(x, y, reach, bounds.wraparound);
     const found = grid.found;
     for (let c = 0; c < candidates; c++) {
       const k = found[c] ?? 0;
-      if (eaten[k] === 1) continue;
-      let dx = (foodXs[k] ?? 0) - x;
-      let dy = (foodYs[k] ?? 0) - y;
-      if (wraparound) {
-        dx = nearestOffset(dx, width);
-        dy = nearestOffset(dy, height);
-      }
+      const dx = bounds.offsetX((foodXs[k] ?? 0) - x);
+      const dy = bounds.offsetY((foodYs[k] ?? 0) - y);
       if (dx * dx + dy * dy > reachSquared) continue;
-      eaten[k] = 1;
-      eatenCount++;
-      energy[i] = (energy[i] ?? 0) + energyPerFood;
-      const patch = patches[foodPatch[k] ?? 0];
-      if (patch) patch.foodCount--;
+      recordTouch(supply, i, k);
+      eaterCount[k] = (eaterCount[k] ?? 0) + 1;
     }
   }
-  if (eatenCount === 0) return;
-  keepFood(supply, (k) => eaten[k] !== 1);
-  eaten.fill(0);
+  if (supply.touchCount === 0) return;
+
+  const { touchingBoid, touchedFood } = supply;
+  for (let m = 0; m < supply.touchCount; m++) {
+    const i = touchingBoid[m] ?? 0;
+    const k = touchedFood[m] ?? 0;
+    const diet = traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
+    energy[i] = (energy[i] ?? 0) + (FOOD_ENERGY * (1 - diet)) / (eaterCount[k] ?? 1);
+  }
+
+  // Keeps the Food no Boid touched, in order so replays match, and clears the counts.
+  const { patch: foodPatch, patches } = supply;
+  let kept = 0;
+  for (let k = 0; k < supply.count; k++) {
+    if ((eaterCount[k] ?? 0) > 0) {
+      eaterCount[k] = 0;
+      const patch = patches[foodPatch[k] ?? 0];
+      if (patch) patch.foodCount--;
+      continue;
+    }
+    foodXs[kept] = foodXs[k] ?? 0;
+    foodYs[kept] = foodYs[k] ?? 0;
+    foodPatch[kept] = foodPatch[k] ?? 0;
+    kept++;
+  }
+  supply.count = kept;
+}
+
+/** Writes down that Boid `i` touches Food `k` this tick. */
+function recordTouch(supply: FoodSupply, i: number, k: number): void {
+  if (supply.touchCount === supply.touchingBoid.length) {
+    const capacity = supply.touchCount * 2;
+    supply.touchingBoid = growInt32(supply.touchingBoid, capacity);
+    supply.touchedFood = growInt32(supply.touchedFood, capacity);
+  }
+  supply.touchingBoid[supply.touchCount] = i;
+  supply.touchedFood[supply.touchCount] = k;
+  supply.touchCount++;
 }

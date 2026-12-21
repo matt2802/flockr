@@ -1,14 +1,6 @@
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { GROUP_CUE_HALF_SIZE } from "./tunables";
 
-// Where each Trait the Attitudes read sits within a Boid's stretch of the Trait buffer.
-const SIZE = TRAIT_INDEX.size;
-const DIET = TRAIT_INDEX.diet;
-const SIZE_ATTITUDE = TRAIT_INDEX.sizeAttitude;
-const APPROACH_ATTITUDE = TRAIT_INDEX.approachAttitude;
-const DIET_ATTITUDE = TRAIT_INDEX.dietAttitude;
-const GROUP_ATTITUDE = TRAIT_INDEX.groupAttitude;
-
 /** What an observing Boid can see of the others: their Traits, in the core's per-Boid buffer. */
 export interface CueSource {
   readonly traits: Float64Array;
@@ -37,8 +29,8 @@ export function attitudeTowardsBoid(
   const { traits } = boids;
   const observerBase = observer * TRAIT_COUNT;
   const otherBase = other * TRAIT_COUNT;
-  const observerSize = traits[observerBase + SIZE] ?? 0;
-  const otherSize = traits[otherBase + SIZE] ?? 0;
+  const observerSize = traits[observerBase + TRAIT_INDEX.size] ?? 0;
+  const otherSize = traits[otherBase + TRAIT_INDEX.size] ?? 0;
   // Relative size, from -1 (the other is tiny beside the observer) to 1 (the observer is tiny).
   const relativeSize = (otherSize - observerSize) / (otherSize + observerSize);
   // Approach, from -1 (heading straight away from the observer) to 1 (straight at it).
@@ -48,12 +40,13 @@ export function attitudeTowardsBoid(
   const others = (boids.groupSize[other] ?? 1) - 1;
   const group = others / (others + GROUP_CUE_HALF_SIZE);
   return (
-    (traits[observerBase + SIZE_ATTITUDE] ?? 0) * relativeSize +
-    (traits[observerBase + APPROACH_ATTITUDE] ?? 0) * approach +
+    (traits[observerBase + TRAIT_INDEX.sizeAttitude] ?? 0) * relativeSize +
+    (traits[observerBase + TRAIT_INDEX.approachAttitude] ?? 0) * approach +
     // The Diet signal is the other's Diet itself, from 0 (herbivore) to 1 (carnivore). Appearance
     // (#16) draws it, so a Boid looks exactly as carnivorous as it is and can't bluff.
-    (traits[observerBase + DIET_ATTITUDE] ?? 0) * (traits[otherBase + DIET] ?? 0) +
-    (traits[observerBase + GROUP_ATTITUDE] ?? 0) * group
+    (traits[observerBase + TRAIT_INDEX.dietAttitude] ?? 0) *
+      (traits[otherBase + TRAIT_INDEX.diet] ?? 0) +
+    (traits[observerBase + TRAIT_INDEX.groupAttitude] ?? 0) * group
   );
 }
 
@@ -66,9 +59,9 @@ export function attitudeTowardsBoid(
 export function mayChaseBoids(traits: Float64Array, observer: number): boolean {
   const base = observer * TRAIT_COUNT;
   return (
-    (traits[base + SIZE_ATTITUDE] ?? 0) !== 0 ||
-    (traits[base + APPROACH_ATTITUDE] ?? 0) !== 0 ||
-    (traits[base + DIET_ATTITUDE] ?? 0) > 0 ||
-    (traits[base + GROUP_ATTITUDE] ?? 0) > 0
+    (traits[base + TRAIT_INDEX.sizeAttitude] ?? 0) !== 0 ||
+    (traits[base + TRAIT_INDEX.approachAttitude] ?? 0) !== 0 ||
+    (traits[base + TRAIT_INDEX.dietAttitude] ?? 0) > 0 ||
+    (traits[base + TRAIT_INDEX.groupAttitude] ?? 0) > 0
   );
 }

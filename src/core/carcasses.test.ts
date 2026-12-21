@@ -97,6 +97,26 @@ describe("Carcasses", () => {
     expect(big?.energy).toBeCloseTo(2 * (small?.energy ?? NaN), 9);
   });
 
+  // A Carcass also holds whatever Energy its Boid had left, but Death comes only once a Boid's
+  // Energy has run out, so through the seam that part is always nothing. This pins down that it
+  // adds nothing, and that nothing comes off for a Boid that died owing Energy.
+  it("a Boid dies with no Energy left over, so its Carcass holds its size's worth alone", () => {
+    const world = createWorld({
+      ...roomy,
+      boids: [
+        placed(DEAD, 200, 500, { size: 4 }, LAST_GASP),
+        placed(DEAD, 500, 500, { size: 4 }, 0),
+        placed(DEAD, 800, 500, { size: 4 }, -50),
+      ],
+    });
+    world.advance(1);
+
+    const [barelyAlive, empty, owing] = world.snapshot().carcasses;
+    expect(barelyAlive?.energy).toBeGreaterThan(0);
+    expect(empty?.energy).toBeCloseTo(barelyAlive?.energy ?? NaN, 9);
+    expect(owing?.energy).toBeCloseTo(barelyAlive?.energy ?? NaN, 9);
+  });
+
   it("a Carcass fades steadily to nothing over the Environment's Carcass fade time", () => {
     const carcassFadeTicks = 600;
     const world = createWorld({
@@ -115,13 +135,16 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses).toHaveLength(0);
   });
 
-  it("fades by default in about 90 seconds of ticks", () => {
+  it("fades by default over its Environment's Carcass fade time, lasting a while", () => {
     const world = createWorld({ ...roomy, boids: [placed(DEAD, 500, 500, {}, LAST_GASP)] });
     world.advance(1);
-    expect(world.snapshot().environment.carcassFadeTicks).toBe(90 * 60);
-    world.advance(90 * 60 - 1);
+    const { carcassFadeTicks } = world.snapshot().environment;
+    // Coarse, so that tuning the default doesn't break it: long enough for scavengers to find.
+    expect(carcassFadeTicks).toBeGreaterThanOrEqual(10 * 60);
+
+    world.advance(carcassFadeTicks / 2);
     expect(world.snapshot().carcasses).toHaveLength(1);
-    world.advance(1);
+    world.advance(carcassFadeTicks);
     expect(world.snapshot().carcasses).toHaveLength(0);
   });
 

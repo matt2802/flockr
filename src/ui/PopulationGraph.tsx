@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { SpeciesSnapshot } from "../core";
-import { panelStyle } from "./styles";
+import { SPECIES_CARD_WIDTH } from "./SpeciesCard";
+import { PANEL_MARGIN, panelOuterWidth, panelStyle } from "./styles";
 import { TICKS_PER_SECOND } from "./units";
 
 const GRAPH_WIDTH = 300;
@@ -10,12 +11,11 @@ const SECONDS_PER_MINUTE = 60;
 
 const graphPanelStyle: CSSProperties = {
   ...panelStyle,
-  // Along the bottom, just left of the Species Card: its 12 px margin, its outer width (220 plus
-  // padding and border) and a 12 px gap.
+  // Along the bottom, just left of the Species Card.
   top: "auto",
   left: "auto",
-  bottom: 12,
-  right: 12 + 242 + 12,
+  bottom: PANEL_MARGIN,
+  right: PANEL_MARGIN + panelOuterWidth(SPECIES_CARD_WIDTH) + PANEL_MARGIN,
   flexDirection: "column",
   alignItems: "stretch",
   gap: 4,

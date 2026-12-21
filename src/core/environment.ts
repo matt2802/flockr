@@ -1,3 +1,4 @@
+import { clamp } from "./geometry";
 import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
 
 /**
@@ -28,24 +29,23 @@ export interface Environment {
   readonly carcassFadeTicks: number;
 }
 
-export type EnvironmentName = keyof Environment;
-
-const ENVIRONMENT_NAMES = Object.keys(DEFAULT_ENVIRONMENT) as EnvironmentName[];
+const ENVIRONMENT_PARTS = Object.keys(DEFAULT_ENVIRONMENT) as (keyof Environment)[];
 
 /**
- * `current` with the settings `changes` gives, each kept inside its bounds. Settings it leaves
- * out, or gives as something other than a finite number, keep their current value.
+ * `current` with the parts `changes` gives, each kept inside its bounds. Parts it leaves out, or
+ * gives as something other than a finite number, keep their current value. Frozen, since
+ * snapshots hand it out as it is.
  */
 export function changeEnvironment(
   current: Environment,
   changes: Partial<Environment>,
 ): Environment {
   const environment = { ...current };
-  for (const name of ENVIRONMENT_NAMES) {
+  for (const name of ENVIRONMENT_PARTS) {
     const value = changes[name];
     if (value === undefined || !Number.isFinite(value)) continue;
     const { min, max } = ENVIRONMENT_BOUNDS[name];
-    environment[name] = Math.min(max, Math.max(min, value));
+    environment[name] = clamp(value, min, max);
   }
-  return environment;
+  return Object.freeze(environment);
 }

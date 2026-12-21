@@ -1,4 +1,5 @@
 import type { Environment } from "./environment";
+import type { FoodPatch } from "./food";
 import type { Genome, TraitName } from "./genome";
 
 /**
@@ -60,7 +61,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
 export const MAX_SIGHT_AREA =
   1.5 * ((DEFAULT_SEED.sightRange ** 2 * DEFAULT_SEED.sightConeWidthRadians) / 2);
 
-/** The Environment a World starts with when it is given none, and the settings a partial one leaves out. */
+/** The Environment a World starts with when it is given none, and the parts a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
   foodRegrowthRate: 1,
@@ -69,7 +70,7 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   carcassFadeTicks: 5400,
 };
 
-/** The lowest and highest value each Environment setting can take, whatever the user asks for. */
+/** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
 export const ENVIRONMENT_BOUNDS: {
   readonly [Name in keyof Environment]: { min: number; max: number };
 } = {
@@ -102,6 +103,22 @@ export const FOOD_ENERGY = 10;
 export const FOOD_RADIUS = 1.5;
 
 /**
+ * The Food Patches the default World opens with, full of Food so there is something to graze, in
+ * World units of a 1600 × 900 World.
+ */
+export const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
+  { x: 400, y: 300, radius: 120 },
+  { x: 1150, y: 600, radius: 120 },
+  { x: 800, y: 450, radius: 60 },
+];
+
+/**
+ * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
+ * With FOOD_CAP_PER_SQUARE_UNIT it sets how much Food each dab adds: about 7.
+ */
+export const FOOD_PATCH_BRUSH_RADIUS = 30;
+
+/**
  * Energy a Carcass holds per unit of the dead Boid's size, on top of whatever Energy it had left:
  * a default-sized Boid leaves 40, enough to feed a pure carnivore for about 1,000 ticks.
  */
@@ -121,10 +138,13 @@ export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
 
 /**
  * Energy each physical Trait costs per tick, per unit of the Trait, on top of living, so that
- * evolution faces trade-offs instead of maxing every number. Speed isn't here: it is charged
- * through moving (MOVEMENT_ENERGY_PER_UNIT), which the Environment's movement cost scales.
+ * evolution faces trade-offs instead of maxing every number. Speed is also charged through moving
+ * (MOVEMENT_ENERGY_PER_UNIT), which the Environment's movement cost scales; its own small cost
+ * here keeps it from being free when moving is.
  */
 export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
+  // A sixth of what moving at the default cost charges for the same speed.
+  speed: 0.0007,
   size: 0.002,
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,

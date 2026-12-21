@@ -51,6 +51,107 @@ describe("World", () => {
     expect(run()).toEqual(run());
   });
 
+  it("replays every mechanic and action identically from the same random seed, and diverges for another", () => {
+    // Two Species, one a carnivore that Bites the other and scavenges Carcasses, with Food,
+    // Reproduction and Mutation, and every kind of action stamped part-way through.
+    function run(randomSeed: number) {
+      const world = createWorld({
+        randomSeed,
+        width: 600,
+        height: 400,
+        species: [
+          { name: "Grazers", colour: "#7fd4ff", seed: { foodAttitude: 2 } },
+          {
+            name: "Hunters",
+            colour: "#ff8a7a",
+            seed: {
+              diet: 1,
+              sizeAttitude: -3,
+              bite: 3,
+              foodAttitude: 0,
+              carcassAttitude: 2,
+              size: 7,
+            },
+          },
+        ],
+        boidCount: 120,
+        obstacles: [{ x: 100, y: 300, radius: 30 }],
+        foodPatches: [{ x: 300, y: 200, radius: 150 }],
+        environment: { mutationRate: 0.1 },
+      });
+      world.submit({
+        type: "setEnvironment",
+        tick: 50,
+        environment: { foodRegrowthRate: 4, movementCost: 0.2 },
+      });
+      world.submit({ type: "movePlayer", tick: 60, x: 100, y: 100 });
+      world.submit({ type: "paintFoodPatch", tick: 70, x: 500, y: 300, radius: 80 });
+      world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
+      world.submit({
+        type: "spawn",
+        tick: 90,
+        speciesId: 2,
+        x: 200,
+        y: 200,
+        count: 20,
+        radius: 50,
+      });
+      world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
+      world.submit({ type: "setWraparound", tick: 700, wraparound: true });
+      world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });
+      world.submit({ type: "removeBoids", tick: 1000, x: 300, y: 200, radius: 40 });
+      world.submit({ type: "removePlayer", tick: 1100 });
+
+      // What the run went through, so the test can show it exercised each mechanic.
+      let mostCarcasses = 0;
+      let deepestLineageDepth = 0;
+      let deepestHunterLineageDepth = 0;
+      let mostFood = 0;
+      for (let tick = 0; tick < 1500; tick += 50) {
+        world.advance(50);
+        const { carcasses, food, species } = world.snapshot();
+        mostCarcasses = Math.max(mostCarcasses, carcasses.length);
+        mostFood = Math.max(mostFood, food.length);
+        for (const entry of species) {
+          deepestLineageDepth = Math.max(deepestLineageDepth, entry.deepestLineageDepth);
+        }
+        deepestHunterLineageDepth = Math.max(
+          deepestHunterLineageDepth,
+          species[1]?.deepestLineageDepth ?? 0,
+        );
+      }
+      return {
+        snapshot: world.snapshot(),
+        mostCarcasses,
+        deepestLineageDepth,
+        deepestHunterLineageDepth,
+        mostFood,
+      };
+    }
+
+    const first = run(5);
+    const replay = run(5);
+    const otherSeed = run(6);
+
+    // Deaths left Carcasses, Reproduction made Children with Mutations, Hunters (who can't eat
+    // Food) fed well enough by Biting to reproduce, Food grew, and the created Species lived.
+    expect(first.mostCarcasses).toBeGreaterThan(0);
+    expect(first.deepestLineageDepth).toBeGreaterThan(0);
+    expect(first.deepestHunterLineageDepth).toBeGreaterThan(0);
+    const { boids, species } = first.snapshot;
+    expect(
+      boids.some(({ genome, speciesId }) => genome.speed !== species[speciesId]?.seed.speed),
+    ).toBe(true);
+    expect(first.mostFood).toBeGreaterThan(0);
+    expect(first.snapshot.species).toHaveLength(3);
+    expect(first.snapshot.species[2]?.populationHistory.some((population) => population > 0)).toBe(
+      true,
+    );
+
+    expect(replay).toEqual(first);
+    expect(otherSeed.snapshot).not.toEqual(first.snapshot);
+  });
+
   it("gives the same outcome however the ticks are batched", () => {
     const inOneGo = createWorld({ randomSeed: 7, ...conditions });
     inOneGo.submit({ type: "spawn", tick: 25, speciesId: 0, x: 10, y: 10 });

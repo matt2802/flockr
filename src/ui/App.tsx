@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
+  DEFAULT_FOOD_PATCHES,
   type Environment,
-  type FoodPatch,
   type SpeciesDefinition,
-  type SpeciesSnapshot,
   type World,
+  type WorldSnapshot,
 } from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
 import { ControlPanel, type TimeSpeed } from "./ControlPanel";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
-import { SpeciesPanel, type Tool } from "./SpeciesPanel";
+import { SpeciesPanel } from "./SpeciesPanel";
+import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
@@ -27,41 +28,26 @@ const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = [
   { name: "Coral", colour: "#ff8a7a" },
 ];
 const DEFAULT_BOID_COUNT = 400;
-// A few Food Patches so the default World opens with something to graze. Balancing it is #17.
-const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
-  { x: 400, y: 300, radius: 120 },
-  { x: 1150, y: 600, radius: 120 },
-  { x: 800, y: 450, radius: 60 },
-];
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
 
-// Brushes, in World units. A drag applies the brush again each time the pointer has moved this far.
-const BRUSH_RADIUS = 40;
-const BRUSH_SPACING = 20;
-const BOIDS_PER_BRUSH_DAB = 4;
-// Each dab of the Obstacle brush places one disc. With discs this size at the brush spacing, they
-// overlap into a solid stroke.
-const OBSTACLE_BRUSH_RADIUS = 20;
-// Likewise each dab of the Food brush paints one Food Patch, overlapping into a stroke.
-const FOOD_BRUSH_RADIUS = 30;
+/**
+ * A change the UI has submitted to the World, stamped for `tick`, which the World applies when that
+ * tick runs. Until a snapshot shows that tick has run, the panels show the change rather than the
+ * World's old value, so a control moved while time is paused stays where the user put it.
+ */
+interface Pending<Value> {
+  readonly tick: number;
+  readonly value: Value;
+}
 
-/** The brush outline each tool shows around the pointer, in World units; undefined for none. */
-function brushRadiusFor(tool: Tool): number | undefined {
-  switch (tool) {
-    case "player":
-    case "clickSpawn":
-      return undefined;
-    case "drawObstacle":
-      return OBSTACLE_BRUSH_RADIUS;
-    case "paintFood":
-      return FOOD_BRUSH_RADIUS;
-    case "brushSpawn":
-    case "brushRemove":
-    case "removeObstacle":
-    case "eraseFood":
-      return BRUSH_RADIUS;
-  }
+/** The World's value, or the pending change to it if the World hasn't applied that yet. */
+function shown<Value>(
+  worldValue: Value,
+  pending: Pending<Value> | undefined,
+  worldTick: number,
+): Value {
+  return pending !== undefined && worldTick <= pending.tick ? pending.value : worldValue;
 }
 
 export function App() {
@@ -70,12 +56,12 @@ export function App() {
   const [world, setWorld] = useState<World>();
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
-  const [wraparound, setWraparound] = useState(false);
-  // Trails are a view setting, so they live here and in the renderer, never in the World.
+  // Trails are a way of viewing the World, so they live here and in the renderer, never in it.
   const [trails, setTrails] = useState(false);
-  const [species, setSpecies] = useState<readonly SpeciesSnapshot[]>([]);
-  const [environment, setEnvironment] = useState<Environment>();
-  const [populationSampleIntervalTicks, setPopulationSampleIntervalTicks] = useState(1);
+  // The snapshot the panels show, refreshed at about 10 Hz from the latest frame's.
+  const [snapshot, setSnapshot] = useState<WorldSnapshot>();
+  const [pendingWraparound, setPendingWraparound] = useState<Pending<boolean>>();
+  const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
   // Every createSpecies action comes from here, and the core numbers Species in creation order, so
@@ -84,6 +70,9 @@ export function App() {
   // Where the pointer wants the Player, handed to the World once per frame rather than per pointer
   // event; null takes the Player out of the World.
   const playerTargetRef = useRef<PlayerTarget>({ position: null, sent: true });
+  // The snapshot the renderer drew last, shared with everything that reads the World between
+  // frames, so that nothing takes a snapshot of its own.
+  const latestSnapshotRef = useRef<WorldSnapshot>(undefined);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -106,7 +95,13 @@ export function App() {
         boidCount: boidCountFromUrl(),
         foodPatches: DEFAULT_FOOD_PATCHES,
       });
-      runWorld(newWorld, newRenderer, () => speedRef.current, playerTargetRef.current);
+      runWorld(
+        newWorld,
+        newRenderer,
+        () => speedRef.current,
+        playerTargetRef.current,
+        latestSnapshotRef,
+      );
       setWorld(newWorld);
       setRenderer(newRenderer);
     });
@@ -119,12 +114,9 @@ export function App() {
 
   useEffect(() => {
     if (!world) return;
+    // While time is paused the World hands out the same snapshot, so React skips re-rendering.
     const refresh = () => {
-      const snapshot = world.snapshot();
-      setWraparound(snapshot.wraparound);
-      setSpecies(snapshot.species);
-      setEnvironment(snapshot.environment);
-      setPopulationSampleIntervalTicks(snapshot.populationSampleIntervalTicks);
+      setSnapshot(latestSnapshotRef.current);
     };
     refresh();
     const interval = setInterval(refresh, PANEL_REFRESH_MS);
@@ -139,7 +131,7 @@ export function App() {
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
-    renderer?.setBrushRadius(brushRadiusFor(tool));
+    renderer?.setBrushRadius(TOOLS[tool].brushRadius);
     // The Player is in the World only while its tool is in hand.
     if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
@@ -152,46 +144,16 @@ export function App() {
     if (!world || !renderer) return;
     let lastDab: { x: number; y: number } | undefined;
 
-    // Stamped with the next tick to run, so the action takes effect immediately and replays exactly.
     function dab(x: number, y: number): void {
-      if (!world) return;
-      const tick = world.snapshot().tick;
-      const speciesId = selectedSpeciesIdRef.current;
-      switch (toolRef.current) {
-        case "player":
-          break;
-        case "clickSpawn":
-          if (speciesId !== undefined) world.submit({ type: "spawn", tick, speciesId, x, y });
-          break;
-        case "brushSpawn":
-          if (speciesId !== undefined) {
-            world.submit({
-              type: "spawn",
-              tick,
-              speciesId,
-              x,
-              y,
-              count: BOIDS_PER_BRUSH_DAB,
-              radius: BRUSH_RADIUS,
-            });
-          }
-          break;
-        case "brushRemove":
-          world.submit({ type: "removeBoids", tick, x, y, radius: BRUSH_RADIUS });
-          break;
-        case "drawObstacle":
-          world.submit({ type: "placeObstacle", tick, x, y, radius: OBSTACLE_BRUSH_RADIUS });
-          break;
-        case "removeObstacle":
-          world.submit({ type: "removeObstacles", tick, x, y, radius: BRUSH_RADIUS });
-          break;
-        case "paintFood":
-          world.submit({ type: "paintFoodPatch", tick, x, y, radius: FOOD_BRUSH_RADIUS });
-          break;
-        case "eraseFood":
-          world.submit({ type: "eraseFoodPatches", tick, x, y, radius: BRUSH_RADIUS });
-          break;
-      }
+      const tick = nextTick();
+      if (!world || tick === undefined) return;
+      const action = TOOLS[toolRef.current].act({
+        x,
+        y,
+        tick,
+        speciesId: selectedSpeciesIdRef.current,
+      });
+      if (action) world.submit(action);
       lastDab = { x, y };
     }
 
@@ -210,7 +172,7 @@ export function App() {
         lastDab = undefined;
       } else if (
         lastDab &&
-        toolRef.current !== "clickSpawn" &&
+        TOOLS[toolRef.current].drags &&
         Math.hypot(pointer.x - lastDab.x, pointer.y - lastDab.y) >= BRUSH_SPACING
       ) {
         dab(pointer.x, pointer.y);
@@ -223,25 +185,37 @@ export function App() {
     setSpeed(next);
   }
 
+  /**
+   * The next tick the World will run, read from the latest frame's snapshot. Actions are stamped
+   * with it, so they take effect immediately and replay exactly.
+   */
+  function nextTick(): number | undefined {
+    return latestSnapshotRef.current?.tick;
+  }
+
+  const worldTick = snapshot?.tick ?? 0;
+  const wraparound = shown(snapshot?.wraparound ?? false, pendingWraparound, worldTick);
+  const environment = snapshot && shown(snapshot.environment, pendingEnvironment, worldTick);
+  const species = snapshot?.species ?? [];
+
   function toggleWraparound(): void {
-    if (!world) return;
-    const snapshot = world.snapshot();
-    const next = !snapshot.wraparound;
-    // Stamped with the next tick to run, so the toggle takes effect immediately and replays exactly.
-    world.submit({ type: "setWraparound", tick: snapshot.tick, wraparound: next });
-    setWraparound(next);
+    const tick = nextTick();
+    if (!world || tick === undefined) return;
+    world.submit({ type: "setWraparound", tick, wraparound: !wraparound });
+    setPendingWraparound({ tick, value: !wraparound });
   }
 
   function changeEnvironment(changes: Partial<Environment>): void {
-    if (!world || !environment) return;
-    // Stamped with the next tick to run, so the change applies from there and replays exactly.
-    world.submit({ type: "setEnvironment", tick: world.snapshot().tick, environment: changes });
-    setEnvironment({ ...environment, ...changes });
+    const tick = nextTick();
+    if (!world || tick === undefined || !environment) return;
+    world.submit({ type: "setEnvironment", tick, environment: changes });
+    setPendingEnvironment({ tick, value: { ...environment, ...changes } });
   }
 
   function createSpecies(definition: SpeciesDefinition): void {
-    if (!world) return;
-    world.submit({ type: "createSpecies", tick: world.snapshot().tick, ...definition });
+    const tick = nextTick();
+    if (!world || tick === undefined) return;
+    world.submit({ type: "createSpecies", tick, ...definition });
     setSelectedSpeciesId(nextSpeciesIdRef.current);
     nextSpeciesIdRef.current++;
   }
@@ -272,7 +246,10 @@ export function App() {
       {environment && (
         <EnvironmentPanel environment={environment} onEnvironmentChange={changeEnvironment} />
       )}
-      <PopulationGraph species={species} sampleIntervalTicks={populationSampleIntervalTicks} />
+      <PopulationGraph
+        species={species}
+        sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
+      />
       {selectedSpecies && <SpeciesCard species={selectedSpecies} />}
     </div>
   );
@@ -299,9 +276,11 @@ function runWorld(
   renderer: Renderer,
   currentSpeed: () => TimeSpeed,
   playerTarget: PlayerTarget,
+  latestSnapshot: { current: WorldSnapshot | undefined },
 ): void {
   let pendingMs = 0;
   let snapshot = world.snapshot();
+  latestSnapshot.current = snapshot;
   renderer.onFrame((elapsedMs) => {
     const speed = currentSpeed();
     const maxPendingMs = MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED * MS_PER_TICK * speed;
@@ -319,8 +298,13 @@ function runWorld(
       );
       playerTarget.sent = true;
     }
-    world.advance(ticks);
-    snapshot = world.snapshot();
+    // Paused, the World hasn't changed: the renderer redraws the last snapshot (for hover and
+    // trails) without taking a new one.
+    if (ticks > 0) {
+      world.advance(ticks);
+      snapshot = world.snapshot();
+      latestSnapshot.current = snapshot;
+    }
     renderer.draw(snapshot);
   });
   renderer.draw(snapshot);

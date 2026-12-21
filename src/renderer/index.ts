@@ -18,8 +18,8 @@ const FOOD_PATCH_COLOUR = 0x4caf50;
 const FOOD_PATCH_ALPHA = 0.08;
 const FOOD_COLOUR = 0x9be564;
 const FOOD_RADIUS_PIXELS = 1.6;
-// A Carcass is a hollow, unlit ring in its dead Boid's Species colour, sized by its body, so it
-// reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
+// A Carcass is a hollow, unlit ring in its dead Boid's Species colour, as wide as that Boid was,
+// so it reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
 const CARCASS_FILL_ALPHA = 0.15;
 const CARCASS_EDGE_ALPHA = 0.6;
 const CARCASS_EDGE_WIDTH_PIXELS = 1;

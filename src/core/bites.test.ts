@@ -118,16 +118,16 @@ describe("Bites", () => {
     expect(tougher).toBeCloseTo(-5, 9);
   });
 
-  it("a Bitten Boid Bites its attacker back, even when it doesn't chase it", () => {
-    // The prey ignores its attacker, which it can't even see behind it, and is a herbivore.
-    const [prey, attacker] = energyFromBites([
+  it("a Bitten Boid Bites its biter back, even when it doesn't chase it", () => {
+    // The prey ignores its biter, which it can't even see behind it, and is a herbivore.
+    const [prey, biter] = energyFromBites([
       placed(PREY, 500, 500, { bite: 2, diet: 0 }),
       placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
     ]);
 
     expect(prey).toBeCloseTo(-20, 9);
     // It keeps 20 from its own Bites and loses 40 to the prey's.
-    expect(attacker).toBeCloseTo(-20, 9);
+    expect(biter).toBeCloseTo(-20, 9);
   });
 
   it("Boids never Bite their own Species", () => {

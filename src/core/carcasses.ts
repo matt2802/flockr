@@ -1,8 +1,10 @@
 import { biteDrain, recordBite, settleBites, type BiteEaters, type BiteLedger } from "./bites";
+import type { WorldBounds } from "./bounds";
+import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
-import { nearestOffset } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
-import { CARCASS_ENERGY_PER_SIZE, DEFAULT_SEED } from "./tunables";
+import { SIGHT_CELL_SIZE } from "./sight";
+import { CARCASS_ENERGY_PER_SIZE } from "./tunables";
 
 /**
  * Every Carcass in the World. Carcasses live in parallel typed arrays, like Boids and Food, so that
@@ -24,8 +26,6 @@ export interface CarcassSupply {
   readonly grid: NeighbourGrid;
   /** The largest `size` among the Carcasses as last indexed: how far a Carcass can reach. */
   largestSize: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 // Room for a few Deaths before the arrays first have to grow.
@@ -40,18 +40,16 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
     size: new Float64Array(MIN_CARCASS_CAPACITY),
     energy: new Float64Array(MIN_CARCASS_CAPACITY),
     energyAtDeath: new Float64Array(MIN_CARCASS_CAPACITY),
-    // Cells as wide as a typical Sight range, as for Boids and Food, so that looking for a Carcass
-    // in Sight mostly visits the nine cells around a Boid.
-    grid: createNeighbourGrid(width, height, DEFAULT_SEED.sightRange),
+    grid: createNeighbourGrid(width, height, SIGHT_CELL_SIZE),
     largestSize: 0,
-    width,
-    height,
   };
 }
 
 /**
  * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y) with `energyLeft`.
- * It holds body value in proportion to the Boid's size, plus whatever Energy it had left.
+ * It holds Energy in proportion to the Boid's size, plus whatever Energy the Boid had left. Death
+ * comes only once a Boid's Energy runs out, so that is nothing today; it is there for any Death
+ * that leaves Energy behind, such as one in the Player's Hunt mode.
  */
 export function leaveCarcass(
   supply: CarcassSupply,
@@ -103,10 +101,6 @@ export interface CarcassEaters extends BiteEaters {
   readonly y: Float64Array;
 }
 
-// Where each Trait eating Carcasses reads sits within a Boid's stretch of the Trait buffer.
-const SIZE = TRAIT_INDEX.size;
-const CARCASS_ATTITUDE = TRAIT_INDEX.carcassAttitude;
-
 /**
  * Every Boid whose Attitude towards Carcasses is to chase Bites each Carcass its body touches, as
  * it would a live Boid: the Bites stack, never drain more than a Carcass holds, and each biter
@@ -119,30 +113,25 @@ export function biteCarcasses(
   supply: CarcassSupply,
   boids: CarcassEaters,
   ledger: BiteLedger,
-  wraparound: boolean,
+  bounds: WorldBounds,
 ): void {
   if (supply.count === 0) return;
   const { traits, species, x: xs, y: ys } = boids;
   const { x: carcassXs, y: carcassYs, species: carcassSpecies, size: sizes, grid } = supply;
-  const { width, height } = supply;
   for (let i = 0; i < boids.count; i++) {
     const traitBase = i * TRAIT_COUNT;
-    if ((traits[traitBase + CARCASS_ATTITUDE] ?? 0) <= 0) continue;
+    if ((traits[traitBase + TRAIT_INDEX.carcassAttitude] ?? 0) <= 0) continue;
     const x = xs[i] ?? 0;
     const y = ys[i] ?? 0;
-    const size = traits[traitBase + SIZE] ?? 0;
+    const size = traits[traitBase + TRAIT_INDEX.size] ?? 0;
     const drain = biteDrain(traits, i, 0);
-    const candidates = grid.collectNear(x, y, size + supply.largestSize, wraparound);
+    const candidates = grid.collectNear(x, y, size + supply.largestSize, bounds.wraparound);
     const found = grid.found;
     for (let f = 0; f < candidates; f++) {
       const c = found[f] ?? 0;
       if (carcassSpecies[c] === species[i]) continue;
-      let dx = (carcassXs[c] ?? 0) - x;
-      let dy = (carcassYs[c] ?? 0) - y;
-      if (wraparound) {
-        dx = nearestOffset(dx, width);
-        dy = nearestOffset(dy, height);
-      }
+      const dx = bounds.offsetX((carcassXs[c] ?? 0) - x);
+      const dy = bounds.offsetY((carcassYs[c] ?? 0) - y);
       const touching = size + (sizes[c] ?? 0);
       if (dx * dx + dy * dy > touching * touching) continue;
       recordBite(ledger, i, c, drain);
@@ -176,16 +165,4 @@ export function fadeCarcasses(supply: CarcassSupply, carcassFadeTicks: number): 
     kept++;
   }
   supply.count = kept;
-}
-
-function growInt32(buffer: Int32Array, capacity: number): Int32Array {
-  const grown = new Int32Array(capacity);
-  grown.set(buffer);
-  return grown;
-}
-
-function growFloat64(buffer: Float64Array, capacity: number): Float64Array {
-  const grown = new Float64Array(capacity);
-  grown.set(buffer);
-  return grown;
 }
