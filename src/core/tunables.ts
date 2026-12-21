@@ -66,13 +66,15 @@ export const MAX_SIGHT_AREA =
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
   foodRegrowthRate: 1,
-  // Low enough that the default World's herbivores and carnivores both last well past ten minutes
-  // (npm run balance). At 0.05 the carnivores out-evolve the herbivores within about ten minutes.
-  mutationRate: 0.01,
+  // Lively enough to watch evolution happen. The trade-offs through Mass (ADR 0003) keep the
+  // default World's herbivores and carnivores both alive for ten minutes at it (npm run balance).
+  mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // A first guess, to be tuned with the default World at its livelier Mutation rate (#33).
-  speciationThreshold: 0.15,
+  // About one to three Speciations in ten minutes of the default World, though some runs have
+  // none and a few many more: the more a Species has spread, the more lineages pass it. A richer
+  // World, with more Boids and more Spread, splits more often.
+  speciationThreshold: 0.18,
 };
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
@@ -90,24 +92,31 @@ export const ENVIRONMENT_BOUNDS: {
 
 /**
  * How many Food a Food Patch holds when full, per square World unit of its area: about one Food
- * per 20 × 20 units. Every Patch holds at least one.
+ * per 77 × 77 units, so ten in each default Food Patch. Every Patch holds at least one. Few and
+ * rich (FOOD_ENERGY), so that a herbivore's meals come as feast and famine.
  */
-export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 400;
+export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 6000;
 
 /**
  * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (7.5 s at
  * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap. Grazed
  * Patches regrow at this pace however much is left in them, so it sets how many herbivores the
- * default Food Patches feed: about 400 at the default regrowth rate.
+ * default Food Patches feed: about 200 at the default regrowth rate.
  */
 export const FOOD_REGROWTH_TICKS = 450;
 
 /**
- * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
- * Seed's drain. A Boid's Diet scales it by (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore
- * gains none.
+ * Energy a pure herbivore gains from eating one Food. A Boid's Diet scales it by
+ * (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore gains none.
+ *
+ * A Food is a feast: more than a default Seed's Boid can hold (its Energy Capacity, 220), so
+ * whatever it can't hold is lost. That is what lets size pay its way (ADR 0003). A small Boid fills
+ * up on one Food just as a big one does, so breeding on less Energy no longer wins it more
+ * Children per Food, and between Foods the big one's larger store outlasts its upkeep for longer.
+ * With Food worth 10, as before #33, small Boids bred most per Food and every herbivore line
+ * shrank to the smallest size and sped up to its top speed within ten minutes.
  */
-export const FOOD_ENERGY = 10;
+export const FOOD_ENERGY = 360;
 
 /**
  * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
@@ -147,25 +156,30 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
     {
       name: "Coral",
       colour: "#ff8a7a",
-      boidCount: 300,
+      // About as many as the default Food Patches feed, so the World opens near its balance.
+      boidCount: 200,
       seed: {
         // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
         // The Sight area cap allows it at the default range.
         sightConeWidthRadians: 2 * Math.PI,
         // Flees anything that looks carnivorous.
         dietAttitude: -4,
+        // Enough to Bite back a little. A herbivore's Bite costs more than it earns it, and at
+        // the default Seed's 1 it fell to about this within a few minutes.
+        bite: 0.5,
       },
     },
     {
       name: "Blue",
       colour: "#7fd4ff",
-      boidCount: 25,
+      boidCount: 30,
       seed: {
         diet: 1,
-        // Bigger than a herbivore, so its size Attitude makes it chase them.
-        size: 6,
+        // Bigger than a herbivore, so its size Attitude makes it chase them, but not so big that
+        // moving its Mass costs more than its hunting brings in: lines started at 6 shrank.
+        size: 5.5,
         // Only a little faster than a herbivore: much faster and it eats them all, slower and it
-        // starves. The most sensitive number in the default World.
+        // starves.
         speed: 1.8,
         bite: 2,
         // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
@@ -185,7 +199,7 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
 
 /**
  * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
- * With FOOD_CAP_PER_SQUARE_UNIT it sets how much Food each dab adds: about 7.
+ * With FOOD_CAP_PER_SQUARE_UNIT it sets how much Food each dab adds: one, the least a Patch holds.
  */
 export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
@@ -205,12 +219,17 @@ export const REPRODUCTION_ENERGY_PER_MASS = 200;
 
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
- * Boid can always reach it (ADR 0003). Energy gained beyond the capacity is lost.
+ * Boid can always reach it (ADR 0003). Energy gained beyond the capacity is lost. Only a little
+ * above 1, so that a Food (FOOD_ENERGY) overfills a small Boid by more than a big one.
  */
-export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
+export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.1;
 
-/** Energy every Boid spends each tick just by being alive, whatever its Genome. */
-export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
+/**
+ * Energy every Boid spends each tick just by being alive, whatever its Genome. The larger it is
+ * beside the costs that grow with Mass, the less a small Boid saves on upkeep, and the sooner it
+ * starves between Foods for want of a big Boid's store.
+ */
+export const BASE_LIVING_ENERGY_PER_TICK = 0.03;
 
 /**
  * Energy a Boid spends each tick to keep its Mass alive, per unit of Mass raised to
@@ -241,11 +260,11 @@ export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
  * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear.
- * Set so that the default World's carnivores (Mass 2.25, speed 1.8) pay about what they paid before
- * Mass, 0.018 a tick. A default Seed's Boid pays about 0.0056, a little over a third of before:
- * anchored on it instead, the carnivores paid nearly three times as much and died out.
+ * A default Seed's Boid pays about 0.028 a tick, half what living costs it, and the default
+ * World's carnivores (Mass 1.9, speed 1.8) about 0.077. At a fifth of this, herbivores raced to
+ * their top speed within ten minutes; at 0.02 they slowed towards their lowest.
  */
-export const MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED = 0.0025;
+export const MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED = 0.0125;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;

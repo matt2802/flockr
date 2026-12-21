@@ -34,20 +34,50 @@ describe("the default World", () => {
   });
 
   // The balance harness runs it for ten minutes at normal speed; this is a shorter guard.
-  it("keeps both herbivores and carnivores alive, without intervention", () => {
-    for (const randomSeed of [1, 2]) {
-      const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
+  it("keeps both herbivores and carnivores alive at a Mutation rate of 0.05, without intervention", () => {
+    for (const randomSeed of [1, 2, 3]) {
+      const world = createWorld({
+        randomSeed,
+        ...DEFAULT_WORLD,
+        environment: { ...DEFAULT_WORLD.environment, mutationRate: 0.05 },
+      });
       const start = world.snapshot();
 
       world.advance(5_000);
+      // Enough Food for the population it starts with: it doesn't crash.
+      expect(world.snapshot().boids.length).toBeGreaterThan(start.boids.length / 2);
+      world.advance(10_000);
 
       const end = world.snapshot();
       expect(population(end, false), `herbivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(population(end, true), `carnivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      // Enough Food for the population it starts with: it doesn't shrink.
-      expect(end.boids.length).toBeGreaterThanOrEqual(start.boids.length);
     }
-  }, 20_000);
+  }, 60_000);
+
+  it("lets a small, low-cost Species persist alongside a hunter Species", () => {
+    // The default World's Food Patches and carnivores, with herbivores as small and cheap as a
+    // Boid can usefully be in place of its own: they are easy to catch and carry little Energy,
+    // but they cost little to keep and breed on little Energy.
+    const hunter = species.find((definition) => (definition.seed?.diet ?? 0) > 0.5);
+    if (!hunter) throw new Error("expected the default World to have carnivores");
+    const small = {
+      name: "Speck",
+      colour: "#e0d070",
+      boidCount: 150,
+      seed: { size: 2, speed: 1.2, bite: 0, sightConeWidthRadians: 2 * Math.PI, dietAttitude: -4 },
+    };
+    for (const randomSeed of [1, 2]) {
+      const world = createWorld({ randomSeed, ...DEFAULT_WORLD, species: [small, hunter] });
+
+      world.advance(10_000);
+
+      // The hunters can eat nothing but the small Species, and starve within a few thousand ticks
+      // without it, so hunters still alive have been catching it all along.
+      const [specks, hunters] = world.snapshot().species;
+      expect(specks?.population, `small Species, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+      expect(hunters?.population, `hunters, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+    }
+  }, 60_000);
 
   it("holds more Boids the faster its Food regrows", () => {
     function boidsAfterAWhile(foodRegrowthRate: number): number {
