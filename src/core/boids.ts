@@ -6,6 +6,7 @@ import {
   writeGenome,
   type Genome,
 } from "./genome";
+import { reproductionEnergyOf } from "./energyCapacity";
 import { massOf, maxTurnRadiansPerTickOf } from "./mass";
 
 /**
@@ -77,19 +78,23 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
   };
 }
 
-/** Adds a Boid with `genome`, after every Boid already there. */
+/**
+ * Adds a Boid with `genome`, after every Boid already there. With no `energy` it starts as a Spawned
+ * Boid does: like a Child of its Mass, with half what its Reproduction needs.
+ */
 export function addBoid(
   boids: BoidBuffers,
   speciesId: number,
   genome: Genome,
-  energy: number,
+  energy: number | undefined,
   x: number,
   y: number,
   headingRadians: number,
 ): void {
-  const i = appendBoid(boids, speciesId, energy, x, y, headingRadians, 0);
+  const i = appendBoid(boids, speciesId, energy ?? 0, x, y, headingRadians, 0);
   writeGenome(boids.traits, i * TRAIT_COUNT, genome);
   deriveFromGenome(boids, i);
+  if (energy === undefined) boids.energy[i] = reproductionEnergyOf(boids.mass[i] ?? 0) / 2;
 }
 
 /**

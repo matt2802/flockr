@@ -60,7 +60,12 @@ describe("Reproduction", () => {
   });
 
   it("goes on tick after tick while Boids have Energy enough, with no generations", () => {
-    const world = createWorld({ ...roomy, boids: [boidWith(3000)] });
+    // No Mutation, so every Child has its parent's Mass and needs the same Energy to reproduce.
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      boids: [boidWith(3000)],
+    });
 
     const populations: number[] = [];
     for (let t = 0; t < 5; t++) {

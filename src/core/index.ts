@@ -4,6 +4,8 @@ export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
 export { massAndTurningCircleOf } from "./mass";
 export type { MassAndTurningCircle } from "./mass";
+export { reproductionAndCapacityOf } from "./energyCapacity";
+export type { ReproductionAndCapacity } from "./energyCapacity";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {

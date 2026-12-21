@@ -195,14 +195,19 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
  */
 export const CARCASS_ENERGY_PER_SIZE = 10;
 
-/** The Energy a Spawned Boid starts with. */
-export const INITIAL_ENERGY = 100;
+/**
+ * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
+ * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
+ * Boid starts with half of what it needs, as a Child does: 100 for a default Seed's Boid, of Mass 1,
+ * as every Spawned Boid did before Mass.
+ */
+export const REPRODUCTION_ENERGY_PER_MASS = 200;
 
 /**
- * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it. Twice a
- * Spawned Boid's, so each half starts where a Spawned Boid does.
+ * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
+ * Boid can always reach it (ADR 0003). Energy gained beyond the capacity is lost.
  */
-export const REPRODUCTION_ENERGY = 2 * INITIAL_ENERGY;
+export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 
 /** Energy every Boid spends each tick just by being alive, whatever its Genome. */
 export const BASE_LIVING_ENERGY_PER_TICK = 0.01;

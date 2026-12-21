@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { createWorld, type Genome, type InitialConditions } from ".";
+
+const EAST = 0;
+
+// A roomy walled World, so a Boid in its middle meets no Wall for a while.
+const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
+
+const SMALL: Partial<Genome> = { size: 2 };
+const BIG: Partial<Genome> = { size: 8 };
+
+/** A World holding one Boid of `genome` in its middle, starting with the Energy a Spawned one does. */
+function lone(genome: Partial<Genome>, conditions: Partial<InitialConditions> = {}) {
+  return createWorld({
+    ...roomy,
+    environment: { mutationRate: 0 },
+    ...conditions,
+    boids: [{ x: 500, y: 500, headingRadians: EAST, genome }],
+  });
+}
+
+/** A Food Patch round the middle of the World, rich enough to feed a Boid for a long while. */
+const feast = { foodPatches: [{ x: 500, y: 500, radius: 300 }] };
+
+/** Ticks until the lone Boid of a World first reproduces, or Infinity if it hasn't by `limit`. */
+function ticksToFirstChild(world: ReturnType<typeof createWorld>, limit = 5000): number {
+  for (let t = 1; t <= limit; t++) {
+    world.advance(1);
+    if (world.snapshot().boids.length > 1) return t;
+  }
+  return Infinity;
+}
+
+describe("Reproduction threshold", () => {
+  it("lets a smaller Boid reproduce sooner than a bigger one on the same Food", () => {
+    const small = ticksToFirstChild(lone(SMALL, feast));
+    const big = ticksToFirstChild(lone(BIG, feast));
+
+    expect(small).toBeLessThan(Infinity);
+    expect(small).toBeLessThan(big);
+  });
+
+  it("starts a Spawned Boid of any size short of it, with more Energy the bigger it is", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [
+        { name: "Small", colour: "#ff8a7a", seed: SMALL },
+        { name: "Big", colour: "#7fd4ff", seed: BIG },
+      ],
+    });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 300, y: 500, count: 1 });
+    world.submit({ type: "spawn", tick: 0, speciesId: 1, x: 700, y: 500, count: 1 });
+
+    world.advance(1);
+
+    const [small, big] = world.snapshot().boids;
+    expect(world.snapshot().boids).toHaveLength(2);
+    expect(big?.energy).toBeGreaterThan(small?.energy ?? Infinity);
+  });
+});
