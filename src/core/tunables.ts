@@ -100,9 +100,19 @@ export const FOOD_REGROWTH_TICKS = 450;
 
 /**
  * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
- * Seed's drain. A Boid's Diet scales it by (1 − diet), so a pure carnivore gains none.
+ * Seed's drain. A Boid's Diet scales it by (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore
+ * gains none.
  */
 export const FOOD_ENERGY = 10;
+
+/**
+ * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
+ * (1 − diet)^this and Energy from Bites by diet^this. Above 1, the two shares add up to less than
+ * 1 anywhere between the ends, so a generalist earns less from either source than a specialist
+ * does from its own: at 2, a Diet of 0.5 keeps a quarter of each. Pure herbivores and pure
+ * carnivores keep everything from their own source whatever its value.
+ */
+export const DIET_CURVE_EXPONENT = 2;
 
 /** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
 export const FOOD_RADIUS = 1.5;

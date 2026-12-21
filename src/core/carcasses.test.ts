@@ -163,7 +163,7 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses[0]?.energy).toBeCloseTo(left * 0.8, 9);
   });
 
-  it("a Boid whose Attitude towards Carcasses is to chase Bites one it touches, keeping the Energy drained scaled by its Diet", () => {
+  it("a Boid whose Attitude towards Carcasses is to chase Bites one it touches, a carnivore keeping all the Energy drained, a generalist less than half and a herbivore none", () => {
     const carnivore = feast({ ...SCAVENGER, diet: 1 }, 20);
     const generalist = feast({ ...SCAVENGER, diet: 0.5 }, 20);
     const herbivore = feast({ ...SCAVENGER, diet: 0 }, 20);
@@ -172,7 +172,8 @@ describe("Carcasses", () => {
     expect(carnivore.carcassLoss).toBeCloseTo(20, 9);
     expect(carnivore.eaterGain).toBeCloseTo(20, 9);
     expect(generalist.carcassLoss).toBeCloseTo(20, 9);
-    expect(generalist.eaterGain).toBeCloseTo(10, 9);
+    expect(generalist.eaterGain).toBeGreaterThan(0);
+    expect(generalist.eaterGain).toBeLessThan(10);
     expect(herbivore.carcassLoss).toBeCloseTo(20, 9);
     expect(herbivore.eaterGain).toBeCloseTo(0, 9);
   });

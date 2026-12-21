@@ -3,6 +3,7 @@ import type { Random } from "./random";
 import {
   BASE_LIVING_ENERGY_PER_TICK,
   DEFAULT_SEED,
+  DIET_CURVE_EXPONENT,
   MAX_SIGHT_AREA,
   TRAIT_BOUNDS,
   TRAIT_ENERGY_PER_TICK,
@@ -40,7 +41,8 @@ export const TRAIT_NAMES = [
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. Energy from Food is scaled by (1 − diet), and Energy from Bites by diet.
+   * signal Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Bites by
+   * `biteShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
@@ -167,6 +169,16 @@ export function livingEnergyPerTickOf(traits: Float64Array, base: number): numbe
     energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
   }
   return energyPerTick;
+}
+
+/** The share of a Food's Energy a Boid of this Diet keeps: all of it for a pure herbivore. */
+export function foodShareOf(diet: number): number {
+  return (1 - diet) ** DIET_CURVE_EXPONENT;
+}
+
+/** The share of what its Bites drain that a Boid of this Diet keeps: all for a pure carnivore. */
+export function biteShareOf(diet: number): number {
+  return diet ** DIET_CURVE_EXPONENT;
 }
 
 /**

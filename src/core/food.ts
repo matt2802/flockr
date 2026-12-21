@@ -1,6 +1,6 @@
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { discsOverlap, TWO_PI, type Disc } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
@@ -195,7 +195,7 @@ export interface FoodEaters {
 
 /**
  * Every Boid whose Attitude towards Food is to chase eats each Food its body touches, gaining
- * FOOD_ENERGY scaled by the herbivore end of its Diet. Like a Bite, eating needs a chasing
+ * FOOD_ENERGY scaled by the herbivore end of its Diet's curve. Like a Bite, eating needs a chasing
  * Attitude, so a Boid that ignores or flees Food never eats it. Boids touching the same Food share
  * it equally, so the order Boids are visited in never changes who gets what. Called in the hot
  * path, so it allocates nothing once its buffers have grown to fit.
@@ -230,7 +230,7 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
     const i = touchingBoid[m] ?? 0;
     const k = touchedFood[m] ?? 0;
     const diet = traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
-    energy[i] = (energy[i] ?? 0) + (FOOD_ENERGY * (1 - diet)) / (eaterCount[k] ?? 1);
+    energy[i] = (energy[i] ?? 0) + (FOOD_ENERGY * foodShareOf(diet)) / (eaterCount[k] ?? 1);
   }
 
   // Keeps the Food no Boid touched, in order so replays match, and clears the counts.
