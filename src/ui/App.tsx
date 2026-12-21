@@ -71,6 +71,8 @@ export function App() {
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   const [wraparound, setWraparound] = useState(false);
+  // Trails are a view setting, so they live here and in the renderer, never in the World.
+  const [trails, setTrails] = useState(false);
   const [species, setSpecies] = useState<readonly SpeciesSnapshot[]>([]);
   const [environment, setEnvironment] = useState<Environment>();
   const [populationSampleIntervalTicks, setPopulationSampleIntervalTicks] = useState(1);
@@ -141,6 +143,10 @@ export function App() {
     // The Player is in the World only while its tool is in hand.
     if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
+
+  useEffect(() => {
+    renderer?.setTrails(trails);
+  }, [renderer, trails]);
 
   useEffect(() => {
     if (!world || !renderer) return;
@@ -250,6 +256,10 @@ export function App() {
         onSpeedChange={changeSpeed}
         wraparound={wraparound}
         onWraparoundToggle={toggleWraparound}
+        trails={trails}
+        onTrailsToggle={() => {
+          setTrails(!trails);
+        }}
       />
       <SpeciesPanel
         species={species}
