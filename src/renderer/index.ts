@@ -1,23 +1,92 @@
-import { Application, Graphics, type FederatedPointerEvent } from "pixi.js";
-import type { BoidSnapshot, WorldSnapshot } from "../core";
+import {
+  Application,
+  BlurFilter,
+  Container,
+  Graphics,
+  RenderTexture,
+  Sprite,
+  Texture,
+  type FederatedPointerEvent,
+} from "pixi.js";
+import { TRAIT_BOUNDS, type BoidSnapshot, type WorldSnapshot } from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
 const OBSTACLE_COLOUR = 0x3a4458;
+// Food Patches are a faint wash of green, so the Food in them stands out against it.
+const FOOD_PATCH_COLOUR = 0x4caf50;
+const FOOD_PATCH_ALPHA = 0.08;
+const FOOD_COLOUR = 0x9be564;
+const FOOD_RADIUS_PIXELS = 1.6;
+// A Carcass is a hollow, unlit ring in its dead Boid's Species colour, as wide as that Boid was,
+// so it reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
+const CARCASS_FILL_ALPHA = 0.15;
+const CARCASS_EDGE_ALPHA = 0.6;
+const CARCASS_EDGE_WIDTH_PIXELS = 1;
+const CARCASS_MIN_RADIUS_PIXELS = 1.5;
+// Even a nearly gone Carcass stays faintly visible until it vanishes.
+const CARCASS_MIN_FRESHNESS = 0.15;
 // Wrapping edges are drawn faintly: they mark where the World repeats, not a solid Wall.
 const WRAPPING_EDGE_ALPHA = 0.35;
-const BOID_LENGTH_PIXELS = 9;
-const BOID_HALF_WIDTH_PIXELS = 3.5;
+
+// A Boid's Appearance (GLOSSARY), drawn so every Cue another Boid reacts to shows: its size Trait
+// is its body radius on screen, Diet turns the body from a round oval into a spiky star with a long
+// nose, and the nose points along its heading, so approaching and retreating read at a glance.
+// Group size shows as Boids of one tint drawn close together.
+// The outline has this many vertices; vertex 0 is the nose, and the even ones become Diet spikes.
+const OUTLINE_VERTEX_COUNT = 12;
+const OUTLINE_COS = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vertex) =>
+  Math.cos((2 * Math.PI * vertex) / OUTLINE_VERTEX_COUNT),
+);
+const OUTLINE_SIN = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vertex) =>
+  Math.sin((2 * Math.PI * vertex) / OUTLINE_VERTEX_COUNT),
+);
+// A herbivore's body: an oval a little longer than wide, as multiples of its size Trait. Its area
+// is about π × size², the disc the core treats as the Boid's body.
+const BODY_HALF_LENGTH = 1.15;
+const BODY_HALF_WIDTH = 0.85;
+// How far a full carnivore's spikes reach out, its notches pull in and its nose stretches, as
+// multiples of its body's reach. Diet scales all three, so the shape shifts smoothly between.
+const DIET_SPIKE_REACH = 0.35;
+const DIET_NOTCH_DEPTH = 0.3;
+const DIET_NOSE_REACH = 0.5;
+// Eyes sit this far out from the centre towards the body's edge, at an angle off the heading that
+// follows Sight cone width: forward-facing for the narrowest cone, wide-set for the widest.
+const EYE_REACH = 0.65;
+const EYE_ANGLE_NARROWEST_CONE_RADIANS = 0.35;
+const EYE_ANGLE_WIDEST_CONE_RADIANS = 1.4;
+const EYE_RADIUS_RATIO = 0.22;
+const EYE_COLOUR = 0xf5f7fa;
+const EYE_ALPHA = 0.9;
+// Below this body radius on screen the eyes would cover the body, so they are left out.
+const EYE_MIN_BODY_RADIUS_PIXELS = 3;
+// Eyes smaller than this on screen are drawn as squares, which look the same at that size and
+// take PixiJS half the time of circles to build; there are two per Boid every frame.
+const EYE_ROUND_MIN_RADIUS_PIXELS = 1.5;
+// The glow is the Boids' bodies again, blurred and added on top of what lies beneath. It blurs at
+// half resolution, which looks the same for something this soft and costs a quarter as much.
+const GLOW_ALPHA = 0.55;
+const GLOW_BLUR_STRENGTH = 6;
+const GLOW_BLUR_QUALITY = 2;
+const GLOW_RESOLUTION = 0.5;
+// Trails: each frame the trail layer fades by this much, then the Boids are stamped onto it.
+const TRAIL_FADE_ALPHA = 0.08;
+const TRAIL_STAMP_ALPHA = 0.35;
 // How close, in screen pixels, the pointer must be to a Boid to show its Sight cone.
 const HOVER_REACH_PIXELS = 12;
 const SIGHT_CONE_FILL_ALPHA = 0.12;
 const SIGHT_CONE_EDGE_ALPHA = 0.4;
+// The Player is drawn as a bright ring with a soft halo, unlike any Boid, so it reads as the user.
+const PLAYER_COLOUR = 0xf5f7fa;
+const PLAYER_RADIUS_PIXELS = 7;
+const PLAYER_HALO_RADIUS_PIXELS = 14;
+const PLAYER_HALO_ALPHA = 0.15;
 const BRUSH_COLOUR = 0xc8d6e5;
 const BRUSH_ALPHA = 0.5;
 
-/** A pointer press, drag or release over the World, in World units. */
+/** A pointer press, drag, release or exit over the World, in World units. */
 export interface WorldPointer {
-  readonly kind: "down" | "move" | "up";
+  readonly kind: "down" | "move" | "up" | "leave";
   readonly x: number;
   readonly y: number;
 }
@@ -29,6 +98,8 @@ export interface Renderer {
   onPointer(callback: (pointer: WorldPointer) => void): () => void;
   /** Outlines a brush of this radius, in World units, around the pointer; undefined hides it. */
   setBrushRadius(radius: number | undefined): void;
+  /** Shows or hides fading trails behind every Boid. */
+  setTrails(on: boolean): void;
   draw(snapshot: WorldSnapshot): void;
   destroy(): void;
 }
@@ -51,10 +122,56 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
   const obstacleMask = new Graphics();
   obstacles.mask = obstacleMask;
+  const foodPatches = new Graphics();
+  // Food Patches, like Obstacles, may reach past the World's edges.
+  const foodPatchMask = new Graphics();
+  foodPatches.mask = foodPatchMask;
+  const food = new Graphics();
+  const carcasses = new Graphics();
   const sightCone = new Graphics();
   const boids = new Graphics();
+  const eyes = new Graphics();
+  // The glow and the trail stamp share the bodies' geometry, so it is built once per frame.
+  const glow = new Graphics(boids.context);
+  glow.alpha = GLOW_ALPHA;
+  glow.filters = [
+    new BlurFilter({
+      strength: GLOW_BLUR_STRENGTH,
+      quality: GLOW_BLUR_QUALITY,
+      resolution: GLOW_RESOLUTION,
+      blendMode: "add",
+    }),
+  ];
+  const trails = new Sprite();
+  trails.visible = false;
+  const trailStamp = new Graphics(boids.context);
+  trailStamp.alpha = TRAIL_STAMP_ALPHA;
+  // Erasing with a translucent rect scales the whole trail layer down a little.
+  const trailFade = new Graphics();
+  trailFade.blendMode = "erase";
+  // Each is rendered into the trail layer on its own; a parent makes sure its alpha and blend
+  // mode apply, as they would on the stage.
+  const trailFadeRoot = new Container({ children: [trailFade] });
+  const trailStampRoot = new Container({ children: [trailStamp] });
+  let trailTexture: RenderTexture | undefined;
+  const player = new Graphics();
   const brush = new Graphics();
-  app.stage.addChild(walls, obstacleMask, obstacles, sightCone, boids, brush);
+  app.stage.addChild(
+    walls,
+    foodPatchMask,
+    foodPatches,
+    food,
+    carcasses,
+    trails,
+    obstacleMask,
+    obstacles,
+    sightCone,
+    glow,
+    boids,
+    eyes,
+    player,
+    brush,
+  );
 
   // Where the pointer is on screen, or undefined when it is off the canvas. Hovering is a view
   // concern: it reads snapshots and never touches the World.
@@ -63,33 +180,70 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let brushRadius: number | undefined;
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
-  function emit(kind: WorldPointer["kind"], event: FederatedPointerEvent): void {
+  /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
+  function emit(kind: WorldPointer["kind"], screenX: number, screenY: number): void {
     const worldPointer = {
       kind,
-      x: (event.global.x - view.offsetX) / view.scale,
-      y: (event.global.y - view.offsetY) / view.scale,
+      x: (screenX - view.offsetX) / view.scale,
+      y: (screenY - view.offsetY) / view.scale,
     };
     for (const listener of pointerListeners) listener(worldPointer);
+  }
+
+  function emitEvent(kind: WorldPointer["kind"], event: FederatedPointerEvent): void {
+    emit(kind, event.global.x, event.global.y);
   }
 
   app.stage.eventMode = "static";
   app.stage.hitArea = app.screen;
   app.stage.on("pointermove", (event) => {
     pointer = { x: event.global.x, y: event.global.y };
-    emit("move", event);
+    emitEvent("move", event);
   });
   app.stage.on("pointerdown", (event) => {
-    emit("down", event);
+    emitEvent("down", event);
   });
   app.stage.on("pointerup", (event) => {
-    emit("up", event);
+    emitEvent("up", event);
   });
   app.stage.on("pointerupoutside", (event) => {
-    emit("up", event);
+    emitEvent("up", event);
   });
-  app.canvas.addEventListener("pointerleave", () => {
+  app.canvas.addEventListener("pointerleave", (event) => {
     pointer = undefined;
+    const bounds = app.canvas.getBoundingClientRect();
+    emit("leave", event.clientX - bounds.left, event.clientY - bounds.top);
   });
+
+  /** Fades the trail layer a little and stamps this frame's Boid bodies onto it. */
+  function stampTrails(): void {
+    const { width, height } = app.screen;
+    // A resize also rescales the World on screen, so the old trails would no longer line up.
+    let target = trailTexture;
+    const fresh = !target || target.width !== width || target.height !== height;
+    if (!target || fresh) {
+      target?.destroy(true);
+      target = RenderTexture.create({
+        width,
+        height,
+        resolution: app.renderer.resolution,
+        antialias: true,
+      });
+      trailTexture = target;
+      trails.texture = target;
+      trailFade
+        .clear()
+        .rect(0, 0, width, height)
+        .fill({ color: 0x000000, alpha: TRAIL_FADE_ALPHA });
+    }
+    app.renderer.render({
+      container: trailFadeRoot,
+      target,
+      clear: fresh,
+      clearColor: [0, 0, 0, 0],
+    });
+    app.renderer.render({ container: trailStampRoot, target, clear: false });
+  }
 
   return {
     onFrame(callback) {
@@ -108,6 +262,16 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     setBrushRadius(radius) {
       brushRadius = radius;
+    },
+
+    setTrails(on) {
+      trails.visible = on;
+      if (!on) {
+        // Freed, so trails start afresh the next time they are switched on.
+        trails.texture = Texture.EMPTY;
+        trailTexture?.destroy(true);
+        trailTexture = undefined;
+      }
     },
 
     draw(snapshot) {
@@ -129,6 +293,50 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           alpha: snapshot.wraparound ? WRAPPING_EDGE_ALPHA : 1,
         });
 
+      foodPatchMask
+        .clear()
+        .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
+        .fill(0xffffff);
+      foodPatches.clear();
+      for (const patch of snapshot.foodPatches) {
+        foodPatches.circle(
+          offsetX + patch.x * scale,
+          offsetY + patch.y * scale,
+          patch.radius * scale,
+        );
+      }
+      // One fill for every Patch, so overlapping ones read as a single shape.
+      if (snapshot.foodPatches.length > 0) {
+        foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
+      }
+      food.clear();
+      for (const { x, y } of snapshot.food) {
+        food.circle(offsetX + x * scale, offsetY + y * scale, FOOD_RADIUS_PIXELS);
+      }
+      if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
+
+      carcasses.clear();
+      for (const carcass of snapshot.carcasses) {
+        const colour = snapshot.species[carcass.speciesId]?.colour ?? BRUSH_COLOUR;
+        // How much of it is left, so it dims as it fades or is eaten.
+        const freshness = Math.max(
+          CARCASS_MIN_FRESHNESS,
+          carcass.energyAtDeath > 0 ? carcass.energy / carcass.energyAtDeath : 0,
+        );
+        carcasses
+          .circle(
+            offsetX + carcass.x * scale,
+            offsetY + carcass.y * scale,
+            Math.max(CARCASS_MIN_RADIUS_PIXELS, carcass.size * scale),
+          )
+          .fill({ color: colour, alpha: CARCASS_FILL_ALPHA * freshness })
+          .stroke({
+            color: colour,
+            width: CARCASS_EDGE_WIDTH_PIXELS,
+            alpha: CARCASS_EDGE_ALPHA * freshness,
+          });
+      }
+
       obstacleMask
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
@@ -148,12 +356,15 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       const boidsBySpecies = snapshot.species.map((): BoidSnapshot[] => []);
       for (const boid of snapshot.boids) boidsBySpecies[boid.speciesId]?.push(boid);
       boids.clear();
+      eyes.clear();
       for (const species of snapshot.species) {
         const members = boidsBySpecies[species.id] ?? [];
         if (members.length === 0) continue;
-        for (const boid of members) drawBoid(boids, boid, view);
+        for (const boid of members) drawBoid(boids, eyes, boid, view);
         boids.fill(species.colour);
       }
+      if (snapshot.boids.length > 0) eyes.fill({ color: EYE_COLOUR, alpha: EYE_ALPHA });
+      if (trails.visible) stampTrails();
 
       sightCone.clear();
       const hovered =
@@ -167,20 +378,31 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       if (hovered) {
         const x = offsetX + hovered.x * scale;
         const y = offsetY + hovered.y * scale;
-        const halfWidth = hovered.sightConeWidthRadians / 2;
+        const halfWidth = hovered.genome.sightConeWidthRadians / 2;
         const colour = snapshot.species[hovered.speciesId]?.colour ?? BRUSH_COLOUR;
         sightCone
           .moveTo(x, y)
           .arc(
             x,
             y,
-            hovered.sightRange * scale,
+            hovered.genome.sightRange * scale,
             hovered.headingRadians - halfWidth,
             hovered.headingRadians + halfWidth,
           )
           .closePath()
           .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
           .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
+      }
+
+      player.clear();
+      if (snapshot.player) {
+        const x = offsetX + snapshot.player.x * scale;
+        const y = offsetY + snapshot.player.y * scale;
+        player
+          .circle(x, y, PLAYER_HALO_RADIUS_PIXELS)
+          .fill({ color: PLAYER_COLOUR, alpha: PLAYER_HALO_ALPHA })
+          .circle(x, y, PLAYER_RADIUS_PIXELS)
+          .stroke({ color: PLAYER_COLOUR, width: 2 });
       }
 
       brush.clear();
@@ -192,29 +414,71 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     },
 
     destroy() {
+      trailTexture?.destroy(true);
+      trailStampRoot.destroy({ children: true });
+      trailFadeRoot.destroy({ children: true });
       app.destroy({ removeView: true }, { children: true });
     },
   };
 }
 
-/** Adds a Boid's triangle, pointing along its heading, to `graphics` for the next fill. */
-function drawBoid(graphics: Graphics, boid: BoidSnapshot, view: View): void {
+/**
+ * Adds a Boid's body, pointing along its heading, to `bodies` for the next fill, and its eyes to
+ * `eyes`. Runs for every Boid every frame, so it reads the Genome once and rotates by hand.
+ */
+function drawBoid(bodies: Graphics, eyes: Graphics, boid: BoidSnapshot, view: View): void {
+  const { size, diet, sightConeWidthRadians } = boid.genome;
+  const radius = size * view.scale;
   const cos = Math.cos(boid.headingRadians);
   const sin = Math.sin(boid.headingRadians);
   const x = view.offsetX + boid.x * view.scale;
   const y = view.offsetY + boid.y * view.scale;
-  const noseX = x + cos * BOID_LENGTH_PIXELS * 0.6;
-  const noseY = y + sin * BOID_LENGTH_PIXELS * 0.6;
-  const tailX = x - cos * BOID_LENGTH_PIXELS * 0.4;
-  const tailY = y - sin * BOID_LENGTH_PIXELS * 0.4;
-  graphics.poly([
-    noseX,
-    noseY,
-    tailX - sin * BOID_HALF_WIDTH_PIXELS,
-    tailY + cos * BOID_HALF_WIDTH_PIXELS,
-    tailX + sin * BOID_HALF_WIDTH_PIXELS,
-    tailY - cos * BOID_HALF_WIDTH_PIXELS,
-  ]);
+  // A fresh array per Boid: PixiJS keeps the one it is given until the frame is built.
+  const outline = new Array<number>(OUTLINE_VERTEX_COUNT * 2);
+  for (let vertex = 0; vertex < OUTLINE_VERTEX_COUNT; vertex++) {
+    const reach = radius * outlineReach(vertex, diet);
+    const along = (OUTLINE_COS[vertex] ?? 0) * BODY_HALF_LENGTH * reach;
+    const across = (OUTLINE_SIN[vertex] ?? 0) * BODY_HALF_WIDTH * reach;
+    outline[vertex * 2] = x + along * cos - across * sin;
+    outline[vertex * 2 + 1] = y + along * sin + across * cos;
+  }
+  bodies.poly(outline);
+
+  if (radius < EYE_MIN_BODY_RADIUS_PIXELS) return;
+  const eyeAngle = eyeAngleRadians(sightConeWidthRadians);
+  const along = Math.cos(eyeAngle) * BODY_HALF_LENGTH * EYE_REACH * radius;
+  const across = Math.sin(eyeAngle) * BODY_HALF_WIDTH * EYE_REACH * radius;
+  const eyeRadius = radius * EYE_RADIUS_RATIO;
+  drawEye(eyes, x + along * cos - across * sin, y + along * sin + across * cos, eyeRadius);
+  drawEye(eyes, x + along * cos + across * sin, y + along * sin - across * cos, eyeRadius);
+}
+
+function drawEye(eyes: Graphics, x: number, y: number, radius: number): void {
+  if (radius < EYE_ROUND_MIN_RADIUS_PIXELS) {
+    eyes.rect(x - radius, y - radius, radius * 2, radius * 2);
+  } else {
+    eyes.circle(x, y, radius);
+  }
+}
+
+/**
+ * How far an outline vertex reaches, as a multiple of the round body's: Diet pushes the even
+ * vertices out into spikes, pulls the odd ones in, and stretches the nose (vertex 0).
+ */
+function outlineReach(vertex: number, diet: number): number {
+  const spike = vertex % 2 === 0 ? DIET_SPIKE_REACH : -DIET_NOTCH_DEPTH;
+  const nose = vertex === 0 ? DIET_NOSE_REACH : 0;
+  return 1 + diet * (spike + nose);
+}
+
+/** Each eye's angle off the heading: wider apart the wider the Sight cone. */
+function eyeAngleRadians(sightConeWidthRadians: number): number {
+  const { min, max } = TRAIT_BOUNDS.sightConeWidthRadians;
+  const breadth = (sightConeWidthRadians - min) / (max - min);
+  return (
+    EYE_ANGLE_NARROWEST_CONE_RADIANS +
+    breadth * (EYE_ANGLE_WIDEST_CONE_RADIANS - EYE_ANGLE_NARROWEST_CONE_RADIANS)
+  );
 }
 
 /** The Boid closest to (x, y) in World units, if any lies within `reach`. */

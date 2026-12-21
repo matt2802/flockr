@@ -1,29 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
 import { buttonStyle, panelStyle } from "./styles";
-
-/** What a press or drag on the World does. */
-export type Tool = "clickSpawn" | "brushSpawn" | "brushRemove" | "drawObstacle" | "removeObstacle";
-
-const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly title: string }[] = [
-  {
-    tool: "clickSpawn",
-    label: "Spawn one",
-    title: "Click to Spawn one Boid of the selected Species",
-  },
-  {
-    tool: "brushSpawn",
-    label: "Spawn brush",
-    title: "Drag to Spawn Boids of the selected Species",
-  },
-  { tool: "brushRemove", label: "Remove brush", title: "Drag to remove Boids of any Species" },
-  { tool: "drawObstacle", label: "Draw Obstacle", title: "Drag to draw Obstacles" },
-  {
-    tool: "removeObstacle",
-    label: "Remove Obstacle",
-    title: "Drag to remove the Obstacles the brush touches",
-  },
-];
+import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
 
 const NEW_SPECIES_COLOUR = "#ffd166";
 
@@ -116,7 +94,7 @@ export function SpeciesPanel({
           >
             <span style={swatchStyle(entry.colour)} />
             <span style={{ flex: 1 }}>{entry.name}</span>
-            <span style={{ opacity: 0.7 }}>{entry.population}</span>
+            <span style={{ opacity: 0.7 }}>{entry.extinct ? "Extinct" : entry.population}</span>
           </button>
         ))}
       </div>
@@ -148,18 +126,18 @@ export function SpeciesPanel({
         aria-label="Tool"
         style={{ display: "flex", flexDirection: "column", gap: 4 }}
       >
-        {TOOLS.map((option) => (
+        {TOOL_NAMES.map((option) => (
           <button
-            key={option.tool}
+            key={option}
             type="button"
-            aria-pressed={tool === option.tool}
-            title={option.title}
-            style={buttonStyle(tool === option.tool)}
+            aria-pressed={tool === option}
+            title={TOOLS[option].title}
+            style={buttonStyle(tool === option)}
             onClick={() => {
-              onToolChange(option.tool);
+              onToolChange(option);
             }}
           >
-            {option.label}
+            {TOOLS[option].label}
           </button>
         ))}
       </div>

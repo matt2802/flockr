@@ -42,8 +42,11 @@ _Avoid_: Type, team, faction, class
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
 
+**Scavenger**:
+A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
+
 **Sight**:
-What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other.
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:
@@ -55,11 +58,11 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches when its **Attitude** towards Food is to chase, gaining Energy scaled by the herbivore end of its **Diet**. Boids touching the same Food share it equally.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows. The user can paint them.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. The user can paint and erase them.
 
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.
@@ -70,7 +73,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid.
+The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid, so never by the dead Boid's own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
@@ -84,7 +87,7 @@ The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost.
+One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost (speed only through moving, which the **Environment's** movement cost scales).
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:
@@ -92,7 +95,7 @@ A **Trait** that says how a **Boid** responds to something it can see, on a scal
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** signal (how carnivorous it looks), and the size of its group.
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** signal (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
@@ -112,7 +115,7 @@ The act of eating another **Boid**: draining **Energy** from it and keeping what
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** each **Bite** drains from a **Boid**.
+A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. A **Carcass** has no Toughness.
 _Avoid_: Armour, defence, health
 
 **Drive**:
@@ -197,3 +200,7 @@ A notable moment in the **World**: one **Species** starting or stopping hunting 
 
 **Event Feed**:
 The running log of **Events**, so that cause and effect can be read side by side.
+
+**Trails**:
+Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
+_Avoid_: Tails, motion blur

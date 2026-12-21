@@ -1,5 +1,218 @@
-/** World units a Boid moves each tick. */
-export const BOID_SPEED = 1.5;
+import type { Environment } from "./environment";
+import type { FoodPatch } from "./food";
+import type { Genome, TraitName } from "./genome";
+import type { InitialConditions } from "./world";
+
+/**
+ * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
+ * Speed and Sight range are in World units (per tick for speed); cone width is in radians.
+ */
+export const DEFAULT_SEED: Genome = {
+  speed: 1.5,
+  size: 4,
+  sightRange: 50,
+  sightConeWidthRadians: (Math.PI * 4) / 3,
+  // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
+  bite: 1,
+  toughness: 0,
+  separationWeight: 3,
+  alignmentWeight: 0.8,
+  cohesionWeight: 1,
+  diet: 0,
+  sizeAttitude: 0,
+  approachAttitude: 0,
+  dietAttitude: 0,
+  groupAttitude: 0,
+  // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
+  foodAttitude: 1,
+  carcassAttitude: 0,
+  // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
+  playerAttitude: -2,
+};
+
+/** The range of every Attitude, from chasing hard to fleeing hard. */
+const ATTITUDE_BOUNDS = { min: -5, max: 5 };
+
+/** The lowest and highest value each Trait can take, whatever a Seed asks for. */
+export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
+  speed: { min: 0.2, max: 4 },
+  size: { min: 1, max: 15 },
+  sightRange: { min: 10, max: 150 },
+  sightConeWidthRadians: { min: Math.PI / 6, max: Math.PI * 2 },
+  bite: { min: 0, max: 10 },
+  toughness: { min: 0, max: 10 },
+  separationWeight: { min: 0, max: 10 },
+  alignmentWeight: { min: 0, max: 10 },
+  cohesionWeight: { min: 0, max: 10 },
+  diet: { min: 0, max: 1 },
+  sizeAttitude: ATTITUDE_BOUNDS,
+  approachAttitude: ATTITUDE_BOUNDS,
+  dietAttitude: ATTITUDE_BOUNDS,
+  groupAttitude: ATTITUDE_BOUNDS,
+  foodAttitude: ATTITUDE_BOUNDS,
+  carcassAttitude: ATTITUDE_BOUNDS,
+  playerAttitude: ATTITUDE_BOUNDS,
+};
+
+/**
+ * The largest area, in square World units, a Boid's Sight can cover (range² × cone width / 2).
+ * It makes range and cone width trade off: a Boid can see far or see wide, not both. Set at half
+ * as much again as the default Seed's Sight, so a Species has some room to grow before trading.
+ */
+export const MAX_SIGHT_AREA =
+  1.5 * ((DEFAULT_SEED.sightRange ** 2 * DEFAULT_SEED.sightConeWidthRadians) / 2);
+
+/** The Environment a World starts with when it is given none, and the parts a partial one leaves out. */
+export const DEFAULT_ENVIRONMENT: Environment = {
+  movementCost: 1,
+  foodRegrowthRate: 1,
+  // Low enough that the default World's herbivores and carnivores both last well past ten minutes
+  // (npm run balance). At 0.05 the carnivores out-evolve the herbivores within about ten minutes.
+  mutationRate: 0.01,
+  // 90 seconds at normal speed.
+  carcassFadeTicks: 5400,
+};
+
+/** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
+export const ENVIRONMENT_BOUNDS: {
+  readonly [Name in keyof Environment]: { min: number; max: number };
+} = {
+  movementCost: { min: 0, max: 5 },
+  foodRegrowthRate: { min: 0, max: 5 },
+  mutationRate: { min: 0, max: 0.5 },
+  // From 5 seconds to 5 minutes at normal speed. Never 0: every Carcass lasts at least a while.
+  carcassFadeTicks: { min: 300, max: 18000 },
+};
+
+/**
+ * How many Food a Food Patch holds when full, per square World unit of its area: about one Food
+ * per 20 × 20 units. Every Patch holds at least one.
+ */
+export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 400;
+
+/**
+ * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (7.5 s at
+ * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap. Grazed
+ * Patches regrow at this pace however much is left in them, so it sets how many herbivores the
+ * default Food Patches feed: about 400 at the default regrowth rate.
+ */
+export const FOOD_REGROWTH_TICKS = 450;
+
+/**
+ * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
+ * Seed's drain. A Boid's Diet scales it by (1 − diet), so a pure carnivore gains none.
+ */
+export const FOOD_ENERGY = 10;
+
+/** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
+export const FOOD_RADIUS = 1.5;
+
+/**
+ * The Food Patches the default World opens with, full of Food so there is something to graze, in
+ * World units of a 1600 × 900 World. Spread over the World so that no herbivore is far from Food.
+ */
+const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
+  { x: 300, y: 250, radius: 140 },
+  { x: 800, y: 250, radius: 140 },
+  { x: 1300, y: 250, radius: 140 },
+  { x: 300, y: 650, radius: 140 },
+  { x: 800, y: 650, radius: 140 },
+  { x: 1300, y: 650, radius: 140 },
+];
+
+/**
+ * The World that opens with the page, everything but its Random Seed: herbivores grazing the
+ * default Food Patches, and a few carnivores that hunt them. Tuned with `npm run balance` so that
+ * both last at least ten minutes at normal speed, and the Food regrowth rate raises or lowers the
+ * population. Hunting is the carnivores' Attitudes responding to Cues, never their Species.
+ */
+export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
+  width: 1600,
+  height: 900,
+  species: [
+    {
+      name: "Coral",
+      colour: "#ff8a7a",
+      boidCount: 300,
+      seed: {
+        // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
+        // The Sight area cap allows it at the default range.
+        sightConeWidthRadians: 2 * Math.PI,
+        // Flees anything that looks carnivorous.
+        dietAttitude: -4,
+      },
+    },
+    {
+      name: "Blue",
+      colour: "#7fd4ff",
+      boidCount: 25,
+      seed: {
+        diet: 1,
+        // Bigger than a herbivore, so its size Attitude makes it chase them.
+        size: 6,
+        // Only a little faster than a herbivore: much faster and it eats them all, slower and it
+        // starves. The most sensitive number in the default World.
+        speed: 1.8,
+        bite: 2,
+        // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
+        sightRange: 100,
+        sightConeWidthRadians: Math.PI / 2,
+        // Chases what is smaller than itself, and what is running away from it.
+        sizeAttitude: -4,
+        approachAttitude: -1,
+        // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
+        foodAttitude: 0,
+        carcassAttitude: 1,
+      },
+    },
+  ],
+  foodPatches: DEFAULT_FOOD_PATCHES,
+};
+
+/**
+ * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
+ * With FOOD_CAP_PER_SQUARE_UNIT it sets how much Food each dab adds: about 7.
+ */
+export const FOOD_PATCH_BRUSH_RADIUS = 30;
+
+/**
+ * Energy a Carcass holds per unit of the dead Boid's size, on top of whatever Energy it had left:
+ * a default-sized Boid leaves 40, enough to feed the default World's carnivores for about 600 ticks.
+ */
+export const CARCASS_ENERGY_PER_SIZE = 10;
+
+/** The Energy a Spawned Boid starts with. */
+export const INITIAL_ENERGY = 100;
+
+/**
+ * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it. Twice a
+ * Spawned Boid's, so each half starts where a Spawned Boid does.
+ */
+export const REPRODUCTION_ENERGY = 2 * INITIAL_ENERGY;
+
+/** Energy every Boid spends each tick just by being alive, whatever its Genome. */
+export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
+
+/**
+ * Energy each physical Trait costs per tick, per unit of the Trait, on top of living, so that
+ * evolution faces trade-offs instead of maxing every number. Speed has no entry: it is charged
+ * only through moving (MOVEMENT_ENERGY_PER_UNIT), so the Environment's movement cost fully
+ * controls what speed costs, and a movement cost of 0 makes speed free.
+ */
+export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
+  size: 0.002,
+  sightRange: 0.0001,
+  sightConeWidthRadians: 0.001,
+  // Dearer than Toughness: a cheap Bite lets carnivores out-evolve their prey too quickly.
+  bite: 0.01,
+  toughness: 0.003,
+};
+
+/**
+ * Energy a Boid spends per World unit it moves, at the default movement cost of 1. Moving is a
+ * default Boid's biggest cost, so that speed, the Trait that decides every chase, is dear.
+ */
+export const MOVEMENT_ENERGY_PER_UNIT = 0.01;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
@@ -7,19 +220,21 @@ export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 /** Largest change to a Boid's heading that the Flocking Rules can make in one tick. */
 export const BOID_MAX_TURN_RADIANS_PER_TICK = 0.1;
 
-/** How far a Boid can see, in World units. Becomes a Trait with the Genome. */
-export const SIGHT_RANGE = 50;
-
-/** Full width of a Boid's forward-facing Sight cone. Becomes a Trait with the Genome. */
-export const SIGHT_CONE_WIDTH_RADIANS = (Math.PI * 4) / 3;
-
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 
-// Flocking Rule weights. They become Traits with the Genome.
-export const SEPARATION_WEIGHT = 3;
-export const ALIGNMENT_WEIGHT = 0.8;
-export const COHESION_WEIGHT = 1;
+/**
+ * A Boid's group, for the group size Cue, is itself and the Boids of its Species within this many
+ * World units, in any direction. A little wider than the separation range, so a flock holding its
+ * spacing still reads as one group.
+ */
+export const GROUP_RANGE = 25;
+
+/**
+ * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
+ * towards 1, so a flock of hundreds doesn't swamp every other Cue.
+ */
+export const GROUP_CUE_HALF_SIZE = 5;
 
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;

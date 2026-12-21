@@ -24,7 +24,7 @@ describe("Species", () => {
       ],
     });
 
-    expect(world.snapshot().species).toEqual([
+    expect(world.snapshot().species).toMatchObject([
       { id: 0, ...blue, population: 1 },
       { id: 1, ...coral, population: 2 },
     ]);
@@ -44,6 +44,19 @@ describe("Species", () => {
     expect(snapshot.species.map((species) => species.population)).toEqual([5, 5]);
   });
 
+  it("can each start with a population of their own, on top of the shared Boids", () => {
+    const snapshot = createWorld({
+      ...roomy,
+      species: [
+        { ...blue, boidCount: 7 },
+        { ...coral, boidCount: 2 },
+      ],
+      boidCount: 4,
+    }).snapshot();
+
+    expect(snapshot.species.map((species) => species.population)).toEqual([9, 4]);
+  });
+
   it("are created from the tick their action is stamped with", () => {
     const world = createWorld({ ...roomy, species: [blue] });
     world.submit({ type: "createSpecies", tick: 3, ...coral });
@@ -52,7 +65,7 @@ describe("Species", () => {
     expect(world.snapshot().species).toHaveLength(1);
 
     world.advance(1);
-    expect(world.snapshot().species).toEqual([
+    expect(world.snapshot().species).toMatchObject([
       { id: 0, ...blue, population: 0 },
       { id: 1, ...coral, population: 0 },
     ]);
