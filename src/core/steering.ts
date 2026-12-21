@@ -1,0 +1,358 @@
+import { attitudeTowardsBoid } from "./attitudes";
+import type { BoidBuffers } from "./boids";
+import type { WorldBounds } from "./bounds";
+import type { CarcassSupply } from "./carcasses";
+import type { FoodSupply } from "./food";
+import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { clamp, wrapAngle } from "./geometry";
+import type { NeighbourGrid } from "./neighbourGrid";
+import { isFree, OBSTACLE_EDGE_GAP, obstacleContaining, type Obstacle } from "./obstacles";
+import type { Random } from "./random";
+import {
+  createSighting,
+  createViewer,
+  findNearestInSight,
+  seesPoint,
+  type Sighting,
+} from "./sight";
+import {
+  AVOIDANCE_LOOKAHEAD,
+  BOID_MAX_TURN_RADIANS_PER_TICK,
+  BOID_WANDER_RADIANS_PER_TICK,
+  GROUP_RANGE,
+  OBSTACLE_CLEARANCE,
+  SEPARATION_RANGE,
+  WALL_AVOIDANCE_WEIGHT,
+} from "./tunables";
+
+/** Where the Player is, kept as plain fields the hot path can read without allocating. */
+export interface PlayerState {
+  present: boolean;
+  x: number;
+  y: number;
+}
+
+const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
+
+/**
+ * The heading a Boid wants, built up from everything it steers by, and whether anything did.
+ * Steering reuses one for every Boid, so it allocates nothing.
+ */
+interface Desire {
+  x: number;
+  y: number;
+  steered: boolean;
+}
+
+/** Pulls `desire` towards what `sighting` points at, by `attitude`; a negative one pushes away. */
+function pull(desire: Desire, attitude: number, sighting: Sighting): void {
+  desire.x += (attitude * sighting.dx) / sighting.distance;
+  desire.y += (attitude * sighting.dy) / sighting.distance;
+  desire.steered = true;
+}
+
+/**
+ * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
+ * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
+ * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
+ * overruled by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so
+ * the order Boids are visited in never changes the outcome.
+ */
+export function steerBoids(
+  boids: BoidBuffers,
+  grid: NeighbourGrid,
+  obstacles: readonly Obstacle[],
+  food: FoodSupply,
+  carcasses: CarcassSupply,
+  player: Readonly<PlayerState>,
+  bounds: WorldBounds,
+): void {
+  const viewer = createViewer();
+  const sighting = createSighting();
+  const desire: Desire = { x: 0, y: 0, steered: false };
+  const {
+    species: speciesIds,
+    x: xs,
+    y: ys,
+    heading: headings,
+    turn: turns,
+    forwardX: forwardXs,
+    forwardY: forwardYs,
+    nextGroupSize,
+    traits,
+  } = boids;
+  const { width, height, wraparound } = bounds;
+  for (let i = 0; i < boids.count; i++) {
+    const heading = headings[i] ?? 0;
+    forwardXs[i] = Math.cos(heading);
+    forwardYs[i] = Math.sin(heading);
+  }
+  grid.rebuild(xs, ys, boids.count);
+  // Read after rebuilding, which may have replaced the buffer to fit more Boids.
+  const found = grid.found;
+
+  for (let i = 0; i < boids.count; i++) {
+    const x = xs[i] ?? 0;
+    const y = ys[i] ?? 0;
+    const heading = headings[i] ?? 0;
+    const forwardX = forwardXs[i] ?? 0;
+    const forwardY = forwardYs[i] ?? 0;
+    const speciesId = speciesIds[i] ?? 0;
+    const traitBase = i * TRAIT_COUNT;
+    const sightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
+    const sightRangeSquared = sightRange * sightRange;
+    // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
+    const sightConeMinCosine = Math.cos(
+      (traits[traitBase + TRAIT_INDEX.sightConeWidthRadians] ?? 0) / 2,
+    );
+    viewer.x = x;
+    viewer.y = y;
+    viewer.forwardX = forwardX;
+    viewer.forwardY = forwardY;
+    viewer.sightRange = sightRange;
+    viewer.sightConeMinCosine = sightConeMinCosine;
+    viewer.species = speciesId;
+
+    let seen = 0;
+    let separationX = 0;
+    let separationY = 0;
+    let headingSumX = 0;
+    let headingSumY = 0;
+    let offsetSumX = 0;
+    let offsetSumY = 0;
+
+    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it.
+    let attitudeX = 0;
+    let attitudeY = 0;
+
+    let groupSize = 1;
+
+    // Reach far enough for both Sight and the Boid's group, which ignores Sight.
+    const reach = sightRange > GROUP_RANGE ? sightRange : GROUP_RANGE;
+    const candidates = grid.collectNear(x, y, reach, wraparound);
+    for (let c = 0; c < candidates; c++) {
+      const j = found[c] ?? 0;
+      if (j === i) continue;
+      const dx = bounds.offsetX((xs[j] ?? 0) - x);
+      const dy = bounds.offsetY((ys[j] ?? 0) - y);
+      const distanceSquared = dx * dx + dy * dy;
+      const ownSpecies = speciesIds[j] === speciesId;
+      if (ownSpecies && distanceSquared <= GROUP_RANGE_SQUARED) groupSize++;
+      if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
+      const distance = Math.sqrt(distanceSquared);
+      if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
+
+      if (!ownSpecies) {
+        // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
+        const attitude = attitudeTowardsBoid(boids, i, j, dx, dy, distance);
+        attitudeX += (attitude * dx) / distance;
+        attitudeY += (attitude * dy) / distance;
+        continue;
+      }
+
+      // Flocking Rules apply only towards a Boid's own Species.
+      seen++;
+      if (distance < SEPARATION_RANGE) {
+        // Push away harder the closer the flockmate is, fading to nothing at the separation range.
+        const push = (1 - distance / SEPARATION_RANGE) / distance;
+        separationX -= dx * push;
+        separationY -= dy * push;
+      }
+      headingSumX += forwardXs[j] ?? 0;
+      headingSumY += forwardYs[j] ?? 0;
+      offsetSumX += dx;
+      offsetSumY += dy;
+    }
+    nextGroupSize[i] = groupSize;
+
+    const avoidHeading = obstacleAvoidanceHeading(obstacles, x, y, forwardX, forwardY);
+    let desiredHeading: number;
+    if (!Number.isNaN(avoidHeading)) {
+      // An Obstacle dead ahead outranks the flock: hitting it would be worse than straying.
+      desiredHeading = avoidHeading;
+    } else {
+      desire.x = forwardX;
+      desire.y = forwardY;
+      desire.steered = false;
+      if (seen > 0) {
+        const separationWeight = traits[traitBase + TRAIT_INDEX.separationWeight] ?? 0;
+        const alignmentWeight = traits[traitBase + TRAIT_INDEX.alignmentWeight] ?? 0;
+        const cohesionWeight = traits[traitBase + TRAIT_INDEX.cohesionWeight] ?? 0;
+        desire.x +=
+          separationWeight * separationX +
+          alignmentWeight * (headingSumX / seen - forwardX) +
+          (cohesionWeight * offsetSumX) / seen / sightRange;
+        desire.y +=
+          separationWeight * separationY +
+          alignmentWeight * (headingSumY / seen - forwardY) +
+          (cohesionWeight * offsetSumY) / seen / sightRange;
+        desire.steered = true;
+      }
+      if (attitudeX !== 0 || attitudeY !== 0) {
+        desire.x += attitudeX;
+        desire.y += attitudeY;
+        desire.steered = true;
+      }
+      // Of Food and Carcasses, only the nearest in Sight pulls, so a Boid heads for one at a time
+      // rather than for the middle of a Patch, and a full Patch pulls no harder than a single Food.
+      // A Boid skips the Carcasses of its own Species, since it never Bites them.
+      const foodAttitude = traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0;
+      if (foodAttitude !== 0 && findNearestInSight(food, viewer, bounds, sighting)) {
+        pull(desire, foodAttitude, sighting);
+      }
+      const carcassAttitude = traits[traitBase + TRAIT_INDEX.carcassAttitude] ?? 0;
+      if (carcassAttitude !== 0 && findNearestInSight(carcasses, viewer, bounds, sighting)) {
+        pull(desire, carcassAttitude, sighting);
+      }
+      const playerAttitude = traits[traitBase + TRAIT_INDEX.playerAttitude] ?? 0;
+      if (
+        player.present &&
+        playerAttitude !== 0 &&
+        seesPoint(viewer, player.x, player.y, bounds, sighting)
+      ) {
+        pull(desire, playerAttitude, sighting);
+      }
+      if (!wraparound) {
+        // Each Wall within the lookahead pushes inwards, harder the closer it is.
+        const pushX = wallPush(x) - wallPush(width - x);
+        const pushY = wallPush(y) - wallPush(height - y);
+        if (pushX !== 0 || pushY !== 0) {
+          desire.x += WALL_AVOIDANCE_WEIGHT * pushX;
+          desire.y += WALL_AVOIDANCE_WEIGHT * pushY;
+          desire.steered = true;
+        }
+      }
+      // A Boid with nothing to steer by keeps its heading exactly, rather than whatever rounding
+      // in the steering maths would give it.
+      if (!desire.steered) {
+        turns[i] = 0;
+        continue;
+      }
+      desiredHeading = Math.atan2(desire.y, desire.x);
+    }
+
+    const turn = wrapAngle(desiredHeading - heading);
+    turns[i] = clamp(turn, -BOID_MAX_TURN_RADIANS_PER_TICK, BOID_MAX_TURN_RADIANS_PER_TICK);
+  }
+
+  // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
+  boids.nextGroupSize = boids.groupSize;
+  boids.groupSize = nextGroupSize;
+}
+
+/** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
+function wallPush(distance: number): number {
+  return distance < AVOIDANCE_LOOKAHEAD ? 1 - distance / AVOIDANCE_LOOKAHEAD : 0;
+}
+
+/**
+ * The heading that takes a Boid just clear of the nearest Obstacle its path runs into within the
+ * lookahead, or NaN when its path is clear. Steering for the edge rather than straight away from
+ * the Obstacle sends the Boid round it instead of back the way it came.
+ */
+function obstacleAvoidanceHeading(
+  obstacles: readonly Obstacle[],
+  x: number,
+  y: number,
+  forwardX: number,
+  forwardY: number,
+): number {
+  let nearestEntry = Infinity;
+  let heading = NaN;
+  for (let k = 0; k < obstacles.length; k++) {
+    const obstacle = obstacles[k];
+    if (!obstacle) continue;
+    const dx = obstacle.x - x;
+    const dy = obstacle.y - y;
+    const ahead = dx * forwardX + dy * forwardY;
+    if (ahead <= 0) continue;
+    const clearance = obstacle.radius + OBSTACLE_CLEARANCE;
+    // Positive when the Obstacle's centre lies on the side the Boid turns to with a positive turn.
+    const side = dy * forwardX - dx * forwardY;
+    if (side >= clearance || side <= -clearance) continue;
+    const entry = ahead - Math.sqrt(clearance * clearance - side * side);
+    if (entry > AVOIDANCE_LOOKAHEAD || entry >= nearestEntry) continue;
+    nearestEntry = entry;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    // The angle between the centre and a line just grazing the clearance circle; already inside
+    // that circle, the best a Boid can do is run along it.
+    const offset = distance > clearance ? Math.asin(clearance / distance) : Math.PI / 2;
+    heading = Math.atan2(dy, dx) + (side > 0 ? -offset : offset);
+  }
+  return heading;
+}
+
+/**
+ * Moves every Boid at its full speed along its heading after this tick's turn and a random
+ * wander, then keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
+ * of every Obstacle.
+ */
+export function moveBoids(
+  boids: BoidBuffers,
+  obstacles: readonly Obstacle[],
+  bounds: WorldBounds,
+  random: Random,
+): void {
+  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
+  const { width, height, wraparound } = bounds;
+  for (let i = 0; i < boids.count; i++) {
+    let heading =
+      (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
+    const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
+    let x = (xs[i] ?? 0) + Math.cos(heading) * speed;
+    let y = (ys[i] ?? 0) + Math.sin(heading) * speed;
+
+    if (wraparound) {
+      x = wrapCoordinate(x, width);
+      y = wrapCoordinate(y, height);
+    } else {
+      // Walls reflect a Boid back in, mirroring its heading like a ball off a cushion.
+      if (x < 0 || x > width) {
+        x = clamp(x < 0 ? -x : 2 * width - x, 0, width);
+        heading = Math.PI - heading;
+      }
+      if (y < 0 || y > height) {
+        y = clamp(y < 0 ? -y : 2 * height - y, 0, height);
+        heading = -heading;
+      }
+    }
+
+    // Steering normally keeps Boids clear of Obstacles; this is the guarantee for when it can't.
+    const obstacle = obstacleContaining(obstacles, x, y);
+    if (obstacle) {
+      // Slide along the Obstacle's edge: put the Boid just outside it, heading along the edge.
+      const dx = x - obstacle.x;
+      const dy = y - obstacle.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      const normalX = distance > 0 ? dx / distance : 1;
+      const normalY = distance > 0 ? dy / distance : 0;
+      const reach = obstacle.radius + OBSTACLE_EDGE_GAP;
+      const edgeX = obstacle.x + normalX * reach;
+      const edgeY = obstacle.y + normalY * reach;
+      if (isFree(obstacles, bounds, edgeX, edgeY)) {
+        x = edgeX;
+        y = edgeY;
+        // Of the two directions along the edge, keep the one nearer the Boid's heading.
+        const along = Math.sin(heading) * normalX - Math.cos(heading) * normalY;
+        heading = along >= 0 ? Math.atan2(normalX, -normalY) : Math.atan2(-normalX, normalY);
+      } else {
+        // Wedged between Obstacles or against a Wall: stay put, where it is known to be free, and
+        // turn back the way it came.
+        x = xs[i] ?? 0;
+        y = ys[i] ?? 0;
+        heading += Math.PI;
+      }
+    }
+
+    xs[i] = x;
+    ys[i] = y;
+    headings[i] = wrapAngle(heading);
+  }
+}
+
+/** Brings a coordinate that has left the World back in from the opposite edge. */
+function wrapCoordinate(value: number, size: number): number {
+  if (value < 0) return value + size;
+  if (value >= size) return value - size;
+  return value;
+}
