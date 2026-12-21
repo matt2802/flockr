@@ -1,5 +1,12 @@
 import { growFloat64, growInt32 } from "./buffers";
-import { livingEnergyPerTickOf, TRAIT_COUNT, writeGenome, type Genome } from "./genome";
+import {
+  livingEnergyPerTickOf,
+  TRAIT_COUNT,
+  TRAIT_INDEX,
+  writeGenome,
+  type Genome,
+} from "./genome";
+import { massOf, maxTurnRadiansPerTickOf } from "./mass";
 
 /**
  * Every Boid in the World. Boids live in parallel typed arrays, reused across ticks, to keep the
@@ -18,6 +25,13 @@ export interface BoidBuffers {
    * Environment's movement cost can change while it lives.
    */
   livingEnergyPerTick: Float64Array;
+  /** Each Boid's Mass, worked out once when it is added, since its Genome never changes. */
+  mass: Float64Array;
+  /**
+   * The most each Boid can turn in one tick, which sets its Turning Circle. Worked out once when it
+   * is added, like its Mass.
+   */
+  maxTurnRadiansPerTick: Float64Array;
   lineageDepth: Int32Array;
   x: Float64Array;
   y: Float64Array;
@@ -48,6 +62,8 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     traits: new Float64Array(capacity * TRAIT_COUNT),
     energy: new Float64Array(capacity),
     livingEnergyPerTick: new Float64Array(capacity),
+    mass: new Float64Array(capacity),
+    maxTurnRadiansPerTick: new Float64Array(capacity),
     lineageDepth: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
@@ -73,13 +89,33 @@ export function addBoid(
 ): void {
   const i = appendBoid(boids, speciesId, energy, x, y, headingRadians, 0);
   writeGenome(boids.traits, i * TRAIT_COUNT, genome);
-  boids.livingEnergyPerTick[i] = livingEnergyPerTickOf(boids.traits, i * TRAIT_COUNT);
+  deriveFromGenome(boids, i);
+}
+
+/**
+ * Works out everything about Boid `i` that follows from its Genome alone, once its Traits are
+ * written: what living costs it, its Mass and its Turning Circle. Its Genome never changes, so this
+ * runs once, when it is added.
+ */
+export function deriveFromGenome(boids: BoidBuffers, i: number): void {
+  const base = i * TRAIT_COUNT;
+  const { traits } = boids;
+  const mass = massOf(
+    traits[base + TRAIT_INDEX.size] ?? 0,
+    traits[base + TRAIT_INDEX.toughness] ?? 0,
+  );
+  boids.livingEnergyPerTick[i] = livingEnergyPerTickOf(traits, base);
+  boids.mass[i] = mass;
+  boids.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(
+    traits[base + TRAIT_INDEX.speed] ?? 0,
+    mass,
+  );
 }
 
 /**
  * Makes room for one more Boid after every Boid already there and fills in all but its Traits,
  * which the caller writes to its stretch of `boids.traits` (read it afresh: growing replaces it),
- * then works out its `livingEnergyPerTick`. Returns its index.
+ * then passes to `deriveFromGenome`. Returns its index.
  */
 export function appendBoid(
   boids: BoidBuffers,
@@ -96,6 +132,8 @@ export function appendBoid(
     boids.traits = growFloat64(boids.traits, capacity * TRAIT_COUNT);
     boids.energy = growFloat64(boids.energy, capacity);
     boids.livingEnergyPerTick = growFloat64(boids.livingEnergyPerTick, capacity);
+    boids.mass = growFloat64(boids.mass, capacity);
+    boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
@@ -129,6 +167,8 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
     boids.energy[kept] = boids.energy[i] ?? 0;
     boids.livingEnergyPerTick[kept] = boids.livingEnergyPerTick[i] ?? 0;
+    boids.mass[kept] = boids.mass[i] ?? 0;
+    boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;

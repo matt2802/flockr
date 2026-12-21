@@ -8,7 +8,12 @@ import {
   Texture,
   type FederatedPointerEvent,
 } from "pixi.js";
-import { TRAIT_BOUNDS, type BoidSnapshot, type WorldSnapshot } from "../core";
+import {
+  massAndTurningCircleOf,
+  TRAIT_BOUNDS,
+  type BoidSnapshot,
+  type WorldSnapshot,
+} from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -72,10 +77,14 @@ const GLOW_RESOLUTION = 0.5;
 // Trails: each frame the trail layer fades by this much, then the Boids are stamped onto it.
 const TRAIL_FADE_ALPHA = 0.08;
 const TRAIL_STAMP_ALPHA = 0.35;
-// How close, in screen pixels, the pointer must be to a Boid to show its Sight cone.
+// How close, in screen pixels, the pointer must be to a Boid to show its Sight cone and Turning
+// Circle.
 const HOVER_REACH_PIXELS = 12;
 const SIGHT_CONE_FILL_ALPHA = 0.12;
 const SIGHT_CONE_EDGE_ALPHA = 0.4;
+// The Turning Circle is drawn as the two tightest circles the Boid could fly, turning hard left or
+// right, outlined only so the Sight cone stays readable beneath them.
+const TURNING_CIRCLE_EDGE_ALPHA = 0.6;
 // The Player is drawn as a bright ring with a soft halo, unlike any Boid, so it reads as the user.
 const PLAYER_COLOUR = 0xf5f7fa;
 const PLAYER_RADIUS_PIXELS = 7;
@@ -128,7 +137,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   foodPatches.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
-  const sightCone = new Graphics();
+  // The hovered Boid's Sight cone and Turning Circle.
+  const hoverOverlay = new Graphics();
   const boids = new Graphics();
   const eyes = new Graphics();
   // The glow and the trail stamp share the bodies' geometry, so it is built once per frame.
@@ -165,7 +175,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     trails,
     obstacleMask,
     obstacles,
-    sightCone,
+    hoverOverlay,
     glow,
     boids,
     eyes,
@@ -366,7 +376,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       if (snapshot.boids.length > 0) eyes.fill({ color: EYE_COLOUR, alpha: EYE_ALPHA });
       if (trails.visible) stampTrails();
 
-      sightCone.clear();
+      hoverOverlay.clear();
       const hovered =
         pointer &&
         nearestBoid(
@@ -375,24 +385,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           (pointer.y - offsetY) / scale,
           HOVER_REACH_PIXELS / scale,
         );
-      if (hovered) {
-        const x = offsetX + hovered.x * scale;
-        const y = offsetY + hovered.y * scale;
-        const halfWidth = hovered.genome.sightConeWidthRadians / 2;
-        const colour = snapshot.species[hovered.speciesId]?.colour ?? BRUSH_COLOUR;
-        sightCone
-          .moveTo(x, y)
-          .arc(
-            x,
-            y,
-            hovered.genome.sightRange * scale,
-            hovered.headingRadians - halfWidth,
-            hovered.headingRadians + halfWidth,
-          )
-          .closePath()
-          .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
-          .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
-      }
+      if (hovered) drawHoverOverlay(hoverOverlay, hovered, snapshot, view);
 
       player.clear();
       if (snapshot.player) {
@@ -469,6 +462,39 @@ function outlineReach(vertex: number, diet: number): number {
   const spike = vertex % 2 === 0 ? DIET_SPIKE_REACH : -DIET_NOTCH_DEPTH;
   const nose = vertex === 0 ? DIET_NOSE_REACH : 0;
   return 1 + diet * (spike + nose);
+}
+
+/**
+ * Draws the hovered Boid's Sight cone, and its Turning Circle beside it: the two tightest circles
+ * it can fly, one each side, touching it where it is and running along its heading.
+ */
+function drawHoverOverlay(
+  overlay: Graphics,
+  boid: BoidSnapshot,
+  snapshot: WorldSnapshot,
+  view: View,
+): void {
+  const { scale } = view;
+  const x = view.offsetX + boid.x * scale;
+  const y = view.offsetY + boid.y * scale;
+  const colour = snapshot.species[boid.speciesId]?.colour ?? BRUSH_COLOUR;
+  const heading = boid.headingRadians;
+  const halfWidth = boid.genome.sightConeWidthRadians / 2;
+  overlay
+    .moveTo(x, y)
+    .arc(x, y, boid.genome.sightRange * scale, heading - halfWidth, heading + halfWidth)
+    .closePath()
+    .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
+    .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
+
+  const radius = massAndTurningCircleOf(boid.genome).turningCircleRadius * scale;
+  // Each circle's centre lies a radius out from the Boid, square to its heading.
+  const acrossX = -Math.sin(heading) * radius;
+  const acrossY = Math.cos(heading) * radius;
+  overlay
+    .circle(x + acrossX, y + acrossY, radius)
+    .circle(x - acrossX, y - acrossY, radius)
+    .stroke({ color: colour, width: 1, alpha: TURNING_CIRCLE_EDGE_ALPHA });
 }
 
 /** Each eye's angle off the heading: wider apart the wider the Sight cone. */
