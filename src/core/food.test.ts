@@ -141,6 +141,42 @@ describe("eating Food", () => {
   it("a Boid that doesn't chase Food leaves it uneaten", () => {
     expect(energyGainedFromFood({ diet: 0, foodAttitude: 0 })).toBeCloseTo(0, 9);
   });
+
+  it("Boids touching the same Food share it equally, whatever order they were placed in", () => {
+    // Slow Boids either side of a single Food, both touching it from the first tick.
+    const slow = { speed: 0.2, diet: 0 };
+    const west: BoidPlacement = { x: 497, y: 500, headingRadians: EAST, genome: slow };
+    const east: BoidPlacement = { x: 503, y: 500, headingRadians: Math.PI, genome: slow };
+    /** Energy each Boid gained from the Food in one tick, by its x position. */
+    function gains(boids: BoidPlacement[]): Map<number, number> {
+      const conditions = { ...empty, boids, environment: { foodRegrowthRate: 0 } };
+      const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 0.01 }] });
+      const unfed = createWorld(conditions);
+      expect(fed.snapshot().food).toHaveLength(1);
+      fed.advance(1);
+      unfed.advance(1);
+      expect(fed.snapshot().food).toHaveLength(0);
+      const unfedBoids = unfed.snapshot().boids;
+      return new Map(
+        fed
+          .snapshot()
+          .boids.map((boid, i) => [
+            Math.round(boid.x),
+            boid.energy - (unfedBoids[i]?.energy ?? NaN),
+          ]),
+      );
+    }
+
+    const alone = gains([west]).get(497) ?? NaN;
+    const westFirst = gains([west, east]);
+    const eastFirst = gains([east, west]);
+
+    expect(alone).toBeGreaterThan(0);
+    expect(westFirst.get(497)).toBeCloseTo(alone / 2, 9);
+    expect(westFirst.get(503)).toBeCloseTo(alone / 2, 9);
+    expect(eastFirst.get(497)).toBeCloseTo(alone / 2, 9);
+    expect(eastFirst.get(503)).toBeCloseTo(alone / 2, 9);
+  });
 });
 
 describe("Attitude towards Food", () => {
