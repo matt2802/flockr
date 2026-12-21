@@ -1,4 +1,5 @@
 import { createRandom, type Random } from "./random";
+import { attitudeTowardsBoid } from "./attitudes";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { changeEnvironment, type Environment } from "./environment";
 import { constrainGenome, TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
@@ -9,11 +10,11 @@ import {
   DEFAULT_ENVIRONMENT,
   DEFAULT_SEED,
   DEFAULT_SPECIES,
+  GROUP_RANGE,
   INITIAL_ENERGY,
   BASE_LIVING_ENERGY_PER_TICK,
   MOVEMENT_ENERGY_PER_UNIT,
   OBSTACLE_CLEARANCE,
-  PLAYER_ATTITUDE,
   SEPARATION_RANGE,
   TRAIT_ENERGY_PER_TICK,
   WALL_AVOIDANCE_WEIGHT,
@@ -525,6 +526,13 @@ interface BoidBuffers {
   // Unit vectors of each Boid's heading at the start of the tick, so neighbours reuse them.
   forwardX: Float64Array;
   forwardY: Float64Array;
+  /**
+   * How many Boids each Boid's group holds, itself included, for the group size Cue. Counted
+   * during steering into `nextGroupSize` and swapped in afterwards, so it is a tick old when read:
+   * every Boid then reads the same counts whatever order Boids are visited in.
+   */
+  groupSize: Float64Array;
+  nextGroupSize: Float64Array;
 }
 
 function createBoidBuffers(capacity: number): BoidBuffers {
@@ -540,6 +548,8 @@ function createBoidBuffers(capacity: number): BoidBuffers {
     turn: new Float64Array(capacity),
     forwardX: new Float64Array(capacity),
     forwardY: new Float64Array(capacity),
+    groupSize: new Float64Array(capacity),
+    nextGroupSize: new Float64Array(capacity),
   };
 }
 
@@ -564,6 +574,8 @@ function addBoid(
     boids.turn = grow(boids.turn, capacity);
     boids.forwardX = grow(boids.forwardX, capacity);
     boids.forwardY = grow(boids.forwardY, capacity);
+    boids.groupSize = grow(boids.groupSize, capacity);
+    boids.nextGroupSize = grow(boids.nextGroupSize, capacity);
   }
   boids.species[boids.count] = speciesId;
   const base = boids.count * TRAIT_COUNT;
@@ -575,6 +587,8 @@ function addBoid(
   boids.x[boids.count] = x;
   boids.y[boids.count] = y;
   boids.heading[boids.count] = headingRadians;
+  // Counted properly from its first tick of steering; until then it reads as alone.
+  boids.groupSize[boids.count] = 1;
   boids.count++;
 }
 
@@ -665,6 +679,7 @@ function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean): void {
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
+    boids.groupSize[kept] = boids.groupSize[i] ?? 1;
     kept++;
   }
   boids.count = kept;
@@ -775,11 +790,13 @@ const SIGHT_CONE_WIDTH = TRAIT_INDEX.sightConeWidthRadians;
 const SEPARATION_WEIGHT = TRAIT_INDEX.separationWeight;
 const ALIGNMENT_WEIGHT = TRAIT_INDEX.alignmentWeight;
 const COHESION_WEIGHT = TRAIT_INDEX.cohesionWeight;
+const PLAYER_ATTITUDE = TRAIT_INDEX.playerAttitude;
+const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
 
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
- * flockmates (Boids of its own Species) in its Sight, its Attitude towards the Player if it sees
- * it, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
+ * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids and the
+ * Player it sees, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
  * from the same start-of-tick state, so the order Boids are visited in never changes the outcome.
  */
 function steerBoids(
@@ -799,6 +816,7 @@ function steerBoids(
     turn: turns,
     forwardX: forwardXs,
     forwardY: forwardYs,
+    nextGroupSize,
     traits,
   } = boids;
   for (let i = 0; i < boids.count; i++) {
@@ -831,23 +849,41 @@ function steerBoids(
     let offsetSumX = 0;
     let offsetSumY = 0;
 
-    const candidates = grid.collectNear(x, y, sightRange, wraparound);
+    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it.
+    let attitudeX = 0;
+    let attitudeY = 0;
+
+    let groupSize = 1;
+
+    // Reach far enough for both Sight and the Boid's group, which ignores Sight.
+    const reach = sightRange > GROUP_RANGE ? sightRange : GROUP_RANGE;
+    const candidates = grid.collectNear(x, y, reach, wraparound);
     for (let c = 0; c < candidates; c++) {
       const j = found[c] ?? 0;
-      // Flocking Rules apply only towards a Boid's own Species.
-      if (j === i || speciesIds[j] !== speciesId) continue;
+      if (j === i) continue;
       let dx = (xs[j] ?? 0) - x;
       let dy = (ys[j] ?? 0) - y;
       if (wraparound) {
-        // The nearest copy of a flockmate may be across the edge.
+        // The nearest copy of another Boid may be across the edge.
         dx = nearestOffset(dx, width);
         dy = nearestOffset(dy, height);
       }
       const distanceSquared = dx * dx + dy * dy;
+      const ownSpecies = speciesIds[j] === speciesId;
+      if (ownSpecies && distanceSquared <= GROUP_RANGE_SQUARED) groupSize++;
       if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
       const distance = Math.sqrt(distanceSquared);
       if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
 
+      if (!ownSpecies) {
+        // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
+        const attitude = attitudeTowardsBoid(boids, i, j, dx, dy, distance);
+        attitudeX += (attitude * dx) / distance;
+        attitudeY += (attitude * dy) / distance;
+        continue;
+      }
+
+      // Flocking Rules apply only towards a Boid's own Species.
       seen++;
       if (distance < SEPARATION_RANGE) {
         // Push away harder the closer the flockmate is, fading to nothing at the separation range.
@@ -860,6 +896,7 @@ function steerBoids(
       offsetSumX += dx;
       offsetSumY += dy;
     }
+    nextGroupSize[i] = groupSize;
 
     const avoidHeading = obstacleAvoidanceHeading(obstacles, x, y, forwardX, forwardY);
     let desiredHeading: number;
@@ -884,6 +921,11 @@ function steerBoids(
           (cohesionWeight * offsetSumY) / seen / sightRange;
         steered = true;
       }
+      if (attitudeX !== 0 || attitudeY !== 0) {
+        desiredX += attitudeX;
+        desiredY += attitudeY;
+        steered = true;
+      }
       if (player.present) {
         let dx = player.x - x;
         let dy = player.y - y;
@@ -894,9 +936,13 @@ function steerBoids(
         const distanceSquared = dx * dx + dy * dy;
         if (distanceSquared <= sightRangeSquared && distanceSquared > 0) {
           const distance = Math.sqrt(distanceSquared);
-          if ((dx * forwardX + dy * forwardY) / distance >= sightConeMinCosine) {
-            desiredX += (PLAYER_ATTITUDE * dx) / distance;
-            desiredY += (PLAYER_ATTITUDE * dy) / distance;
+          const playerAttitude = traits[traitBase + PLAYER_ATTITUDE] ?? 0;
+          if (
+            playerAttitude !== 0 &&
+            (dx * forwardX + dy * forwardY) / distance >= sightConeMinCosine
+          ) {
+            desiredX += (playerAttitude * dx) / distance;
+            desiredY += (playerAttitude * dy) / distance;
             steered = true;
           }
         }
@@ -923,6 +969,10 @@ function steerBoids(
     const turn = wrapAngle(desiredHeading - heading);
     turns[i] = clamp(turn, -BOID_MAX_TURN_RADIANS_PER_TICK, BOID_MAX_TURN_RADIANS_PER_TICK);
   }
+
+  // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
+  boids.nextGroupSize = boids.groupSize;
+  boids.groupSize = nextGroupSize;
 }
 
 /** The shortest offset along a wrapping axis of length `size`, which may run across the edge. */

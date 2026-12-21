@@ -1,25 +1,68 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
 import { panelStyle } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
+/** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
+function formatDiet(value: number): string {
+  return `${(value * 100).toFixed(0)}% carnivore`;
+}
+
+// Averages this close to zero read as ignoring rather than a faint chase or flee.
+const IGNORE_THRESHOLD = 0.005;
+
+/** An Attitude as the direction it steers and how strongly: "chase 1.20", "ignore", "flee 2.00". */
+function formatAttitude(value: number): string {
+  if (Math.abs(value) < IGNORE_THRESHOLD) return "ignore";
+  return `${value > 0 ? "chase" : "flee"} ${Math.abs(value).toFixed(2)}`;
+}
+
+type Section = "Body" | "Flocking" | "Diet and Attitudes";
+
 /**
  * How the Species Card names and shows each Trait, converting the core's World units, ticks and
- * radians for display. Keyed by every TraitName, so a new Trait won't compile until it has a row.
+ * radians for display, and the section it sits under. Keyed by every TraitName, so a new Trait
+ * won't compile until it has a row.
  */
 const TRAIT_DISPLAY: {
-  readonly [Name in TraitName]: { label: string; format: (value: number) => string };
+  readonly [Name in TraitName]: {
+    section: Section;
+    label: string;
+    format: (value: number) => string;
+  };
 } = {
-  speed: { label: "Speed", format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} u/s` },
-  size: { label: "Size", format: (value) => `${value.toFixed(1)} u` },
-  sightRange: { label: "Sight range", format: (value) => `${value.toFixed(0)} u` },
+  speed: {
+    section: "Body",
+    label: "Speed",
+    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} u/s`,
+  },
+  size: { section: "Body", label: "Size", format: (value) => `${value.toFixed(1)} u` },
+  sightRange: { section: "Body", label: "Sight range", format: (value) => `${value.toFixed(0)} u` },
   sightConeWidthRadians: {
+    section: "Body",
     label: "Sight cone",
     format: (value) => `${radiansToDegrees(value).toFixed(0)}°`,
   },
-  separationWeight: { label: "Separation", format: (value) => value.toFixed(2) },
-  alignmentWeight: { label: "Alignment", format: (value) => value.toFixed(2) },
-  cohesionWeight: { label: "Cohesion", format: (value) => value.toFixed(2) },
+  separationWeight: {
+    section: "Flocking",
+    label: "Separation",
+    format: (value) => value.toFixed(2),
+  },
+  alignmentWeight: { section: "Flocking", label: "Alignment", format: (value) => value.toFixed(2) },
+  cohesionWeight: { section: "Flocking", label: "Cohesion", format: (value) => value.toFixed(2) },
+  diet: { section: "Diet and Attitudes", label: "Diet", format: formatDiet },
+  // The four Cue Attitudes, labelled by the end of each Cue that a chase is drawn towards.
+  sizeAttitude: { section: "Diet and Attitudes", label: "Bigger Boids", format: formatAttitude },
+  approachAttitude: {
+    section: "Diet and Attitudes",
+    label: "Approaching Boids",
+    format: formatAttitude,
+  },
+  dietAttitude: { section: "Diet and Attitudes", label: "Carnivores", format: formatAttitude },
+  groupAttitude: { section: "Diet and Attitudes", label: "Groups", format: formatAttitude },
+  foodAttitude: { section: "Diet and Attitudes", label: "Food", format: formatAttitude },
+  carcassAttitude: { section: "Diet and Attitudes", label: "Carcasses", format: formatAttitude },
+  playerAttitude: { section: "Diet and Attitudes", label: "Player", format: formatAttitude },
 };
 
 const cardStyle: CSSProperties = {
@@ -31,11 +74,12 @@ const cardStyle: CSSProperties = {
   right: 12,
   flexDirection: "column",
   alignItems: "stretch",
-  width: 220,
+  width: 260,
 };
 
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };
 const mutedStyle: CSSProperties = { opacity: 0.6 };
+const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", paddingTop: 6 };
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
@@ -72,14 +116,25 @@ export function SpeciesCard({ species }: SpeciesCardProps) {
           </tr>
         </thead>
         <tbody>
-          {TRAIT_NAMES.map((name) => {
-            const { label, format } = TRAIT_DISPLAY[name];
+          {TRAIT_NAMES.map((name, index) => {
+            const { section, label, format } = TRAIT_DISPLAY[name];
+            const previous = TRAIT_NAMES[index - 1];
+            const startsSection = !previous || TRAIT_DISPLAY[previous].section !== section;
             return (
-              <tr key={name}>
-                <td>{label}</td>
-                <td style={cellStyle}>{average ? format(average[name]) : "–"}</td>
-                <td style={{ ...cellStyle, ...mutedStyle }}>{format(species.seed[name])}</td>
-              </tr>
+              <Fragment key={name}>
+                {startsSection && (
+                  <tr style={mutedStyle}>
+                    <th colSpan={3} style={sectionStyle}>
+                      {section}
+                    </th>
+                  </tr>
+                )}
+                <tr>
+                  <td>{label}</td>
+                  <td style={cellStyle}>{average ? format(average[name]) : "–"}</td>
+                  <td style={{ ...cellStyle, ...mutedStyle }}>{format(species.seed[name])}</td>
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>

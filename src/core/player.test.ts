@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type WorldSnapshot } from ".";
+import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
 
@@ -11,14 +11,18 @@ const watcher: BoidPlacement = { x: 200, y: 200, headingRadians: EAST };
  * there minus its heading without one. The watcher draws the same wander either way, so the
  * difference is the steering alone.
  */
-function turnFromPlayerAt(x: number, y: number, { wraparound = false } = {}): number {
+function turnFromPlayerAt(
+  x: number,
+  y: number,
+  { wraparound = false, genome = {} as Partial<Genome> } = {},
+): number {
   const heading = (withPlayer: boolean) => {
     const world = createWorld({
       randomSeed: 1,
       width: 400,
       height: 400,
       wraparound,
-      boids: [watcher],
+      boids: [{ ...watcher, genome }],
     });
     if (withPlayer) world.submit({ type: "movePlayer", tick: 0, x, y });
     world.advance(1);
@@ -57,6 +61,22 @@ describe("the Player", () => {
     expect(turnFromPlayerAt(watcher.x + 30, watcher.y - 20)).toBeGreaterThan(0);
     // Ahead and to the south: the watcher turns north.
     expect(turnFromPlayerAt(watcher.x + 30, watcher.y + 20)).toBeLessThan(0);
+  });
+
+  it("draws each Boid's own Attitude towards it: chase, ignore or flee", () => {
+    // Ahead and to the north of the watcher.
+    const turnWith = (playerAttitude: number) =>
+      turnFromPlayerAt(watcher.x + 30, watcher.y - 20, { genome: { playerAttitude } });
+
+    expect(turnWith(2)).toBeLessThan(0);
+    expect(turnWith(0)).toBe(0);
+    expect(turnWith(-2)).toBeGreaterThan(0);
+  });
+
+  it("is fled by Boids of the default Seed", () => {
+    const seed = createWorld({ randomSeed: 1, width: 10, height: 10 }).snapshot().species[0]?.seed;
+
+    expect(seed?.playerAttitude).toBeLessThan(0);
   });
 
   it("leaves a Boid that cannot see it unaffected", () => {

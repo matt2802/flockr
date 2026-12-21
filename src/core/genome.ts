@@ -20,6 +20,39 @@ export const TRAIT_NAMES = [
   "separationWeight",
   "alignmentWeight",
   "cohesionWeight",
+  /**
+   * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
+   * signal Cue. It will scale the Energy a Boid gains from Food (#11) and from Bites (#14).
+   */
+  "diet",
+  // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
+  // like a Flocking Rule weight.
+  /**
+   * Attitude towards other Boids by the relative size Cue, which runs from -1 (the other is much
+   * smaller) to 1 (much bigger). Negative chases smaller Boids and flees bigger ones.
+   */
+  "sizeAttitude",
+  /**
+   * Attitude towards other Boids by the approach Cue, which runs from -1 (heading straight away
+   * from the Boid) to 1 (heading straight at it). Negative flees what comes at it.
+   */
+  "approachAttitude",
+  /**
+   * Attitude towards other Boids by the Diet signal Cue, the other's Diet from 0 (herbivore) to 1
+   * (carnivore). Negative flees carnivores.
+   */
+  "dietAttitude",
+  /**
+   * Attitude towards other Boids by the group size Cue, which runs from 0 (alone) towards 1 (in a
+   * crowd of its own Species). Negative flees groups.
+   */
+  "groupAttitude",
+  /** Attitude towards Food it can see. Food (#11) will read it; nothing steers by it yet. */
+  "foodAttitude",
+  /** Attitude towards Carcasses it can see. Carcasses (#15) will read it; nothing steers by it yet. */
+  "carcassAttitude",
+  /** Attitude towards the Player. */
+  "playerAttitude",
 ] as const;
 
 export type TraitName = (typeof TRAIT_NAMES)[number];
