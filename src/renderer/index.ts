@@ -18,6 +18,14 @@ const FOOD_PATCH_COLOUR = 0x4caf50;
 const FOOD_PATCH_ALPHA = 0.08;
 const FOOD_COLOUR = 0x9be564;
 const FOOD_RADIUS_PIXELS = 1.6;
+// A Carcass is a hollow, unlit ring in its dead Boid's Species colour, sized by its body, so it
+// reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
+const CARCASS_FILL_ALPHA = 0.15;
+const CARCASS_EDGE_ALPHA = 0.6;
+const CARCASS_EDGE_WIDTH_PIXELS = 1;
+const CARCASS_MIN_RADIUS_PIXELS = 1.5;
+// Even a nearly gone Carcass stays faintly visible until it vanishes.
+const CARCASS_MIN_FRESHNESS = 0.15;
 // Wrapping edges are drawn faintly: they mark where the World repeats, not a solid Wall.
 const WRAPPING_EDGE_ALPHA = 0.35;
 
@@ -119,6 +127,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const foodPatchMask = new Graphics();
   foodPatches.mask = foodPatchMask;
   const food = new Graphics();
+  const carcasses = new Graphics();
   const sightCone = new Graphics();
   const boids = new Graphics();
   const eyes = new Graphics();
@@ -152,6 +161,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     foodPatchMask,
     foodPatches,
     food,
+    carcasses,
     trails,
     obstacleMask,
     obstacles,
@@ -304,6 +314,28 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         food.circle(offsetX + x * scale, offsetY + y * scale, FOOD_RADIUS_PIXELS);
       }
       if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
+
+      carcasses.clear();
+      for (const carcass of snapshot.carcasses) {
+        const colour = snapshot.species[carcass.speciesId]?.colour ?? BRUSH_COLOUR;
+        // How much of it is left, so it dims as it fades or is eaten.
+        const freshness = Math.max(
+          CARCASS_MIN_FRESHNESS,
+          carcass.energyAtDeath > 0 ? carcass.energy / carcass.energyAtDeath : 0,
+        );
+        carcasses
+          .circle(
+            offsetX + carcass.x * scale,
+            offsetY + carcass.y * scale,
+            Math.max(CARCASS_MIN_RADIUS_PIXELS, carcass.size * scale),
+          )
+          .fill({ color: colour, alpha: CARCASS_FILL_ALPHA * freshness })
+          .stroke({
+            color: colour,
+            width: CARCASS_EDGE_WIDTH_PIXELS,
+            alpha: CARCASS_EDGE_ALPHA * freshness,
+          });
+      }
 
       obstacleMask
         .clear()

@@ -1,21 +1,28 @@
 import { createRandom, type Random } from "./random";
 import { attitudeTowardsBoid } from "./attitudes";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
+import {
+  biteCarcasses,
+  createCarcassSupply,
+  fadeCarcasses,
+  indexCarcasses,
+  leaveCarcass,
+  type CarcassSupply,
+} from "./carcasses";
 import { nearestOffset } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
+import { findNearestInSight, type Sighting } from "./sight";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
   eatFood,
   eraseFoodPatches,
   fillFoodPatch,
-  findNearestFoodInSight,
   indexFood,
   paintFoodPatch,
   regrowFood,
   type FoodGround,
   type FoodPatch,
-  type FoodSighting,
   type FoodSupply,
 } from "./food";
 import {
@@ -264,6 +271,20 @@ export interface FoodSnapshot {
   readonly y: number;
 }
 
+/** The remains a Boid leaves on Death, which fade over time and are eaten by Biting. */
+export interface CarcassSnapshot {
+  readonly x: number;
+  readonly y: number;
+  /** The Species of the Boid that died. Its own Species never Bites it. */
+  readonly speciesId: number;
+  /** The dead Boid's size Trait, the radius its Carcass reaches. */
+  readonly size: number;
+  /** The Energy it still holds, which fading and Bites take away. */
+  readonly energy: number;
+  /** The Energy it held when it was left, so `energy / energyAtDeath` is how much of it is left. */
+  readonly energyAtDeath: number;
+}
+
 /** The user's presence inside the World. It is always in Scare mode for now. */
 export interface PlayerSnapshot {
   readonly x: number;
@@ -287,6 +308,7 @@ export interface WorldSnapshot {
   readonly obstacles: readonly Obstacle[];
   readonly foodPatches: readonly FoodPatchSnapshot[];
   readonly food: readonly FoodSnapshot[];
+  readonly carcasses: readonly CarcassSnapshot[];
   /** Absent until the user brings the Player into the World. */
   readonly player?: PlayerSnapshot;
 }
@@ -316,9 +338,11 @@ export function createWorld(conditions: InitialConditions): World {
   const grid = createNeighbourGrid(width, height, DEFAULT_SEED.sightRange);
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
+  const carcassBites = createBiteLedger();
   const species: Species[] = (conditions.species ?? [DEFAULT_SPECIES]).map(createSpecies);
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
+  const carcasses = createCarcassSupply(width, height);
   const foodGround: FoodGround = (x, y) => isFree(obstacles, width, height, x, y);
   const pendingActions: Action[] = [];
   let tick = 0;
@@ -469,13 +493,17 @@ export function createWorld(conditions: InitialConditions): World {
       if (action) apply(action);
     }
     indexFood(food);
-    steerBoids(boids, grid, obstacles, food, player, width, height, wraparound);
+    indexCarcasses(carcasses);
+    steerBoids(boids, grid, obstacles, food, carcasses, player, width, height, wraparound);
     moveBoids(boids, obstacles, width, height, wraparound, random);
     // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
     eatFood(food, boids, wraparound);
     // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
     biteBoids(boids, contactGrid, bites, width, height, wraparound);
-    spendEnergy(boids, environment);
+    biteCarcasses(carcasses, boids, carcassBites, wraparound);
+    // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
+    fadeCarcasses(carcasses, environment.carcassFadeTicks);
+    spendEnergy(boids, environment, carcasses);
     reproduceBoids(boids, environment, random);
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
@@ -573,6 +601,14 @@ export function createWorld(conditions: InitialConditions): World {
         food: Array.from({ length: food.count }, (_, k) => ({
           x: food.x[k] ?? 0,
           y: food.y[k] ?? 0,
+        })),
+        carcasses: Array.from({ length: carcasses.count }, (_, c) => ({
+          x: carcasses.x[c] ?? 0,
+          y: carcasses.y[c] ?? 0,
+          speciesId: carcasses.species[c] ?? 0,
+          size: carcasses.size[c] ?? 0,
+          energy: carcasses.energy[c] ?? 0,
+          energyAtDeath: carcasses.energyAtDeath[c] ?? 0,
         })),
         ...(player.present && { player: { x: player.x, y: player.y } }),
       };
@@ -709,10 +745,11 @@ function livingEnergyPerTickOf(genome: Genome): number {
 
 /**
  * Charges every Boid for living, for its physical Traits and for moving, then removes each Boid
- * whose Energy has run out (Death). Every Boid moves at its full speed each tick, so its movement
- * charge depends on its Genome and the Environment alone, never on where it went.
+ * whose Energy has run out (Death), leaving its Carcass where it died. Every Boid moves at its full
+ * speed each tick, so its movement charge depends on its Genome and the Environment alone, never
+ * on where it went.
  */
-function spendEnergy(boids: BoidBuffers, environment: Environment): void {
+function spendEnergy(boids: BoidBuffers, environment: Environment, carcasses: CarcassSupply): void {
   const { energy, livingEnergyPerTick, traits } = boids;
   const energyPerUnitMoved = MOVEMENT_ENERGY_PER_UNIT * environment.movementCost;
   let deaths = 0;
@@ -723,7 +760,20 @@ function spendEnergy(boids: BoidBuffers, environment: Environment): void {
     if (left <= 0) deaths++;
   }
   // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
-  if (deaths > 0) keepBoids(boids, (i) => (energy[i] ?? 0) > 0);
+  if (deaths === 0) return;
+  keepBoids(boids, (i) => {
+    const left = energy[i] ?? 0;
+    if (left > 0) return true;
+    leaveCarcass(
+      carcasses,
+      boids.x[i] ?? 0,
+      boids.y[i] ?? 0,
+      boids.species[i] ?? 0,
+      traits[i * TRAIT_COUNT + SIZE] ?? 0,
+      left,
+    );
+    return false;
+  });
 }
 
 /**
@@ -919,6 +969,7 @@ function grow(buffer: Float64Array, capacity: number): Float64Array {
 
 // Where each Trait the hot path reads sits within a Boid's stretch of the Trait buffer.
 const SPEED = TRAIT_INDEX.speed;
+const SIZE = TRAIT_INDEX.size;
 const SIGHT_RANGE = TRAIT_INDEX.sightRange;
 const SIGHT_CONE_WIDTH = TRAIT_INDEX.sightConeWidthRadians;
 const SEPARATION_WEIGHT = TRAIT_INDEX.separationWeight;
@@ -926,25 +977,28 @@ const ALIGNMENT_WEIGHT = TRAIT_INDEX.alignmentWeight;
 const COHESION_WEIGHT = TRAIT_INDEX.cohesionWeight;
 const PLAYER_ATTITUDE = TRAIT_INDEX.playerAttitude;
 const FOOD_ATTITUDE = TRAIT_INDEX.foodAttitude;
+const CARCASS_ATTITUDE = TRAIT_INDEX.carcassAttitude;
 const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
 
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
- * nearest Food and the Player it sees, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
- * from the same start-of-tick state, so the order Boids are visited in never changes the outcome.
+ * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
+ * overruled by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so
+ * the order Boids are visited in never changes the outcome.
  */
 function steerBoids(
   boids: BoidBuffers,
   grid: NeighbourGrid,
   obstacles: readonly Obstacle[],
   food: FoodSupply,
+  carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   width: number,
   height: number,
   wraparound: boolean,
 ): void {
-  const foodSighting: FoodSighting = { dx: 0, dy: 0, distance: 0 };
+  const sighting: Sighting = { dx: 0, dy: 0, distance: 0 };
   const {
     species: speciesIds,
     x: xs,
@@ -1066,7 +1120,7 @@ function steerBoids(
       const foodAttitude = traits[traitBase + FOOD_ATTITUDE] ?? 0;
       if (
         foodAttitude !== 0 &&
-        findNearestFoodInSight(
+        findNearestInSight(
           food,
           x,
           y,
@@ -1075,14 +1129,37 @@ function steerBoids(
           sightRange,
           sightConeMinCosine,
           wraparound,
-          foodSighting,
+          sighting,
         )
       ) {
         // Only the nearest Food pulls, so a Boid heads for one at a time rather than for the
         // middle of a Patch, and a full Patch pulls no harder than a single Food.
-        const { dx, dy, distance } = foodSighting;
+        const { dx, dy, distance } = sighting;
         desiredX += (foodAttitude * dx) / distance;
         desiredY += (foodAttitude * dy) / distance;
+        steered = true;
+      }
+      const carcassAttitude = traits[traitBase + CARCASS_ATTITUDE] ?? 0;
+      if (
+        carcassAttitude !== 0 &&
+        findNearestInSight(
+          carcasses,
+          x,
+          y,
+          forwardX,
+          forwardY,
+          sightRange,
+          sightConeMinCosine,
+          wraparound,
+          sighting,
+          speciesId,
+        )
+      ) {
+        // Like Food, only the nearest pulls. Carcasses of its own Species are skipped, since it
+        // never Bites them.
+        const { dx, dy, distance } = sighting;
+        desiredX += (carcassAttitude * dx) / distance;
+        desiredY += (carcassAttitude * dy) / distance;
         steered = true;
       }
       if (player.present) {

@@ -193,56 +193,6 @@ export function indexFood(supply: FoodSupply): void {
   supply.grid.rebuild(supply.x, supply.y, supply.count);
 }
 
-/** Where a Boid sees its nearest Food: the offset to it and how far away it is. */
-export interface FoodSighting {
-  dx: number;
-  dy: number;
-  distance: number;
-}
-
-/**
- * Finds the nearest Food in the Sight of a Boid at (x, y) facing (forwardX, forwardY), writing
- * where it is to `sighting`. Returns false, leaving `sighting` alone, when it sees none. Called in
- * the hot path, so it writes to a sighting the caller reuses rather than allocating one.
- */
-export function findNearestFoodInSight(
-  supply: FoodSupply,
-  x: number,
-  y: number,
-  forwardX: number,
-  forwardY: number,
-  sightRange: number,
-  sightConeMinCosine: number,
-  wraparound: boolean,
-  sighting: FoodSighting,
-): boolean {
-  if (supply.count === 0) return false;
-  const { x: foodXs, y: foodYs, grid, width, height } = supply;
-  let nearestSquared = sightRange * sightRange;
-  let seen = false;
-  const candidates = grid.collectNear(x, y, sightRange, wraparound);
-  const found = grid.found;
-  for (let c = 0; c < candidates; c++) {
-    const k = found[c] ?? 0;
-    let dx = (foodXs[k] ?? 0) - x;
-    let dy = (foodYs[k] ?? 0) - y;
-    if (wraparound) {
-      dx = nearestOffset(dx, width);
-      dy = nearestOffset(dy, height);
-    }
-    const distanceSquared = dx * dx + dy * dy;
-    if (distanceSquared > nearestSquared || distanceSquared === 0) continue;
-    const distance = Math.sqrt(distanceSquared);
-    if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
-    nearestSquared = distanceSquared;
-    sighting.dx = dx;
-    sighting.dy = dy;
-    sighting.distance = distance;
-    seen = true;
-  }
-  return seen;
-}
-
 /** What eating Food reads and changes of the Boids: the core's per-Boid buffers. */
 export interface FoodEaters {
   readonly count: number;

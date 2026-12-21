@@ -9,6 +9,7 @@ export type {
   Action,
   BoidPlacement,
   BoidSnapshot,
+  CarcassSnapshot,
   FoodPatchSnapshot,
   FoodSnapshot,
   InitialConditions,

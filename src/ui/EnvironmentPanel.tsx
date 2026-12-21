@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { ENVIRONMENT_BOUNDS, type Environment } from "../core";
 import { panelStyle } from "./styles";
+import { TICKS_PER_SECOND } from "./units";
 
 const environmentPanelStyle: CSSProperties = {
   ...panelStyle,
@@ -41,6 +42,13 @@ const SETTING_DISPLAY: {
     hint: "The largest change Mutation makes to each Trait of a Child, as a share of the Trait's range. Higher evolves faster but less steadily; zero makes exact copies.",
     step: 0.01,
     format: (value) => `±${(value * 100).toFixed(0)}%`,
+  },
+  carcassFadeTicks: {
+    label: "Carcass fade time",
+    hint: "How long a Carcass lasts before it fades to nothing, unless it is eaten first. Slower fading leaves more for scavengers.",
+    // Whole seconds at normal speed.
+    step: TICKS_PER_SECOND,
+    format: (value) => `${(value / TICKS_PER_SECOND).toFixed(0)} s`,
   },
 };
 
