@@ -37,6 +37,7 @@ export const MAX_SIGHT_AREA =
 /** The Environment a World starts with when it is given none, and the settings a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
+  mutationRate: 0.05,
 };
 
 /** The lowest and highest value each Environment setting can take, whatever the user asks for. */
@@ -44,10 +45,17 @@ export const ENVIRONMENT_BOUNDS: {
   readonly [Name in keyof Environment]: { min: number; max: number };
 } = {
   movementCost: { min: 0, max: 5 },
+  mutationRate: { min: 0, max: 0.5 },
 };
 
 /** The Energy a Spawned Boid starts with. */
 export const INITIAL_ENERGY = 100;
+
+/**
+ * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it. Twice a
+ * Spawned Boid's, so each half starts where a Spawned Boid does.
+ */
+export const REPRODUCTION_ENERGY = 2 * INITIAL_ENERGY;
 
 /** Energy every Boid spends each tick just by being alive, whatever its Genome. */
 export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
