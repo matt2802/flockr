@@ -1,52 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
 import { buttonStyle, panelStyle } from "./styles";
-
-/** What a press or drag on the World does. */
-export type Tool =
-  | "player"
-  | "clickSpawn"
-  | "brushSpawn"
-  | "brushRemove"
-  | "drawObstacle"
-  | "removeObstacle"
-  | "paintFood"
-  | "eraseFood";
-
-const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly title: string }[] = [
-  {
-    tool: "player",
-    label: "Player (Scare)",
-    title: "The Player follows the pointer; Boids that see it flee, and none die",
-  },
-  {
-    tool: "clickSpawn",
-    label: "Spawn one",
-    title: "Click to Spawn one Boid of the selected Species",
-  },
-  {
-    tool: "brushSpawn",
-    label: "Spawn brush",
-    title: "Drag to Spawn Boids of the selected Species",
-  },
-  { tool: "brushRemove", label: "Remove brush", title: "Drag to remove Boids of any Species" },
-  { tool: "drawObstacle", label: "Draw Obstacle", title: "Drag to draw Obstacles" },
-  {
-    tool: "removeObstacle",
-    label: "Remove Obstacle",
-    title: "Drag to remove the Obstacles the brush touches",
-  },
-  {
-    tool: "paintFood",
-    label: "Paint Food",
-    title: "Drag to paint Food Patches, where Food regrows",
-  },
-  {
-    tool: "eraseFood",
-    label: "Erase Food",
-    title: "Drag to erase the Food Patches the brush touches, with their Food",
-  },
-];
+import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
 
 const NEW_SPECIES_COLOUR = "#ffd166";
 
@@ -171,18 +126,18 @@ export function SpeciesPanel({
         aria-label="Tool"
         style={{ display: "flex", flexDirection: "column", gap: 4 }}
       >
-        {TOOLS.map((option) => (
+        {TOOL_NAMES.map((option) => (
           <button
-            key={option.tool}
+            key={option}
             type="button"
-            aria-pressed={tool === option.tool}
-            title={option.title}
-            style={buttonStyle(tool === option.tool)}
+            aria-pressed={tool === option}
+            title={TOOLS[option].title}
+            style={buttonStyle(tool === option)}
             onClick={() => {
-              onToolChange(option.tool);
+              onToolChange(option);
             }}
           >
-            {option.label}
+            {TOOLS[option].label}
           </button>
         ))}
       </div>

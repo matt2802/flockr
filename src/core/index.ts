@@ -4,7 +4,12 @@ export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
-export { ENVIRONMENT_BOUNDS, TRAIT_BOUNDS } from "./tunables";
+export {
+  DEFAULT_FOOD_PATCHES,
+  ENVIRONMENT_BOUNDS,
+  FOOD_PATCH_BRUSH_RADIUS,
+  TRAIT_BOUNDS,
+} from "./tunables";
 export type {
   Action,
   BoidPlacement,

@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
-import { panelStyle } from "./styles";
+import { PANEL_MARGIN, panelStyle } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
 /** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
@@ -71,16 +71,19 @@ const TRAIT_DISPLAY: {
   playerAttitude: { section: "Diet and Attitudes", label: "Player", format: formatAttitude },
 };
 
+/** The Species Card's content width, in pixels; the Population Graph sits just left of it. */
+export const SPECIES_CARD_WIDTH = 260;
+
 const cardStyle: CSSProperties = {
   ...panelStyle,
   // Bottom right, clear of the Species panel down the left.
   top: "auto",
   left: "auto",
-  bottom: 12,
-  right: 12,
+  bottom: PANEL_MARGIN,
+  right: PANEL_MARGIN,
   flexDirection: "column",
   alignItems: "stretch",
-  width: 260,
+  width: SPECIES_CARD_WIDTH,
 };
 
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };

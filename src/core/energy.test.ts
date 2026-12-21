@@ -138,7 +138,7 @@ describe("Extinct", () => {
 });
 
 describe("the Environment", () => {
-  it("starts at its defaults, with any settings the World is given", () => {
+  it("starts at its defaults, with any parts of it the World is given", () => {
     expect(createWorld(roomy).snapshot().environment.movementCost).toBe(1);
     expect(
       createWorld({ ...roomy, environment: { movementCost: 2.5 } }).snapshot().environment

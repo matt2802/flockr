@@ -115,13 +115,16 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses).toHaveLength(0);
   });
 
-  it("fades by default in about 90 seconds of ticks", () => {
+  it("fades by default over its Environment's Carcass fade time, lasting a while", () => {
     const world = createWorld({ ...roomy, boids: [placed(DEAD, 500, 500, {}, LAST_GASP)] });
     world.advance(1);
-    expect(world.snapshot().environment.carcassFadeTicks).toBe(90 * 60);
-    world.advance(90 * 60 - 1);
+    const { carcassFadeTicks } = world.snapshot().environment;
+    // Coarse, so that tuning the default doesn't break it: long enough for scavengers to find.
+    expect(carcassFadeTicks).toBeGreaterThanOrEqual(10 * 60);
+
+    world.advance(carcassFadeTicks / 2);
     expect(world.snapshot().carcasses).toHaveLength(1);
-    world.advance(1);
+    world.advance(carcassFadeTicks);
     expect(world.snapshot().carcasses).toHaveLength(0);
   });
 

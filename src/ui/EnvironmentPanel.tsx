@@ -14,10 +14,10 @@ const environmentPanelStyle: CSSProperties = {
 };
 
 /**
- * How the panel names, explains and steps each Environment setting. Keyed by every setting, so a
+ * How the panel names, explains and steps each part of the Environment. Keyed by every part, so a
  * new one won't compile until it has a slider.
  */
-const SETTING_DISPLAY: {
+const ENVIRONMENT_DISPLAY: {
   readonly [Name in keyof Environment]: {
     label: string;
     hint: string;
@@ -52,7 +52,7 @@ const SETTING_DISPLAY: {
   },
 };
 
-const SETTING_NAMES = Object.keys(SETTING_DISPLAY) as (keyof Environment)[];
+const ENVIRONMENT_PARTS = Object.keys(ENVIRONMENT_DISPLAY) as (keyof Environment)[];
 
 interface EnvironmentPanelProps {
   readonly environment: Environment;
@@ -67,8 +67,8 @@ export function EnvironmentPanel({ environment, onEnvironmentChange }: Environme
   return (
     <section style={environmentPanelStyle} aria-label="Environment">
       <strong>Environment</strong>
-      {SETTING_NAMES.map((name) => {
-        const { label, hint, step, format } = SETTING_DISPLAY[name];
+      {ENVIRONMENT_PARTS.map((name) => {
+        const { label, hint, step, format } = ENVIRONMENT_DISPLAY[name];
         const { min, max } = ENVIRONMENT_BOUNDS[name];
         return (
           <label
