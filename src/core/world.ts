@@ -1,7 +1,22 @@
 import { createRandom, type Random } from "./random";
 import { attitudeTowardsBoid } from "./attitudes";
+import { nearestOffset } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { changeEnvironment, type Environment } from "./environment";
+import {
+  createFoodSupply,
+  eatFood,
+  eraseFoodPatches,
+  fillFoodPatch,
+  findNearestFoodInSight,
+  indexFood,
+  paintFoodPatch,
+  regrowFood,
+  type FoodGround,
+  type FoodPatch,
+  type FoodSighting,
+  type FoodSupply,
+} from "./food";
 import { constrainGenome, TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
 import {
   AVOIDANCE_LOOKAHEAD,
@@ -40,6 +55,8 @@ export interface InitialConditions {
   readonly obstacles?: readonly Obstacle[];
   /** The Environment the World starts with. Settings it leaves out take their defaults. */
   readonly environment?: Partial<Environment>;
+  /** Food Patches the World starts with, already full of Food so that it opens alive. */
+  readonly foodPatches?: readonly FoodPatch[];
 }
 
 /**
@@ -153,6 +170,25 @@ export type Action =
       readonly tick: number;
     }
   | {
+      /**
+       * Paints a Food Patch: an empty disc where Food regrows from the next tick. A radius that
+       * isn't positive paints nothing.
+       */
+      readonly type: "paintFoodPatch";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+    }
+  | {
+      /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
+      readonly type: "eraseFoodPatches";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+    }
+  | {
       readonly type: "setWraparound";
       readonly tick: number;
       readonly wraparound: boolean;
@@ -201,6 +237,17 @@ export interface SpeciesSnapshot {
   readonly extinct: boolean;
 }
 
+/** A Food Patch, with the most Food it can hold at once. */
+export interface FoodPatchSnapshot extends FoodPatch {
+  readonly foodCap: number;
+}
+
+/** One Food, a stationary resource a Boid eats for Energy. */
+export interface FoodSnapshot {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** The user's presence inside the World. It is always in Scare mode for now. */
 export interface PlayerSnapshot {
   readonly x: number;
@@ -222,6 +269,8 @@ export interface WorldSnapshot {
   readonly populationSampleIntervalTicks: number;
   readonly boids: readonly BoidSnapshot[];
   readonly obstacles: readonly Obstacle[];
+  readonly foodPatches: readonly FoodPatchSnapshot[];
+  readonly food: readonly FoodSnapshot[];
   /** Absent until the user brings the Player into the World. */
   readonly player?: PlayerSnapshot;
 }
@@ -251,6 +300,8 @@ export function createWorld(conditions: InitialConditions): World {
   const grid = createNeighbourGrid(width, height, DEFAULT_SEED.sightRange);
   const species: Species[] = (conditions.species ?? [DEFAULT_SPECIES]).map(createSpecies);
   const obstacles: Obstacle[] = [];
+  const food = createFoodSupply(width, height);
+  const foodGround: FoodGround = (x, y) => isFree(obstacles, width, height, x, y);
   const pendingActions: Action[] = [];
   let tick = 0;
   let wraparound = conditions.wraparound ?? false;
@@ -290,6 +341,13 @@ export function createWorld(conditions: InitialConditions): World {
       random() * height,
       random() * TWO_PI,
     );
+  }
+
+  // After the Boids, so that Food draws from the random generator without moving any of them.
+  for (const patch of conditions.foodPatches ?? []) {
+    if (!(patch.radius > 0)) throw new RangeError("A Food Patch needs a positive radius");
+    paintFoodPatch(food, patch);
+    fillFoodPatch(food, food.patches.length - 1, foodGround, random);
   }
 
   samplePopulations();
@@ -357,6 +415,12 @@ export function createWorld(conditions: InitialConditions): World {
       case "removePlayer":
         player.present = false;
         break;
+      case "paintFoodPatch":
+        paintFoodPatch(food, action);
+        break;
+      case "eraseFoodPatches":
+        eraseFoodPatches(food, action.x, action.y, action.radius);
+        break;
       case "setWraparound":
         wraparound = action.wraparound;
         break;
@@ -386,9 +450,13 @@ export function createWorld(conditions: InitialConditions): World {
       const action = pendingActions.shift();
       if (action) apply(action);
     }
-    steerBoids(boids, grid, obstacles, player, width, height, wraparound);
+    indexFood(food);
+    steerBoids(boids, grid, obstacles, food, player, width, height, wraparound);
     moveBoids(boids, obstacles, width, height, wraparound, random);
+    // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
+    eatFood(food, boids, wraparound);
     spendEnergy(boids, environment);
+    regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
     if (tick % populationSampleIntervalTicks === 0) samplePopulations();
   }
@@ -472,6 +540,11 @@ export function createWorld(conditions: InitialConditions): World {
         populationSampleIntervalTicks,
         boids: snapshotBoids,
         obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
+        foodPatches: food.patches.map(({ x, y, radius, foodCap }) => ({ x, y, radius, foodCap })),
+        food: Array.from({ length: food.count }, (_, k) => ({
+          x: food.x[k] ?? 0,
+          y: food.y[k] ?? 0,
+        })),
         ...(player.present && { player: { x: player.x, y: player.y } }),
       };
     },
@@ -791,23 +864,26 @@ const SEPARATION_WEIGHT = TRAIT_INDEX.separationWeight;
 const ALIGNMENT_WEIGHT = TRAIT_INDEX.alignmentWeight;
 const COHESION_WEIGHT = TRAIT_INDEX.cohesionWeight;
 const PLAYER_ATTITUDE = TRAIT_INDEX.playerAttitude;
+const FOOD_ATTITUDE = TRAIT_INDEX.foodAttitude;
 const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
 
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
- * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids and the
- * Player it sees, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
+ * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
+ * nearest Food and the Player it sees, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
  * from the same start-of-tick state, so the order Boids are visited in never changes the outcome.
  */
 function steerBoids(
   boids: BoidBuffers,
   grid: NeighbourGrid,
   obstacles: readonly Obstacle[],
+  food: FoodSupply,
   player: Readonly<PlayerState>,
   width: number,
   height: number,
   wraparound: boolean,
 ): void {
+  const foodSighting: FoodSighting = { dx: 0, dy: 0, distance: 0 };
   const {
     species: speciesIds,
     x: xs,
@@ -926,6 +1002,28 @@ function steerBoids(
         desiredY += attitudeY;
         steered = true;
       }
+      const foodAttitude = traits[traitBase + FOOD_ATTITUDE] ?? 0;
+      if (
+        foodAttitude !== 0 &&
+        findNearestFoodInSight(
+          food,
+          x,
+          y,
+          forwardX,
+          forwardY,
+          sightRange,
+          sightConeMinCosine,
+          wraparound,
+          foodSighting,
+        )
+      ) {
+        // Only the nearest Food pulls, so a Boid heads for one at a time rather than for the
+        // middle of a Patch, and a full Patch pulls no harder than a single Food.
+        const { dx, dy, distance } = foodSighting;
+        desiredX += (foodAttitude * dx) / distance;
+        desiredY += (foodAttitude * dy) / distance;
+        steered = true;
+      }
       if (player.present) {
         let dx = player.x - x;
         let dy = player.y - y;
@@ -973,13 +1071,6 @@ function steerBoids(
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
-}
-
-/** The shortest offset along a wrapping axis of length `size`, which may run across the edge. */
-function nearestOffset(offset: number, size: number): number {
-  if (offset > size / 2) return offset - size;
-  if (offset < -size / 2) return offset + size;
-  return offset;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */

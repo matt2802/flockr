@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+
+const EAST = 0;
+
+// A roomy walled World with no Boids, so nothing eats the Food.
+const empty = { randomSeed: 1, width: 1000, height: 1000, boidCount: 0 } as const;
+
+function foodInside(snapshot: WorldSnapshot, x: number, y: number, radius: number): number {
+  return snapshot.food.filter((food) => Math.hypot(food.x - x, food.y - y) <= radius).length;
+}
+
+describe("Food Patches", () => {
+  it("a painted Food Patch starts empty and regrows Food inside it up to its cap", () => {
+    const world = createWorld(empty);
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 40 });
+    world.advance(1);
+
+    const painted = world.snapshot();
+    expect(painted.foodPatches).toEqual([expect.objectContaining({ x: 500, y: 500, radius: 40 })]);
+    const foodCap = painted.foodPatches[0]?.foodCap ?? 0;
+    expect(foodCap).toBeGreaterThan(1);
+    expect(painted.food.length).toBeLessThan(foodCap);
+
+    world.advance(10_000);
+    const grown = world.snapshot();
+    expect(grown.food).toHaveLength(foodCap);
+    expect(foodInside(grown, 500, 500, 40)).toBe(foodCap);
+
+    world.advance(10_000);
+    expect(world.snapshot().food).toHaveLength(foodCap);
+  });
+
+  it("a Food Patch the World starts with is already full", () => {
+    const world = createWorld({ ...empty, foodPatches: [{ x: 500, y: 500, radius: 40 }] });
+
+    const { foodPatches, food } = world.snapshot();
+    expect(foodPatches).toHaveLength(1);
+    expect(food).toHaveLength(foodPatches[0]?.foodCap ?? NaN);
+    expect(foodInside(world.snapshot(), 500, 500, 40)).toBe(food.length);
+  });
+
+  it("regrows Food at the Environment's regrowth rate", () => {
+    // A big Patch, so 300 ticks stay well below its cap.
+    function foodAfter300Ticks(foodRegrowthRate: number): number {
+      const world = createWorld({ ...empty, environment: { foodRegrowthRate } });
+      world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 200 });
+      world.advance(300);
+      return world.snapshot().food.length;
+    }
+
+    const normal = foodAfter300Ticks(1);
+    expect(normal).toBeGreaterThan(20);
+    expect(foodAfter300Ticks(0)).toBe(0);
+    expect(foodAfter300Ticks(2)).toBeGreaterThanOrEqual(2 * normal - 1);
+    expect(foodAfter300Ticks(2)).toBeLessThanOrEqual(2 * normal + 1);
+  });
+
+  it("changes regrowth from the tick a setEnvironment action is stamped with", () => {
+    const world = createWorld({ ...empty, environment: { foodRegrowthRate: 0 } });
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 200 });
+    world.submit({ type: "setEnvironment", tick: 100, environment: { foodRegrowthRate: 1 } });
+
+    world.advance(100);
+    expect(world.snapshot().food).toHaveLength(0);
+    world.advance(100);
+    expect(world.snapshot().food.length).toBeGreaterThan(0);
+  });
+
+  it("grows no Food inside an Obstacle or outside the World", () => {
+    const world = createWorld({ ...empty, obstacles: [{ x: 500, y: 500, radius: 30 }] });
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 60 });
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 0, y: 0, radius: 60 });
+    world.advance(5_000);
+
+    const { food } = world.snapshot();
+    expect(food.length).toBeGreaterThan(0);
+    for (const { x, y } of food) {
+      expect(Math.hypot(x - 500, y - 500)).toBeGreaterThanOrEqual(30);
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("erasing removes every Food Patch the brush touches, with its Food", () => {
+    const world = createWorld(empty);
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 200, y: 200, radius: 40 });
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 800, y: 800, radius: 40 });
+    world.advance(2_000);
+    world.submit({ type: "eraseFoodPatches", tick: 2_000, x: 250, y: 200, radius: 20 });
+    world.advance(1);
+
+    const { foodPatches, food } = world.snapshot();
+    expect(foodPatches).toEqual([expect.objectContaining({ x: 800, y: 800 })]);
+    expect(food.length).toBeGreaterThan(0);
+    expect(foodInside(world.snapshot(), 200, 200, 40)).toBe(0);
+    expect(foodInside(world.snapshot(), 800, 800, 40)).toBe(food.length);
+  });
+});
+
+describe("eating Food", () => {
+  // One Boid in the middle of a big, full Food Patch that doesn't regrow, so every Food it gains
+  // Energy from is one it ate.
+  function energyGainedFromFood(genome: Partial<Genome>, ticks = 600): number {
+    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome };
+    const conditions = { ...empty, boids: [boid], environment: { foodRegrowthRate: 0 } };
+    const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 150 }] });
+    const unfed = createWorld(conditions);
+    fed.advance(ticks);
+    unfed.advance(ticks);
+    return (fed.snapshot().boids[0]?.energy ?? NaN) - (unfed.snapshot().boids[0]?.energy ?? NaN);
+  }
+
+  it("a herbivore-Diet Boid gains Energy from the Food it touches, and the Food is gone", () => {
+    const world = createWorld({
+      ...empty,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { diet: 0 } }],
+      foodPatches: [{ x: 500, y: 500, radius: 150 }],
+      environment: { foodRegrowthRate: 0 },
+    });
+    const foodAtStart = world.snapshot().food.length;
+    world.advance(600);
+
+    expect(world.snapshot().food.length).toBeLessThan(foodAtStart);
+    expect(energyGainedFromFood({ diet: 0 })).toBeGreaterThan(0);
+  });
+
+  it("a carnivore-Diet Boid gains no Energy from Food", () => {
+    expect(energyGainedFromFood({ diet: 1 })).toBeCloseTo(0, 9);
+  });
+
+  it("Energy from Food scales with the herbivore end of Diet", () => {
+    // Diet steers nothing here, so both Boids take the same path and eat the same Food.
+    const herbivore = energyGainedFromFood({ diet: 0 });
+    const generalist = energyGainedFromFood({ diet: 0.5 });
+    expect(generalist).toBeGreaterThan(0);
+    expect(generalist).toBeCloseTo(herbivore / 2, 9);
+  });
+
+  it("a Boid that doesn't chase Food leaves it uneaten", () => {
+    expect(energyGainedFromFood({ diet: 0, foodAttitude: 0 })).toBeCloseTo(0, 9);
+  });
+});
+
+describe("Attitude towards Food", () => {
+  // A Patch so small that it holds a single Food, within a couple of units of (x, y).
+  function boidNearOneFood(foodX: number, foodY: number, foodAttitude: number, ticks = 15) {
+    const world = createWorld({
+      ...empty,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { foodAttitude } }],
+      foodPatches: [{ x: foodX, y: foodY, radius: 2 }],
+    });
+    expect(world.snapshot().food).toHaveLength(1);
+    world.advance(ticks);
+    const boid = world.snapshot().boids[0];
+    return {
+      x: boid?.x ?? NaN,
+      y: boid?.y ?? NaN,
+      distance: Math.hypot((boid?.x ?? NaN) - foodX, (boid?.y ?? NaN) - foodY),
+    };
+  }
+
+  it("a Boid with a positive Attitude towards Food steers towards Food in its Sight", () => {
+    // Ahead and off to one side, inside the default Sight range and cone.
+    const ignoring = boidNearOneFood(530, 470, 0);
+    const chasing = boidNearOneFood(530, 470, 2);
+    expect(chasing.distance).toBeLessThan(ignoring.distance - 5);
+  });
+
+  it("a Boid with a negative Attitude towards Food steers away from Food in its Sight", () => {
+    const ignoring = boidNearOneFood(530, 470, 0);
+    const fleeing = boidNearOneFood(530, 470, -2);
+    expect(fleeing.distance).toBeGreaterThan(ignoring.distance + 5);
+  });
+
+  it("a Boid doesn't react to Food outside its Sight", () => {
+    // Straight behind it, outside the default Sight cone.
+    const ignoring = boidNearOneFood(460, 500, 0);
+    const chasing = boidNearOneFood(460, 500, 2);
+    expect(chasing).toEqual(ignoring);
+  });
+});
