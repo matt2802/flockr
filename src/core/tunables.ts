@@ -58,6 +58,7 @@ export const MAX_SIGHT_AREA =
 /** The Environment a World starts with when it is given none, and the settings a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
+  foodRegrowthRate: 1,
   mutationRate: 0.05,
 };
 
@@ -66,8 +67,30 @@ export const ENVIRONMENT_BOUNDS: {
   readonly [Name in keyof Environment]: { min: number; max: number };
 } = {
   movementCost: { min: 0, max: 5 },
+  foodRegrowthRate: { min: 0, max: 5 },
   mutationRate: { min: 0, max: 0.5 },
 };
+
+/**
+ * How many Food a Food Patch holds when full, per square World unit of its area: about one Food
+ * per 20 × 20 units. Every Patch holds at least one.
+ */
+export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 400;
+
+/**
+ * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (20 s at
+ * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap.
+ */
+export const FOOD_REGROWTH_TICKS = 1200;
+
+/**
+ * Energy a pure herbivore gains from eating one Food: enough to live about 300 ticks at the default
+ * Seed's drain. A Boid's Diet scales it by (1 − diet), so a pure carnivore gains none.
+ */
+export const FOOD_ENERGY = 10;
+
+/** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
+export const FOOD_RADIUS = 1.5;
 
 /** The Energy a Spawned Boid starts with. */
 export const INITIAL_ENERGY = 100;

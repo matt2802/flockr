@@ -30,6 +30,12 @@ const SETTING_DISPLAY: {
     step: 0.1,
     format: (value) => `×${value.toFixed(1)}`,
   },
+  foodRegrowthRate: {
+    label: "Food regrowth",
+    hint: "How fast Food regrows in its Food Patches. Faster regrowth makes a richer World that sustains more Boids; zero stops it.",
+    step: 0.1,
+    format: (value) => `×${value.toFixed(1)}`,
+  },
   mutationRate: {
     label: "Mutation rate",
     hint: "The largest change Mutation makes to each Trait of a Child, as a share of the Trait's range. Higher evolves faster but less steadily; zero makes exact copies.",

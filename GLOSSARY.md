@@ -55,11 +55,11 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches when its **Attitude** towards Food is to chase, gaining Energy scaled by the herbivore end of its **Diet**.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows. The user can paint them.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. The user can paint and erase them.
 
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.
