@@ -2,7 +2,7 @@ import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
 
 /**
  * The World-wide conditions that shape selection without touching any Genome. The user can change
- * them at any time. A later ticket adds Carcass fade here.
+ * them at any time.
  */
 export interface Environment {
   /**
@@ -21,6 +21,11 @@ export interface Environment {
    * up at the cost of stability.
    */
   readonly mutationRate: number;
+  /**
+   * Ticks a Carcass takes to fade to nothing, losing the same share of the Energy it was left with
+   * each tick. Slower fading leaves more for scavengers.
+   */
+  readonly carcassFadeTicks: number;
 }
 
 export type EnvironmentName = keyof Environment;

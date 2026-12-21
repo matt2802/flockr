@@ -65,6 +65,8 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
   foodRegrowthRate: 1,
   mutationRate: 0.05,
+  // 90 seconds at normal speed.
+  carcassFadeTicks: 5400,
 };
 
 /** The lowest and highest value each Environment setting can take, whatever the user asks for. */
@@ -74,6 +76,8 @@ export const ENVIRONMENT_BOUNDS: {
   movementCost: { min: 0, max: 5 },
   foodRegrowthRate: { min: 0, max: 5 },
   mutationRate: { min: 0, max: 0.5 },
+  // From 5 seconds to 5 minutes at normal speed. Never 0: every Carcass lasts at least a while.
+  carcassFadeTicks: { min: 300, max: 18000 },
 };
 
 /**
@@ -96,6 +100,12 @@ export const FOOD_ENERGY = 10;
 
 /** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
 export const FOOD_RADIUS = 1.5;
+
+/**
+ * Energy a Carcass holds per unit of the dead Boid's size, on top of whatever Energy it had left:
+ * a default-sized Boid leaves 40, enough to feed a pure carnivore for about 1,000 ticks.
+ */
+export const CARCASS_ENERGY_PER_SIZE = 10;
 
 /** The Energy a Spawned Boid starts with. */
 export const INITIAL_ENERGY = 100;

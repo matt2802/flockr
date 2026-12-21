@@ -70,7 +70,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid.
+The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid, so never by the dead Boid's own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
