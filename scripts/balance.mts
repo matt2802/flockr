@@ -251,7 +251,8 @@ function printReport(results: readonly RunResult[], options: Options): void {
       }
     }
     // Speciation adds Species that differ from run to run, so the means are taken over the Species
-    // every run starts with, by id, and over herbivores and carnivores by their own Diet.
+    // every run starts with, matched by name, and over herbivores and carnivores by their own Diet.
+    // Founded Species are listed run by run above.
     console.log("mean over seeds");
     const meanRow = (label: string, series: (run: RunResult) => readonly number[]): void => {
       const means = ticks.map((_, k) => sum(runs.map((run) => series(run)[k] ?? 0)) / runs.length);
@@ -262,9 +263,12 @@ function printReport(results: readonly RunResult[], options: Options): void {
         `${row(`  ${label}`, means)}   alive at end in ${alive}/${runs.length}, lowest ${lowest}`,
       );
     };
-    names.forEach((name, s) => {
-      meanRow(name, (run) => run.populations.map((p) => p[s] ?? 0));
-    });
+    for (const name of names) {
+      meanRow(name, (run) => {
+        const s = run.speciesNames.indexOf(name);
+        return run.populations.map((p) => p[s] ?? 0);
+      });
+    }
     meanRow("herbivores", (run) => run.herbivores);
     meanRow("carnivores", (run) => run.carnivores);
     const totals = ticks.map((_, k) => sum(runs.map((run) => sum(run.populations[k] ?? []))));
