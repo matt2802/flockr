@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # `closed` is not a default type; the preview cleanup needs it.
+    types: [opened, reopened, synchronize, closed]
   push:
     branches: [main]
 
@@ -9,11 +11,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # One run at a time per PR (or per branch on push). A newer run cancels an
+  # older one, so closing a PR supersedes a preview deploy still in flight and
+  # the cleanup always runs last.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
+    # A closed PR only needs its preview removed.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,22 +34,71 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v7
         with:
+          name: dist
           path: dist
+          retention-days: 1
 
   deploy:
-    # Only a green push to main reaches GitHub Pages.
+    # Only a green push to main reaches the root of the Pages site. The
+    # gh-pages branch also holds pr-preview/, so never wipe or force-push it.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      # Serve the build as-is; skip GitHub Pages' Jekyll processing.
+      - run: touch dist/.nojekyll
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: dist
+          branch: gh-pages
+          clean-exclude: pr-preview/
+          force: false
+
+  preview:
+    # A green PR build deploys to pr-preview/pr-<N>/ and comments the URL.
+    # Fork PRs get a read-only token, so they get no preview.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: dist
+          action: deploy
+          qr-code: false
+
+  preview-cleanup:
+    # Closing (or merging) a PR removes its preview.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.action == 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          action: remove
+          qr-code: false
