@@ -24,7 +24,75 @@ function hardestTurn(genome: Partial<Genome>, ticks = 1): number {
   return Math.abs(heading(true) - heading(false));
 }
 
+// Fast and heavy: its Turning Circle is several times a light, slow Boid's.
+const CHASER_SPEED = 2;
+const CHASER_SIZE = 8;
+// Chases any Boid that looks carnivorous; Bites nothing, so no Energy changes hands.
+const CHASER: Partial<Genome> = {
+  speed: CHASER_SPEED,
+  size: CHASER_SIZE,
+  diet: 1,
+  dietAttitude: 5,
+  bite: 0,
+  foodAttitude: 0,
+  playerAttitude: 0,
+  sightRange: 50,
+  sightConeWidthRadians: 2 * Math.PI,
+};
+// Looks carnivorous, so the chaser chases it, and flees anything that does, so it flees the chaser.
+const QUARRY: Partial<Genome> = {
+  diet: 1,
+  dietAttitude: -5,
+  bite: 0,
+  foodAttitude: 0,
+  playerAttitude: 0,
+  sightRange: 50,
+  sightConeWidthRadians: 2 * Math.PI,
+};
+
+/**
+ * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`, starting right
+ * on its tail in an open, wrapping World where nothing else can make either of them turn.
+ */
+function ticksCaught(quarry: Partial<Genome>, ticks = 1000): number {
+  const side = 1000;
+  // The shorter way round along one axis of the wrapping World.
+  const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
+  const world = createWorld({
+    randomSeed: 1,
+    width: side,
+    height: side,
+    wraparound: true,
+    // Moving is free, so the chase can't wear out either of them.
+    environment: { movementCost: 0 },
+    species: [
+      { name: "Chasers", colour: "#ff7f7f" },
+      { name: "Quarry", colour: "#7fd4ff" },
+    ],
+    boids: [
+      { x: 488, y: 500, headingRadians: EAST, speciesId: 0, genome: CHASER },
+      { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: { ...QUARRY, ...quarry } },
+    ],
+  });
+  let caught = 0;
+  for (let tick = 0; tick < ticks; tick++) {
+    world.advance(1);
+    const [chaser, prey] = world.snapshot().boids;
+    if (!chaser || !prey) throw new Error("a Boid died during the chase");
+    const touching = chaser.genome.size + prey.genome.size;
+    if (Math.hypot(across(chaser.x - prey.x), across(chaser.y - prey.y)) <= touching) caught++;
+  }
+  return caught;
+}
+
 describe("the Turning Circle", () => {
+  it("lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed", () => {
+    // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
+    expect(ticksCaught({ speed: 1.2, size: 2 })).toBeLessThan(100);
+    // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
+    expect(ticksCaught({ speed: CHASER_SPEED, size: CHASER_SIZE })).toBeGreaterThan(500);
+  });
+
   it("is wider for a tougher Boid of the same size", () => {
     const tender = hardestTurn({ size: 4, toughness: 0 });
     const tough = hardestTurn({ size: 4, toughness: 8 });
