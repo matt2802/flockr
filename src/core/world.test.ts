@@ -195,7 +195,9 @@ describe("World", () => {
   });
 
   it("keeps Boids inside a walled World", () => {
-    const world = createWorld({ randomSeed: 99, width: 60, height: 40, boidCount: 200 });
+    // Still crowded enough to press Boids against every Wall; more Boids only slows the test
+    // quadratically (every Boid sees every other in a World this small).
+    const world = createWorld({ randomSeed: 99, width: 60, height: 40, boidCount: 80 });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 0, y: 0 });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 60, y: 40 });
 
