@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome } from ".";
+import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
 
@@ -131,8 +131,11 @@ describe("the Player", () => {
     expect(closestApproach(true)).toBeGreaterThan(closestApproach(false) + 10);
   });
 
-  it("in Scare mode never kills a Boid, however long it chases a flock", () => {
-    const world = createWorld({ randomSeed: 3, width: 400, height: 300, boidCount: 120 });
+  it("in Scare mode never kills a Boid or costs it Energy, however long it chases a flock", () => {
+    const flock = () => createWorld({ randomSeed: 3, width: 400, height: 300, boidCount: 120 });
+    const world = flock();
+    // The same flock with no Player, which only living and moving drain.
+    const alone = flock();
     for (let tick = 0; tick < 1200; tick++) {
       // Sweep back and forth through the World, so it runs into Boids over and over.
       const sweep = (tick % 200) / 200;
@@ -143,10 +146,17 @@ describe("the Player", () => {
         y: 150 + 100 * Math.sin(tick / 30),
       });
     }
+    const energies = (snapshot: WorldSnapshot) => snapshot.boids.map((boid) => boid.energy);
 
     for (let checkpoint = 0; checkpoint < 12; checkpoint++) {
       world.advance(100);
+      alone.advance(100);
       expect(world.snapshot().boids).toHaveLength(120);
+      expect(energies(world.snapshot())).toEqual(energies(alone.snapshot()));
     }
+    // Energy really was draining all along, so the Player had every chance to add to it.
+    expect(Math.max(...energies(world.snapshot()))).toBeLessThan(
+      Math.min(...energies(flock().snapshot())),
+    );
   });
 });

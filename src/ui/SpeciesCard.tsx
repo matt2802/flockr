@@ -102,7 +102,9 @@ export function SpeciesCard({ species }: SpeciesCardProps) {
         />
         <strong style={{ flex: 1 }}>{species.name}</strong>
         <span>
-          {species.population} {species.population === 1 ? "Boid" : "Boids"}
+          {species.extinct
+            ? "Extinct"
+            : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
         </span>
       </div>
       <table style={{ borderCollapse: "collapse", width: "100%" }}>
