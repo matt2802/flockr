@@ -8,7 +8,9 @@ Every Boid has a **Mass**, derived from its size and increased by its Toughness.
 - **Moving** costs Energy in proportion to Mass × speed², scaled by the Environment's movement cost. Speed has no other Energy cost, so top speed is expensive and big _and_ fast is very expensive. A movement cost of 0 still makes moving free.
 - **Living** costs a base amount plus a term in proportion to Mass raised to a power below 1 (about 0.75), plus the existing Sight and Bite costs. Size and Toughness lose their flat costs and are paid for through Mass instead.
 - **Reproduction** needs Energy in proportion to the parent's Mass, still shared between parent and Child. Small Boids breed quickly on little Energy, and a big Boid's Child starts out sturdier.
-- **Energy Capacity** is in proportion to Mass, set above the Reproduction threshold. Energy gained beyond it is lost. Since capacity grows with Mass but living costs grow more slowly, a big Boid rides out a famine that kills a small one.
+- **Energy Capacity** is in proportion to Mass, set above the Reproduction threshold, and a Boid never holds more. Since capacity grows with Mass but living costs grow more slowly, a big Boid rides out a famine that kills a small one.
+
+ADR 0005 adds two more laws through Mass for eating: a **Gut** that everything eaten passes through before **Digestion** turns it into Energy, and **Mouthfuls** that hold a Boid still for an **Eating Time**.
 
 Diet becomes curved as well: Food Energy is scaled by (1 − diet)^p and Bite Energy by diet^p, with p > 1, so a generalist earns less from Food than a herbivore and less from Bites than a carnivore. Bite and the Toughness rule are unchanged.
 
