@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { createWorld, type SpeciesDefinition, type SpeciesSnapshot, type World } from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
 import { ControlPanel, type TimeSpeed } from "./ControlPanel";
+import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel, type Tool } from "./SpeciesPanel";
+import { TICKS_PER_SECOND } from "./units";
 
-const TICKS_PER_SECOND = 60;
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 // Caps catch-up after the tab was hidden, so the sim doesn't stall the page churning ticks.
 const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
@@ -201,6 +202,8 @@ export function App() {
     nextSpeciesIdRef.current++;
   }
 
+  const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
@@ -218,6 +221,7 @@ export function App() {
         tool={tool}
         onToolChange={setTool}
       />
+      {selectedSpecies && <SpeciesCard species={selectedSpecies} />}
     </div>
   );
 }

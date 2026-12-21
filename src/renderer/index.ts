@@ -180,14 +180,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       if (hovered) {
         const x = offsetX + hovered.x * scale;
         const y = offsetY + hovered.y * scale;
-        const halfWidth = hovered.sightConeWidthRadians / 2;
+        const halfWidth = hovered.genome.sightConeWidthRadians / 2;
         const colour = snapshot.species[hovered.speciesId]?.colour ?? BRUSH_COLOUR;
         sightCone
           .moveTo(x, y)
           .arc(
             x,
             y,
-            hovered.sightRange * scale,
+            hovered.genome.sightRange * scale,
             hovered.headingRadians - halfWidth,
             hovered.headingRadians + halfWidth,
           )

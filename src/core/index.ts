@@ -1,5 +1,7 @@
 // The core's public entry point: the single seam other modules and tests use (ADR 0002).
 export { createWorld } from "./world";
+export { TRAIT_NAMES } from "./genome";
+export type { Genome, TraitName } from "./genome";
 export type {
   Action,
   BoidPlacement,

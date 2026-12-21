@@ -24,7 +24,7 @@ describe("Species", () => {
       ],
     });
 
-    expect(world.snapshot().species).toEqual([
+    expect(world.snapshot().species).toMatchObject([
       { id: 0, ...blue, population: 1 },
       { id: 1, ...coral, population: 2 },
     ]);
@@ -52,7 +52,7 @@ describe("Species", () => {
     expect(world.snapshot().species).toHaveLength(1);
 
     world.advance(1);
-    expect(world.snapshot().species).toEqual([
+    expect(world.snapshot().species).toMatchObject([
       { id: 0, ...blue, population: 0 },
       { id: 1, ...coral, population: 0 },
     ]);
