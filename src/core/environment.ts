@@ -7,8 +7,8 @@ import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
  */
 export interface Environment {
   /**
-   * A multiplier on the Energy every Boid spends per World unit it moves: 1 is normal, 0 makes
-   * moving free, and higher values push evolution towards slower, more efficient bodies.
+   * A multiplier on the Energy every Boid spends moving, which grows with its Mass × speed²: 1 is
+   * normal, 0 makes moving free, and higher values push evolution towards slower, lighter bodies.
    */
   readonly movementCost: number;
   /**

@@ -4,6 +4,8 @@ import {
   BASE_LIVING_ENERGY_PER_TICK,
   DEFAULT_SEED,
   DIET_CURVE_EXPONENT,
+  LIVING_ENERGY_PER_MASS,
+  LIVING_MASS_EXPONENT,
   MAX_SIGHT_AREA,
   TRAIT_BOUNDS,
   TRAIT_ENERGY_PER_TICK,
@@ -160,11 +162,13 @@ export function readGenome(traits: Float64Array, base: number): Genome {
 }
 
 /**
- * The Energy a Boid with the Traits at `base` spends per tick on living and on its physical
- * Traits, before moving.
+ * The Energy a Boid with the Traits at `base` and `mass` spends per tick on living, before moving:
+ * a base, its Mass's upkeep, which grows more slowly than its Mass (ADR 0003), and the costs of its
+ * Sight and Bite.
  */
-export function livingEnergyPerTickOf(traits: Float64Array, base: number): number {
-  let energyPerTick = BASE_LIVING_ENERGY_PER_TICK;
+export function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
+  let energyPerTick =
+    BASE_LIVING_ENERGY_PER_TICK + LIVING_ENERGY_PER_MASS * mass ** LIVING_MASS_EXPONENT;
   for (let t = 0; t < TRAIT_COUNT; t++) {
     energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
   }
