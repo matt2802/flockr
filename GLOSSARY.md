@@ -36,7 +36,7 @@ A single autonomous creature in the **World**. It belongs to exactly one **Speci
 _Avoid_: Agent, bird, particle, entity
 
 **Species**:
-A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such: how Species treat each other emerges from **Cues**.
+A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such, not even one they split from: how Species treat each other emerges from **Cues**. A Species is either **Spawned** from a **Seed** or founded by **Speciation**, and a Boid's Species is fixed at birth.
 _Avoid_: Type, team, faction, class
 
 **Predator** / **Prey**:
@@ -79,15 +79,19 @@ _Avoid_: Corpse, body
 ### Evolution
 
 **Energy**:
-A **Boid's** store of life. Living and moving spend it, eating gains it, reaching enough triggers **Reproduction**, and running out causes **Death**.
+A **Boid's** store of life, held up to its **Energy Capacity**. Living and moving spend it (more for a heavier Boid, and moving far more at speed), eating gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out causes **Death**.
 _Avoid_: Health, HP, fitness
+
+**Energy Capacity**:
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. Energy gained beyond it is lost, so a bigger Boid stores more and rides out famine longer.
+_Avoid_: Max energy, reserve, stomach
 
 **Genome**:
 The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost (speed only through moving, which the **Environment's** movement cost scales).
+One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**). Physical Traits have a downside: size and **Toughness** add **Mass**, speed costs **Energy** through moving, and **Sight** and **Bite** carry Energy costs of their own.
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:
@@ -99,15 +103,15 @@ A visible property of another **Boid** that **Attitudes** respond to. The Cues a
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
-A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**. It happens continuously, with no generations.
+A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it. The Energy needed is in proportion to the Boid's **Mass**, so small Boids breed fast on little Energy. It happens continuously, with no generations.
 _Avoid_: Breeding, spawning
 
 **Child**:
-A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**.
+A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**, unless it founds a new one through **Speciation**.
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. A generalist gets less from Food than a herbivore and less from **Bites** than a carnivore, so specialising pays. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
 _Avoid_: Food type, carnivory
 
 **Bite**:
@@ -115,8 +119,16 @@ The act of eating another **Boid**: draining **Energy** from it and keeping what
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. A **Carcass** has no Toughness.
+A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. Toughness adds **Mass**, so it is paid for in agility and Energy. A **Carcass** has no Toughness.
 _Avoid_: Armour, defence, health
+
+**Mass**:
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy**, how much Energy **Reproduction** needs, and its **Energy Capacity**.
+_Avoid_: Weight, bulk
+
+**Turning Circle**:
+How widely a **Boid** has to turn, widening as its speed and **Mass** grow. It is derived, not a **Trait**, so a slow, light Boid can escape a faster, heavier one by turning away.
+_Avoid_: Agility, turn rate, turning radius
 
 **Drive**:
 A transient internal state that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**.
@@ -134,11 +146,19 @@ The **Drive** that rises with the size of a **Boid's** own group and falls with 
 _Avoid_: Courage, morale
 
 **Lineage Depth**:
-The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**. It is a per-Boid count, not a global generation clock.
+The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**, counted across **Speciation**: a new **Species'** founder carries on its parent's count. It is a per-Boid count, not a global generation clock.
 _Avoid_: Generation
 
 **Mutation**:
 A small random change to a **Trait** during **Reproduction**.
+
+**Divergence**:
+How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species that drifts together stays one Species.
+_Avoid_: Drift, genetic distance
+
+**Speciation**:
+A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from.
+_Avoid_: Fork, branching, subspecies
 
 **Death**:
 A **Boid** leaving the **World**, when its **Energy** runs out, whether from starvation or from being **Bitten**.
@@ -180,7 +200,7 @@ A short, copyable text code that carries everything needed to recreate a varied 
 _Avoid_: Export, save file, seed string
 
 **Environment**:
-The **World**-wide conditions that shape selection without touching any **Genome**, such as **Food** regrowth rate, how quickly **Carcasses** fade, the **Energy** cost of moving, and mutation rate. Users can adjust them at any time.
+The **World**-wide conditions that shape selection without touching any **Genome**, such as **Food** regrowth rate, how quickly **Carcasses** fade, the **Energy** cost of moving, mutation rate, and the threshold for **Speciation**. Users can adjust them at any time.
 _Avoid_: Settings, globals
 
 ### Watching
@@ -190,7 +210,7 @@ The measured picture of where each **Species'** **Energy** has recently come fro
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
-A live summary of a **Species**: its population and its average **Traits** and **Attitudes**, with their trends.
+A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
 
 **Population Graph**:
 A chart of each **Species'** population over time.
