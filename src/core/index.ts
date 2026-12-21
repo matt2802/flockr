@@ -2,6 +2,8 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
+export { massAndTurningCircleOf } from "./mass";
+export type { MassAndTurningCircle } from "./mass";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {

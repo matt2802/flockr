@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type Genome } from ".";
+import { createWorld, massAndTurningCircleOf, type Genome } from ".";
 
 const EAST = 0;
 
@@ -99,5 +99,41 @@ describe("the Turning Circle", () => {
 
     expect(tough).toBeGreaterThan(0);
     expect(tough).toBeLessThan(tender);
+  });
+
+  it("is the one the core's exported Mass and Turning Circle say, for any Genome", () => {
+    for (const genome of [
+      { speed: 0.5, size: 2, toughness: 0 },
+      { speed: 1.5, size: 4, toughness: 0 },
+      { speed: 3, size: 12, toughness: 6 },
+    ]) {
+      expect(hardestTurn(genome)).toBeCloseTo(
+        massAndTurningCircleOf(genome).maxTurnRadiansPerTick,
+        10,
+      );
+    }
+  });
+});
+
+describe("Mass", () => {
+  // A default Seed's speed, size and Toughness, but for those `genome` changes.
+  const physical = (genome: Partial<Genome>) => ({ speed: 1.5, size: 4, toughness: 0, ...genome });
+  const massOf = (genome: Partial<Genome>) => massAndTurningCircleOf(physical(genome)).mass;
+  const turningCircleRadiusOf = (genome: Partial<Genome>) =>
+    massAndTurningCircleOf(physical(genome)).turningCircleRadius;
+
+  it("grows with size, and with Toughness at the same size", () => {
+    expect(massOf({ size: 8 })).toBeGreaterThan(massOf({ size: 4 }));
+    expect(massOf({ size: 4, toughness: 5 })).toBeGreaterThan(massOf({ size: 4, toughness: 0 }));
+  });
+
+  it("widens the Turning Circle, as speed does", () => {
+    expect(turningCircleRadiusOf({ size: 8 })).toBeGreaterThan(turningCircleRadiusOf({ size: 4 }));
+    expect(turningCircleRadiusOf({ toughness: 5 })).toBeGreaterThan(
+      turningCircleRadiusOf({ toughness: 0 }),
+    );
+    expect(turningCircleRadiusOf({ speed: 3 })).toBeGreaterThan(
+      turningCircleRadiusOf({ speed: 1 }),
+    );
   });
 });
