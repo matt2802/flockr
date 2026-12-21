@@ -8,6 +8,7 @@ export type {
   BoidSnapshot,
   InitialConditions,
   Obstacle,
+  PlayerSnapshot,
   SpeciesDefinition,
   SpeciesSnapshot,
   World,

@@ -24,8 +24,11 @@ const TRAIT_DISPLAY: {
 
 const cardStyle: CSSProperties = {
   ...panelStyle,
+  // Bottom right, clear of the Species panel down the left.
   top: "auto",
+  left: "auto",
   bottom: 12,
+  right: 12,
   flexDirection: "column",
   alignItems: "stretch",
   width: 220,

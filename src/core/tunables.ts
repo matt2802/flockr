@@ -42,6 +42,13 @@ export const BOID_MAX_TURN_RADIANS_PER_TICK = 0.1;
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 
+/**
+ * Every Boid's Attitude towards the Player it sees: negative flees, 0 ignores, positive chases, and
+ * its size is how strongly, weighed like a Flocking Rule weight. One fixed value for now; it becomes
+ * an evolvable Attitude Trait in the Genome (#13).
+ */
+export const PLAYER_ATTITUDE = -2;
+
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
 
