@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type Genome, type InitialConditions } from ".";
+import { createWorld, type FoodPatch, type Genome, type InitialConditions } from ".";
 
 const EAST = 0;
 
@@ -56,5 +56,41 @@ describe("Reproduction threshold", () => {
     const [small, big] = world.snapshot().boids;
     expect(world.snapshot().boids).toHaveLength(2);
     expect(big?.energy).toBeGreaterThan(small?.energy ?? Infinity);
+  });
+});
+
+/**
+ * How much more Energy a Boid of `genome` placed with `energy` right on a Food, and its Child if it
+ * reproduces, hold after one tick than the same Boid in a World with no Food: the Energy it kept
+ * from eating.
+ */
+function energyKeptFromFood(genome: Partial<Genome>, energy: number): number {
+  const patch = { x: 500, y: 500, radius: 100 };
+  const meal = createWorld({ ...roomy, foodPatches: [patch] }).snapshot().food[0];
+  if (!meal) throw new Error("expected a Food to place the Boid on");
+  const familyEnergyAfterATick = (foodPatches: readonly FoodPatch[]) => {
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      foodPatches,
+      boids: [{ x: meal.x, y: meal.y, headingRadians: EAST, genome, energy }],
+    });
+    const foodBefore = world.snapshot().food.length;
+    world.advance(1);
+    const { boids, food } = world.snapshot();
+    if (foodPatches.length > 0 && food.length >= foodBefore)
+      throw new Error("expected the Boid to eat");
+    return boids.reduce((total, boid) => total + boid.energy, 0);
+  };
+  return familyEnergyAfterATick([patch]) - familyEnergyAfterATick([]);
+}
+
+describe("Energy Capacity", () => {
+  it("loses Energy gained beyond it, and is bigger for a bigger Boid", () => {
+    // Plenty of room under a small Boid's capacity: it keeps what it eats.
+    expect(energyKeptFromFood(SMALL, 20)).toBeGreaterThan(0);
+    // Placed beyond a small Boid's capacity, but well within a big one's.
+    expect(energyKeptFromFood(SMALL, 400)).toBeCloseTo(0, 9);
+    expect(energyKeptFromFood(BIG, 400)).toBeGreaterThan(0);
   });
 });

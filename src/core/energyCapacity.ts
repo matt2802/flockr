@@ -15,6 +15,22 @@ export function energyCapacityOf(mass: number): number {
   return ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY * reproductionEnergyOf(mass);
 }
 
+/** What gaining Energy reads and changes of the Boids: the core's per-Boid buffers. */
+export interface EnergyStores {
+  readonly energy: Float64Array;
+  readonly mass: Float64Array;
+}
+
+/**
+ * Adds `gain` to Boid `i`'s Energy, losing whatever would take it past its Energy Capacity. A Boid
+ * placed beyond its capacity keeps what it has, but gains nothing until it is back under.
+ */
+export function gainEnergy(boids: EnergyStores, i: number, gain: number): void {
+  const energy = boids.energy[i] ?? 0;
+  const room = energyCapacityOf(boids.mass[i] ?? 0) - energy;
+  if (room > 0) boids.energy[i] = energy + Math.min(gain, room);
+}
+
 /** The Energy a Boid reproduces at, and its Energy Capacity, as derived from its Genome. */
 export interface ReproductionAndCapacity {
   readonly reproductionEnergy: number;
