@@ -30,8 +30,8 @@ export const TRAIT_NAMES = [
    */
   "bite",
   /**
-   * How much the Boid shrinks each Bite it takes: a Bite drains 1 / (1 + toughness) of its
-   * strength, so Toughness 1 halves it.
+   * How much the Boid takes off the total of the Bites on it each tick: they drain
+   * max(0, total − toughness), so a lone Bite no stronger than it drains nothing.
    */
   "toughness",
   // Flocking Rule weights, towards the Boid's own Species only.
