@@ -1,3 +1,4 @@
+import type { Random } from "./random";
 import { DEFAULT_SEED, MAX_SIGHT_AREA, TRAIT_BOUNDS } from "./tunables";
 
 /**
@@ -79,6 +80,21 @@ export function constrainGenome(partial: Partial<Genome>): Genome {
     if (value !== undefined && Number.isFinite(value)) genome[name] = clampTrait(name, value);
   }
   return constrainSight(genome);
+}
+
+/**
+ * A Child's Genome: `parent`'s with a Mutation to every Trait, each a uniformly random change of
+ * up to `mutationRate` times the range the Trait can take, then constrained like any Genome. At a
+ * rate of zero it is an exact copy, untouched even by the constraints' rounding.
+ */
+export function mutateGenome(parent: Genome, mutationRate: number, random: Random): Genome {
+  if (mutationRate === 0) return parent;
+  const child: { [Name in TraitName]?: number } = {};
+  for (const name of TRAIT_NAMES) {
+    const { min, max } = TRAIT_BOUNDS[name];
+    child[name] = parent[name] + (random() * 2 - 1) * mutationRate * (max - min);
+  }
+  return constrainGenome(child);
 }
 
 function clampTrait(name: TraitName, value: number): number {
