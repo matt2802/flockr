@@ -42,13 +42,7 @@ import {
   resetTraitStatistics,
   traitSpreadOf,
 } from "./traitStatistics";
-import {
-  DEFAULT_ENVIRONMENT,
-  DEFAULT_SEED,
-  DEFAULT_SPECIES,
-  INITIAL_ENERGY,
-  MAX_LIVING_SPECIES,
-} from "./tunables";
+import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, MAX_LIVING_SPECIES } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 
@@ -127,7 +121,11 @@ export interface BoidPlacement {
   readonly speciesId?: number;
   /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
   readonly genome?: Partial<Genome>;
-  /** The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first tick. */
+  /**
+   * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
+   * tick. It may be more than the Boid's Energy Capacity, letting a test give it a long run of
+   * Reproductions, but such a Boid gains nothing until it is back under its capacity.
+   */
   readonly energy?: number;
 }
 
@@ -449,7 +447,7 @@ export function createWorld(conditions: InitialConditions): World {
     x: number,
     y: number,
     headingRadians: number,
-    energy = INITIAL_ENERGY,
+    energy?: number,
   ): void {
     const point = nearestFreePoint(obstacles, bounds, clamp(x, 0, width), clamp(y, 0, height));
     if (!point) return;

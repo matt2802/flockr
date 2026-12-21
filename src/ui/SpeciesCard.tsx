@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties } from "react";
 import {
   massAndTurningCircleOf,
+  reproductionAndCapacityOf,
   TRAIT_NAMES,
   type BoidSnapshot,
   type Genome,
@@ -162,28 +163,37 @@ function formatTicks(ticks: number): string {
 }
 
 /**
- * The average Mass of the Species' living Boids, or null when it has none. Averaged over the Boids
- * rather than worked out from the average Traits, since Mass grows faster than size.
+ * The average of `measure` over the Species' living Boids, or null when it has none. Averaged over
+ * the Boids rather than worked out from the average Traits, since Mass grows faster than size.
  */
-function averageMassOf(speciesId: number, boids: readonly BoidSnapshot[]): number | null {
+function averageOverBoids(
+  speciesId: number,
+  boids: readonly BoidSnapshot[],
+  measure: (genome: Genome) => number,
+): number | null {
   let total = 0;
   let count = 0;
   for (const boid of boids) {
     if (boid.speciesId !== speciesId) continue;
-    total += massAndTurningCircleOf(boid.genome).mass;
+    total += measure(boid.genome);
     count++;
   }
   return count === 0 ? null : total / count;
 }
 
+const massOf = (genome: Genome) => massAndTurningCircleOf(genome).mass;
+const energyCapacityOf = (genome: Genome) => reproductionAndCapacityOf(genome).energyCapacity;
+
 /**
  * A live summary of one Species: where it split from, its population, its average Traits with
- * their Spread beside its Seed, its average Mass, and how far its deepest line has evolved.
+ * their Spread beside its Seed, its average Mass and Energy Capacity, and how far its deepest line
+ * has evolved.
  */
 export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
-  const averageMass = averageMassOf(species.id, boids);
+  const averageMass = averageOverBoids(species.id, boids, massOf);
+  const averageEnergyCapacity = averageOverBoids(species.id, boids, energyCapacityOf);
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -268,6 +278,13 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
       >
         <span>Average Mass</span>
         <span>{averageMass === null ? "–" : averageMass.toFixed(2)}</span>
+      </div>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
+        title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Energy gained beyond it is lost, so bigger Boids store more and ride out famine longer."
+      >
+        <span>Average Energy Capacity</span>
+        <span>{averageEnergyCapacity === null ? "–" : averageEnergyCapacity.toFixed(0)}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}

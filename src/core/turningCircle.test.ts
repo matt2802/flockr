@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massAndTurningCircleOf, type Genome } from ".";
+import {
+  createWorld,
+  massAndTurningCircleOf,
+  reproductionAndCapacityOf,
+  type BoidPlacement,
+  type Genome,
+} from ".";
 
 const EAST = 0;
 
@@ -56,6 +62,12 @@ const QUARRY: Partial<Genome> = {
  */
 function ticksCaught(quarry: Partial<Genome>, ticks = 1000): number {
   const side = 1000;
+  // As much Energy as a Boid can have short of reproducing, so both live the whole chase as they are.
+  const fed = (genome: Partial<Genome>): Partial<BoidPlacement> => ({
+    genome,
+    energy:
+      0.99 * reproductionAndCapacityOf({ size: 4, toughness: 0, ...genome }).reproductionEnergy,
+  });
   // The shorter way round along one axis of the wrapping World.
   const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
   const world = createWorld({
@@ -70,8 +82,8 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 1000): number {
       { name: "Quarry", colour: "#7fd4ff" },
     ],
     boids: [
-      { x: 488, y: 500, headingRadians: EAST, speciesId: 0, genome: CHASER },
-      { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: { ...QUARRY, ...quarry } },
+      { x: 488, y: 500, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
+      { x: 500, y: 500, headingRadians: EAST, speciesId: 1, ...fed({ ...QUARRY, ...quarry }) },
     ],
   });
   let caught = 0;

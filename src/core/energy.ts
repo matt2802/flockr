@@ -4,7 +4,8 @@ import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import type { Random } from "./random";
-import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED, REPRODUCTION_ENERGY } from "./tunables";
+import { reproductionEnergyOf } from "./energyCapacity";
+import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
 
 /**
  * Charges every Boid for living and for moving, then removes each Boid whose Energy has run out
@@ -46,8 +47,8 @@ export function spendEnergy(
 }
 
 /**
- * Splits every Boid with enough Energy into itself and a Child of its Species, sharing the Energy
- * evenly so none is made or lost. The Child's Genome is its parent's with Mutations at the
+ * Splits every Boid with enough Energy for its Mass into itself and a Child of its Species, sharing
+ * the Energy evenly so none is made or lost. The Child's Genome is its parent's with Mutations at the
  * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
  * Children made this tick wait until the next to reproduce in turn. Called in the hot path, so a
  * Child's Genome is written straight into its buffers, with nothing allocated. `speciate` is shown
@@ -62,7 +63,7 @@ export function reproduceBoids(
   const parents = boids.count;
   for (let i = 0; i < parents; i++) {
     const energy = boids.energy[i] ?? 0;
-    if (energy < REPRODUCTION_ENERGY) continue;
+    if (energy < reproductionEnergyOf(boids.mass[i] ?? 0)) continue;
     const shared = energy / 2;
     boids.energy[i] = shared;
     const child = appendBoid(
