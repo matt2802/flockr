@@ -12,12 +12,17 @@ const BOID_HALF_WIDTH_PIXELS = 3.5;
 const HOVER_REACH_PIXELS = 12;
 const SIGHT_CONE_FILL_ALPHA = 0.12;
 const SIGHT_CONE_EDGE_ALPHA = 0.4;
+// The Player is drawn as a bright ring with a soft halo, unlike any Boid, so it reads as the user.
+const PLAYER_COLOUR = 0xf5f7fa;
+const PLAYER_RADIUS_PIXELS = 7;
+const PLAYER_HALO_RADIUS_PIXELS = 14;
+const PLAYER_HALO_ALPHA = 0.15;
 const BRUSH_COLOUR = 0xc8d6e5;
 const BRUSH_ALPHA = 0.5;
 
-/** A pointer press, drag or release over the World, in World units. */
+/** A pointer press, drag, release or exit over the World, in World units. */
 export interface WorldPointer {
-  readonly kind: "down" | "move" | "up";
+  readonly kind: "down" | "move" | "up" | "leave";
   readonly x: number;
   readonly y: number;
 }
@@ -53,8 +58,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   obstacles.mask = obstacleMask;
   const sightCone = new Graphics();
   const boids = new Graphics();
+  const player = new Graphics();
   const brush = new Graphics();
-  app.stage.addChild(walls, obstacleMask, obstacles, sightCone, boids, brush);
+  app.stage.addChild(walls, obstacleMask, obstacles, sightCone, boids, player, brush);
 
   // Where the pointer is on screen, or undefined when it is off the canvas. Hovering is a view
   // concern: it reads snapshots and never touches the World.
@@ -63,32 +69,39 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let brushRadius: number | undefined;
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
-  function emit(kind: WorldPointer["kind"], event: FederatedPointerEvent): void {
+  /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
+  function emit(kind: WorldPointer["kind"], screenX: number, screenY: number): void {
     const worldPointer = {
       kind,
-      x: (event.global.x - view.offsetX) / view.scale,
-      y: (event.global.y - view.offsetY) / view.scale,
+      x: (screenX - view.offsetX) / view.scale,
+      y: (screenY - view.offsetY) / view.scale,
     };
     for (const listener of pointerListeners) listener(worldPointer);
+  }
+
+  function emitEvent(kind: WorldPointer["kind"], event: FederatedPointerEvent): void {
+    emit(kind, event.global.x, event.global.y);
   }
 
   app.stage.eventMode = "static";
   app.stage.hitArea = app.screen;
   app.stage.on("pointermove", (event) => {
     pointer = { x: event.global.x, y: event.global.y };
-    emit("move", event);
+    emitEvent("move", event);
   });
   app.stage.on("pointerdown", (event) => {
-    emit("down", event);
+    emitEvent("down", event);
   });
   app.stage.on("pointerup", (event) => {
-    emit("up", event);
+    emitEvent("up", event);
   });
   app.stage.on("pointerupoutside", (event) => {
-    emit("up", event);
+    emitEvent("up", event);
   });
-  app.canvas.addEventListener("pointerleave", () => {
+  app.canvas.addEventListener("pointerleave", (event) => {
     pointer = undefined;
+    const bounds = app.canvas.getBoundingClientRect();
+    emit("leave", event.clientX - bounds.left, event.clientY - bounds.top);
   });
 
   return {
@@ -181,6 +194,17 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           .closePath()
           .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
           .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
+      }
+
+      player.clear();
+      if (snapshot.player) {
+        const x = offsetX + snapshot.player.x * scale;
+        const y = offsetY + snapshot.player.y * scale;
+        player
+          .circle(x, y, PLAYER_HALO_RADIUS_PIXELS)
+          .fill({ color: PLAYER_COLOUR, alpha: PLAYER_HALO_ALPHA })
+          .circle(x, y, PLAYER_RADIUS_PIXELS)
+          .stroke({ color: PLAYER_COLOUR, width: 2 });
       }
 
       brush.clear();

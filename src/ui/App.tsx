@@ -31,6 +31,7 @@ const OBSTACLE_BRUSH_RADIUS = 20;
 /** The brush outline each tool shows around the pointer, in World units; undefined for none. */
 function brushRadiusFor(tool: Tool): number | undefined {
   switch (tool) {
+    case "player":
     case "clickSpawn":
       return undefined;
     case "drawObstacle":
@@ -55,6 +56,9 @@ export function App() {
   // Every createSpecies action comes from here, and the core numbers Species in creation order, so
   // this predicts the id the next one gets even before its tick has run.
   const nextSpeciesIdRef = useRef(DEFAULT_WORLD_SPECIES.length);
+  // Where the pointer wants the Player, handed to the World once per frame rather than per pointer
+  // event; null takes the Player out of the World.
+  const playerTargetRef = useRef<PlayerTarget>({ position: null, sent: true });
 
   useEffect(() => {
     const host = hostRef.current;
@@ -76,7 +80,7 @@ export function App() {
         species: DEFAULT_WORLD_SPECIES,
         boidCount: boidCountFromUrl(),
       });
-      runWorld(newWorld, newRenderer, () => speedRef.current);
+      runWorld(newWorld, newRenderer, () => speedRef.current, playerTargetRef.current);
       setWorld(newWorld);
       setRenderer(newRenderer);
     });
@@ -108,6 +112,8 @@ export function App() {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
     renderer?.setBrushRadius(brushRadiusFor(tool));
+    // The Player is in the World only while its tool is in hand.
+    if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
 
   useEffect(() => {
@@ -120,6 +126,8 @@ export function App() {
       const tick = world.snapshot().tick;
       const speciesId = selectedSpeciesIdRef.current;
       switch (toolRef.current) {
+        case "player":
+          break;
         case "clickSpawn":
           if (speciesId !== undefined) world.submit({ type: "spawn", tick, speciesId, x, y });
           break;
@@ -150,6 +158,14 @@ export function App() {
     }
 
     return renderer.onPointer((pointer: WorldPointer) => {
+      if (toolRef.current === "player") {
+        aimPlayer(
+          playerTargetRef.current,
+          pointer.kind === "leave" ? null : { x: pointer.x, y: pointer.y },
+        );
+        return;
+      }
+      if (pointer.kind === "leave") return;
       if (pointer.kind === "down") {
         dab(pointer.x, pointer.y);
       } else if (pointer.kind === "up") {
@@ -206,22 +222,52 @@ export function App() {
   );
 }
 
+/** Where the pointer wants the Player (null for out of the World), and whether the World has it. */
+interface PlayerTarget {
+  position: { x: number; y: number } | null;
+  sent: boolean;
+}
+
+function aimPlayer(target: PlayerTarget, position: PlayerTarget["position"]): void {
+  if (position === null && target.position === null) return;
+  target.position = position;
+  target.sent = false;
+}
+
 /**
  * Advances the World at a fixed tick rate scaled by the time speed, however fast the display
  * refreshes. Speed only changes how many ticks run per frame, never what a tick does (ADR 0002).
  */
-function runWorld(world: World, renderer: Renderer, currentSpeed: () => TimeSpeed): void {
+function runWorld(
+  world: World,
+  renderer: Renderer,
+  currentSpeed: () => TimeSpeed,
+  playerTarget: PlayerTarget,
+): void {
   let pendingMs = 0;
+  let snapshot = world.snapshot();
   renderer.onFrame((elapsedMs) => {
     const speed = currentSpeed();
     const maxPendingMs = MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED * MS_PER_TICK * speed;
     pendingMs = Math.min(pendingMs + elapsedMs * speed, maxPendingMs);
     const ticks = Math.floor(pendingMs / MS_PER_TICK);
     pendingMs -= ticks * MS_PER_TICK;
+    // At most one Player action per frame, and none while paused, so pointer motion can't pile
+    // actions up in the World's queue. Stamped with the next tick to run, so replays match.
+    if (ticks > 0 && !playerTarget.sent) {
+      const { position } = playerTarget;
+      world.submit(
+        position === null
+          ? { type: "removePlayer", tick: snapshot.tick }
+          : { type: "movePlayer", tick: snapshot.tick, ...position },
+      );
+      playerTarget.sent = true;
+    }
     world.advance(ticks);
-    renderer.draw(world.snapshot());
+    snapshot = world.snapshot();
+    renderer.draw(snapshot);
   });
-  renderer.draw(world.snapshot());
+  renderer.draw(snapshot);
 }
 
 /** `?seed=123` replays a particular World; otherwise each visit gets a fresh one. */

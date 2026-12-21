@@ -9,6 +9,7 @@ import {
   COHESION_WEIGHT,
   DEFAULT_SPECIES,
   OBSTACLE_CLEARANCE,
+  PLAYER_ATTITUDE,
   SEPARATION_RANGE,
   SEPARATION_WEIGHT,
   SIGHT_CONE_WIDTH_RADIANS,
@@ -112,6 +113,21 @@ export type Action =
       readonly radius: number;
     }
   | {
+      /**
+       * Puts the Player at (x, y), bringing it into the World if it was absent. Positions outside
+       * the World are clamped to its edge.
+       */
+      readonly type: "movePlayer";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+    }
+  | {
+      /** Takes the Player out of the World, e.g. when the pointer leaves it. */
+      readonly type: "removePlayer";
+      readonly tick: number;
+    }
+  | {
       readonly type: "setWraparound";
       readonly tick: number;
       readonly wraparound: boolean;
@@ -136,6 +152,12 @@ export interface SpeciesSnapshot extends SpeciesDefinition {
   readonly population: number;
 }
 
+/** The user's presence inside the World. It is always in Scare mode for now. */
+export interface PlayerSnapshot {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface WorldSnapshot {
   readonly tick: number;
   readonly width: number;
@@ -145,6 +167,8 @@ export interface WorldSnapshot {
   readonly species: readonly SpeciesSnapshot[];
   readonly boids: readonly BoidSnapshot[];
   readonly obstacles: readonly Obstacle[];
+  /** Absent until the user brings the Player into the World. */
+  readonly player?: PlayerSnapshot;
 }
 
 export interface World {
@@ -172,6 +196,7 @@ export function createWorld(conditions: InitialConditions): World {
   const pendingActions: Action[] = [];
   let tick = 0;
   let wraparound = conditions.wraparound ?? false;
+  const player: PlayerState = { present: false, x: 0, y: 0 };
 
   if (species.length === 0 && placements.length + boidCount > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
@@ -237,6 +262,14 @@ export function createWorld(conditions: InitialConditions): World {
       case "removeObstacles":
         removeObstacles(obstacles, action.x, action.y, action.radius);
         break;
+      case "movePlayer":
+        player.present = true;
+        player.x = clamp(action.x, 0, width);
+        player.y = clamp(action.y, 0, height);
+        break;
+      case "removePlayer":
+        player.present = false;
+        break;
       case "setWraparound":
         wraparound = action.wraparound;
         break;
@@ -262,7 +295,7 @@ export function createWorld(conditions: InitialConditions): World {
       const action = pendingActions.shift();
       if (action) apply(action);
     }
-    steerBoids(boids, grid, obstacles, width, height, wraparound);
+    steerBoids(boids, grid, obstacles, player, width, height, wraparound);
     moveBoids(boids, obstacles, width, height, wraparound, random);
     tick++;
   }
@@ -310,9 +343,17 @@ export function createWorld(conditions: InitialConditions): World {
         species: snapshotSpecies,
         boids: snapshotBoids,
         obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
+        ...(player.present && { player: { x: player.x, y: player.y } }),
       };
     },
   };
+}
+
+/** Where the Player is, kept as plain fields the hot path can read without allocating. */
+interface PlayerState {
+  present: boolean;
+  x: number;
+  y: number;
 }
 
 // Boids live in parallel typed arrays, reused across ticks, to keep the hot path allocation-free.
@@ -513,14 +554,15 @@ const SIGHT_RANGE_SQUARED = SIGHT_RANGE * SIGHT_RANGE;
 
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
- * flockmates (Boids of its own Species) in its Sight, pushed away from nearby Walls, and overruled
- * by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so the order
- * Boids are visited in never changes the outcome.
+ * flockmates (Boids of its own Species) in its Sight, its Attitude towards the Player if it sees
+ * it, pushed away from nearby Walls, and overruled by an Obstacle in its path. Every Boid steers
+ * from the same start-of-tick state, so the order Boids are visited in never changes the outcome.
  */
 function steerBoids(
   boids: BoidBuffers,
   grid: NeighbourGrid,
   obstacles: readonly Obstacle[],
+  player: Readonly<PlayerState>,
   width: number,
   height: number,
   wraparound: boolean,
@@ -568,10 +610,8 @@ function steerBoids(
       let dy = (ys[j] ?? 0) - y;
       if (wraparound) {
         // The nearest copy of a flockmate may be across the edge.
-        if (dx > width / 2) dx -= width;
-        else if (dx < -width / 2) dx += width;
-        if (dy > height / 2) dy -= height;
-        else if (dy < -height / 2) dy += height;
+        dx = nearestOffset(dx, width);
+        dy = nearestOffset(dy, height);
       }
       const distanceSquared = dx * dx + dy * dy;
       if (distanceSquared > SIGHT_RANGE_SQUARED || distanceSquared === 0) continue;
@@ -611,6 +651,23 @@ function steerBoids(
           (COHESION_WEIGHT * offsetSumY) / seen / SIGHT_RANGE;
         steered = true;
       }
+      if (player.present) {
+        let dx = player.x - x;
+        let dy = player.y - y;
+        if (wraparound) {
+          dx = nearestOffset(dx, width);
+          dy = nearestOffset(dy, height);
+        }
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared <= SIGHT_RANGE_SQUARED && distanceSquared > 0) {
+          const distance = Math.sqrt(distanceSquared);
+          if ((dx * forwardX + dy * forwardY) / distance >= SIGHT_CONE_MIN_COSINE) {
+            desiredX += (PLAYER_ATTITUDE * dx) / distance;
+            desiredY += (PLAYER_ATTITUDE * dy) / distance;
+            steered = true;
+          }
+        }
+      }
       if (!wraparound) {
         // Each Wall within the lookahead pushes inwards, harder the closer it is.
         const pushX = wallPush(x) - wallPush(width - x);
@@ -633,6 +690,13 @@ function steerBoids(
     const turn = wrapAngle(desiredHeading - heading);
     turns[i] = clamp(turn, -BOID_MAX_TURN_RADIANS_PER_TICK, BOID_MAX_TURN_RADIANS_PER_TICK);
   }
+}
+
+/** The shortest offset along a wrapping axis of length `size`, which may run across the edge. */
+function nearestOffset(offset: number, size: number): number {
+  if (offset > size / 2) return offset - size;
+  if (offset < -size / 2) return offset + size;
+  return offset;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
