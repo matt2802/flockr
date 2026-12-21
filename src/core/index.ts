@@ -10,6 +10,7 @@ export {
   DEFAULT_WORLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
+  MAX_LIVING_SPECIES,
   TRAIT_BOUNDS,
 } from "./tunables";
 export type {

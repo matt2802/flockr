@@ -15,7 +15,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, readGenome, TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
+import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
@@ -27,8 +27,28 @@ import {
 } from "./obstacles";
 import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
+import {
+  averageSpeciesTraits,
+  createSpeciesAverages,
+  divergenceOf,
+  foundingColour,
+  foundingName,
+} from "./speciation";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, INITIAL_ENERGY } from "./tunables";
+import {
+  averageTraitsOf,
+  createTraitStatistics,
+  gatherTraits,
+  resetTraitStatistics,
+  traitSpreadOf,
+} from "./traitStatistics";
+import {
+  DEFAULT_ENVIRONMENT,
+  DEFAULT_SEED,
+  DEFAULT_SPECIES,
+  INITIAL_ENERGY,
+  MAX_LIVING_SPECIES,
+} from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 
@@ -81,6 +101,15 @@ interface Species {
   readonly name: string;
   readonly colour: string;
   readonly seed: Genome;
+  /** The Species it split from by Speciation, or null if it was created. */
+  readonly parentSpeciesId: number | null;
+  /** The tick it was created or founded on. */
+  readonly foundedTick: number;
+  /**
+   * The created Species its family of Speciations goes back to, itself if it was created. New
+   * Species in the family are named after it.
+   */
+  readonly rootSpeciesId: number;
   /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */
   hasLived: boolean;
   /** Its population at every population sample so far; see `populationSampleIntervalTicks`. */
@@ -221,12 +250,25 @@ export interface SpeciesSnapshot {
   readonly id: number;
   readonly name: string;
   readonly colour: string;
-  /** The Genome the Species' Spawned Boids start from. */
+  /**
+   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, its
+   * founder's Genome.
+   */
   readonly seed: Genome;
+  /** The Species it split from by Speciation, or null if it was created. */
+  readonly parentSpeciesId: number | null;
+  /** The tick it was created on, or founded on by Speciation. */
+  readonly foundedTick: number;
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
   readonly averageTraits: Genome | null;
+  /**
+   * Each Trait's Spread over the Species' living Boids, the standard deviation of its values: 0 when
+   * they all share one Genome, growing as Mutation and selection pull them apart. Null when it has
+   * no Boids.
+   */
+  readonly traitSpread: Genome | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
@@ -322,7 +364,10 @@ export function createWorld(conditions: InitialConditions): World {
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
   const carcassBites = createBiteLedger();
-  const species: Species[] = speciesDefinitions.map(createSpecies);
+  const species: Species[] = speciesDefinitions.map((definition, id) =>
+    createSpecies(definition, id, 0),
+  );
+  const speciesAverages = createSpeciesAverages(species.length);
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
   const carcasses = createCarcassSupply(width, height);
@@ -335,6 +380,7 @@ export function createWorld(conditions: InitialConditions): World {
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
+  const snapshotTraitStatistics = createTraitStatistics();
 
   if (species.length === 0 && startingBoids > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
@@ -410,14 +456,9 @@ export function createWorld(conditions: InitialConditions): World {
 
   function apply(action: Action): void {
     switch (action.type) {
-      case "createSpecies": {
-        const created = createSpecies(action);
-        // It had no Boids at the samples taken before it existed.
-        const samplesSoFar = species[0]?.populationHistory.length ?? 0;
-        for (let k = 0; k < samplesSoFar; k++) created.populationHistory.push(0);
-        species.push(created);
+      case "createSpecies":
+        addSpecies(createSpecies(action, species.length, tick));
         break;
-      }
       case "spawn":
         if (hasSpecies(action.speciesId)) spawn(action);
         break;
@@ -456,6 +497,44 @@ export function createWorld(conditions: InitialConditions): World {
     }
   }
 
+  function addSpecies(added: Species): void {
+    // It had no Boids at the samples taken before it existed.
+    const samplesSoFar = species[0]?.populationHistory.length ?? 0;
+    for (let k = 0; k < samplesSoFar; k++) added.populationHistory.push(0);
+    species.push(added);
+  }
+
+  /**
+   * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
+   * past the threshold from their Species' average Traits this tick, unless the World already has
+   * its most living Species.
+   */
+  function speciate(parent: number, child: number): void {
+    const threshold = environment.speciationThreshold;
+    const speciesId = boids.species[parent] ?? 0;
+    const { traits } = boids;
+    if (divergenceOf(traits, child * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
+    if (divergenceOf(traits, parent * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
+    if (speciesAverages.livingSpecies >= MAX_LIVING_SPECIES) return;
+    const parentSpecies = species[speciesId];
+    if (!parentSpecies) return;
+    const rootName = species[parentSpecies.rootSpeciesId]?.name ?? parentSpecies.name;
+    const id = species.length;
+    addSpecies({
+      name: foundingName(rootName, (name) => species.some((entry) => entry.name === name)),
+      colour: foundingColour(parentSpecies.colour, random),
+      seed: genomeOf(boids, child),
+      parentSpeciesId: speciesId,
+      foundedTick: tick,
+      rootSpeciesId: parentSpecies.rootSpeciesId,
+      hasLived: true,
+      populationHistory: [],
+      populationHistoryView: undefined,
+    });
+    boids.species[child] = id;
+    speciesAverages.livingSpecies++;
+  }
+
   function spawn({ speciesId, x, y, count = 1, radius = 0 }: SpawnAction): void {
     for (let i = 0; i < count; i++) {
       // Uniform over the brush's disc: the square root stops Boids bunching at its centre.
@@ -489,7 +568,9 @@ export function createWorld(conditions: InitialConditions): World {
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
     spendEnergy(boids, environment, carcasses);
-    reproduceBoids(boids, environment, random);
+    // After this tick's Deaths, so that Divergence is measured against the living.
+    averageSpeciesTraits(speciesAverages, boids, species.length);
+    reproduceBoids(boids, environment, random, speciate);
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
     if (tick % populationSampleIntervalTicks === 0) samplePopulations();
@@ -520,8 +601,7 @@ export function createWorld(conditions: InitialConditions): World {
   function takeSnapshot(): WorldSnapshot {
     const populations = countPopulations(boids, species.length);
     const deepestLineageDepths = species.map(() => 0);
-    // Running Trait totals per Species, in TRAIT_NAMES order, for the averages.
-    const traitTotals = species.map(() => new Float64Array(TRAIT_COUNT));
+    resetTraitStatistics(snapshotTraitStatistics, species.length);
     const snapshotBoids: BoidSnapshot[] = new Array<BoidSnapshot>(boids.count);
     for (let i = 0; i < boids.count; i++) {
       const speciesId = boids.species[i] ?? 0;
@@ -530,10 +610,7 @@ export function createWorld(conditions: InitialConditions): World {
         deepestLineageDepths[speciesId] ?? 0,
         lineageDepth,
       );
-      const totals = traitTotals[speciesId];
-      for (let t = 0; totals && t < TRAIT_COUNT; t++) {
-        totals[t] = (totals[t] ?? 0) + (boids.traits[i * TRAIT_COUNT + t] ?? 0);
-      }
+      gatherTraits(snapshotTraitStatistics, speciesId, boids.traits, i * TRAIT_COUNT);
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
@@ -552,11 +629,11 @@ export function createWorld(conditions: InitialConditions): World {
         name: entry.name,
         colour: entry.colour,
         seed: entry.seed,
+        parentSpeciesId: entry.parentSpeciesId,
+        foundedTick: entry.foundedTick,
         population,
-        averageTraits:
-          population === 0
-            ? null
-            : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+        averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
+        traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
         extinct: entry.hasLived && population === 0,
         populationHistory: entry.populationHistoryView,
@@ -616,11 +693,19 @@ export function createWorld(conditions: InitialConditions): World {
   };
 }
 
-function createSpecies({ name, colour, seed }: SpeciesDefinition): Species {
+/** A Species the user created, or the World started with, as Species `id` from `tick` on. */
+function createSpecies(
+  { name, colour, seed }: SpeciesDefinition,
+  id: number,
+  tick: number,
+): Species {
   return {
     name,
     colour,
     seed: Object.freeze(constrainGenome(seed ?? {})),
+    parentSpeciesId: null,
+    foundedTick: tick,
+    rootSpeciesId: id,
     hasLived: false,
     populationHistory: [],
     populationHistoryView: undefined,
@@ -637,15 +722,6 @@ function genomeOf(boids: BoidBuffers, index: number): Genome {
     genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT));
     boids.genomes[index] = genome;
   }
-  return genome;
-}
-
-/** The Genome whose Traits are `totals`, in TRAIT_NAMES order, divided by `count`. */
-function averageGenome(totals: Float64Array, count: number): Genome {
-  const genome = { ...DEFAULT_SEED };
-  TRAIT_NAMES.forEach((name, t) => {
-    genome[name] = (totals[t] ?? 0) / count;
-  });
   return genome;
 }
 

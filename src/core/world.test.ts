@@ -53,7 +53,7 @@ describe("World", () => {
 
   it("replays every mechanic and action identically from the same random seed, and diverges for another", () => {
     // Two Species, one a carnivore that Bites the other and scavenges Carcasses, with Food,
-    // Reproduction and Mutation, and every kind of action stamped part-way through.
+    // Reproduction, Mutation and Speciation, and every kind of action stamped part-way through.
     function run(randomSeed: number) {
       const world = createWorld({
         randomSeed,
@@ -96,6 +96,12 @@ describe("World", () => {
         count: 20,
         radius: 50,
       });
+      // After the created Species takes id 2, a threshold low enough for lineages to split.
+      world.submit({
+        type: "setEnvironment",
+        tick: 100,
+        environment: { speciationThreshold: 0.06 },
+      });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
       world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });
@@ -134,7 +140,8 @@ describe("World", () => {
     const otherSeed = run(6);
 
     // Deaths left Carcasses, Reproduction made Children with Mutations, Hunters (who can't eat
-    // Food) fed well enough by Biting to reproduce, Food grew, and the created Species lived.
+    // Food) fed well enough by Biting to reproduce, Food grew, the created Species lived, and
+    // lineages split off as new Species.
     expect(first.mostCarcasses).toBeGreaterThan(0);
     expect(first.deepestLineageDepth).toBeGreaterThan(0);
     expect(first.deepestHunterLineageDepth).toBeGreaterThan(0);
@@ -143,7 +150,8 @@ describe("World", () => {
       boids.some(({ genome, speciesId }) => genome.speed !== species[speciesId]?.seed.speed),
     ).toBe(true);
     expect(first.mostFood).toBeGreaterThan(0);
-    expect(first.snapshot.species).toHaveLength(3);
+    expect(first.snapshot.species[2]?.name).toBe("Latecomers");
+    expect(first.snapshot.species.some((entry) => entry.parentSpeciesId !== null)).toBe(true);
     expect(first.snapshot.species[2]?.populationHistory.some((population) => population > 0)).toBe(
       true,
     );

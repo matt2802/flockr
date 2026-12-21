@@ -71,6 +71,8 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.01,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
+  // A first guess, to be tuned with the default World at its livelier Mutation rate (#33).
+  speciationThreshold: 0.15,
 };
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
@@ -82,6 +84,8 @@ export const ENVIRONMENT_BOUNDS: {
   mutationRate: { min: 0, max: 0.5 },
   // From 5 seconds to 5 minutes at normal speed. Never 0: every Carcass lasts at least a while.
   carcassFadeTicks: { min: 300, max: 18000 },
+  // Divergence never exceeds 1, so a threshold of 1 turns Speciation off.
+  speciationThreshold: { min: 0.02, max: 1 },
 };
 
 /**
@@ -100,9 +104,19 @@ export const FOOD_REGROWTH_TICKS = 450;
 
 /**
  * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
- * Seed's drain. A Boid's Diet scales it by (1 − diet), so a pure carnivore gains none.
+ * Seed's drain. A Boid's Diet scales it by (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore
+ * gains none.
  */
 export const FOOD_ENERGY = 10;
+
+/**
+ * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
+ * (1 − diet)^this and Energy from Bites by diet^this. Above 1, the two shares add up to less than
+ * 1 anywhere between the ends, so a generalist earns less from either source than a specialist
+ * does from its own: at 2, a Diet of 0.5 keeps a quarter of each. Pure herbivores and pure
+ * carnivores keep everything from their own source whatever its value.
+ */
+export const DIET_CURVE_EXPONENT = 2;
 
 /** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
 export const FOOD_RADIUS = 1.5;
@@ -268,6 +282,18 @@ export const OBSTACLE_CLEARANCE = 10;
 
 /** How hard a nearby Wall pushes a Boid's steering away from it, against its Flocking Rules. */
 export const WALL_AVOIDANCE_WEIGHT = 4;
+
+/**
+ * The most Species a World can have alive at once: Speciation is skipped while it has this many,
+ * so that an unlucky Speciation threshold can't splinter the World into dozens of Species.
+ */
+export const MAX_LIVING_SPECIES = 8;
+
+/**
+ * How far round the colour wheel a new Species' colour sits from its parent Species', either way:
+ * far enough to tell the two apart, near enough to see they're related.
+ */
+export const SPECIATION_HUE_SHIFT_DEGREES = { min: 40, max: 100 } as const;
 
 /** The Species a World starts with when it is given none. */
 export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;

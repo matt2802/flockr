@@ -15,6 +15,11 @@ function formatDiet(value: number): string {
   return `${(value * 100).toFixed(0)}% carnivore`;
 }
 
+/** A Spread of Diet, in percentage points of carnivory. */
+function formatDietSpread(value: number): string {
+  return `${(value * 100).toFixed(0)}%`;
+}
+
 // Averages this close to zero read as ignoring rather than a faint chase or flee.
 const IGNORE_THRESHOLD = 0.005;
 
@@ -24,18 +29,26 @@ function formatAttitude(value: number): string {
   return `${value > 0 ? "chase" : "flee"} ${Math.abs(value).toFixed(2)}`;
 }
 
+/** A Spread of an Attitude: how far apart the Boids sit on the chase–flee scale. */
+function formatAttitudeSpread(value: number): string {
+  return value.toFixed(2);
+}
+
 type Section = "Body" | "Flocking" | "Diet and Attitudes";
 
 /**
  * How the Species Card names and shows each Trait, converting the core's World units, ticks and
  * radians for display, and the section it sits under. Keyed by every TraitName, so a new Trait
- * won't compile until it has a row.
+ * won't compile until it has a row. A Trait whose value reads as a word or a direction ("chase",
+ * "carnivore") gets a `formatSpread`, since its Spread is a plain distance; the others show their
+ * Spread in the same units as the value.
  */
 const TRAIT_DISPLAY: {
   readonly [Name in TraitName]: {
     section: Section;
     label: string;
     format: (value: number) => string;
+    formatSpread?: (value: number) => string;
   };
 } = {
   speed: {
@@ -63,23 +76,59 @@ const TRAIT_DISPLAY: {
   },
   alignmentWeight: { section: "Flocking", label: "Alignment", format: (value) => value.toFixed(2) },
   cohesionWeight: { section: "Flocking", label: "Cohesion", format: (value) => value.toFixed(2) },
-  diet: { section: "Diet and Attitudes", label: "Diet", format: formatDiet },
+  diet: {
+    section: "Diet and Attitudes",
+    label: "Diet",
+    format: formatDiet,
+    formatSpread: formatDietSpread,
+  },
   // The four Cue Attitudes, labelled by the end of each Cue that a chase is drawn towards.
-  sizeAttitude: { section: "Diet and Attitudes", label: "Bigger Boids", format: formatAttitude },
+  sizeAttitude: {
+    section: "Diet and Attitudes",
+    label: "Bigger Boids",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
   approachAttitude: {
     section: "Diet and Attitudes",
     label: "Approaching Boids",
     format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
   },
-  dietAttitude: { section: "Diet and Attitudes", label: "Carnivores", format: formatAttitude },
-  groupAttitude: { section: "Diet and Attitudes", label: "Groups", format: formatAttitude },
-  foodAttitude: { section: "Diet and Attitudes", label: "Food", format: formatAttitude },
-  carcassAttitude: { section: "Diet and Attitudes", label: "Carcasses", format: formatAttitude },
-  playerAttitude: { section: "Diet and Attitudes", label: "Player", format: formatAttitude },
+  dietAttitude: {
+    section: "Diet and Attitudes",
+    label: "Carnivores",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  groupAttitude: {
+    section: "Diet and Attitudes",
+    label: "Groups",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  foodAttitude: {
+    section: "Diet and Attitudes",
+    label: "Food",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  carcassAttitude: {
+    section: "Diet and Attitudes",
+    label: "Carcasses",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  playerAttitude: {
+    section: "Diet and Attitudes",
+    label: "Player",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
 };
 
 /** The Species Card's content width, in pixels; the Population Graph sits just left of it. */
-export const SPECIES_CARD_WIDTH = 260;
+export const SPECIES_CARD_WIDTH = 320;
 
 const cardStyle: CSSProperties = {
   ...panelStyle,
@@ -99,8 +148,17 @@ const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", p
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
+  /** The Species it split from by Speciation, if it did. */
+  readonly parentSpecies?: SpeciesSnapshot | undefined;
   /** Every living Boid in the World, from the same snapshot as `species`. */
   readonly boids: readonly BoidSnapshot[];
+}
+
+/** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
+function formatTicks(ticks: number): string {
+  const seconds = Math.floor(ticks / TICKS_PER_SECOND);
+  const minutes = Math.floor(seconds / 60);
+  return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
 }
 
 /**
@@ -119,11 +177,12 @@ function averageMassOf(speciesId: number, boids: readonly BoidSnapshot[]): numbe
 }
 
 /**
- * A live summary of one Species: its population, its average Traits beside its Seed, its average
- * Mass, and how far its deepest line has evolved.
+ * A live summary of one Species: where it split from, its population, its average Traits with
+ * their Spread beside its Seed, its average Mass, and how far its deepest line has evolved.
  */
-export function SpeciesCard({ species, boids }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
+  const spread: Genome | null = species.traitSpread;
   const averageMass = averageMassOf(species.id, boids);
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
@@ -144,24 +203,48 @@ export function SpeciesCard({ species, boids }: SpeciesCardProps) {
             : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
         </span>
       </div>
+      {parentSpecies && (
+        <div
+          style={mutedStyle}
+          title="The Species this one split from by Speciation, and the time into the run at normal speed."
+        >
+          Split from{" "}
+          <span
+            style={{
+              display: "inline-block",
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: parentSpecies.colour,
+            }}
+          />{" "}
+          {parentSpecies.name} at {formatTicks(species.foundedTick)}
+        </div>
+      )}
       <table style={{ borderCollapse: "collapse", width: "100%" }}>
         <thead>
           <tr style={mutedStyle}>
             <th style={{ textAlign: "left", fontWeight: "normal" }}>Trait</th>
             <th style={{ ...cellStyle, fontWeight: "normal" }}>Average</th>
+            <th
+              style={{ ...cellStyle, fontWeight: "normal" }}
+              title="How widely the Trait varies among the Species' living Boids (one standard deviation)."
+            >
+              Spread
+            </th>
             <th style={{ ...cellStyle, fontWeight: "normal" }}>Seed</th>
           </tr>
         </thead>
         <tbody>
           {TRAIT_NAMES.map((name, index) => {
-            const { section, label, format } = TRAIT_DISPLAY[name];
+            const { section, label, format, formatSpread = format } = TRAIT_DISPLAY[name];
             const previous = TRAIT_NAMES[index - 1];
             const startsSection = !previous || TRAIT_DISPLAY[previous].section !== section;
             return (
               <Fragment key={name}>
                 {startsSection && (
                   <tr style={mutedStyle}>
-                    <th colSpan={3} style={sectionStyle}>
+                    <th colSpan={4} style={sectionStyle}>
                       {section}
                     </th>
                   </tr>
@@ -169,6 +252,9 @@ export function SpeciesCard({ species, boids }: SpeciesCardProps) {
                 <tr>
                   <td>{label}</td>
                   <td style={cellStyle}>{average ? format(average[name]) : "–"}</td>
+                  <td style={{ ...cellStyle, ...mutedStyle }}>
+                    {spread ? `±${formatSpread(spread[name])}` : "–"}
+                  </td>
                   <td style={{ ...cellStyle, ...mutedStyle }}>{format(species.seed[name])}</td>
                 </tr>
               </Fragment>
