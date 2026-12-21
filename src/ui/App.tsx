@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
   type Environment,
+  type FoodPatch,
   type SpeciesDefinition,
   type SpeciesSnapshot,
   type World,
@@ -26,6 +27,12 @@ const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = [
   { name: "Coral", colour: "#ff8a7a" },
 ];
 const DEFAULT_BOID_COUNT = 400;
+// A few Food Patches so the default World opens with something to graze. Balancing it is #17.
+const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
+  { x: 400, y: 300, radius: 120 },
+  { x: 1150, y: 600, radius: 120 },
+  { x: 800, y: 450, radius: 60 },
+];
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
 
@@ -36,6 +43,8 @@ const BOIDS_PER_BRUSH_DAB = 4;
 // Each dab of the Obstacle brush places one disc. With discs this size at the brush spacing, they
 // overlap into a solid stroke.
 const OBSTACLE_BRUSH_RADIUS = 20;
+// Likewise each dab of the Food brush paints one Food Patch, overlapping into a stroke.
+const FOOD_BRUSH_RADIUS = 30;
 
 /** The brush outline each tool shows around the pointer, in World units; undefined for none. */
 function brushRadiusFor(tool: Tool): number | undefined {
@@ -45,9 +54,12 @@ function brushRadiusFor(tool: Tool): number | undefined {
       return undefined;
     case "drawObstacle":
       return OBSTACLE_BRUSH_RADIUS;
+    case "paintFood":
+      return FOOD_BRUSH_RADIUS;
     case "brushSpawn":
     case "brushRemove":
     case "removeObstacle":
+    case "eraseFood":
       return BRUSH_RADIUS;
   }
 }
@@ -90,6 +102,7 @@ export function App() {
         ...WORLD_SIZE,
         species: DEFAULT_WORLD_SPECIES,
         boidCount: boidCountFromUrl(),
+        foodPatches: DEFAULT_FOOD_PATCHES,
       });
       runWorld(newWorld, newRenderer, () => speedRef.current, playerTargetRef.current);
       setWorld(newWorld);
@@ -165,6 +178,12 @@ export function App() {
           break;
         case "removeObstacle":
           world.submit({ type: "removeObstacles", tick, x, y, radius: BRUSH_RADIUS });
+          break;
+        case "paintFood":
+          world.submit({ type: "paintFoodPatch", tick, x, y, radius: FOOD_BRUSH_RADIUS });
+          break;
+        case "eraseFood":
+          world.submit({ type: "eraseFoodPatches", tick, x, y, radius: BRUSH_RADIUS });
           break;
       }
       lastDab = { x, y };

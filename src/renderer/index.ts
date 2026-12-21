@@ -4,6 +4,11 @@ import type { BoidSnapshot, WorldSnapshot } from "../core";
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
 const OBSTACLE_COLOUR = 0x3a4458;
+// Food Patches are a faint wash of green, so the Food in them stands out against it.
+const FOOD_PATCH_COLOUR = 0x4caf50;
+const FOOD_PATCH_ALPHA = 0.08;
+const FOOD_COLOUR = 0x9be564;
+const FOOD_RADIUS_PIXELS = 1.6;
 // Wrapping edges are drawn faintly: they mark where the World repeats, not a solid Wall.
 const WRAPPING_EDGE_ALPHA = 0.35;
 const BOID_LENGTH_PIXELS = 9;
@@ -56,11 +61,27 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
   const obstacleMask = new Graphics();
   obstacles.mask = obstacleMask;
+  const foodPatches = new Graphics();
+  // Food Patches, like Obstacles, may reach past the World's edges.
+  const foodPatchMask = new Graphics();
+  foodPatches.mask = foodPatchMask;
+  const food = new Graphics();
   const sightCone = new Graphics();
   const boids = new Graphics();
   const player = new Graphics();
   const brush = new Graphics();
-  app.stage.addChild(walls, obstacleMask, obstacles, sightCone, boids, player, brush);
+  app.stage.addChild(
+    walls,
+    foodPatchMask,
+    foodPatches,
+    food,
+    obstacleMask,
+    obstacles,
+    sightCone,
+    boids,
+    player,
+    brush,
+  );
 
   // Where the pointer is on screen, or undefined when it is off the canvas. Hovering is a view
   // concern: it reads snapshots and never touches the World.
@@ -141,6 +162,28 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           width: 2,
           alpha: snapshot.wraparound ? WRAPPING_EDGE_ALPHA : 1,
         });
+
+      foodPatchMask
+        .clear()
+        .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
+        .fill(0xffffff);
+      foodPatches.clear();
+      for (const patch of snapshot.foodPatches) {
+        foodPatches.circle(
+          offsetX + patch.x * scale,
+          offsetY + patch.y * scale,
+          patch.radius * scale,
+        );
+      }
+      // One fill for every Patch, so overlapping ones read as a single shape.
+      if (snapshot.foodPatches.length > 0) {
+        foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
+      }
+      food.clear();
+      for (const { x, y } of snapshot.food) {
+        food.circle(offsetX + x * scale, offsetY + y * scale, FOOD_RADIUS_PIXELS);
+      }
+      if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
 
       obstacleMask
         .clear()

@@ -23,7 +23,7 @@ export const TRAIT_NAMES = [
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. It will scale the Energy a Boid gains from Food (#11) and from Bites (#14).
+   * signal Cue. Energy from Food is scaled by (1 − diet); it will scale Energy from Bites (#14).
    */
   "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
@@ -48,7 +48,9 @@ export const TRAIT_NAMES = [
    * crowd of its own Species). Negative flees groups.
    */
   "groupAttitude",
-  /** Attitude towards Food it can see. Food (#11) will read it; nothing steers by it yet. */
+  /**
+   * Attitude towards the nearest Food it can see. Only a Boid that chases Food (positive) eats it.
+   */
   "foodAttitude",
   /** Attitude towards Carcasses it can see. Carcasses (#15) will read it; nothing steers by it yet. */
   "carcassAttitude",

@@ -4,7 +4,14 @@ import { buttonStyle, panelStyle } from "./styles";
 
 /** What a press or drag on the World does. */
 export type Tool =
-  "player" | "clickSpawn" | "brushSpawn" | "brushRemove" | "drawObstacle" | "removeObstacle";
+  | "player"
+  | "clickSpawn"
+  | "brushSpawn"
+  | "brushRemove"
+  | "drawObstacle"
+  | "removeObstacle"
+  | "paintFood"
+  | "eraseFood";
 
 const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly title: string }[] = [
   {
@@ -28,6 +35,16 @@ const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly ti
     tool: "removeObstacle",
     label: "Remove Obstacle",
     title: "Drag to remove the Obstacles the brush touches",
+  },
+  {
+    tool: "paintFood",
+    label: "Paint Food",
+    title: "Drag to paint Food Patches, where Food regrows",
+  },
+  {
+    tool: "eraseFood",
+    label: "Erase Food",
+    title: "Drag to erase the Food Patches the brush touches, with their Food",
   },
 ];
 
