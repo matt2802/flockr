@@ -43,7 +43,7 @@ _Avoid_: Type, team, faction, class
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
 
 **Sight**:
-What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other.
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:

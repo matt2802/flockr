@@ -62,13 +62,13 @@ describe("Sight", () => {
   it("is reported for each Boid as a range and a cone width", () => {
     const boid = watcherSnapshot();
 
-    expect(boid?.sightRange).toBeGreaterThan(0);
-    expect(boid?.sightConeWidthRadians).toBeGreaterThan(0);
-    expect(boid?.sightConeWidthRadians).toBeLessThan(Math.PI * 2);
+    expect(boid?.genome.sightRange).toBeGreaterThan(0);
+    expect(boid?.genome.sightConeWidthRadians).toBeGreaterThan(0);
+    expect(boid?.genome.sightConeWidthRadians).toBeLessThan(Math.PI * 2);
   });
 
   it("lets a Boid ignore another Boid beyond its Sight range", () => {
-    const range = watcherSnapshot()?.sightRange;
+    const range = watcherSnapshot()?.genome.sightRange;
     if (range === undefined) throw new Error("no Boid");
 
     expect(turnFrom({ x: watcher.x + range + 5, y: watcher.y, headingRadians: NORTH })).toBe(0);

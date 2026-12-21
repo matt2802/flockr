@@ -1,18 +1,14 @@
 import { createRandom, type Random } from "./random";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
+import { constrainGenome, TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
 import {
-  ALIGNMENT_WEIGHT,
   AVOIDANCE_LOOKAHEAD,
   BOID_MAX_TURN_RADIANS_PER_TICK,
-  BOID_SPEED,
   BOID_WANDER_RADIANS_PER_TICK,
-  COHESION_WEIGHT,
+  DEFAULT_SEED,
   DEFAULT_SPECIES,
   OBSTACLE_CLEARANCE,
   SEPARATION_RANGE,
-  SEPARATION_WEIGHT,
-  SIGHT_CONE_WIDTH_RADIANS,
-  SIGHT_RANGE,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
 
@@ -51,6 +47,18 @@ export interface SpeciesDefinition {
   readonly name: string;
   /** A CSS hex colour such as "#7fd4ff" that tints the Species' Boids. */
   readonly colour: string;
+  /**
+   * The Genome its Spawned Boids start from. Traits it leaves out, or all of them when it is
+   * missing, come from the default Seed.
+   */
+  readonly seed?: Partial<Genome>;
+}
+
+/** A Species as the World knows it. */
+interface Species {
+  readonly name: string;
+  readonly colour: string;
+  readonly seed: Genome;
 }
 
 /** Where a Boid starts, which way it faces and which Species it belongs to. */
@@ -60,6 +68,8 @@ export interface BoidPlacement {
   readonly headingRadians: number;
   /** Defaults to the first Species. */
   readonly speciesId?: number;
+  /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
+  readonly genome?: Partial<Genome>;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
@@ -124,16 +134,19 @@ export interface BoidSnapshot {
   readonly x: number;
   readonly y: number;
   readonly headingRadians: number;
-  /** How far the Boid can see, in World units. */
-  readonly sightRange: number;
-  /** Full width of the Boid's forward-facing Sight cone. */
-  readonly sightConeWidthRadians: number;
+  readonly genome: Genome;
 }
 
-export interface SpeciesSnapshot extends SpeciesDefinition {
+export interface SpeciesSnapshot {
   readonly id: number;
+  readonly name: string;
+  readonly colour: string;
+  /** The Genome the Species' Spawned Boids start from. */
+  readonly seed: Genome;
   /** How many living Boids the Species has. */
   readonly population: number;
+  /** Each Trait averaged over the Species' living Boids; null when it has none. */
+  readonly averageTraits: Genome | null;
 }
 
 export interface WorldSnapshot {
@@ -164,10 +177,9 @@ export function createWorld(conditions: InitialConditions): World {
   const placements = conditions.boids ?? [];
   const boidCount = conditions.boidCount ?? 0;
   const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, placements.length + boidCount));
-  const grid = createNeighbourGrid(width, height, SIGHT_RANGE);
-  const species: SpeciesDefinition[] = (conditions.species ?? [DEFAULT_SPECIES]).map(
-    ({ name, colour }) => ({ name, colour }),
-  );
+  // Cells sized to a typical Sight range keep most lookups to the nine cells around a Boid.
+  const grid = createNeighbourGrid(width, height, DEFAULT_SEED.sightRange);
+  const species: Species[] = (conditions.species ?? [DEFAULT_SPECIES]).map(createSpecies);
   const obstacles: Obstacle[] = [];
   const pendingActions: Action[] = [];
   let tick = 0;
@@ -185,15 +197,23 @@ export function createWorld(conditions: InitialConditions): World {
     if (!hasSpecies(speciesId)) {
       throw new RangeError(`A Boid was placed in Species ${speciesId}, which the World lacks`);
     }
-    addBoidOutsideObstacles(speciesId, placement.x, placement.y, placement.headingRadians);
+    const seed = seedOf(speciesId);
+    const genome = placement.genome ? constrainGenome({ ...seed, ...placement.genome }) : seed;
+    addBoidOutsideObstacles(speciesId, genome, placement.x, placement.y, placement.headingRadians);
   }
   for (let i = 0; i < boidCount; i++) {
+    const speciesId = i % species.length;
     addBoidOutsideObstacles(
-      i % species.length,
+      speciesId,
+      seedOf(speciesId),
       random() * width,
       random() * height,
       random() * TWO_PI,
     );
+  }
+
+  function seedOf(speciesId: number): Genome {
+    return species[speciesId]?.seed ?? DEFAULT_SEED;
   }
 
   function hasSpecies(speciesId: number): boolean {
@@ -203,6 +223,7 @@ export function createWorld(conditions: InitialConditions): World {
   /** Adds a Boid at the free point nearest (x, y), or not at all if the World has none. */
   function addBoidOutsideObstacles(
     speciesId: number,
+    genome: Genome,
     x: number,
     y: number,
     headingRadians: number,
@@ -214,13 +235,13 @@ export function createWorld(conditions: InitialConditions): World {
       clamp(x, 0, width),
       clamp(y, 0, height),
     );
-    if (point) addBoid(boids, speciesId, point.x, point.y, headingRadians);
+    if (point) addBoid(boids, speciesId, genome, point.x, point.y, headingRadians);
   }
 
   function apply(action: Action): void {
     switch (action.type) {
       case "createSpecies":
-        species.push({ name: action.name, colour: action.colour });
+        species.push(createSpecies(action));
         break;
       case "spawn":
         if (hasSpecies(action.speciesId)) spawn(action);
@@ -250,6 +271,7 @@ export function createWorld(conditions: InitialConditions): World {
       const distance = radius * Math.sqrt(random());
       addBoidOutsideObstacles(
         speciesId,
+        seedOf(speciesId),
         x + Math.cos(angle) * distance,
         y + Math.sin(angle) * distance,
         random() * TWO_PI,
@@ -284,24 +306,38 @@ export function createWorld(conditions: InitialConditions): World {
 
     snapshot() {
       const populations = species.map(() => 0);
+      // Running Trait totals per Species, in TRAIT_NAMES order, for the averages.
+      const traitTotals = species.map(() => new Float64Array(TRAIT_COUNT));
       const snapshotBoids: BoidSnapshot[] = [];
       for (let i = 0; i < boids.count; i++) {
         const speciesId = boids.species[i] ?? 0;
         populations[speciesId] = (populations[speciesId] ?? 0) + 1;
+        const totals = traitTotals[speciesId];
+        for (let t = 0; totals && t < TRAIT_COUNT; t++) {
+          totals[t] = (totals[t] ?? 0) + (boids.traits[i * TRAIT_COUNT + t] ?? 0);
+        }
         snapshotBoids.push({
           speciesId,
           x: boids.x[i] ?? 0,
           y: boids.y[i] ?? 0,
           headingRadians: boids.heading[i] ?? 0,
-          sightRange: SIGHT_RANGE,
-          sightConeWidthRadians: SIGHT_CONE_WIDTH_RADIANS,
+          genome: genomeOf(boids, i),
         });
       }
-      const snapshotSpecies = species.map((definition, id) => ({
-        id,
-        ...definition,
-        population: populations[id] ?? 0,
-      }));
+      const snapshotSpecies = species.map(({ name, colour, seed }, id) => {
+        const population = populations[id] ?? 0;
+        return {
+          id,
+          name,
+          colour,
+          seed: { ...seed },
+          population,
+          averageTraits:
+            population === 0
+              ? null
+              : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+        };
+      });
       return {
         tick,
         width,
@@ -315,10 +351,16 @@ export function createWorld(conditions: InitialConditions): World {
   };
 }
 
+function createSpecies({ name, colour, seed }: SpeciesDefinition): Species {
+  return { name, colour, seed: constrainGenome(seed ?? {}) };
+}
+
 // Boids live in parallel typed arrays, reused across ticks, to keep the hot path allocation-free.
 interface BoidBuffers {
   count: number;
   species: Int32Array;
+  /** Each Boid's Genome: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
+  traits: Float64Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -333,6 +375,7 @@ function createBoidBuffers(capacity: number): BoidBuffers {
   return {
     count: 0,
     species: new Int32Array(capacity),
+    traits: new Float64Array(capacity * TRAIT_COUNT),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -345,6 +388,7 @@ function createBoidBuffers(capacity: number): BoidBuffers {
 function addBoid(
   boids: BoidBuffers,
   speciesId: number,
+  genome: Genome,
   x: number,
   y: number,
   headingRadians: number,
@@ -352,6 +396,7 @@ function addBoid(
   if (boids.count === boids.x.length) {
     const capacity = boids.x.length * 2;
     boids.species = growSpecies(boids.species, capacity);
+    boids.traits = grow(boids.traits, capacity * TRAIT_COUNT);
     boids.x = grow(boids.x, capacity);
     boids.y = grow(boids.y, capacity);
     boids.heading = grow(boids.heading, capacity);
@@ -360,10 +405,33 @@ function addBoid(
     boids.forwardY = grow(boids.forwardY, capacity);
   }
   boids.species[boids.count] = speciesId;
+  const base = boids.count * TRAIT_COUNT;
+  TRAIT_NAMES.forEach((name, t) => {
+    boids.traits[base + t] = genome[name];
+  });
   boids.x[boids.count] = x;
   boids.y[boids.count] = y;
   boids.heading[boids.count] = headingRadians;
   boids.count++;
+}
+
+/** A copy of Boid `index`'s Genome, for the snapshot. */
+function genomeOf(boids: BoidBuffers, index: number): Genome {
+  const base = index * TRAIT_COUNT;
+  const genome = { ...DEFAULT_SEED };
+  TRAIT_NAMES.forEach((name, t) => {
+    genome[name] = boids.traits[base + t] ?? 0;
+  });
+  return genome;
+}
+
+/** The Genome whose Traits are `totals`, in TRAIT_NAMES order, divided by `count`. */
+function averageGenome(totals: Float64Array, count: number): Genome {
+  const genome = { ...DEFAULT_SEED };
+  TRAIT_NAMES.forEach((name, t) => {
+    genome[name] = (totals[t] ?? 0) / count;
+  });
+  return genome;
 }
 
 /** Removes every Boid within `radius` of (x, y). */
@@ -401,6 +469,7 @@ function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean): void {
   for (let i = 0; i < boids.count; i++) {
     if (!keep(i)) continue;
     boids.species[kept] = boids.species[i] ?? 0;
+    boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
@@ -507,9 +576,13 @@ function grow(buffer: Float64Array, capacity: number): Float64Array {
   return grown;
 }
 
-// Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
-const SIGHT_CONE_MIN_COSINE = Math.cos(SIGHT_CONE_WIDTH_RADIANS / 2);
-const SIGHT_RANGE_SQUARED = SIGHT_RANGE * SIGHT_RANGE;
+// Where each Trait the hot path reads sits within a Boid's stretch of the Trait buffer.
+const SPEED = TRAIT_INDEX.speed;
+const SIGHT_RANGE = TRAIT_INDEX.sightRange;
+const SIGHT_CONE_WIDTH = TRAIT_INDEX.sightConeWidthRadians;
+const SEPARATION_WEIGHT = TRAIT_INDEX.separationWeight;
+const ALIGNMENT_WEIGHT = TRAIT_INDEX.alignmentWeight;
+const COHESION_WEIGHT = TRAIT_INDEX.cohesionWeight;
 
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
@@ -533,6 +606,7 @@ function steerBoids(
     turn: turns,
     forwardX: forwardXs,
     forwardY: forwardYs,
+    traits,
   } = boids;
   for (let i = 0; i < boids.count; i++) {
     const heading = headings[i] ?? 0;
@@ -550,6 +624,11 @@ function steerBoids(
     const forwardX = forwardXs[i] ?? 0;
     const forwardY = forwardYs[i] ?? 0;
     const speciesId = speciesIds[i];
+    const traitBase = i * TRAIT_COUNT;
+    const sightRange = traits[traitBase + SIGHT_RANGE] ?? 0;
+    const sightRangeSquared = sightRange * sightRange;
+    // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
+    const sightConeMinCosine = Math.cos((traits[traitBase + SIGHT_CONE_WIDTH] ?? 0) / 2);
 
     let seen = 0;
     let separationX = 0;
@@ -559,7 +638,7 @@ function steerBoids(
     let offsetSumX = 0;
     let offsetSumY = 0;
 
-    const candidates = grid.collectNear(x, y, wraparound);
+    const candidates = grid.collectNear(x, y, sightRange, wraparound);
     for (let c = 0; c < candidates; c++) {
       const j = found[c] ?? 0;
       // Flocking Rules apply only towards a Boid's own Species.
@@ -574,9 +653,9 @@ function steerBoids(
         else if (dy < -height / 2) dy += height;
       }
       const distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared > SIGHT_RANGE_SQUARED || distanceSquared === 0) continue;
+      if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
       const distance = Math.sqrt(distanceSquared);
-      if ((dx * forwardX + dy * forwardY) / distance < SIGHT_CONE_MIN_COSINE) continue;
+      if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
 
       seen++;
       if (distance < SEPARATION_RANGE) {
@@ -601,14 +680,17 @@ function steerBoids(
       let desiredY = forwardY;
       let steered = false;
       if (seen > 0) {
+        const separationWeight = traits[traitBase + SEPARATION_WEIGHT] ?? 0;
+        const alignmentWeight = traits[traitBase + ALIGNMENT_WEIGHT] ?? 0;
+        const cohesionWeight = traits[traitBase + COHESION_WEIGHT] ?? 0;
         desiredX +=
-          SEPARATION_WEIGHT * separationX +
-          ALIGNMENT_WEIGHT * (headingSumX / seen - forwardX) +
-          (COHESION_WEIGHT * offsetSumX) / seen / SIGHT_RANGE;
+          separationWeight * separationX +
+          alignmentWeight * (headingSumX / seen - forwardX) +
+          (cohesionWeight * offsetSumX) / seen / sightRange;
         desiredY +=
-          SEPARATION_WEIGHT * separationY +
-          ALIGNMENT_WEIGHT * (headingSumY / seen - forwardY) +
-          (COHESION_WEIGHT * offsetSumY) / seen / SIGHT_RANGE;
+          separationWeight * separationY +
+          alignmentWeight * (headingSumY / seen - forwardY) +
+          (cohesionWeight * offsetSumY) / seen / sightRange;
         steered = true;
       }
       if (!wraparound) {
@@ -685,12 +767,13 @@ function moveBoids(
   wraparound: boolean,
   random: Random,
 ): void {
-  const { x: xs, y: ys, heading: headings, turn: turns } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
   for (let i = 0; i < boids.count; i++) {
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
-    let x = (xs[i] ?? 0) + Math.cos(heading) * BOID_SPEED;
-    let y = (ys[i] ?? 0) + Math.sin(heading) * BOID_SPEED;
+    const speed = traits[i * TRAIT_COUNT + SPEED] ?? 0;
+    let x = (xs[i] ?? 0) + Math.cos(heading) * speed;
+    let y = (ys[i] ?? 0) + Math.sin(heading) * speed;
 
     if (wraparound) {
       x = wrapCoordinate(x, width);
