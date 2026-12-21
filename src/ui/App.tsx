@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
-  DEFAULT_FOOD_PATCHES,
+  DEFAULT_WORLD,
   type Environment,
   type SpeciesDefinition,
   type World,
@@ -22,12 +22,7 @@ const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
 
-const WORLD_SIZE = { width: 1600, height: 900 };
-const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = [
-  { name: "Blue", colour: "#7fd4ff" },
-  { name: "Coral", colour: "#ff8a7a" },
-];
-const DEFAULT_BOID_COUNT = 400;
+const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = DEFAULT_WORLD.species ?? [];
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
 
@@ -90,10 +85,8 @@ export function App() {
       created = newRenderer;
       const newWorld = createWorld({
         randomSeed: randomSeedFromUrl(),
-        ...WORLD_SIZE,
-        species: DEFAULT_WORLD_SPECIES,
-        boidCount: boidCountFromUrl(),
-        foodPatches: DEFAULT_FOOD_PATCHES,
+        ...DEFAULT_WORLD,
+        species: speciesScaledToBoidCountFromUrl(),
       });
       runWorld(
         newWorld,
@@ -315,11 +308,20 @@ function randomSeedFromUrl(): number {
   return integerFromUrl("seed") ?? Math.floor(Math.random() * 2 ** 32);
 }
 
-/** `?boids=2000` starts the World with that many Boids, e.g. to check the performance target. */
-function boidCountFromUrl(): number {
+/**
+ * The default World's Species, each starting with its share of `?boids=2000` (about that many
+ * Boids in all, in the default World's proportions), e.g. to check the performance target.
+ */
+function speciesScaledToBoidCountFromUrl(): readonly SpeciesDefinition[] {
   const fromUrl = integerFromUrl("boids");
-  if (fromUrl === undefined || fromUrl < 0) return DEFAULT_BOID_COUNT;
-  return Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL);
+  if (fromUrl === undefined || fromUrl < 0) return DEFAULT_WORLD_SPECIES;
+  const wanted = Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL);
+  const defaultTotal = DEFAULT_WORLD_SPECIES.reduce((total, s) => total + (s.boidCount ?? 0), 0);
+  if (defaultTotal === 0) return DEFAULT_WORLD_SPECIES;
+  return DEFAULT_WORLD_SPECIES.map((species) => ({
+    ...species,
+    boidCount: Math.round(((species.boidCount ?? 0) * wanted) / defaultTotal),
+  }));
 }
 
 /** The named query parameter as an integer, or undefined when it is missing or not one. */

@@ -42,7 +42,10 @@ export interface InitialConditions {
    * with one default Species.
    */
   readonly species?: readonly SpeciesDefinition[];
-  /** How many Boids to scatter at random positions and headings, shared in turn between Species. */
+  /**
+   * How many Boids to scatter at random positions and headings, shared in turn between Species, on
+   * top of each Species' own `boidCount`.
+   */
   readonly boidCount?: number;
   /** Boids placed exactly, added before the scattered ones. */
   readonly boids?: readonly BoidPlacement[];
@@ -66,6 +69,11 @@ export interface SpeciesDefinition {
    * missing, come from the default Seed.
    */
   readonly seed?: Partial<Genome>;
+  /**
+   * How many of its Boids to scatter at random positions and headings when the World starts, so
+   * that Species can start with different populations.
+   */
+  readonly boidCount?: number;
 }
 
 /** A Species as the World knows it. */
@@ -304,13 +312,17 @@ export function createWorld(conditions: InitialConditions): World {
   const { width, height } = conditions;
   const random = createRandom(conditions.randomSeed);
   const placements = conditions.boids ?? [];
+  const speciesDefinitions: readonly SpeciesDefinition[] = conditions.species ?? [DEFAULT_SPECIES];
   const boidCount = conditions.boidCount ?? 0;
-  const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, placements.length + boidCount));
+  const ownBoidCounts = speciesDefinitions.map((definition) => definition.boidCount ?? 0);
+  const startingBoids =
+    placements.length + boidCount + ownBoidCounts.reduce((total, count) => total + count, 0);
+  const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, startingBoids));
   const grid = createNeighbourGrid(width, height, SIGHT_CELL_SIZE);
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
   const carcassBites = createBiteLedger();
-  const species: Species[] = (conditions.species ?? [DEFAULT_SPECIES]).map(createSpecies);
+  const species: Species[] = speciesDefinitions.map(createSpecies);
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
   const carcasses = createCarcassSupply(width, height);
@@ -324,7 +336,7 @@ export function createWorld(conditions: InitialConditions): World {
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
 
-  if (species.length === 0 && placements.length + boidCount > 0) {
+  if (species.length === 0 && startingBoids > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
   }
   for (const { x, y, radius } of conditions.obstacles ?? []) {
@@ -347,16 +359,10 @@ export function createWorld(conditions: InitialConditions): World {
       placement.energy,
     );
   }
-  for (let i = 0; i < boidCount; i++) {
-    const speciesId = i % species.length;
-    addBoidOutsideObstacles(
-      speciesId,
-      seedOf(speciesId),
-      random() * width,
-      random() * height,
-      random() * TWO_PI,
-    );
-  }
+  ownBoidCounts.forEach((count, speciesId) => {
+    for (let i = 0; i < count; i++) scatterBoid(speciesId);
+  });
+  for (let i = 0; i < boidCount; i++) scatterBoid(i % species.length);
 
   // After the Boids, so that Food draws from the random generator without moving any of them.
   for (const patch of conditions.foodPatches ?? []) {
@@ -366,6 +372,17 @@ export function createWorld(conditions: InitialConditions): World {
   }
 
   samplePopulations();
+
+  /** Adds a Boid of the Species at a random point and heading. */
+  function scatterBoid(speciesId: number): void {
+    addBoidOutsideObstacles(
+      speciesId,
+      seedOf(speciesId),
+      random() * width,
+      random() * height,
+      random() * TWO_PI,
+    );
+  }
 
   function seedOf(speciesId: number): Genome {
     return species[speciesId]?.seed ?? DEFAULT_SEED;

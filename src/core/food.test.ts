@@ -41,19 +41,19 @@ describe("Food Patches", () => {
   });
 
   it("regrows Food at the Environment's regrowth rate", () => {
-    // A big Patch, so 300 ticks stay well below its cap.
-    function foodAfter300Ticks(foodRegrowthRate: number): number {
+    // A big Patch and a short wait, so that even double regrowth stays well below its cap.
+    function foodAfter100Ticks(foodRegrowthRate: number): number {
       const world = createWorld({ ...empty, environment: { foodRegrowthRate } });
-      world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 200 });
-      world.advance(300);
+      world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 300 });
+      world.advance(100);
       return world.snapshot().food.length;
     }
 
-    const normal = foodAfter300Ticks(1);
+    const normal = foodAfter100Ticks(1);
     expect(normal).toBeGreaterThan(20);
-    expect(foodAfter300Ticks(0)).toBe(0);
-    expect(foodAfter300Ticks(2)).toBeGreaterThanOrEqual(2 * normal - 1);
-    expect(foodAfter300Ticks(2)).toBeLessThanOrEqual(2 * normal + 1);
+    expect(foodAfter100Ticks(0)).toBe(0);
+    expect(foodAfter100Ticks(2)).toBeGreaterThanOrEqual(2 * normal - 1);
+    expect(foodAfter100Ticks(2)).toBeLessThanOrEqual(2 * normal + 1);
   });
 
   it("changes regrowth from the tick a setEnvironment action is stamped with", () => {

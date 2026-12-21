@@ -44,6 +44,19 @@ describe("Species", () => {
     expect(snapshot.species.map((species) => species.population)).toEqual([5, 5]);
   });
 
+  it("can each start with a population of their own, on top of the shared Boids", () => {
+    const snapshot = createWorld({
+      ...roomy,
+      species: [
+        { ...blue, boidCount: 7 },
+        { ...coral, boidCount: 2 },
+      ],
+      boidCount: 4,
+    }).snapshot();
+
+    expect(snapshot.species.map((species) => species.population)).toEqual([9, 4]);
+  });
+
   it("are created from the tick their action is stamped with", () => {
     const world = createWorld({ ...roomy, species: [blue] });
     world.submit({ type: "createSpecies", tick: 3, ...coral });
