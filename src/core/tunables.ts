@@ -12,7 +12,20 @@ export const DEFAULT_SEED: Genome = {
   separationWeight: 3,
   alignmentWeight: 0.8,
   cohesionWeight: 1,
+  diet: 0,
+  sizeAttitude: 0,
+  approachAttitude: 0,
+  dietAttitude: 0,
+  groupAttitude: 0,
+  // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
+  foodAttitude: 1,
+  carcassAttitude: 0,
+  // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
+  playerAttitude: -2,
 };
+
+/** The range of every Attitude, from chasing hard to fleeing hard. */
+const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */
 export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
@@ -23,6 +36,14 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   separationWeight: { min: 0, max: 10 },
   alignmentWeight: { min: 0, max: 10 },
   cohesionWeight: { min: 0, max: 10 },
+  diet: { min: 0, max: 1 },
+  sizeAttitude: ATTITUDE_BOUNDS,
+  approachAttitude: ATTITUDE_BOUNDS,
+  dietAttitude: ATTITUDE_BOUNDS,
+  groupAttitude: ATTITUDE_BOUNDS,
+  foodAttitude: ATTITUDE_BOUNDS,
+  carcassAttitude: ATTITUDE_BOUNDS,
+  playerAttitude: ATTITUDE_BOUNDS,
 };
 
 /**
@@ -43,11 +64,17 @@ export const BOID_MAX_TURN_RADIANS_PER_TICK = 0.1;
 export const SEPARATION_RANGE = 20;
 
 /**
- * Every Boid's Attitude towards the Player it sees: negative flees, 0 ignores, positive chases, and
- * its size is how strongly, weighed like a Flocking Rule weight. One fixed value for now; it becomes
- * an evolvable Attitude Trait in the Genome (#13).
+ * A Boid's group, for the group size Cue, is itself and the Boids of its Species within this many
+ * World units, in any direction. A little wider than the separation range, so a flock holding its
+ * spacing still reads as one group.
  */
-export const PLAYER_ATTITUDE = -2;
+export const GROUP_RANGE = 25;
+
+/**
+ * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
+ * towards 1, so a flock of hundreds doesn't swamp every other Cue.
+ */
+export const GROUP_CUE_HALF_SIZE = 5;
 
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
