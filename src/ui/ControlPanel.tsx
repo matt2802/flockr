@@ -15,6 +15,8 @@ interface ControlPanelProps {
   readonly onSpeedChange: (speed: TimeSpeed) => void;
   readonly wraparound: boolean;
   readonly onWraparoundToggle: () => void;
+  readonly trails: boolean;
+  readonly onTrailsToggle: () => void;
 }
 
 export function ControlPanel({
@@ -22,6 +24,8 @@ export function ControlPanel({
   onSpeedChange,
   wraparound,
   onWraparoundToggle,
+  trails,
+  onTrailsToggle,
 }: ControlPanelProps) {
   return (
     <div style={panelStyle}>
@@ -48,6 +52,15 @@ export function ControlPanel({
         title="Switch the World's edges between Walls and wraparound"
       >
         Edges: {wraparound ? "Wrap" : "Walls"}
+      </button>
+      <button
+        type="button"
+        aria-pressed={trails}
+        style={buttonStyle(trails)}
+        onClick={onTrailsToggle}
+        title="Show fading trails behind every Boid"
+      >
+        Trails: {trails ? "On" : "Off"}
       </button>
     </div>
   );
