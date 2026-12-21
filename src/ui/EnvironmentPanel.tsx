@@ -12,8 +12,39 @@ const environmentPanelStyle: CSSProperties = {
   width: 220,
 };
 
-// Slider steps per unit of a multiplier setting.
-const MULTIPLIER_STEP = 0.1;
+/**
+ * How the panel names, explains and steps each Environment setting. Keyed by every setting, so a
+ * new one won't compile until it has a slider.
+ */
+const SETTING_DISPLAY: {
+  readonly [Name in keyof Environment]: {
+    label: string;
+    hint: string;
+    step: number;
+    format: (value: number) => string;
+  };
+} = {
+  movementCost: {
+    label: "Movement cost",
+    hint: "How much Energy moving costs every Boid. Dearer moving favours slower, leaner bodies.",
+    step: 0.1,
+    format: (value) => `×${value.toFixed(1)}`,
+  },
+  foodRegrowthRate: {
+    label: "Food regrowth",
+    hint: "How fast Food regrows in its Food Patches. Faster regrowth makes a richer World that sustains more Boids; zero stops it.",
+    step: 0.1,
+    format: (value) => `×${value.toFixed(1)}`,
+  },
+  mutationRate: {
+    label: "Mutation rate",
+    hint: "The largest change Mutation makes to each Trait of a Child, as a share of the Trait's range. Higher evolves faster but less steadily; zero makes exact copies.",
+    step: 0.01,
+    format: (value) => `±${(value * 100).toFixed(0)}%`,
+  },
+};
+
+const SETTING_NAMES = Object.keys(SETTING_DISPLAY) as (keyof Environment)[];
 
 interface EnvironmentPanelProps {
   readonly environment: Environment;
@@ -25,29 +56,35 @@ interface EnvironmentPanelProps {
  * (ADR 0001).
  */
 export function EnvironmentPanel({ environment, onEnvironmentChange }: EnvironmentPanelProps) {
-  const { min, max } = ENVIRONMENT_BOUNDS.movementCost;
   return (
     <section style={environmentPanelStyle} aria-label="Environment">
       <strong>Environment</strong>
-      <label
-        style={{ display: "flex", flexDirection: "column", gap: 4 }}
-        title="How much Energy moving costs every Boid. Dearer moving favours slower, leaner bodies."
-      >
-        <span style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>Movement cost</span>
-          <span>×{environment.movementCost.toFixed(1)}</span>
-        </span>
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={MULTIPLIER_STEP}
-          value={environment.movementCost}
-          onChange={(event) => {
-            onEnvironmentChange({ movementCost: Number(event.target.value) });
-          }}
-        />
-      </label>
+      {SETTING_NAMES.map((name) => {
+        const { label, hint, step, format } = SETTING_DISPLAY[name];
+        const { min, max } = ENVIRONMENT_BOUNDS[name];
+        return (
+          <label
+            key={name}
+            style={{ display: "flex", flexDirection: "column", gap: 4 }}
+            title={hint}
+          >
+            <span style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>{label}</span>
+              <span>{format(environment[name])}</span>
+            </span>
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={environment[name]}
+              onChange={(event) => {
+                onEnvironmentChange({ [name]: Number(event.target.value) });
+              }}
+            />
+          </label>
+        );
+      })}
     </section>
   );
 }

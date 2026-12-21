@@ -85,7 +85,10 @@ interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
 }
 
-/** A live summary of one Species: its population, and its average Traits beside its Seed. */
+/**
+ * A live summary of one Species: its population, its average Traits beside its Seed, and how far
+ * its deepest line has evolved.
+ */
 export function SpeciesCard({ species }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   return (
@@ -139,6 +142,13 @@ export function SpeciesCard({ species }: SpeciesCardProps) {
           })}
         </tbody>
       </table>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
+        title="The most Reproductions separating any living Boid of this Species from one that was Spawned."
+      >
+        <span>Deepest Lineage Depth</span>
+        <span>{species.population > 0 ? species.deepestLineageDepth : "–"}</span>
+      </div>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
 
 /**
  * The World-wide conditions that shape selection without touching any Genome. The user can change
- * them at any time. Later tickets add Carcass fade and mutation rate here.
+ * them at any time. A later ticket adds Carcass fade here.
  */
 export interface Environment {
   /**
@@ -15,6 +15,12 @@ export interface Environment {
    * higher values make a richer World that sustains more Boids.
    */
   readonly foodRegrowthRate: number;
+  /**
+   * The largest change Mutation makes to each Trait of a Child, as a fraction of the range the
+   * Trait can take: 0 makes every Child an exact copy of its parent, higher values speed evolution
+   * up at the cost of stability.
+   */
+  readonly mutationRate: number;
 }
 
 export type EnvironmentName = keyof Environment;

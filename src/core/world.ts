@@ -17,7 +17,14 @@ import {
   type FoodSighting,
   type FoodSupply,
 } from "./food";
-import { constrainGenome, TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
+import {
+  constrainGenome,
+  mutateGenome,
+  TRAIT_COUNT,
+  TRAIT_INDEX,
+  TRAIT_NAMES,
+  type Genome,
+} from "./genome";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_MAX_TURN_RADIANS_PER_TICK,
@@ -30,6 +37,7 @@ import {
   BASE_LIVING_ENERGY_PER_TICK,
   MOVEMENT_ENERGY_PER_UNIT,
   OBSTACLE_CLEARANCE,
+  REPRODUCTION_ENERGY,
   SEPARATION_RANGE,
   TRAIT_ENERGY_PER_TICK,
   WALL_AVOIDANCE_WEIGHT,
@@ -213,6 +221,11 @@ export interface BoidSnapshot {
   readonly genome: Genome;
   /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
+  /**
+   * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
+   * placed Boid, its parent's plus one for a Child.
+   */
+  readonly lineageDepth: number;
 }
 
 export interface SpeciesSnapshot {
@@ -225,6 +238,8 @@ export interface SpeciesSnapshot {
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
   readonly averageTraits: Genome | null;
+  /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
+  readonly deepestLineageDepth: number;
   /**
    * Its population at ticks 0, I, 2I… up to the latest sample, where I is the snapshot's
    * `populationSampleIntervalTicks`. Zero for samples taken before the Species was created.
@@ -456,6 +471,7 @@ export function createWorld(conditions: InitialConditions): World {
     // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
     eatFood(food, boids, wraparound);
     spendEnergy(boids, environment);
+    reproduceBoids(boids, environment, random);
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
     if (tick % populationSampleIntervalTicks === 0) samplePopulations();
@@ -493,12 +509,18 @@ export function createWorld(conditions: InitialConditions): World {
 
     snapshot() {
       const populations = species.map(() => 0);
+      const deepestLineageDepths = species.map(() => 0);
       // Running Trait totals per Species, in TRAIT_NAMES order, for the averages.
       const traitTotals = species.map(() => new Float64Array(TRAIT_COUNT));
       const snapshotBoids: BoidSnapshot[] = [];
       for (let i = 0; i < boids.count; i++) {
         const speciesId = boids.species[i] ?? 0;
         populations[speciesId] = (populations[speciesId] ?? 0) + 1;
+        const lineageDepth = boids.lineageDepth[i] ?? 0;
+        deepestLineageDepths[speciesId] = Math.max(
+          deepestLineageDepths[speciesId] ?? 0,
+          lineageDepth,
+        );
         const totals = traitTotals[speciesId];
         for (let t = 0; totals && t < TRAIT_COUNT; t++) {
           totals[t] = (totals[t] ?? 0) + (boids.traits[i * TRAIT_COUNT + t] ?? 0);
@@ -510,6 +532,7 @@ export function createWorld(conditions: InitialConditions): World {
           headingRadians: boids.heading[i] ?? 0,
           genome: genomeOf(boids, i),
           energy: boids.energy[i] ?? 0,
+          lineageDepth,
         });
       }
       const snapshotSpecies = species.map(
@@ -525,6 +548,7 @@ export function createWorld(conditions: InitialConditions): World {
               population === 0
                 ? null
                 : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+            deepestLineageDepth: deepestLineageDepths[id] ?? 0,
             extinct: hasLived && population === 0,
             populationHistory: [...populationHistory],
           };
@@ -591,6 +615,7 @@ interface BoidBuffers {
    * Environment's movement cost can change while it lives.
    */
   livingEnergyPerTick: Float64Array;
+  lineageDepth: Int32Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -615,6 +640,7 @@ function createBoidBuffers(capacity: number): BoidBuffers {
     traits: new Float64Array(capacity * TRAIT_COUNT),
     energy: new Float64Array(capacity),
     livingEnergyPerTick: new Float64Array(capacity),
+    lineageDepth: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -634,13 +660,15 @@ function addBoid(
   x: number,
   y: number,
   headingRadians: number,
+  lineageDepth = 0,
 ): void {
   if (boids.count === boids.x.length) {
     const capacity = boids.x.length * 2;
-    boids.species = growSpecies(boids.species, capacity);
+    boids.species = growInt32(boids.species, capacity);
     boids.traits = grow(boids.traits, capacity * TRAIT_COUNT);
     boids.energy = grow(boids.energy, capacity);
     boids.livingEnergyPerTick = grow(boids.livingEnergyPerTick, capacity);
+    boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
     boids.x = grow(boids.x, capacity);
     boids.y = grow(boids.y, capacity);
     boids.heading = grow(boids.heading, capacity);
@@ -657,6 +685,7 @@ function addBoid(
   });
   boids.energy[boids.count] = energy;
   boids.livingEnergyPerTick[boids.count] = livingEnergyPerTickOf(genome);
+  boids.lineageDepth[boids.count] = lineageDepth;
   boids.x[boids.count] = x;
   boids.y[boids.count] = y;
   boids.heading[boids.count] = headingRadians;
@@ -690,6 +719,32 @@ function spendEnergy(boids: BoidBuffers, environment: Environment): void {
   }
   // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
   if (deaths > 0) keepBoids(boids, (i) => (energy[i] ?? 0) > 0);
+}
+
+/**
+ * Splits every Boid with enough Energy into itself and a Child of its Species, sharing the Energy
+ * evenly so none is made or lost. The Child's Genome is its parent's with Mutations at the
+ * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
+ * Children made this tick wait until the next to reproduce in turn.
+ */
+function reproduceBoids(boids: BoidBuffers, environment: Environment, random: Random): void {
+  const parents = boids.count;
+  for (let i = 0; i < parents; i++) {
+    const energy = boids.energy[i] ?? 0;
+    if (energy < REPRODUCTION_ENERGY) continue;
+    const shared = energy / 2;
+    boids.energy[i] = shared;
+    addBoid(
+      boids,
+      boids.species[i] ?? 0,
+      mutateGenome(genomeOf(boids, i), environment.mutationRate, random),
+      shared,
+      boids.x[i] ?? 0,
+      boids.y[i] ?? 0,
+      random() * TWO_PI,
+      (boids.lineageDepth[i] ?? 0) + 1,
+    );
+  }
 }
 
 /** A copy of Boid `index`'s Genome, for the snapshot. */
@@ -749,6 +804,7 @@ function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean): void {
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
     boids.energy[kept] = boids.energy[i] ?? 0;
     boids.livingEnergyPerTick[kept] = boids.livingEnergyPerTick[i] ?? 0;
+    boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
@@ -844,7 +900,7 @@ function nearestFreePoint(
   return nearest;
 }
 
-function growSpecies(buffer: Int32Array, capacity: number): Int32Array {
+function growInt32(buffer: Int32Array, capacity: number): Int32Array {
   const grown = new Int32Array(capacity);
   grown.set(buffer);
   return grown;

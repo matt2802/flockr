@@ -100,9 +100,10 @@ describe("Food Patches", () => {
 
 describe("eating Food", () => {
   // One Boid in the middle of a big, full Food Patch that doesn't regrow, so every Food it gains
-  // Energy from is one it ate.
-  function energyGainedFromFood(genome: Partial<Genome>, ticks = 600): number {
-    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome };
+  // Energy from is one it ate. It starts with little Energy and the run is short, so that eating
+  // doesn't take it to the Reproduction threshold.
+  function energyGainedFromFood(genome: Partial<Genome>, ticks = 150): number {
+    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 50 };
     const conditions = { ...empty, boids: [boid], environment: { foodRegrowthRate: 0 } };
     const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 150 }] });
     const unfed = createWorld(conditions);
