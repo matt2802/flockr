@@ -243,7 +243,9 @@ export function App() {
         species={species}
         sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
       />
-      {selectedSpecies && <SpeciesCard species={selectedSpecies} />}
+      {selectedSpecies && snapshot && (
+        <SpeciesCard species={selectedSpecies} boids={snapshot.boids} />
+      )}
     </div>
   );
 }

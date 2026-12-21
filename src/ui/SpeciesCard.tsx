@@ -1,5 +1,12 @@
 import { Fragment, type CSSProperties } from "react";
-import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
+import {
+  massAndTurningCircleOf,
+  TRAIT_NAMES,
+  type BoidSnapshot,
+  type Genome,
+  type SpeciesSnapshot,
+  type TraitName,
+} from "../core";
 import { PANEL_MARGIN, panelStyle } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
@@ -92,14 +99,32 @@ const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", p
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
+  /** Every living Boid in the World, from the same snapshot as `species`. */
+  readonly boids: readonly BoidSnapshot[];
 }
 
 /**
- * A live summary of one Species: its population, its average Traits beside its Seed, and how far
- * its deepest line has evolved.
+ * The average Mass of the Species' living Boids, or null when it has none. Averaged over the Boids
+ * rather than worked out from the average Traits, since Mass grows faster than size.
  */
-export function SpeciesCard({ species }: SpeciesCardProps) {
+function averageMassOf(speciesId: number, boids: readonly BoidSnapshot[]): number | null {
+  let total = 0;
+  let count = 0;
+  for (const boid of boids) {
+    if (boid.speciesId !== speciesId) continue;
+    total += massAndTurningCircleOf(boid.genome).mass;
+    count++;
+  }
+  return count === 0 ? null : total / count;
+}
+
+/**
+ * A live summary of one Species: its population, its average Traits beside its Seed, its average
+ * Mass, and how far its deepest line has evolved.
+ */
+export function SpeciesCard({ species, boids }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
+  const averageMass = averageMassOf(species.id, boids);
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -151,6 +176,13 @@ export function SpeciesCard({ species }: SpeciesCardProps) {
           })}
         </tbody>
       </table>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
+        title="How heavy the Species' Boids are on average, from their size and Toughness. A default Seed's Boid has a Mass of 1; heavier Boids have a wider Turning Circle."
+      >
+        <span>Average Mass</span>
+        <span>{averageMass === null ? "–" : averageMass.toFixed(2)}</span>
+      </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
         title="The most Reproductions separating any living Boid of this Species from one that was Spawned."
