@@ -1,6 +1,7 @@
 import type { Environment } from "./environment";
 import type { FoodPatch } from "./food";
 import type { Genome, TraitName } from "./genome";
+import type { InitialConditions } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -65,7 +66,9 @@ export const MAX_SIGHT_AREA =
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
   foodRegrowthRate: 1,
-  mutationRate: 0.05,
+  // Low enough that the default World's herbivores and carnivores both last well past ten minutes
+  // (npm run balance). At 0.05 the carnivores out-evolve the herbivores within about ten minutes.
+  mutationRate: 0.01,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
 };
@@ -88,13 +91,15 @@ export const ENVIRONMENT_BOUNDS: {
 export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 400;
 
 /**
- * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (20 s at
- * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap.
+ * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (7.5 s at
+ * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap. Grazed
+ * Patches regrow at this pace however much is left in them, so it sets how many herbivores the
+ * default Food Patches feed: about 400 at the default regrowth rate.
  */
-export const FOOD_REGROWTH_TICKS = 1200;
+export const FOOD_REGROWTH_TICKS = 450;
 
 /**
- * Energy a pure herbivore gains from eating one Food: enough to live about 300 ticks at the default
+ * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
  * Seed's drain. A Boid's Diet scales it by (1 − diet), so a pure carnivore gains none.
  */
 export const FOOD_ENERGY = 10;
@@ -104,13 +109,65 @@ export const FOOD_RADIUS = 1.5;
 
 /**
  * The Food Patches the default World opens with, full of Food so there is something to graze, in
- * World units of a 1600 × 900 World.
+ * World units of a 1600 × 900 World. Spread over the World so that no herbivore is far from Food.
  */
-export const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
-  { x: 400, y: 300, radius: 120 },
-  { x: 1150, y: 600, radius: 120 },
-  { x: 800, y: 450, radius: 60 },
+const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
+  { x: 300, y: 250, radius: 140 },
+  { x: 800, y: 250, radius: 140 },
+  { x: 1300, y: 250, radius: 140 },
+  { x: 300, y: 650, radius: 140 },
+  { x: 800, y: 650, radius: 140 },
+  { x: 1300, y: 650, radius: 140 },
 ];
+
+/**
+ * The World that opens with the page, everything but its Random Seed: herbivores grazing the
+ * default Food Patches, and a few carnivores that hunt them. Tuned with `npm run balance` so that
+ * both last at least ten minutes at normal speed, and the Food regrowth rate raises or lowers the
+ * population. Hunting is the carnivores' Attitudes responding to Cues, never their Species.
+ */
+export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
+  width: 1600,
+  height: 900,
+  species: [
+    {
+      name: "Coral",
+      colour: "#ff8a7a",
+      boidCount: 300,
+      seed: {
+        // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
+        // The Sight area cap allows it at the default range.
+        sightConeWidthRadians: 2 * Math.PI,
+        // Flees anything that looks carnivorous.
+        dietAttitude: -4,
+      },
+    },
+    {
+      name: "Blue",
+      colour: "#7fd4ff",
+      boidCount: 25,
+      seed: {
+        diet: 1,
+        // Bigger than a herbivore, so its size Attitude makes it chase them.
+        size: 6,
+        // Only a little faster than a herbivore: much faster and it eats them all, slower and it
+        // starves. The most sensitive number in the default World.
+        speed: 1.8,
+        bite: 2,
+        // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
+        sightRange: 100,
+        sightConeWidthRadians: Math.PI / 2,
+        // Chases what is smaller than itself, and what is running away from it.
+        sizeAttitude: -4,
+        approachAttitude: -1,
+        // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
+        foodAttitude: 0,
+        carcassAttitude: 1,
+      },
+    },
+  ],
+  foodPatches: DEFAULT_FOOD_PATCHES,
+};
 
 /**
  * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
@@ -120,7 +177,7 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
 /**
  * Energy a Carcass holds per unit of the dead Boid's size, on top of whatever Energy it had left:
- * a default-sized Boid leaves 40, enough to feed a pure carnivore for about 1,000 ticks.
+ * a default-sized Boid leaves 40, enough to feed the default World's carnivores for about 600 ticks.
  */
 export const CARCASS_ENERGY_PER_SIZE = 10;
 
@@ -146,13 +203,16 @@ export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = 
   size: 0.002,
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,
-  // At the default Seed's Bite of 1, about a tenth of what a default Boid spends to live and move.
-  bite: 0.003,
+  // Dearer than Toughness: a cheap Bite lets carnivores out-evolve their prey too quickly.
+  bite: 0.01,
   toughness: 0.003,
 };
 
-/** Energy a Boid spends per World unit it moves, at the default movement cost of 1. */
-export const MOVEMENT_ENERGY_PER_UNIT = 0.004;
+/**
+ * Energy a Boid spends per World unit it moves, at the default movement cost of 1. Moving is a
+ * default Boid's biggest cost, so that speed, the Trait that decides every chase, is dear.
+ */
+export const MOVEMENT_ENERGY_PER_UNIT = 0.01;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;

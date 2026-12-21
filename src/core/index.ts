@@ -5,7 +5,7 @@ export type { Genome, TraitName } from "./genome";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {
-  DEFAULT_FOOD_PATCHES,
+  DEFAULT_WORLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
   TRAIT_BOUNDS,

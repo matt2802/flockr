@@ -208,10 +208,11 @@ describe("Carcasses", () => {
     const { boids, carcasses } = world.snapshot();
     expect(carcasses).toHaveLength(0);
     for (const [i, boid] of boids.entries()) {
-      // Each got half of what the Carcass held, less one tick of living and moving.
+      // Each got half of what the Carcass held, less one tick of living and moving, which costs
+      // far less than one Energy.
       const spent = (before[i] ?? NaN) + held / 2 - boid.energy;
       expect(spent).toBeGreaterThan(0);
-      expect(spent).toBeLessThan(0.1);
+      expect(spent).toBeLessThan(0.5);
     }
   });
 });
