@@ -115,7 +115,7 @@ The act of eating another **Boid**: draining **Energy** from it and keeping what
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** each **Bite** drains from a **Boid** by dividing it, not subtracting from it: a Bite drains its strength ÷ (1 + Toughness), so Toughness 1 halves it. A pack of weak Bites therefore still wears down tough **Prey**, just more slowly.
+A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. A **Carcass** has no Toughness.
 _Avoid_: Armour, defence, health
 
 **Drive**:

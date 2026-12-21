@@ -99,23 +99,101 @@ describe("Bites", () => {
     expect(second).toBeCloseTo(20, 9);
   });
 
-  it("higher Toughness reduces the drain of each Bite", () => {
-    const biter = placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 });
+  it("two Boids Biting a tough target drain it faster than one", () => {
+    const biter = { ...HUNTER, diet: 1, bite: 2, separationWeight: 0 };
+    const tough = { ...HARMLESS, toughness: 1 };
+    const [preyAgainstOne] = energyFromBites([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, biter),
+    ]);
+    const [preyAgainstTwo] = energyFromBites([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, biter),
+      placed(BITER, 496, 504, biter),
+    ]);
+
+    // One Bites 2 a tick, 1 past the Toughness; two Bite 4, 3 past it.
+    expect(preyAgainstOne).toBeCloseTo(-20, 9);
+    expect(preyAgainstTwo).toBeCloseTo(-60, 9);
+  });
+
+  it("higher Toughness reduces the drain of Bites on a Boid", () => {
+    const biter = placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 3 });
     const [soft] = energyFromBites([placed(PREY, 500, 500, HARMLESS), biter]);
     const [tough, biterOnTough] = energyFromBites([
       placed(PREY, 500, 500, { ...HARMLESS, toughness: 1 }),
       biter,
     ]);
     const [tougher] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 3 }),
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2.5 }),
       biter,
     ]);
 
-    expect(soft).toBeCloseTo(-20, 9);
-    // Toughness 1 halves each Bite, and 3 quarters it.
-    expect(tough).toBeCloseTo(-10, 9);
-    expect(biterOnTough).toBeCloseTo(10, 9);
-    expect(tougher).toBeCloseTo(-5, 9);
+    // Toughness comes off the Bite: 3 a tick, then 2, then 0.5, for 20 ticks.
+    expect(soft).toBeCloseTo(-60, 9);
+    expect(tough).toBeCloseTo(-40, 9);
+    expect(biterOnTough).toBeCloseTo(40, 9);
+    expect(tougher).toBeCloseTo(-10, 9);
+  });
+
+  it("a solo heavy hitter: one Bite stronger than the target's Toughness drains it on its own", () => {
+    const [prey, biter] = energyFromBites([
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 4 }),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 5 }),
+    ]);
+
+    expect(prey).toBeCloseTo(-20, 9);
+    expect(biter).toBeCloseTo(20, 9);
+  });
+
+  it("pack hunters: Bites that each fall short of the target's Toughness drain it together", () => {
+    const hunter = { ...HUNTER, diet: 1, bite: 1.5, separationWeight: 0 };
+    const tough = { ...HARMLESS, toughness: 2 };
+    const [preyAgainstOne] = energyFromBites([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, hunter),
+    ]);
+    const [preyAgainstPack, first, second] = energyFromBites([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, hunter),
+      placed(BITER, 496, 504, hunter),
+    ]);
+
+    expect(preyAgainstOne).toBeCloseTo(0, 9);
+    // Together they Bite 3 a tick, 1 past the Toughness, and each drains half of that.
+    expect(preyAgainstPack).toBeCloseTo(-20, 9);
+    expect(first).toBeCloseTo(10, 9);
+    expect(second).toBeCloseTo(10, 9);
+  });
+
+  it("each Boid Biting one target drains a share of it in proportion to its Bite", () => {
+    const hunter = { ...HUNTER, diet: 1, separationWeight: 0 };
+    const [prey, weak, strong] = energyFromBites([
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2 }),
+      placed(BITER, 494, 500, { ...hunter, bite: 1 }),
+      placed(BITER, 496, 504, { ...hunter, bite: 3 }),
+    ]);
+
+    // Together they Bite 4 a tick, 2 past the Toughness: a quarter to one, three quarters to the other.
+    expect(prey).toBeCloseTo(-40, 9);
+    expect(weak).toBeCloseTo(10, 9);
+    expect(strong).toBeCloseTo(30, 9);
+  });
+
+  it("an armoured grazer: a lone Bite no stronger than the target's Toughness drains nothing", () => {
+    const [even, biterOnEven] = energyFromBites([
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2 }),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 2 }),
+    ]);
+    const [armoured, biterOnArmoured] = energyFromBites([
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 3 }),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
+    ]);
+
+    expect(even).toBeCloseTo(0, 9);
+    expect(biterOnEven).toBeCloseTo(0, 9);
+    expect(armoured).toBeCloseTo(0, 9);
+    expect(biterOnArmoured).toBeCloseTo(0, 9);
   });
 
   it("a Bitten Boid Bites its biter back, even when it doesn't chase it", () => {

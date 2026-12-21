@@ -39,13 +39,17 @@ export interface BiteLedger {
   count: number;
   biter: Int32Array;
   target: Int32Array;
-  /** The Energy each Bite would drain this tick, if its target has that much to give. */
-  drain: Float64Array;
-  /** Per target: the Energy all its Bites together ask to drain this tick. */
-  askedByTarget: Float64Array;
+  /** The strength of each Bite: the Energy it would drain from a target with no Toughness. */
+  bite: Float64Array;
+  /** The Toughness of each Bite's target, the same for every Bite on one target. */
+  toughness: Float64Array;
+  /** Per target: the strength of all its Bites together this tick. */
+  totalByTarget: Float64Array;
+  /** Per target: the Toughness its Bites together have to get past. */
+  toughnessByTarget: Float64Array;
   /**
-   * Per target: the fraction of what its Bites ask for that they get, 1 unless they ask for more
-   * Energy than it has.
+   * Per target: the fraction of each Bite's strength it drains, once Toughness and the Energy the
+   * target has are taken off the total.
    */
   grantedByTarget: Float64Array;
 }
@@ -55,42 +59,55 @@ export function createBiteLedger(): BiteLedger {
     count: 0,
     biter: new Int32Array(MIN_LEDGER_CAPACITY),
     target: new Int32Array(MIN_LEDGER_CAPACITY),
-    drain: new Float64Array(MIN_LEDGER_CAPACITY),
-    askedByTarget: new Float64Array(MIN_LEDGER_CAPACITY),
+    bite: new Float64Array(MIN_LEDGER_CAPACITY),
+    toughness: new Float64Array(MIN_LEDGER_CAPACITY),
+    totalByTarget: new Float64Array(MIN_LEDGER_CAPACITY),
+    toughnessByTarget: new Float64Array(MIN_LEDGER_CAPACITY),
     grantedByTarget: new Float64Array(MIN_LEDGER_CAPACITY),
   };
 }
 
 /**
- * The Energy one Bite from Boid `biter` drains each tick from a target of `toughness`. Toughness
- * divides a Bite rather than subtracting from it, so that a pack of weak Bites still wears down a
- * tough target, just more slowly (each Bite keeps a share of its strength however tough the target).
+ * The strength of Boid `biter`'s Bite: the Energy it drains each tick from a target of no Toughness.
  */
-export function biteDrain(traits: Float64Array, biter: number, toughness: number): number {
-  return (traits[biter * TRAIT_COUNT + TRAIT_INDEX.bite] ?? 0) / (1 + toughness);
+export function biteOf(traits: Float64Array, biter: number): number {
+  return traits[biter * TRAIT_COUNT + TRAIT_INDEX.bite] ?? 0;
 }
 
-/** Writes down that `biter` Bites `target` this tick, draining up to `drain` Energy from it. */
-export function recordBite(ledger: BiteLedger, biter: number, target: number, drain: number): void {
-  if (!(drain > 0)) return;
+/**
+ * Writes down that `biter` Bites `target`, of `toughness`, this tick with a Bite of strength
+ * `bite`. Pass 0 for a target with no Toughness, such as a Carcass.
+ */
+export function recordBite(
+  ledger: BiteLedger,
+  biter: number,
+  target: number,
+  bite: number,
+  toughness: number,
+): void {
+  if (!(bite > 0)) return;
   if (ledger.count === ledger.biter.length) {
     const capacity = ledger.count * 2;
     ledger.biter = growInt32(ledger.biter, capacity);
     ledger.target = growInt32(ledger.target, capacity);
-    ledger.drain = growFloat64(ledger.drain, capacity);
+    ledger.bite = growFloat64(ledger.bite, capacity);
+    ledger.toughness = growFloat64(ledger.toughness, capacity);
   }
   ledger.biter[ledger.count] = biter;
   ledger.target[ledger.count] = target;
-  ledger.drain[ledger.count] = drain;
+  ledger.bite[ledger.count] = bite;
+  ledger.toughness[ledger.count] = toughness;
   ledger.count++;
 }
 
 /**
- * Settles every Bite written down, then clears the ledger. Each target loses what its Bites drain,
- * and they stack, but never more than the Energy it had: when they ask for more, each Bite gets
- * the same share of what is there. Each biter keeps what it drained, scaled by the carnivore end
- * of its Diet; the rest is lost. `targetEnergy` holds the targets' Energy, the first `targetCount`
- * of which can be Bitten.
+ * Settles every Bite written down, then clears the ledger. A target's Toughness comes off the
+ * total of all the Bites on it this tick, not off each Bite: it drains max(0, total − Toughness),
+ * and never more than the Energy it had. So a lone Bite no stronger than the Toughness drains
+ * nothing, while a pack whose Bites each fall short still drains the target once their total
+ * gets past it. Each Bite drains its share of that in proportion to its strength, and its biter
+ * keeps what it drained, scaled by the carnivore end of its Diet; the rest is lost.
+ * `targetEnergy` holds the targets' Energy, the first `targetCount` of which can be Bitten.
  */
 export function settleBites(
   ledger: BiteLedger,
@@ -99,29 +116,35 @@ export function settleBites(
   biters: BiteEaters,
 ): void {
   if (ledger.count === 0) return;
-  if (ledger.askedByTarget.length < targetCount) {
-    ledger.askedByTarget = new Float64Array(targetCount);
+  if (ledger.totalByTarget.length < targetCount) {
+    ledger.totalByTarget = new Float64Array(targetCount);
+    ledger.toughnessByTarget = new Float64Array(targetCount);
     ledger.grantedByTarget = new Float64Array(targetCount);
   }
-  const { biter, target, drain, askedByTarget, grantedByTarget } = ledger;
-  askedByTarget.fill(0, 0, targetCount);
+  const { biter, target, bite, toughness, totalByTarget, toughnessByTarget, grantedByTarget } =
+    ledger;
+  totalByTarget.fill(0, 0, targetCount);
   for (let b = 0; b < ledger.count; b++) {
     const t = target[b] ?? 0;
-    askedByTarget[t] = (askedByTarget[t] ?? 0) + (drain[b] ?? 0);
+    totalByTarget[t] = (totalByTarget[t] ?? 0) + (bite[b] ?? 0);
+    toughnessByTarget[t] = toughness[b] ?? 0;
   }
   // Worked out for every target before any Energy moves, so a Boid's own Bites this tick don't
   // change how much can be drained from it.
   for (let t = 0; t < targetCount; t++) {
-    const asked = askedByTarget[t] ?? 0;
-    if (asked === 0) continue;
-    const available = Math.max(0, targetEnergy[t] ?? 0);
-    grantedByTarget[t] = asked > available ? available / asked : 1;
+    const total = totalByTarget[t] ?? 0;
+    if (total === 0) continue;
+    const drain = Math.min(
+      Math.max(0, total - (toughnessByTarget[t] ?? 0)),
+      Math.max(0, targetEnergy[t] ?? 0),
+    );
+    grantedByTarget[t] = drain / total;
   }
   const { traits, energy } = biters;
   for (let b = 0; b < ledger.count; b++) {
     const i = biter[b] ?? 0;
     const t = target[b] ?? 0;
-    const drained = (drain[b] ?? 0) * (grantedByTarget[t] ?? 0);
+    const drained = (bite[b] ?? 0) * (grantedByTarget[t] ?? 0);
     targetEnergy[t] = (targetEnergy[t] ?? 0) - drained;
     energy[i] = (energy[i] ?? 0) + drained * (traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
   }
@@ -131,8 +154,8 @@ export function settleBites(
 /**
  * Every Bite between Boids this tick. Two Boids of different Species whose bodies touch fight when
  * either's Attitude towards the other is to chase: each Bites the other, so a Boid that is Bitten
- * always Bites back with whatever Bite it has (a herbivore keeps none of the Energy, but still
- * drains its biter). A Boid never Bites its own Species. Contact needs no Sight: a Boid
+ * always Bites back with whatever Bite it has (a herbivore keeps none of the Energy, but can still
+ * drain its biter). A Boid never Bites its own Species. Contact needs no Sight: a Boid
  * feels what touches it from behind. Run after moving, on where Boids have got to; the approach Cue
  * reads headings from the start of the tick, as steering did. `grid` is the World's contact grid,
  * with cells of CONTACT_CELL_SIZE.
@@ -185,13 +208,15 @@ export function biteBoids(
         ledger,
         i,
         j,
-        biteDrain(traits, i, traits[j * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0),
+        biteOf(traits, i),
+        traits[j * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0,
       );
       recordBite(
         ledger,
         j,
         i,
-        biteDrain(traits, j, traits[i * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0),
+        biteOf(traits, j),
+        traits[i * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0,
       );
     }
   }

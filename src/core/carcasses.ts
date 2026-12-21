@@ -1,4 +1,4 @@
-import { biteDrain, recordBite, settleBites, type BiteEaters, type BiteLedger } from "./bites";
+import { biteOf, recordBite, settleBites, type BiteEaters, type BiteLedger } from "./bites";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
@@ -124,7 +124,7 @@ export function biteCarcasses(
     const x = xs[i] ?? 0;
     const y = ys[i] ?? 0;
     const size = traits[traitBase + TRAIT_INDEX.size] ?? 0;
-    const drain = biteDrain(traits, i, 0);
+    const bite = biteOf(traits, i);
     const candidates = grid.collectNear(x, y, size + supply.largestSize, bounds.wraparound);
     const found = grid.found;
     for (let f = 0; f < candidates; f++) {
@@ -134,7 +134,7 @@ export function biteCarcasses(
       const dy = bounds.offsetY((carcassYs[c] ?? 0) - y);
       const touching = size + (sizes[c] ?? 0);
       if (dx * dx + dy * dy > touching * touching) continue;
-      recordBite(ledger, i, c, drain);
+      recordBite(ledger, i, c, bite, 0);
     }
   }
   settleBites(ledger, supply.energy, supply.count, boids);
