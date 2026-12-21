@@ -2,6 +2,8 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
+export type { Environment } from "./environment";
+export { ENVIRONMENT_BOUNDS } from "./tunables";
 export type {
   Action,
   BoidPlacement,

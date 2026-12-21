@@ -1,3 +1,4 @@
+import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
 
 /**
@@ -32,6 +33,38 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
  */
 export const MAX_SIGHT_AREA =
   1.5 * ((DEFAULT_SEED.sightRange ** 2 * DEFAULT_SEED.sightConeWidthRadians) / 2);
+
+/** The Environment a World starts with when it is given none, and the settings a partial one leaves out. */
+export const DEFAULT_ENVIRONMENT: Environment = {
+  movementCost: 1,
+};
+
+/** The lowest and highest value each Environment setting can take, whatever the user asks for. */
+export const ENVIRONMENT_BOUNDS: {
+  readonly [Name in keyof Environment]: { min: number; max: number };
+} = {
+  movementCost: { min: 0, max: 5 },
+};
+
+/** The Energy a Spawned Boid starts with. */
+export const INITIAL_ENERGY = 100;
+
+/** Energy every Boid spends each tick just by being alive, whatever its Genome. */
+export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
+
+/**
+ * Energy each physical Trait costs per tick, per unit of the Trait, on top of living, so that
+ * evolution faces trade-offs instead of maxing every number. Speed isn't here: it is charged
+ * through moving (MOVEMENT_ENERGY_PER_UNIT), which the Environment's movement cost scales.
+ */
+export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
+  size: 0.002,
+  sightRange: 0.0001,
+  sightConeWidthRadians: 0.001,
+};
+
+/** Energy a Boid spends per World unit it moves, at the default movement cost of 1. */
+export const MOVEMENT_ENERGY_PER_UNIT = 0.004;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;

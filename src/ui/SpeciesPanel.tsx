@@ -122,7 +122,7 @@ export function SpeciesPanel({
           >
             <span style={swatchStyle(entry.colour)} />
             <span style={{ flex: 1 }}>{entry.name}</span>
-            <span style={{ opacity: 0.7 }}>{entry.population}</span>
+            <span style={{ opacity: 0.7 }}>{entry.extinct ? "Extinct" : entry.population}</span>
           </button>
         ))}
       </div>

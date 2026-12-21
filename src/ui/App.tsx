@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { createWorld, type SpeciesDefinition, type SpeciesSnapshot, type World } from "../core";
+import {
+  createWorld,
+  type Environment,
+  type SpeciesDefinition,
+  type SpeciesSnapshot,
+  type World,
+} from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
 import { ControlPanel, type TimeSpeed } from "./ControlPanel";
+import { EnvironmentPanel } from "./EnvironmentPanel";
+import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel, type Tool } from "./SpeciesPanel";
 import { TICKS_PER_SECOND } from "./units";
@@ -52,6 +60,8 @@ export function App() {
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   const [wraparound, setWraparound] = useState(false);
   const [species, setSpecies] = useState<readonly SpeciesSnapshot[]>([]);
+  const [environment, setEnvironment] = useState<Environment>();
+  const [populationSampleIntervalTicks, setPopulationSampleIntervalTicks] = useState(1);
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
   // Every createSpecies action comes from here, and the core numbers Species in creation order, so
@@ -98,6 +108,8 @@ export function App() {
       const snapshot = world.snapshot();
       setWraparound(snapshot.wraparound);
       setSpecies(snapshot.species);
+      setEnvironment(snapshot.environment);
+      setPopulationSampleIntervalTicks(snapshot.populationSampleIntervalTicks);
     };
     refresh();
     const interval = setInterval(refresh, PANEL_REFRESH_MS);
@@ -195,6 +207,13 @@ export function App() {
     setWraparound(next);
   }
 
+  function changeEnvironment(changes: Partial<Environment>): void {
+    if (!world || !environment) return;
+    // Stamped with the next tick to run, so the change applies from there and replays exactly.
+    world.submit({ type: "setEnvironment", tick: world.snapshot().tick, environment: changes });
+    setEnvironment({ ...environment, ...changes });
+  }
+
   function createSpecies(definition: SpeciesDefinition): void {
     if (!world) return;
     world.submit({ type: "createSpecies", tick: world.snapshot().tick, ...definition });
@@ -221,6 +240,10 @@ export function App() {
         tool={tool}
         onToolChange={setTool}
       />
+      {environment && (
+        <EnvironmentPanel environment={environment} onEnvironmentChange={changeEnvironment} />
+      )}
+      <PopulationGraph species={species} sampleIntervalTicks={populationSampleIntervalTicks} />
       {selectedSpecies && <SpeciesCard species={selectedSpecies} />}
     </div>
   );

@@ -1,0 +1,35 @@
+import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
+
+/**
+ * The World-wide conditions that shape selection without touching any Genome. The user can change
+ * them at any time. Later tickets add Food regrowth, Carcass fade and mutation rate here.
+ */
+export interface Environment {
+  /**
+   * A multiplier on the Energy every Boid spends per World unit it moves: 1 is normal, 0 makes
+   * moving free, and higher values push evolution towards slower, more efficient bodies.
+   */
+  readonly movementCost: number;
+}
+
+export type EnvironmentName = keyof Environment;
+
+const ENVIRONMENT_NAMES = Object.keys(DEFAULT_ENVIRONMENT) as EnvironmentName[];
+
+/**
+ * `current` with the settings `changes` gives, each kept inside its bounds. Settings it leaves
+ * out, or gives as something other than a finite number, keep their current value.
+ */
+export function changeEnvironment(
+  current: Environment,
+  changes: Partial<Environment>,
+): Environment {
+  const environment = { ...current };
+  for (const name of ENVIRONMENT_NAMES) {
+    const value = changes[name];
+    if (value === undefined || !Number.isFinite(value)) continue;
+    const { min, max } = ENVIRONMENT_BOUNDS[name];
+    environment[name] = Math.min(max, Math.max(min, value));
+  }
+  return environment;
+}

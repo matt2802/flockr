@@ -1,15 +1,21 @@
 import { createRandom, type Random } from "./random";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
+import { changeEnvironment, type Environment } from "./environment";
 import { constrainGenome, TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_MAX_TURN_RADIANS_PER_TICK,
   BOID_WANDER_RADIANS_PER_TICK,
+  DEFAULT_ENVIRONMENT,
   DEFAULT_SEED,
   DEFAULT_SPECIES,
+  INITIAL_ENERGY,
+  BASE_LIVING_ENERGY_PER_TICK,
+  MOVEMENT_ENERGY_PER_UNIT,
   OBSTACLE_CLEARANCE,
   PLAYER_ATTITUDE,
   SEPARATION_RANGE,
+  TRAIT_ENERGY_PER_TICK,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
 
@@ -31,6 +37,8 @@ export interface InitialConditions {
   readonly wraparound?: boolean;
   /** Obstacles the World starts with. Boids that would start inside one are moved out of it. */
   readonly obstacles?: readonly Obstacle[];
+  /** The Environment the World starts with. Settings it leaves out take their defaults. */
+  readonly environment?: Partial<Environment>;
 }
 
 /**
@@ -60,6 +68,10 @@ interface Species {
   readonly name: string;
   readonly colour: string;
   readonly seed: Genome;
+  /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */
+  hasLived: boolean;
+  /** Its population at every population sample so far; see `populationSampleIntervalTicks`. */
+  readonly populationHistory: number[];
 }
 
 /** Where a Boid starts, which way it faces and which Species it belongs to. */
@@ -71,6 +83,8 @@ export interface BoidPlacement {
   readonly speciesId?: number;
   /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
   readonly genome?: Partial<Genome>;
+  /** The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first tick. */
+  readonly energy?: number;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
@@ -141,6 +155,15 @@ export type Action =
       readonly type: "setWraparound";
       readonly tick: number;
       readonly wraparound: boolean;
+    }
+  | {
+      /**
+       * Changes the Environment settings given, each kept inside its bounds, and leaves the rest
+       * as they are. No Genome changes.
+       */
+      readonly type: "setEnvironment";
+      readonly tick: number;
+      readonly environment: Partial<Environment>;
     };
 
 type SpawnAction = Extract<Action, { type: "spawn" }>;
@@ -151,6 +174,8 @@ export interface BoidSnapshot {
   readonly y: number;
   readonly headingRadians: number;
   readonly genome: Genome;
+  /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
+  readonly energy: number;
 }
 
 export interface SpeciesSnapshot {
@@ -163,6 +188,16 @@ export interface SpeciesSnapshot {
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
   readonly averageTraits: Genome | null;
+  /**
+   * Its population at ticks 0, I, 2I… up to the latest sample, where I is the snapshot's
+   * `populationSampleIntervalTicks`. Zero for samples taken before the Species was created.
+   */
+  readonly populationHistory: readonly number[];
+  /**
+   * True once the Species has had Boids and has none left. It stays listed, and Spawning it again
+   * brings it back. A Species that has never had a Boid isn't Extinct.
+   */
+  readonly extinct: boolean;
 }
 
 /** The user's presence inside the World. It is always in Scare mode for now. */
@@ -177,7 +212,13 @@ export interface WorldSnapshot {
   readonly height: number;
   /** True when the edges wrap around; false when they are Walls. */
   readonly wraparound: boolean;
+  readonly environment: Environment;
   readonly species: readonly SpeciesSnapshot[];
+  /**
+   * Ticks between the samples in each Species' `populationHistory`. It doubles whenever the history
+   * grows long, so the history always covers the whole run in a bounded number of samples.
+   */
+  readonly populationSampleIntervalTicks: number;
   readonly boids: readonly BoidSnapshot[];
   readonly obstacles: readonly Obstacle[];
   /** Absent until the user brings the Player into the World. */
@@ -194,6 +235,10 @@ export interface World {
 const TWO_PI = Math.PI * 2;
 // Room for a few Spawns before the buffers first have to grow.
 const MIN_BOID_CAPACITY = 16;
+// Half a second at normal speed: fine enough to show a boom or crash.
+const INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS = 30;
+// Past this many samples the history halves its resolution, so long runs stay cheap to snapshot.
+const MAX_POPULATION_SAMPLES = 600;
 
 export function createWorld(conditions: InitialConditions): World {
   const { width, height } = conditions;
@@ -209,6 +254,8 @@ export function createWorld(conditions: InitialConditions): World {
   let tick = 0;
   let wraparound = conditions.wraparound ?? false;
   const player: PlayerState = { present: false, x: 0, y: 0 };
+  let environment = changeEnvironment(DEFAULT_ENVIRONMENT, conditions.environment ?? {});
+  let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
 
   if (species.length === 0 && placements.length + boidCount > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
@@ -224,7 +271,14 @@ export function createWorld(conditions: InitialConditions): World {
     }
     const seed = seedOf(speciesId);
     const genome = placement.genome ? constrainGenome({ ...seed, ...placement.genome }) : seed;
-    addBoidOutsideObstacles(speciesId, genome, placement.x, placement.y, placement.headingRadians);
+    addBoidOutsideObstacles(
+      speciesId,
+      genome,
+      placement.x,
+      placement.y,
+      placement.headingRadians,
+      placement.energy,
+    );
   }
   for (let i = 0; i < boidCount; i++) {
     const speciesId = i % species.length;
@@ -236,6 +290,8 @@ export function createWorld(conditions: InitialConditions): World {
       random() * TWO_PI,
     );
   }
+
+  samplePopulations();
 
   function seedOf(speciesId: number): Genome {
     return species[speciesId]?.seed ?? DEFAULT_SEED;
@@ -252,6 +308,7 @@ export function createWorld(conditions: InitialConditions): World {
     x: number,
     y: number,
     headingRadians: number,
+    energy = INITIAL_ENERGY,
   ): void {
     const point = nearestFreePoint(
       obstacles,
@@ -260,14 +317,22 @@ export function createWorld(conditions: InitialConditions): World {
       clamp(x, 0, width),
       clamp(y, 0, height),
     );
-    if (point) addBoid(boids, speciesId, genome, point.x, point.y, headingRadians);
+    if (!point) return;
+    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians);
+    const added = species[speciesId];
+    if (added) added.hasLived = true;
   }
 
   function apply(action: Action): void {
     switch (action.type) {
-      case "createSpecies":
-        species.push(createSpecies(action));
+      case "createSpecies": {
+        const created = createSpecies(action);
+        // It had no Boids at the samples taken before it existed.
+        const samplesSoFar = species[0]?.populationHistory.length ?? 0;
+        for (let k = 0; k < samplesSoFar; k++) created.populationHistory.push(0);
+        species.push(created);
         break;
+      }
       case "spawn":
         if (hasSpecies(action.speciesId)) spawn(action);
         break;
@@ -294,6 +359,9 @@ export function createWorld(conditions: InitialConditions): World {
       case "setWraparound":
         wraparound = action.wraparound;
         break;
+      case "setEnvironment":
+        environment = changeEnvironment(environment, action.environment);
+        break;
     }
   }
 
@@ -319,7 +387,24 @@ export function createWorld(conditions: InitialConditions): World {
     }
     steerBoids(boids, grid, obstacles, player, width, height, wraparound);
     moveBoids(boids, obstacles, width, height, wraparound, random);
+    spendEnergy(boids, environment);
     tick++;
+    if (tick % populationSampleIntervalTicks === 0) samplePopulations();
+  }
+
+  function samplePopulations(): void {
+    const populations = countPopulations(boids, species.length);
+    species.forEach((entry, id) => entry.populationHistory.push(populations[id] ?? 0));
+    if ((species[0]?.populationHistory.length ?? 0) <= MAX_POPULATION_SAMPLES) return;
+    // Keep the samples at even multiples of the interval, then sample half as often.
+    for (const { populationHistory } of species) {
+      let kept = 0;
+      for (let k = 0; k < populationHistory.length; k += 2) {
+        populationHistory[kept++] = populationHistory[k] ?? 0;
+      }
+      populationHistory.length = kept;
+    }
+    populationSampleIntervalTicks *= 2;
   }
 
   return {
@@ -355,28 +440,35 @@ export function createWorld(conditions: InitialConditions): World {
           y: boids.y[i] ?? 0,
           headingRadians: boids.heading[i] ?? 0,
           genome: genomeOf(boids, i),
+          energy: boids.energy[i] ?? 0,
         });
       }
-      const snapshotSpecies = species.map(({ name, colour, seed }, id) => {
-        const population = populations[id] ?? 0;
-        return {
-          id,
-          name,
-          colour,
-          seed: { ...seed },
-          population,
-          averageTraits:
-            population === 0
-              ? null
-              : averageGenome(traitTotals[id] ?? new Float64Array(), population),
-        };
-      });
+      const snapshotSpecies = species.map(
+        ({ name, colour, seed, hasLived, populationHistory }, id) => {
+          const population = populations[id] ?? 0;
+          return {
+            id,
+            name,
+            colour,
+            seed: { ...seed },
+            population,
+            averageTraits:
+              population === 0
+                ? null
+                : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+            extinct: hasLived && population === 0,
+            populationHistory: [...populationHistory],
+          };
+        },
+      );
       return {
         tick,
         width,
         height,
         wraparound,
+        environment: { ...environment },
         species: snapshotSpecies,
+        populationSampleIntervalTicks,
         boids: snapshotBoids,
         obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
         ...(player.present && { player: { x: player.x, y: player.y } }),
@@ -386,7 +478,23 @@ export function createWorld(conditions: InitialConditions): World {
 }
 
 function createSpecies({ name, colour, seed }: SpeciesDefinition): Species {
-  return { name, colour, seed: constrainGenome(seed ?? {}) };
+  return {
+    name,
+    colour,
+    seed: constrainGenome(seed ?? {}),
+    hasLived: false,
+    populationHistory: [],
+  };
+}
+
+/** How many living Boids each of the first `speciesCount` Species has, by Species id. */
+function countPopulations(boids: BoidBuffers, speciesCount: number): number[] {
+  const populations = new Array<number>(speciesCount).fill(0);
+  for (let i = 0; i < boids.count; i++) {
+    const speciesId = boids.species[i] ?? 0;
+    populations[speciesId] = (populations[speciesId] ?? 0) + 1;
+  }
+  return populations;
 }
 
 /** Where the Player is, kept as plain fields the hot path can read without allocating. */
@@ -402,6 +510,13 @@ interface BoidBuffers {
   species: Int32Array;
   /** Each Boid's Genome: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
   traits: Float64Array;
+  energy: Float64Array;
+  /**
+   * The Energy each Boid spends per tick on living and on its physical Traits, worked out once
+   * when it is added, since its Genome never changes. Moving is charged separately, because the
+   * Environment's movement cost can change while it lives.
+   */
+  livingEnergyPerTick: Float64Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -417,6 +532,8 @@ function createBoidBuffers(capacity: number): BoidBuffers {
     count: 0,
     species: new Int32Array(capacity),
     traits: new Float64Array(capacity * TRAIT_COUNT),
+    energy: new Float64Array(capacity),
+    livingEnergyPerTick: new Float64Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -430,6 +547,7 @@ function addBoid(
   boids: BoidBuffers,
   speciesId: number,
   genome: Genome,
+  energy: number,
   x: number,
   y: number,
   headingRadians: number,
@@ -438,6 +556,8 @@ function addBoid(
     const capacity = boids.x.length * 2;
     boids.species = growSpecies(boids.species, capacity);
     boids.traits = grow(boids.traits, capacity * TRAIT_COUNT);
+    boids.energy = grow(boids.energy, capacity);
+    boids.livingEnergyPerTick = grow(boids.livingEnergyPerTick, capacity);
     boids.x = grow(boids.x, capacity);
     boids.y = grow(boids.y, capacity);
     boids.heading = grow(boids.heading, capacity);
@@ -450,10 +570,39 @@ function addBoid(
   TRAIT_NAMES.forEach((name, t) => {
     boids.traits[base + t] = genome[name];
   });
+  boids.energy[boids.count] = energy;
+  boids.livingEnergyPerTick[boids.count] = livingEnergyPerTickOf(genome);
   boids.x[boids.count] = x;
   boids.y[boids.count] = y;
   boids.heading[boids.count] = headingRadians;
   boids.count++;
+}
+
+/** The Energy a Boid with `genome` spends per tick on living and on its physical Traits. */
+function livingEnergyPerTickOf(genome: Genome): number {
+  let energyPerTick = BASE_LIVING_ENERGY_PER_TICK;
+  for (const name of TRAIT_NAMES)
+    energyPerTick += genome[name] * (TRAIT_ENERGY_PER_TICK[name] ?? 0);
+  return energyPerTick;
+}
+
+/**
+ * Charges every Boid for living, for its physical Traits and for moving, then removes each Boid
+ * whose Energy has run out (Death). Every Boid moves at its full speed each tick, so its movement
+ * charge depends on its Genome and the Environment alone, never on where it went.
+ */
+function spendEnergy(boids: BoidBuffers, environment: Environment): void {
+  const { energy, livingEnergyPerTick, traits } = boids;
+  const energyPerUnitMoved = MOVEMENT_ENERGY_PER_UNIT * environment.movementCost;
+  let deaths = 0;
+  for (let i = 0; i < boids.count; i++) {
+    const speed = traits[i * TRAIT_COUNT + SPEED] ?? 0;
+    const left = (energy[i] ?? 0) - (livingEnergyPerTick[i] ?? 0) - speed * energyPerUnitMoved;
+    energy[i] = left;
+    if (left <= 0) deaths++;
+  }
+  // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
+  if (deaths > 0) keepBoids(boids, (i) => (energy[i] ?? 0) > 0);
 }
 
 /** A copy of Boid `index`'s Genome, for the snapshot. */
@@ -511,6 +660,8 @@ function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean): void {
     if (!keep(i)) continue;
     boids.species[kept] = boids.species[i] ?? 0;
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
+    boids.energy[kept] = boids.energy[i] ?? 0;
+    boids.livingEnergyPerTick[kept] = boids.livingEnergyPerTick[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
