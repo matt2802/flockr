@@ -249,6 +249,8 @@ export function App() {
       <PopulationGraph
         species={species}
         sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
+        tick={worldTick}
+        selectedSpeciesId={selectedSpeciesId}
       />
       {selectedSpecies && <SpeciesCard species={selectedSpecies} parentSpecies={parentSpecies} />}
     </div>
