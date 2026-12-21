@@ -43,6 +43,12 @@ const TRAIT_DISPLAY: {
     label: "Sight cone",
     format: (value) => `${radiansToDegrees(value).toFixed(0)}°`,
   },
+  bite: {
+    section: "Body",
+    label: "Bite",
+    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} Energy/s`,
+  },
+  toughness: { section: "Body", label: "Toughness", format: (value) => value.toFixed(2) },
   separationWeight: {
     section: "Flocking",
     label: "Separation",

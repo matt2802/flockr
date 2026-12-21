@@ -10,6 +10,9 @@ export const DEFAULT_SEED: Genome = {
   size: 4,
   sightRange: 50,
   sightConeWidthRadians: (Math.PI * 4) / 3,
+  // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
+  bite: 1,
+  toughness: 0,
   separationWeight: 3,
   alignmentWeight: 0.8,
   cohesionWeight: 1,
@@ -34,6 +37,8 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   size: { min: 1, max: 15 },
   sightRange: { min: 10, max: 150 },
   sightConeWidthRadians: { min: Math.PI / 6, max: Math.PI * 2 },
+  bite: { min: 0, max: 10 },
+  toughness: { min: 0, max: 10 },
   separationWeight: { min: 0, max: 10 },
   alignmentWeight: { min: 0, max: 10 },
   cohesionWeight: { min: 0, max: 10 },
@@ -113,6 +118,9 @@ export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = 
   size: 0.002,
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,
+  // At the default Seed's Bite of 1, about a tenth of what a default Boid spends to live and move.
+  bite: 0.003,
+  toughness: 0.003,
 };
 
 /** Energy a Boid spends per World unit it moves, at the default movement cost of 1. */

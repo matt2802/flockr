@@ -56,3 +56,19 @@ export function attitudeTowardsBoid(
     (traits[observerBase + GROUP_ATTITUDE] ?? 0) * group
   );
 }
+
+/**
+ * Whether Boid `observer`'s Attitude towards some other Boid could be to chase, judged from its
+ * Attitudes alone against the range each Cue can take: relative size and approach run both ways,
+ * the Diet signal and group size only upwards from 0. Lets a mechanic skip the Boids, most of them
+ * in a peaceful World, that chase nothing whatever they meet.
+ */
+export function mayChaseBoids(traits: Float64Array, observer: number): boolean {
+  const base = observer * TRAIT_COUNT;
+  return (
+    (traits[base + SIZE_ATTITUDE] ?? 0) !== 0 ||
+    (traits[base + APPROACH_ATTITUDE] ?? 0) !== 0 ||
+    (traits[base + DIET_ATTITUDE] ?? 0) > 0 ||
+    (traits[base + GROUP_ATTITUDE] ?? 0) > 0
+  );
+}
