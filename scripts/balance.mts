@@ -7,10 +7,11 @@
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
-//   npm run balance -- --mutation 0.05 --traits speed,bite,toughness
+//   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speed,bite,toughness
 //
-// --rates are Food regrowth rates; --mutation overrides the default Mutation rate; --traits picks
-// the Traits whose trajectories are printed and checked for runaways.
+// --rates are Food regrowth rates; --mutation and --threshold override the default Mutation rate
+// and Speciation threshold; --traits picks the Traits whose trajectories are printed and checked
+// for runaways.
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
@@ -26,6 +27,8 @@ interface Options {
   readonly every: number;
   /** The Mutation rate, or undefined for the default World's. */
   readonly mutation: number | undefined;
+  /** The Speciation threshold, or undefined for the default World's. */
+  readonly threshold: number | undefined;
   /** Traits whose trajectories to print and check for runaways. */
   readonly traits: readonly TraitName[];
 }
@@ -43,11 +46,31 @@ interface RunResult {
   readonly speciesNames: readonly string[];
   /** Per checkpoint, per Species. */
   readonly populations: readonly (readonly number[])[];
+  /**
+   * Per checkpoint, how many Boids are herbivores and carnivores by their own Diet (above 0.5 is a
+   * carnivore), whichever Species they belong to: Speciation can found either from either.
+   */
+  readonly herbivores: readonly number[];
+  readonly carnivores: readonly number[];
   readonly food: readonly number[];
   /** Per checkpoint, per Species, a reading of each of `Options.traits`, or null with no Boids. */
   readonly traits: readonly (readonly (readonly TraitReading[] | null)[])[];
   /** How many Species were founded by Speciation during the run. */
   readonly speciations: number;
+  /** Each Species founded by Speciation, in the order founded. */
+  readonly foundings: readonly Founding[];
+}
+
+/** A Species founded during a run, and how it fared. */
+interface Founding {
+  readonly name: string;
+  readonly parent: string;
+  readonly tick: number;
+  /** Its largest population at any population sample, and at the end of the run. */
+  readonly peak: number;
+  readonly end: number;
+  /** Its average Diet at the end of the run, or null if it is Extinct. */
+  readonly diet: number | null;
 }
 
 const DEFAULT_OPTIONS: Options = {
@@ -57,6 +80,7 @@ const DEFAULT_OPTIONS: Options = {
   ticks: 36_000,
   every: 3_000,
   mutation: undefined,
+  threshold: undefined,
   traits: ["diet", "foodAttitude", "bite", "toughness", "speed"],
 };
 
@@ -79,6 +103,7 @@ function parseOptions(argv: readonly string[]): Options & { readonly single: boo
     ticks: Number(value("ticks") ?? DEFAULT_OPTIONS.ticks),
     every: Number(value("every") ?? DEFAULT_OPTIONS.every),
     mutation: numbers("mutation")?.[0] ?? DEFAULT_OPTIONS.mutation,
+    threshold: numbers("threshold")?.[0] ?? DEFAULT_OPTIONS.threshold,
     traits: traits ?? DEFAULT_OPTIONS.traits,
     single: argv.includes("--single"),
   };
@@ -92,14 +117,20 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       ...DEFAULT_WORLD.environment,
       foodRegrowthRate: rate,
       ...(options.mutation !== undefined && { mutationRate: options.mutation }),
+      ...(options.threshold !== undefined && { speciationThreshold: options.threshold }),
     },
   });
   const populations: number[][] = [];
+  const herbivores: number[] = [];
+  const carnivores: number[] = [];
   const food: number[] = [];
   const traits: (TraitReading[] | null)[][] = [];
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
+    const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet > 0.5).length;
+    carnivores.push(carnivoreCount);
+    herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.length);
     traits.push(
       snapshot.species.map(({ averageTraits, traitSpread }) =>
@@ -115,14 +146,25 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     record();
   }
   const end = world.snapshot();
+  const founded = end.species.filter((species) => species.parentSpeciesId !== null);
   return {
     seed,
     rate,
     speciesNames: end.species.map((species) => species.name),
     populations,
+    herbivores,
+    carnivores,
     food,
     traits,
-    speciations: end.species.filter((species) => species.parentSpeciesId !== null).length,
+    speciations: founded.length,
+    foundings: founded.map((species) => ({
+      name: species.name,
+      parent: end.species[species.parentSpeciesId ?? 0]?.name ?? "?",
+      tick: species.foundedTick,
+      peak: Math.max(species.population, ...species.populationHistory),
+      end: species.population,
+      diet: species.averageTraits?.diet ?? null,
+    })),
   };
 }
 
@@ -136,6 +178,7 @@ function runInChild(seed: number, rate: number, options: Options): Promise<RunRe
     ...["--ticks", String(options.ticks), "--every", String(options.every)],
     ...["--traits", options.traits.join(",")],
     ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
+    ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
   ];
   return new Promise((resolve, reject) => {
     execFile("npx", args, { maxBuffer: 1 << 24 }, (error, stdout) => {
@@ -177,9 +220,12 @@ function printReport(results: readonly RunResult[], options: Options): void {
     const runs = results.filter((run) => run.rate === rate);
     // Only the Species the default World starts with are in every run; Speciation adds others.
     const names = (runs[0]?.speciesNames ?? []).slice(0, DEFAULT_WORLD.species?.length ?? 0);
-    const mutation = options.mutation === undefined ? "default" : options.mutation;
+    const mutation = options.mutation ?? DEFAULT_WORLD.environment?.mutationRate ?? "default";
+    const threshold =
+      options.threshold ?? DEFAULT_WORLD.environment?.speciationThreshold ?? "default";
     console.log(
-      `\n=== Food regrowth ${rate}×, Mutation rate ${mutation}, ${options.ticks} ticks ===`,
+      `\n=== Food regrowth ${rate}×, Mutation rate ${mutation}, ` +
+        `Speciation threshold ${threshold}, ${options.ticks} ticks ===`,
     );
     console.log(`${row("tick", ticks)}   end ${options.traits.join(" / ")}`);
     for (const run of runs) {
@@ -190,26 +236,37 @@ function printReport(results: readonly RunResult[], options: Options): void {
         console.log(`${row(`seed ${run.seed} ${name}`, populations)}   ${end}`);
       });
       console.log(row(`seed ${run.seed} total`, run.populations.map(sum)));
+      console.log(row(`seed ${run.seed} herbivores`, run.herbivores));
+      console.log(row(`seed ${run.seed} carnivores`, run.carnivores));
       console.log(row(`seed ${run.seed} Food`, run.food));
       console.log(
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
+      for (const founding of run.foundings) {
+        const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
+        console.log(
+          `  ${founding.name} from ${founding.parent} at tick ${founding.tick}: ` +
+            `peak ${founding.peak}, end ${founding.end}, ${diet}`,
+        );
+      }
     }
+    // Speciation adds Species that differ from run to run, so the means are taken over the Species
+    // every run starts with, by id, and over herbivores and carnivores by their own Diet.
     console.log("mean over seeds");
-    names.forEach((name, s) => {
-      const means = ticks.map((_, k) => sum(runs.map((run) => run.populations[k]?.[s] ?? 0)));
-      const alive = runs.filter((run) => (run.populations.at(-1)?.[s] ?? 0) > 0).length;
+    const meanRow = (label: string, series: (run: RunResult) => readonly number[]): void => {
+      const means = ticks.map((_, k) => sum(runs.map((run) => series(run)[k] ?? 0)) / runs.length);
+      const alive = runs.filter((run) => (series(run).at(-1) ?? 0) > 0).length;
       // The lowest it fell to in any run after the start: how close it came to Extinction.
-      const lowest = Math.min(
-        ...runs.flatMap((run) => run.populations.slice(1).map((p) => p[s] ?? 0)),
-      );
+      const lowest = Math.min(...runs.flatMap((run) => series(run).slice(1)));
       console.log(
-        `${row(
-          `  ${name}`,
-          means.map((m) => m / runs.length),
-        )}   alive at end in ${alive}/${runs.length}, lowest ${lowest}`,
+        `${row(`  ${label}`, means)}   alive at end in ${alive}/${runs.length}, lowest ${lowest}`,
       );
+    };
+    names.forEach((name, s) => {
+      meanRow(name, (run) => run.populations.map((p) => p[s] ?? 0));
     });
+    meanRow("herbivores", (run) => run.herbivores);
+    meanRow("carnivores", (run) => run.carnivores);
     const totals = ticks.map((_, k) => sum(runs.map((run) => sum(run.populations[k] ?? []))));
     console.log(
       row(
