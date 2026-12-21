@@ -109,7 +109,7 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
     traits[base + TRAIT_INDEX.size] ?? 0,
     traits[base + TRAIT_INDEX.toughness] ?? 0,
   );
-  boids.livingEnergyPerTick[i] = livingEnergyPerTickOf(traits, base);
+  boids.livingEnergyPerTick[i] = livingEnergyPerTickOf(traits, base, mass);
   boids.mass[i] = mass;
   boids.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(
     traits[base + TRAIT_INDEX.speed] ?? 0,

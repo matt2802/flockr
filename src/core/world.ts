@@ -106,7 +106,7 @@ interface Species {
   readonly rootSpeciesId: number;
   /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */
   hasLived: boolean;
-  /** Its population at every population sample so far; see `populationSampleIntervalTicks`. */
+  /** Its population at every sample since it was created or founded; see `populationSampleCount`. */
   readonly populationHistory: number[];
   /** A frozen copy of `populationHistory` for snapshots, made when one asks after a new sample. */
   populationHistoryView: readonly number[] | undefined;
@@ -270,8 +270,10 @@ export interface SpeciesSnapshot {
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
-   * Its population at ticks 0, I, 2I… up to the latest sample, where I is the snapshot's
-   * `populationSampleIntervalTicks`. Zero for samples taken before the Species was created.
+   * Its population at the samples taken since it was created or founded: the samples fall at
+   * ticks 0, I, 2I… where I is the snapshot's `populationSampleIntervalTicks`, and every Species'
+   * history ends at the latest one, at tick ⌊tick / I⌋ × I. So a Species created later has a
+   * shorter history, starting at the first sample after it was created, with nothing before it.
    */
   readonly populationHistory: readonly number[];
   /**
@@ -376,6 +378,8 @@ export function createWorld(conditions: InitialConditions): World {
   const player: PlayerState = { present: false, x: 0, y: 0 };
   let environment = changeEnvironment(DEFAULT_ENVIRONMENT, conditions.environment ?? {});
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
+  // Population samples taken so far, at ticks 0, I, 2I… Every Species' history ends at the latest.
+  let populationSampleCount = 0;
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
   const snapshotTraitStatistics = createTraitStatistics();
@@ -455,7 +459,7 @@ export function createWorld(conditions: InitialConditions): World {
   function apply(action: Action): void {
     switch (action.type) {
       case "createSpecies":
-        addSpecies(createSpecies(action, species.length, tick));
+        species.push(createSpecies(action, species.length, tick));
         break;
       case "spawn":
         if (hasSpecies(action.speciesId)) spawn(action);
@@ -495,13 +499,6 @@ export function createWorld(conditions: InitialConditions): World {
     }
   }
 
-  function addSpecies(added: Species): void {
-    // It had no Boids at the samples taken before it existed.
-    const samplesSoFar = species[0]?.populationHistory.length ?? 0;
-    for (let k = 0; k < samplesSoFar; k++) added.populationHistory.push(0);
-    species.push(added);
-  }
-
   /**
    * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
    * past the threshold from their Species' average Traits this tick, unless the World already has
@@ -518,7 +515,7 @@ export function createWorld(conditions: InitialConditions): World {
     if (!parentSpecies) return;
     const rootName = species[parentSpecies.rootSpeciesId]?.name ?? parentSpecies.name;
     const id = species.length;
-    addSpecies({
+    species.push({
       name: foundingName(rootName, (name) => species.some((entry) => entry.name === name)),
       colour: foundingColour(parentSpecies.colour, random),
       seed: genomeOf(boids, child),
@@ -580,15 +577,20 @@ export function createWorld(conditions: InitialConditions): World {
       entry.populationHistory.push(populations[id] ?? 0);
       entry.populationHistoryView = undefined;
     });
-    if ((species[0]?.populationHistory.length ?? 0) <= MAX_POPULATION_SAMPLES) return;
-    // Keep the samples at even multiples of the interval, then sample half as often.
+    populationSampleCount++;
+    if (populationSampleCount <= MAX_POPULATION_SAMPLES) return;
+    // Keep the samples at even multiples of the interval, then sample half as often. A Species
+    // created after tick 0 starts partway through, so its first sample's place in the run decides
+    // which of its samples are the even ones.
     for (const { populationHistory } of species) {
+      const firstSample = populationSampleCount - populationHistory.length;
       let kept = 0;
-      for (let k = 0; k < populationHistory.length; k += 2) {
+      for (let k = firstSample % 2; k < populationHistory.length; k += 2) {
         populationHistory[kept++] = populationHistory[k] ?? 0;
       }
       populationHistory.length = kept;
     }
+    populationSampleCount = Math.ceil(populationSampleCount / 2);
     populationSampleIntervalTicks *= 2;
   }
 

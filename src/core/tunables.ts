@@ -213,25 +213,39 @@ export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
 
 /**
- * Energy each physical Trait costs per tick, per unit of the Trait, on top of living, so that
- * evolution faces trade-offs instead of maxing every number. Speed has no entry: it is charged
- * only through moving (MOVEMENT_ENERGY_PER_UNIT), so the Environment's movement cost fully
- * controls what speed costs, and a movement cost of 0 makes speed free.
+ * Energy a Boid spends each tick to keep its Mass alive, per unit of Mass raised to
+ * LIVING_MASS_EXPONENT (ADR 0003). Set so that a default Seed's Boid (Mass 1) pays what its size
+ * cost it before Mass.
+ */
+export const LIVING_ENERGY_PER_MASS = 0.008;
+
+/**
+ * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
+ * Boids are cheap to keep alive and a big Boid's Energy Capacity outlasts its upkeep in a famine.
+ */
+export const LIVING_MASS_EXPONENT = 0.75;
+
+/**
+ * Energy Sight and Bite cost per tick, per unit of the Trait, on top of living, so that seeing and
+ * Biting are choices with a price. Size and Toughness have no entry: they are paid for through
+ * Mass (LIVING_ENERGY_PER_MASS and MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED). Nor has speed: it is
+ * charged only through moving, so a movement cost of 0 makes speed free.
  */
 export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
-  size: 0.002,
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,
-  // Dearer than Toughness: a cheap Bite lets carnivores out-evolve their prey too quickly.
+  // Dear: a cheap Bite lets carnivores out-evolve their prey too quickly.
   bite: 0.01,
-  toughness: 0.003,
 };
 
 /**
- * Energy a Boid spends per World unit it moves, at the default movement cost of 1. Moving is a
- * default Boid's biggest cost, so that speed, the Trait that decides every chase, is dear.
+ * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
+ * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear.
+ * Set so that the default World's carnivores (Mass 2.25, speed 1.8) pay about what they paid before
+ * Mass, 0.018 a tick. A default Seed's Boid pays about 0.0056, a little over a third of before:
+ * anchored on it instead, the carnivores paid nearly three times as much and died out.
  */
-export const MOVEMENT_ENERGY_PER_UNIT = 0.01;
+export const MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED = 0.0025;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
