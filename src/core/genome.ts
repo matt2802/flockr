@@ -17,13 +17,23 @@ export const TRAIT_NAMES = [
   "sightRange",
   /** Full width of the Boid's forward-facing Sight cone. */
   "sightConeWidthRadians",
+  /**
+   * Energy per tick the Boid drains from a Boid it Bites, before the target's Toughness reduces
+   * it. Its Diet scales how much of that it keeps.
+   */
+  "bite",
+  /**
+   * How much the Boid shrinks each Bite it takes: a Bite drains 1 / (1 + toughness) of its
+   * strength, so Toughness 1 halves it.
+   */
+  "toughness",
   // Flocking Rule weights, towards the Boid's own Species only.
   "separationWeight",
   "alignmentWeight",
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. Energy from Food is scaled by (1 − diet); it will scale Energy from Bites (#14).
+   * signal Cue. Energy from Food is scaled by (1 − diet), and Energy from Bites by diet.
    */
   "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed

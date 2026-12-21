@@ -1,5 +1,6 @@
 import { createRandom, type Random } from "./random";
 import { attitudeTowardsBoid } from "./attitudes";
+import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { nearestOffset } from "./geometry";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { changeEnvironment, type Environment } from "./environment";
@@ -313,6 +314,8 @@ export function createWorld(conditions: InitialConditions): World {
   const boids = createBoidBuffers(Math.max(MIN_BOID_CAPACITY, placements.length + boidCount));
   // Cells sized to a typical Sight range keep most lookups to the nine cells around a Boid.
   const grid = createNeighbourGrid(width, height, DEFAULT_SEED.sightRange);
+  const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
+  const bites = createBiteLedger();
   const species: Species[] = (conditions.species ?? [DEFAULT_SPECIES]).map(createSpecies);
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
@@ -470,6 +473,8 @@ export function createWorld(conditions: InitialConditions): World {
     moveBoids(boids, obstacles, width, height, wraparound, random);
     // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
     eatFood(food, boids, wraparound);
+    // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
+    biteBoids(boids, contactGrid, bites, width, height, wraparound);
     spendEnergy(boids, environment);
     reproduceBoids(boids, environment, random);
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
