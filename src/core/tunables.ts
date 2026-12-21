@@ -21,6 +21,13 @@ export const SEPARATION_WEIGHT = 3;
 export const ALIGNMENT_WEIGHT = 0.8;
 export const COHESION_WEIGHT = 1;
 
+/**
+ * Every Boid's Attitude towards the Player it sees: negative flees, 0 ignores, positive chases, and
+ * its size is how strongly, weighed like a Flocking Rule weight. One fixed value for now; it becomes
+ * an evolvable Attitude Trait in the Genome (#13).
+ */
+export const PLAYER_ATTITUDE = -2;
+
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
 

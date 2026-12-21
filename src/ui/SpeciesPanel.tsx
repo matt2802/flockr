@@ -3,9 +3,15 @@ import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
 import { buttonStyle, panelStyle } from "./styles";
 
 /** What a press or drag on the World does. */
-export type Tool = "clickSpawn" | "brushSpawn" | "brushRemove" | "drawObstacle" | "removeObstacle";
+export type Tool =
+  "player" | "clickSpawn" | "brushSpawn" | "brushRemove" | "drawObstacle" | "removeObstacle";
 
 const TOOLS: readonly { readonly tool: Tool; readonly label: string; readonly title: string }[] = [
+  {
+    tool: "player",
+    label: "Player (Scare)",
+    title: "The Player follows the pointer; Boids that see it flee, and none die",
+  },
   {
     tool: "clickSpawn",
     label: "Spawn one",
