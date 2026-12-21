@@ -111,7 +111,7 @@ A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**,
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. A generalist gets less from Food than a herbivore and less from **Bites** than a carnivore, so specialising pays. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from **Bites** by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from Bites than a carnivore, and specialising pays. A pure herbivore keeps all the Energy of its Food, and a pure carnivore all the Energy its Bites drain. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
 _Avoid_: Food type, carnivory
 
 **Bite**:
