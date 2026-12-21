@@ -87,7 +87,7 @@ The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost.
+One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost (speed only through moving, which the **Environment's** movement cost scales).
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:

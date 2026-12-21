@@ -138,13 +138,11 @@ export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
 
 /**
  * Energy each physical Trait costs per tick, per unit of the Trait, on top of living, so that
- * evolution faces trade-offs instead of maxing every number. Speed is also charged through moving
- * (MOVEMENT_ENERGY_PER_UNIT), which the Environment's movement cost scales; its own small cost
- * here keeps it from being free when moving is.
+ * evolution faces trade-offs instead of maxing every number. Speed has no entry: it is charged
+ * only through moving (MOVEMENT_ENERGY_PER_UNIT), so the Environment's movement cost fully
+ * controls what speed costs, and a movement cost of 0 makes speed free.
  */
 export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
-  // A sixth of what moving at the default cost charges for the same speed.
-  speed: 0.0007,
   size: 0.002,
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,
