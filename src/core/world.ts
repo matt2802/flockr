@@ -502,7 +502,8 @@ export function createWorld(conditions: InitialConditions): World {
   /**
    * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
    * past the threshold from their Species' average Traits this tick, unless the World already has
-   * its most living Species.
+   * its most living Species. If an earlier Child of the same parent founded a Species that still
+   * lives, the Child joins it instead, so a divergent parent founds one Species, not one per Child.
    */
   function speciate(parent: number, child: number): void {
     const threshold = environment.speciationThreshold;
@@ -510,6 +511,11 @@ export function createWorld(conditions: InitialConditions): World {
     const { traits } = boids;
     if (divergenceOf(traits, child * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
     if (divergenceOf(traits, parent * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
+    const sibling = boids.foundedSpeciesId[parent] ?? -1;
+    if (sibling >= 0 && isLiving(sibling)) {
+      boids.species[child] = sibling;
+      return;
+    }
     if (speciesAverages.livingSpecies >= MAX_LIVING_SPECIES) return;
     const parentSpecies = species[speciesId];
     if (!parentSpecies) return;
@@ -527,7 +533,13 @@ export function createWorld(conditions: InitialConditions): World {
       populationHistoryView: undefined,
     });
     boids.species[child] = id;
+    boids.foundedSpeciesId[parent] = id;
     speciesAverages.livingSpecies++;
+  }
+
+  /** Whether Species `id` has living Boids, counting one founded earlier this tick. */
+  function isLiving(id: number): boolean {
+    return (speciesAverages.populations[id] ?? 0) > 0 || species[id]?.foundedTick === tick;
   }
 
   function spawn({ speciesId, x, y, count = 1, radius = 0 }: SpawnAction): void {

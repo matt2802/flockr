@@ -161,7 +161,7 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from.
+A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
 _Avoid_: Fork, branching, subspecies
 
 **Death**:

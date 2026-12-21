@@ -34,6 +34,11 @@ export interface BoidBuffers {
    */
   maxTurnRadiansPerTick: Float64Array;
   lineageDepth: Int32Array;
+  /**
+   * The Species each Boid's Child founded by Speciation, or -1 if none has. A divergent parent's
+   * later Children join that Species rather than each founding another (ADR 0004).
+   */
+  foundedSpeciesId: Int32Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -66,6 +71,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     mass: new Float64Array(capacity),
     maxTurnRadiansPerTick: new Float64Array(capacity),
     lineageDepth: new Int32Array(capacity),
+    foundedSpeciesId: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -140,6 +146,7 @@ export function appendBoid(
     boids.mass = growFloat64(boids.mass, capacity);
     boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
+    boids.foundedSpeciesId = growInt32(boids.foundedSpeciesId, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
     boids.heading = growFloat64(boids.heading, capacity);
@@ -153,6 +160,7 @@ export function appendBoid(
   boids.species[i] = speciesId;
   boids.energy[i] = energy;
   boids.lineageDepth[i] = lineageDepth;
+  boids.foundedSpeciesId[i] = -1;
   boids.x[i] = x;
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
@@ -175,6 +183,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.mass[kept] = boids.mass[i] ?? 0;
     boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
+    boids.foundedSpeciesId[kept] = boids.foundedSpeciesId[i] ?? -1;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;

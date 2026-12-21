@@ -135,6 +135,22 @@ describe("Speciation", () => {
     expect(species[0]).toMatchObject({ parentSpeciesId: null, foundedTick: 0 });
   });
 
+  it("puts a divergent parent's later Children in the Species its first divergent Child founded", () => {
+    const world = splitting();
+
+    // The parent founds a Species on tick 0, and has Energy enough to reproduce again on tick 1.
+    world.advance(2);
+
+    const snapshot = world.snapshot();
+    expect(snapshot.species).toHaveLength(2);
+    const parentBoid = snapshot.boids[0];
+    const founded = boidsOf(snapshot, 1);
+    expect(parentBoid?.speciesId).toBe(0);
+    // The founder, its own Child, and its parent's next Child.
+    expect(founded).toHaveLength(3);
+    expect(founded.filter((boid) => boid.lineageDepth === 1)).toHaveLength(2);
+  });
+
   it("starts a new Species' population history at the first sample after its founding", () => {
     const world = splitting();
     world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
