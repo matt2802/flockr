@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type InitialConditions } from ".";
+import {
+  createWorld,
+  massAndTurningCircleOf,
+  type BoidPlacement,
+  type Genome,
+  type InitialConditions,
+} from ".";
 
 const EAST = 0;
 
@@ -16,6 +22,26 @@ function drainOver(conditions: InitialConditions, ticks = 10): number[] {
   const before = world.snapshot().boids.map((boid) => boid.energy);
   world.advance(ticks);
   return world.snapshot().boids.map((boid, i) => (before[i] ?? NaN) - boid.energy);
+}
+
+/** Placements of Boids with each of `genomes`, spread apart in a roomy World. */
+function spreadOut(genomes: Partial<Genome>[]): BoidPlacement[] {
+  return genomes.map((genome, i) => boidAt(200 + i * 150, 200 + i * 150, genome));
+}
+
+/**
+ * Energy each Boid with one of `genomes` spends moving over 10 ticks at the default movement cost:
+ * what it drains then, less what it drains when moving is free.
+ */
+function movingDrainOf(genomes: Partial<Genome>[]): number[] {
+  const boids = spreadOut(genomes);
+  const living = drainOver({ ...roomy, environment: { movementCost: 0 }, boids });
+  return drainOver({ ...roomy, boids }).map((drain, i) => drain - (living[i] ?? NaN));
+}
+
+/** Energy each Boid with one of `genomes` spends living over 10 ticks, with moving free. */
+function livingDrainOf(genomes: Partial<Genome>[]): number[] {
+  return drainOver({ ...roomy, environment: { movementCost: 0 }, boids: spreadOut(genomes) });
 }
 
 describe("Energy", () => {
@@ -49,15 +75,50 @@ describe("Energy", () => {
     expect(farSighted).toBeGreaterThan(plain ?? NaN);
   });
 
-  it("charges nothing for speed when moving is free", () => {
-    const [slow, fast] = drainOver({
-      ...roomy,
-      environment: { movementCost: 0 },
-      boids: [boidAt(300, 300, { speed: 0.5 }), boidAt(700, 700, { speed: 3 })],
-    });
+  it("charges nothing for speed when moving is free, however heavy the Boid", () => {
+    const [slow = NaN, fast = NaN, bigAndSlow = NaN, bigAndFast = NaN] = livingDrainOf([
+      { speed: 0.5 },
+      { speed: 3 },
+      { speed: 0.5, size: 12, toughness: 8 },
+      { speed: 3, size: 12, toughness: 8 },
+    ]);
 
     // Speed costs Energy only through moving, so the Environment's movement cost fully controls it.
-    expect(fast).toBeCloseTo(slow ?? NaN, 10);
+    expect(fast).toBeCloseTo(slow, 10);
+    expect(bigAndFast).toBeCloseTo(bigAndSlow, 10);
+  });
+
+  it("drains more living for a heavier Boid, but less than in proportion to its Mass", () => {
+    // Heavier by size, and heavier by Toughness at one size.
+    const heavier: Pick<Genome, "speed" | "size" | "toughness">[][] = [
+      [4, 8, 12].map((size) => ({ speed: 1, size, toughness: 0 })),
+      [0, 4, 8].map((toughness) => ({ speed: 1, size: 4, toughness })),
+    ];
+    for (const genomes of heavier) {
+      const drains = livingDrainOf(genomes);
+      const masses = genomes.map((genome) => massAndTurningCircleOf(genome).mass);
+      // What each extra unit of Mass adds to living, from the lightest to the middle Boid, and from
+      // the middle to the heaviest.
+      const [lighterStep = NaN, heavierStep = NaN] = [0, 1].map(
+        (i) =>
+          ((drains[i + 1] ?? NaN) - (drains[i] ?? NaN)) /
+          ((masses[i + 1] ?? NaN) - (masses[i] ?? NaN)),
+      );
+
+      expect(drains[1]).toBeGreaterThan(drains[0] ?? NaN);
+      expect(drains[2]).toBeGreaterThan(drains[1] ?? NaN);
+      // Each extra unit of Mass costs clearly less to keep alive than the one before.
+      expect(heavierStep).toBeLessThan(lighterStep * 0.95);
+    }
+  });
+
+  it("charges a tougher Boid more to live and to move than a less tough one of the same size", () => {
+    const genomes = [{ toughness: 1 }, { toughness: 6 }];
+    const [lessToughLiving = NaN, tougherLiving = NaN] = livingDrainOf(genomes);
+    const [lessToughMoving = NaN, tougherMoving = NaN] = movingDrainOf(genomes);
+
+    expect(tougherLiving).toBeGreaterThan(lessToughLiving);
+    expect(tougherMoving).toBeGreaterThan(lessToughMoving);
   });
 
   it("drains faster while moving than from living alone", () => {
@@ -76,6 +137,19 @@ describe("Energy", () => {
     // Moving costs Energy on top of that, more for the Boid that covers more ground.
     expect(slow).toBeGreaterThan(slowWhenMovingIsFree);
     expect(fast - fastWhenMovingIsFree).toBeGreaterThan(slow - slowWhenMovingIsFree);
+  });
+
+  it("drains more moving for a big, fast Boid than for a big, slow one or a small, fast one", () => {
+    const [bigAndFast = NaN, bigAndSlow = NaN, smallAndFast = NaN] = movingDrainOf([
+      { size: 10, speed: 3 },
+      { size: 10, speed: 1 },
+      { size: 3, speed: 3 },
+    ]);
+
+    expect(bigAndFast).toBeGreaterThan(bigAndSlow);
+    expect(bigAndFast).toBeGreaterThan(smallAndFast);
+    // Moving costs Mass × speed²: three times the speed costs nine times as much.
+    expect(bigAndFast / bigAndSlow).toBeCloseTo(9, 6);
   });
 });
 
