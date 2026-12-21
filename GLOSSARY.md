@@ -156,6 +156,10 @@ A small random change to a **Trait** during **Reproduction**.
 How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species that drifts together stays one Species.
 _Avoid_: Drift, genetic distance
 
+**Spread**:
+How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**, and grows as **Mutation** and selection pull them apart, so it shows a Species diverging inside itself.
+_Avoid_: Variance, diversity, range
+
 **Speciation**:
 A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from.
 _Avoid_: Fork, branching, subspecies

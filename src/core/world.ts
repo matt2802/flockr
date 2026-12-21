@@ -15,7 +15,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, readGenome, TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
+import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
@@ -28,6 +28,13 @@ import {
 import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
+import {
+  averageTraitsOf,
+  createTraitStatistics,
+  gatherTraits,
+  resetTraitStatistics,
+  traitSpreadOf,
+} from "./traitStatistics";
 import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, INITIAL_ENERGY } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
@@ -227,6 +234,12 @@ export interface SpeciesSnapshot {
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
   readonly averageTraits: Genome | null;
+  /**
+   * Each Trait's Spread over the Species' living Boids, the standard deviation of its values: 0 when
+   * they all share one Genome, growing as Mutation and selection pull them apart. Null when it has
+   * no Boids.
+   */
+  readonly traitSpread: Genome | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
@@ -335,6 +348,7 @@ export function createWorld(conditions: InitialConditions): World {
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
+  const snapshotTraitStatistics = createTraitStatistics();
 
   if (species.length === 0 && startingBoids > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
@@ -520,8 +534,7 @@ export function createWorld(conditions: InitialConditions): World {
   function takeSnapshot(): WorldSnapshot {
     const populations = countPopulations(boids, species.length);
     const deepestLineageDepths = species.map(() => 0);
-    // Running Trait totals per Species, in TRAIT_NAMES order, for the averages.
-    const traitTotals = species.map(() => new Float64Array(TRAIT_COUNT));
+    resetTraitStatistics(snapshotTraitStatistics, species.length);
     const snapshotBoids: BoidSnapshot[] = new Array<BoidSnapshot>(boids.count);
     for (let i = 0; i < boids.count; i++) {
       const speciesId = boids.species[i] ?? 0;
@@ -530,10 +543,7 @@ export function createWorld(conditions: InitialConditions): World {
         deepestLineageDepths[speciesId] ?? 0,
         lineageDepth,
       );
-      const totals = traitTotals[speciesId];
-      for (let t = 0; totals && t < TRAIT_COUNT; t++) {
-        totals[t] = (totals[t] ?? 0) + (boids.traits[i * TRAIT_COUNT + t] ?? 0);
-      }
+      gatherTraits(snapshotTraitStatistics, speciesId, boids.traits, i * TRAIT_COUNT);
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
@@ -553,10 +563,8 @@ export function createWorld(conditions: InitialConditions): World {
         colour: entry.colour,
         seed: entry.seed,
         population,
-        averageTraits:
-          population === 0
-            ? null
-            : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+        averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
+        traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
         extinct: entry.hasLived && population === 0,
         populationHistory: entry.populationHistoryView,
@@ -637,15 +645,6 @@ function genomeOf(boids: BoidBuffers, index: number): Genome {
     genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT));
     boids.genomes[index] = genome;
   }
-  return genome;
-}
-
-/** The Genome whose Traits are `totals`, in TRAIT_NAMES order, divided by `count`. */
-function averageGenome(totals: Float64Array, count: number): Genome {
-  const genome = { ...DEFAULT_SEED };
-  TRAIT_NAMES.forEach((name, t) => {
-    genome[name] = (totals[t] ?? 0) / count;
-  });
   return genome;
 }
 
