@@ -94,3 +94,21 @@ describe("Energy Capacity", () => {
     expect(energyKeptFromFood(BIG, 400)).toBeGreaterThan(0);
   });
 });
+
+describe("a famine", () => {
+  it("is outlived by a big Boid's line, not a small one's", () => {
+    // No Food anywhere: each starts as a Spawned Boid of its size does, and lives on what it holds.
+    const small = lone(SMALL);
+    const big = lone(BIG);
+
+    let ticks = 0;
+    while (small.snapshot().boids.length > 0 && ticks < 50_000) {
+      small.advance(100);
+      big.advance(100);
+      ticks += 100;
+    }
+
+    expect(small.snapshot().boids).toHaveLength(0);
+    expect(big.snapshot().boids.length).toBeGreaterThan(0);
+  });
+});
