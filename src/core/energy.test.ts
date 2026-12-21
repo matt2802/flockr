@@ -49,23 +49,33 @@ describe("Energy", () => {
     expect(farSighted).toBeGreaterThan(plain ?? NaN);
   });
 
+  it("drains faster from a faster Genome, even when moving is free", () => {
+    const [slow, fast] = drainOver({
+      ...roomy,
+      environment: { movementCost: 0 },
+      boids: [boidAt(300, 300, { speed: 0.5 }), boidAt(700, 700, { speed: 3 })],
+    });
+
+    // Speed is a physical Trait, so it costs Energy of its own, not just through moving.
+    expect(fast).toBeGreaterThan(slow ?? NaN);
+  });
+
   it("drains faster while moving than from living alone", () => {
     const slowAndFast = {
       ...roomy,
       boids: [boidAt(300, 300, { speed: 0.5 }), boidAt(700, 700, { speed: 3 })],
     };
-    const [slowWhenMovingIsFree, fastWhenMovingIsFree] = drainOver({
+    const [slowWhenMovingIsFree = NaN, fastWhenMovingIsFree = NaN] = drainOver({
       ...slowAndFast,
       environment: { movementCost: 0 },
     });
-    const [slow, fast] = drainOver(slowAndFast);
+    const [slow = NaN, fast = NaN] = drainOver(slowAndFast);
 
-    // Living costs Energy even when moving is free, and then speed costs nothing extra.
+    // Living and Traits cost Energy even when moving is free.
     expect(slowWhenMovingIsFree).toBeGreaterThan(0);
-    expect(fastWhenMovingIsFree).toBeCloseTo(slowWhenMovingIsFree ?? NaN, 10);
-    // Moving costs Energy on top of living, more for the Boid that covers more ground.
-    expect(slow).toBeGreaterThan(slowWhenMovingIsFree ?? NaN);
-    expect(fast).toBeGreaterThan(slow ?? NaN);
+    // Moving costs Energy on top of that, more for the Boid that covers more ground.
+    expect(slow).toBeGreaterThan(slowWhenMovingIsFree);
+    expect(fast - fastWhenMovingIsFree).toBeGreaterThan(slow - slowWhenMovingIsFree);
   });
 });
 
