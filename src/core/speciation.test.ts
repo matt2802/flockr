@@ -170,4 +170,43 @@ describe("Speciation", () => {
     expect(boidsOf(world.snapshot(), 1).map((boid) => boid.lineageDepth)).toEqual([1, 2]);
     expect(species[1]?.deepestLineageDepth).toBe(2);
   });
+
+  describe("a new Species and its parent Species", () => {
+    // A Boid of the parent Species' Seed, alone in a corner of the World and heading east.
+    const watcher = { x: 200, y: 800, headingRadians: EAST, energy: 150 };
+    const WATCHER = 1 + crowd().length;
+
+    /**
+     * The watcher one tick after the new Species was founded, the tick a Boid of Species
+     * `speciesId` was Spawned at `x` level with it. Every run Spawns one Boid, so all draw the same
+     * random numbers.
+     */
+    function watcherBeside(speciesId: number, x: number) {
+      const world = splitting({ boids: [parent({ genome: DIVERGENT }), ...crowd(), watcher] });
+      world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
+      world.submit({ type: "spawn", tick: 1, speciesId, x, y: watcher.y });
+      world.advance(2);
+      const snapshot = world.snapshot();
+      expect(snapshot.species[1]?.parentSpeciesId).toBe(0);
+      const boid = snapshot.boids[WATCHER];
+      if (!boid) throw new Error("expected the watcher to live");
+      return boid;
+    }
+
+    it("do not flock together", () => {
+      const alone = watcherBeside(1, 800).headingRadians;
+
+      // Just ahead of the watcher, in its Sight: only its own Species turns it.
+      expect(watcherBeside(1, watcher.x + 15).headingRadians).toBe(alone);
+      expect(watcherBeside(0, watcher.x + 15).headingRadians).not.toBe(alone);
+    });
+
+    it("can Bite one another", () => {
+      // Touching the watcher from behind, as it pulls away: the DIVERGENT Seed chases and Bites.
+      const bitten = watcherBeside(1, watcher.x - 3).energy;
+      const untouched = watcherBeside(0, watcher.x - 3).energy;
+
+      expect(untouched - bitten).toBeGreaterThan(5);
+    });
+  });
 });
