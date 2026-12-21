@@ -1,21 +1,22 @@
 // Headless balance harness for the default World (#17). It runs the default World through the
 // core's public interface for a number of ticks, across several Random Seeds and Food regrowth
-// rates, and prints each Species' population over time. Retune the numbers in
-// src/core/tunables.ts and run it again:
+// rates, and prints each Species' population over time, the trajectory of its chosen Traits
+// (average ± Spread at every checkpoint), and a flag for any Trait whose average is running away
+// to its bound. Retune the numbers in src/core/tunables.ts and run it again:
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
 //   npm run balance -- --mutation 0.05 --traits speed,bite,toughness
 //
 // --rates are Food regrowth rates; --mutation overrides the default Mutation rate; --traits picks
-// the Species averages printed at the end of each run.
+// the Traits whose trajectories are printed and checked for runaways.
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
 import { execFile } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
-import { createWorld, DEFAULT_WORLD, TRAIT_NAMES, type TraitName } from "../src/core";
+import { createWorld, DEFAULT_WORLD, TRAIT_BOUNDS, TRAIT_NAMES, type TraitName } from "../src/core";
 
 interface Options {
   readonly seeds: readonly number[];
@@ -24,11 +25,17 @@ interface Options {
   readonly every: number;
   /** The Mutation rate, or undefined for the default World's. */
   readonly mutation: number | undefined;
-  /** Traits whose Species averages to print at the end of each run. */
+  /** Traits whose trajectories to print and check for runaways. */
   readonly traits: readonly TraitName[];
 }
 
-/** One run's record: each Species' population, and the Food left, at every checkpoint. */
+/** One Trait of one Species at one checkpoint: its average and Spread over the living Boids. */
+type TraitReading = readonly [average: number, spread: number];
+
+/**
+ * One run's record: each Species' population and chosen Traits, and the Food left, at every
+ * checkpoint.
+ */
 interface RunResult {
   readonly seed: number;
   readonly rate: number;
@@ -36,8 +43,8 @@ interface RunResult {
   /** Per checkpoint, per Species. */
   readonly populations: readonly (readonly number[])[];
   readonly food: readonly number[];
-  /** Per Species, the average of each of `Options.traits` at the end, or null if Extinct. */
-  readonly endTraits: readonly (readonly number[] | null)[];
+  /** Per checkpoint, per Species, a reading of each of `Options.traits`, or null with no Boids. */
+  readonly traits: readonly (readonly (readonly TraitReading[] | null)[])[];
 }
 
 const DEFAULT_OPTIONS: Options = {
@@ -86,10 +93,18 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   });
   const populations: number[][] = [];
   const food: number[] = [];
+  const traits: (TraitReading[] | null)[][] = [];
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
     food.push(snapshot.food.length);
+    traits.push(
+      snapshot.species.map(({ averageTraits, traitSpread }) =>
+        averageTraits === null || traitSpread === null
+          ? null
+          : options.traits.map((name): TraitReading => [averageTraits[name], traitSpread[name]]),
+      ),
+    );
   };
   record();
   for (let tick = 0; tick < options.ticks; tick += options.every) {
@@ -103,9 +118,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     speciesNames: end.species.map((species) => species.name),
     populations,
     food,
-    endTraits: end.species.map(({ averageTraits }) =>
-      averageTraits === null ? null : options.traits.map((name) => averageTraits[name]),
-    ),
+    traits,
   };
 }
 
@@ -166,8 +179,8 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(`${row("tick", ticks)}   end ${options.traits.join(" / ")}`);
     for (const run of runs) {
       names.forEach((name, s) => {
-        const traits = run.endTraits[s];
-        const end = traits ? traits.map((t) => t.toFixed(2)).join(" / ") : "Extinct";
+        const traits = run.traits.at(-1)?.[s];
+        const end = traits ? traits.map(formatReading).join(" / ") : "Extinct";
         const populations = run.populations.map((p) => p[s] ?? 0);
         console.log(`${row(`seed ${run.seed} ${name}`, populations)}   ${end}`);
       });
@@ -196,7 +209,101 @@ function printReport(results: readonly RunResult[], options: Options): void {
         totals.map((t) => t / runs.length),
       ),
     );
+    printTrajectories(runs, ticks, options);
+    printRunaways(runs, options);
   }
+}
+
+const READING_COLUMN = 12;
+
+/** A Trait value with as many decimals as its size needs: 120, 12.3, 1.23. */
+function formatValue(value: number): string {
+  const magnitude = Math.abs(value);
+  return value.toFixed(magnitude >= 100 ? 0 : magnitude >= 10 ? 1 : 2);
+}
+
+function formatReading([average, spread]: TraitReading): string {
+  return `${formatValue(average)}±${formatValue(spread)}`;
+}
+
+/** Every Species name in `runs`, in the order first seen, since Speciation can add different ones. */
+function speciesNamesIn(runs: readonly RunResult[]): string[] {
+  return [...new Set(runs.flatMap((run) => run.speciesNames))];
+}
+
+/**
+ * Each Species' chosen Traits over time, as average ± Spread at every checkpoint, each the mean
+ * over the runs in which the Species had Boids at that checkpoint.
+ */
+function printTrajectories(
+  runs: readonly RunResult[],
+  ticks: readonly number[],
+  options: Options,
+): void {
+  const names = speciesNamesIn(runs);
+  const labels = names.flatMap((name) => options.traits.map((trait) => `  ${name} ${trait}`));
+  const width = Math.max(LABEL, ...labels.map((label) => label.length + 1));
+  console.log("Trait trajectories, average±Spread, mean over seeds where alive");
+  console.log(
+    `${"tick".padEnd(width)}${ticks.map((t) => String(t).padStart(READING_COLUMN)).join("")}`,
+  );
+  for (const name of names) {
+    options.traits.forEach((trait, t) => {
+      const cells = ticks.map((_, k) => {
+        const readings = runs.flatMap((run) => {
+          const reading = run.traits[k]?.[run.speciesNames.indexOf(name)]?.[t];
+          return reading ? [reading] : [];
+        });
+        if (readings.length === 0) return "–".padStart(READING_COLUMN);
+        const mean = (i: 0 | 1): number => sum(readings.map((r) => r[i])) / readings.length;
+        return formatReading([mean(0), mean(1)]).padStart(READING_COLUMN);
+      });
+      console.log(`${`  ${name} ${trait}`.padEnd(width)}${cells.join("")}`);
+    });
+  }
+}
+
+// A Trait is running away when, over the run, its average has drifted towards a bound by at least
+// RUNAWAY_MIN_DRIFT of its range, and either it ends within RUNAWAY_MARGIN of that bound or keeping
+// up its second-half pace for another half-run would bring it there. A Trait that started at a
+// bound and stayed there, such as a herbivore's Diet, isn't flagged.
+const RUNAWAY_MIN_DRIFT = 0.05;
+const RUNAWAY_MARGIN = 0.2;
+
+/** Flags, per run and Species alive at the end, each chosen Trait whose average is running away. */
+function printRunaways(runs: readonly RunResult[], options: Options): void {
+  const flags: string[] = [];
+  for (const run of runs) {
+    run.speciesNames.forEach((name, s) => {
+      const alive = run.traits.flatMap((checkpoint, k) => (checkpoint[s] ? [k] : []));
+      const first = alive[0];
+      const last = alive.at(-1);
+      if (first === undefined || last !== run.traits.length - 1) return;
+      const middle = alive[Math.floor((alive.length - 1) / 2)] ?? first;
+      options.traits.forEach((trait, t) => {
+        const average = (k: number): number => run.traits[k]?.[s]?.[t]?.[0] ?? NaN;
+        const { min, max } = TRAIT_BOUNDS[trait];
+        const range = max - min;
+        const start = average(first);
+        const mid = average(middle);
+        const end = average(last);
+        const towardsMax = end > start;
+        if (Math.abs(end - start) < RUNAWAY_MIN_DRIFT * range) return;
+        const projected = end + (end - mid);
+        const runaway = towardsMax
+          ? Math.max(end, projected) >= max - RUNAWAY_MARGIN * range
+          : Math.min(end, projected) <= min + RUNAWAY_MARGIN * range;
+        if (!runaway) return;
+        const bound = towardsMax ? `max ${formatValue(max)}` : `min ${formatValue(min)}`;
+        flags.push(
+          `  seed ${run.seed} ${name} ${trait} → ${bound}: ` +
+            `${formatValue(start)} → ${formatValue(mid)} → ${formatValue(end)}`,
+        );
+      });
+    });
+  }
+  console.log(`Runaway Traits (start → mid-run → end):${flags.length === 0 ? " none" : ""}`);
+  for (const flag of flags) console.log(flag);
 }
 
 const options = parseOptions(process.argv.slice(2));
