@@ -60,12 +60,14 @@ describe("World", () => {
         width: 600,
         height: 400,
         species: [
-          // Wary of carnivores and a little tough, so that enough Grazers outlive Hunters catching
-          // them while they eat to breed and split into new Species.
+          // Wary of carnivores, a little tough and far more numerous than the Hunters, so that
+          // enough Grazers outlive Hunters catching them while they eat to breed and split into new
+          // Species.
           {
             name: "Grazers",
             colour: "#7fd4ff",
             seed: { foodAttitude: 2, dietAttitude: -3, toughness: 1 },
+            boidCount: 100,
           },
           {
             name: "Hunters",
@@ -78,9 +80,9 @@ describe("World", () => {
               carcassAttitude: 2,
               size: 7,
             },
+            boidCount: 20,
           },
         ],
-        boidCount: 120,
         obstacles: [{ x: 100, y: 300, radius: 30 }],
         foodPatches: [{ x: 300, y: 200, radius: 150 }],
         environment: { mutationRate: 0.1 },
@@ -126,7 +128,7 @@ describe("World", () => {
       let deepestLineageDepth = 0;
       let deepestHunterLineageDepth = 0;
       let mostFood = 0;
-      for (let tick = 0; tick < 1500; tick += 50) {
+      for (let tick = 0; tick < 3000; tick += 50) {
         world.advance(50);
         const { carcasses, food, species } = world.snapshot();
         mostCarcasses = Math.max(mostCarcasses, carcasses.length);

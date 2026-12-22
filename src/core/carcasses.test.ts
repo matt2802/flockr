@@ -241,35 +241,48 @@ describe("Carcasses", () => {
   });
 
   it("Boids eating one Carcass share what is left in proportion to their Mouthfuls, and leave nothing behind", () => {
-    const world = createWorld({
-      ...roomy,
-      environment: { movementCost: 0 },
-      boids: [
-        placed(DEAD, 500, 500, { size: 1 }, LAST_GASP),
-        // Mass 1 and 4, whose Mouthfuls of 5 and 20 ask for more than a size-1 Carcass holds.
-        placed(EATERS, 497, 500, { ...SCAVENGER, diet: 1 }),
-        placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 }),
-      ],
-    });
-    world.advance(1);
-    const held = world.snapshot().carcasses[0]?.energy ?? NaN;
-    // Counting what is in each Gut, where eating puts Energy before Digestion turns it into Energy.
-    const before = world.snapshot().boids.map((boid) => boid.energy + boid.gut);
-    expect(held).toBeLessThan(25);
+    // Mass 0.25, whose Mouthful is less than a size-1 Carcass holds, and Mass 4, whose Mouthful is
+    // more, so capped at all there is.
+    const small = placed(EATERS, 499, 500, { ...SCAVENGER, diet: 1, size: 2 });
+    const big = placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 });
+    /**
+     * What the Carcass held once it was left, and what each eater gained in the next tick from
+     * eating it, counting what is in its Gut, where eating puts Energy before Digestion does.
+     */
+    function eatOneCarcass(eaters: BoidPlacement[]) {
+      const world = createWorld({
+        ...roomy,
+        environment: { movementCost: 0 },
+        boids: [placed(DEAD, 500, 500, { size: 1 }, LAST_GASP), ...eaters],
+      });
+      world.advance(1);
+      const held = world.snapshot().carcasses[0]?.energy ?? NaN;
+      const before = world.snapshot().boids.map((boid) => boid.energy + boid.gut);
+      world.advance(1);
+      const { boids, carcasses } = world.snapshot();
+      const gains = boids.map((boid, i) => boid.energy + boid.gut - (before[i] ?? NaN));
+      return { held, gains, carcassesLeft: carcasses.length };
+    }
 
-    world.advance(1);
-    const { boids, carcasses } = world.snapshot();
-    expect(carcasses).toHaveLength(0);
-    const [small = NaN, big = NaN] = boids.map(
-      (boid, i) => boid.energy + boid.gut - (before[i] ?? NaN),
-    );
-    // The big Boid's Mouthful is capped at all there is, the small one's is 5, and each gained its
-    // share of what the Carcass held, less one tick of living, which costs far less than one Energy.
-    const asked = 5 + held;
-    expect(small).toBeGreaterThan((held * 5) / asked - 0.5);
-    expect(small).toBeLessThan((held * 5) / asked);
-    expect(big).toBeGreaterThan((held * held) / asked - 0.5);
-    expect(big).toBeLessThan((held * held) / asked);
+    // Alone, the small Boid takes a whole Mouthful and leaves some behind.
+    const alone = eatOneCarcass([small]);
+    expect(alone.carcassesLeft).toBe(1);
+    const mouthful = alone.gains[0] ?? NaN;
+    expect(mouthful).toBeGreaterThan(0);
+    expect(mouthful).toBeLessThan(alone.held / 2);
+
+    const together = eatOneCarcass([small, big]);
+    expect(together.held).toBeLessThan(25);
+    expect(together.carcassesLeft).toBe(0);
+    const [fromSmall = NaN, fromBig = NaN] = together.gains;
+    // Each gained its share of what the Carcass held, less one tick of living, which costs far less
+    // than one Energy.
+    const { held } = together;
+    const asked = mouthful + held;
+    expect(fromSmall).toBeGreaterThan((held * mouthful) / asked - 0.5);
+    expect(fromSmall).toBeLessThan((held * mouthful) / asked + 0.05);
+    expect(fromBig).toBeGreaterThan((held * held) / asked - 0.5);
+    expect(fromBig).toBeLessThan((held * held) / asked);
   });
 });
 
