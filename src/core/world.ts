@@ -128,6 +128,11 @@ export interface BoidPlacement {
    * Reproductions, but such a Boid gains nothing until it is back under its capacity.
    */
   readonly energy?: number;
+  /**
+   * The Health it starts with, as if Bites had already wounded it: whole by default, and never more
+   * than whole. At zero or below it dies of its wounds on its first tick.
+   */
+  readonly health?: number;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
@@ -245,6 +250,12 @@ export interface BoidSnapshot {
    * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
    */
   readonly gut: number;
+  /**
+   * What Bites have left of the Boid's Health, up to its maximum when whole
+   * (`healthAndHealingOf`). It dies of its wounds when this reaches zero, and heals over time,
+   * paying for it from its Energy.
+   */
+  readonly health: number;
   /**
    * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
    * Carcass. A Bite on it ends this at once.
@@ -422,6 +433,7 @@ export function createWorld(conditions: InitialConditions): World {
       placement.y,
       placement.headingRadians,
       placement.energy,
+      placement.health,
     );
   }
   ownBoidCounts.forEach((count, speciesId) => {
@@ -465,10 +477,11 @@ export function createWorld(conditions: InitialConditions): World {
     y: number,
     headingRadians: number,
     energy?: number,
+    health?: number,
   ): void {
     const point = nearestFreePoint(obstacles, bounds, clamp(x, 0, width), clamp(y, 0, height));
     if (!point) return;
-    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians);
+    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians, health);
     const added = species[speciesId];
     if (added) added.hasLived = true;
   }
@@ -642,6 +655,7 @@ export function createWorld(conditions: InitialConditions): World {
         genome: genomeOf(boids, i),
         energy: boids.energy[i] ?? 0,
         gut: boids.gut[i] ?? 0,
+        health: boids.health[i] ?? 0,
         eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };

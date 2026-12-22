@@ -8,6 +8,8 @@ export { reproductionAndCapacityOf } from "./energyCapacity";
 export type { ReproductionAndCapacity } from "./energyCapacity";
 export { gutAndDigestionOf } from "./gut";
 export type { GutAndDigestion } from "./gut";
+export { healthAndHealingOf } from "./health";
+export type { HealthAndHealing } from "./health";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {

@@ -33,7 +33,7 @@ function hardestTurn(genome: Partial<Genome>, ticks = 1): number {
 // Fast and heavy: its Turning Circle is several times a light, slow Boid's.
 const CHASER_SPEED = 2;
 const CHASER_SIZE = 8;
-// Chases any Boid that looks carnivorous; Bites nothing, so no Energy changes hands.
+// Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
   speed: CHASER_SPEED,
   size: CHASER_SIZE,

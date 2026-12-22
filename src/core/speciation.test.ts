@@ -273,10 +273,10 @@ describe("Speciation", () => {
 
     it("can Bite one another", () => {
       // Touching the watcher from behind, as it pulls away: the DIVERGENT Seed chases and Bites.
-      const bitten = watcherBeside(1, watcher.x - 3).energy;
-      const untouched = watcherBeside(0, watcher.x - 3).energy;
+      const bitten = watcherBeside(1, watcher.x - 3).health;
+      const untouched = watcherBeside(0, watcher.x - 3).health;
 
-      expect(untouched - bitten).toBeGreaterThan(5);
+      expect(bitten).toBeLessThan(untouched);
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { biteShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import {
   askForMouthful,
   createMouthfulLedger,
@@ -57,9 +57,8 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 /**
  * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y) with `energyLeft` and
  * `gut` in its Gut. It holds Energy in proportion to the Boid's size, plus what was in its Gut (a
- * full belly makes a richer meal), plus whatever Energy the Boid had left. Death comes only once a
- * Boid's Energy runs out, so that last is nothing today; it is there for any Death that leaves
- * Energy behind, such as one in the Player's Hunt mode.
+ * full belly makes a richer meal), plus whatever Energy the Boid had left, which is nothing after
+ * starvation but may be plenty after Death by wounds (ADR 0006).
  */
 export function leaveCarcass(
   supply: CarcassSupply,
@@ -162,7 +161,7 @@ export function eatCarcasses(
       nearestGap = gap;
     }
     if (nearest === -1) continue;
-    const share = biteShareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
+    const share = carcassShareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
     askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
   }
   // A Carcass eaten to nothing goes when Carcasses next fade, later this tick.

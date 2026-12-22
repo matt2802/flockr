@@ -119,7 +119,7 @@ export const FOOD_RICHNESS_BOUNDS = { min: 1, max: 200 } as const;
 
 /**
  * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
- * (1 − diet)^this and Energy from Bites by diet^this. Above 1, the two shares add up to less than
+ * (1 − diet)^this and Energy from Carcasses by diet^this. Above 1, the two shares add up to less than
  * 1 anywhere between the ends, so a generalist earns less from either source than a specialist
  * does from its own: at 2, a Diet of 0.5 keeps a quarter of each. Pure herbivores and pure
  * carnivores keep everything from their own source whatever its value.
@@ -257,6 +257,42 @@ export const DIGESTION_ENERGY_PER_MASS = 0.5;
  * more per tick but less for its size, and takes longer to empty its bigger Gut.
  */
 export const DIGESTION_MASS_EXPONENT = 0.75;
+
+/**
+ * The Health a Boid has when whole, per unit of Mass (ADR 0006): 45 for a default Seed's Boid
+ * (Mass 1), so the default World's carnivores, Biting 2 a tick, need 23 ticks of contact to kill
+ * one. A rough first setting (#33 tunes it): at 20 the carnivores ate the herbivores out within
+ * 5,000 ticks, and at 50 or more they slowly starved.
+ */
+export const HEALTH_PER_MASS = 45;
+
+/**
+ * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength
+ * Bite takes Bite × this / (this + Toughness). Near the starting Bites (1 for a default Seed, 2 for
+ * the default World's carnivores), so that the first unit of Toughness already takes a third off
+ * every Bite. Tuned together with the Seeds' starting Toughness.
+ */
+export const TOUGHNESS_HALVING_BITES = 2;
+
+/**
+ * The Health a wounded Boid heals each tick, per unit of Mass raised to HEALING_MASS_EXPONENT
+ * (ADR 0006): a default Seed's Boid heals from nothing to whole in 900 ticks (15 s at normal
+ * speed), so one that gets away from a hunter is still weak if caught again soon.
+ */
+export const HEALTH_HEALED_PER_MASS = 0.05;
+
+/**
+ * The power of Mass that healing grows with. Below 1, like living costs and Digestion, so a big Boid
+ * heals more per tick but takes longer to heal from nothing to whole.
+ */
+export const HEALING_MASS_EXPONENT = 0.75;
+
+/**
+ * The Energy a Boid spends on each unit of Health it heals (ADR 0006), so wounds cost food: a
+ * default Seed's Boid pays 45 Energy to heal from nothing to whole, under a quarter of what its
+ * Reproduction needs.
+ */
+export const HEALING_ENERGY_PER_HEALTH = 1;
 
 /** Energy every Boid spends each tick just by being alive, whatever its Genome. */
 export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
