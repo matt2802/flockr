@@ -7,7 +7,7 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 - Gut capacity is in proportion to Mass.
 - **Digestion** moves Energy from the Gut into the Boid's Energy at a rate in proportion to Mass raised to a power below 1 (about 0.75, like living costs). A bigger Boid digests more per tick, but less in proportion to its size.
 - A Boid starts a Mouthful only when its Gut has room for a whole one (added in #33). A sated Boid stops eating and is free to flock or flee until Digestion has made room for a whole Mouthful again, and the Food it touches meanwhile is left for others.
-- Digestion pauses while Energy is at Energy Capacity. The Gut then stays full, so a sated Boid stops grazing and nothing it eats is wasted.
+- Digestion pauses while Energy is at Energy Capacity. The Gut then stays full, and nothing the Boid eats is wasted. In play this rarely happens, since a Boid reproduces at its Reproduction threshold, below its capacity; what stops a sated Boid grazing is the whole-Mouthful rule above.
 - Bites move no Energy (ADR 0006): a biter feeds by eating what it kills, in Mouthfuls that go into its Gut like any other.
 - When a Boid dies, what is in its Gut goes into its Carcass, so a full Gut makes a richer meal and nothing eaten vanishes with the Boid.
 

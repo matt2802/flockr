@@ -91,7 +91,7 @@ The **Energy** a **Boid** spends each **Tick** living and moving, before healing
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, so a bigger Boid stores more and rides out famine longer, and a sated one stops eating.
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a sated Boid stops eating because its Gut has no room for a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
@@ -103,7 +103,7 @@ Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
-The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**.
+The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:

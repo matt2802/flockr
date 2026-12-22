@@ -303,7 +303,7 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
-        title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Energy gained beyond it is lost, so bigger Boids store more and ride out famine longer."
+        title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Digestion pauses at it, keeping what they have eaten in their Gut, but a Boid reproduces as soon as it has enough Energy, so it rarely gets there."
       >
         <span>Average Energy Capacity</span>
         <span>{averageEnergyCapacity === null ? "–" : averageEnergyCapacity.toFixed(0)}</span>
