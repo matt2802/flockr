@@ -3,6 +3,7 @@ import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
   gutAndDigestionOf,
+  massAndTurningCircleOf,
   reproductionAndCapacityOf,
   TRAIT_BOUNDS,
   type BoidPlacement,
@@ -176,6 +177,23 @@ describe("the foraging design quantities", () => {
       ...(richness !== undefined && { richness }),
     }));
   }
+
+  it("are scaled from the Upkeep the World charges a Boid of Mass 1, whatever shape Upkeep takes", () => {
+    // The default Seed's size with no Toughness: Mass 1, the Boid the foraging rates are scaled from.
+    const massOne = { toughness: 0 };
+    expect(massAndTurningCircleOf({ speed: 1.5, size: 4, ...massOne }).mass).toBe(1);
+    const world = createWorld({
+      ...roomy,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: massOne, energy: 10 }],
+    });
+    world.advance(1);
+    const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
+
+    // Its Digestion is the design's multiple of that Upkeep, to the last few digits, so a reference
+    // worked out apart from what the World charges fails here as soon as the two differ.
+    const { digestionEnergyPerTick } = gutAndDigestionOf({ size: 4, ...massOne });
+    expect(digestionEnergyPerTick / upkeep).toBeCloseTo(3, 9);
+  });
 
   it("fill a default Boid's Gut several times faster while it eats than Digestion empties it once it stops", () => {
     const world = createWorld({

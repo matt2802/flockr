@@ -2,6 +2,7 @@ import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
 import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, discsOverlap, TWO_PI, type Disc } from "./geometry";
+import { MASS_1_MOUTHFUL } from "./mass";
 import {
   askForMouthful,
   createMouthfulLedger,
@@ -14,12 +15,21 @@ import type { Random } from "./random";
 import type { MouthfulTally } from "./tallies";
 import { SIGHT_CELL_SIZE } from "./sight";
 import {
-  DEFAULT_FOOD_RICHNESS,
+  DEFAULT_FOOD_RICHNESS_MOUTHFULS,
   FOOD_ENERGY_PER_SQUARE_UNIT,
   FOOD_RADIUS,
   FOOD_REGROWTH_TICKS,
-  FOOD_RICHNESS_BOUNDS,
+  FOOD_RICHNESS_BOUNDS_MOUTHFULS,
 } from "./tunables";
+
+/** The Energy each Food of a Patch painted without a Food richness holds. */
+export const DEFAULT_FOOD_RICHNESS = DEFAULT_FOOD_RICHNESS_MOUTHFULS * MASS_1_MOUTHFUL;
+
+/** The poorest and richest a Food Patch can be, in Energy per Food. */
+export const FOOD_RICHNESS_BOUNDS = {
+  min: FOOD_RICHNESS_BOUNDS_MOUTHFULS.min * MASS_1_MOUTHFUL,
+  max: FOOD_RICHNESS_BOUNDS_MOUTHFULS.max * MASS_1_MOUTHFUL,
+} as const;
 
 /**
  * A disc of the World where Food regrows. Painting overlapping discs builds larger shapes. Food
