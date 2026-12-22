@@ -185,8 +185,9 @@ describe("a Bite on an eating Boid", () => {
           : []),
       ],
     });
+    const grown = world.snapshot().food[0]?.energy ?? NaN;
     world.advance(1);
-    const tookAMouthful = (world.snapshot().food[0]?.energy ?? 0) < 10;
+    const tookAMouthful = (world.snapshot().food[0]?.energy ?? 0) < grown;
     const { x, y } = world.snapshot().boids[0] ?? { x: NaN, y: NaN };
     world.advance(1);
     const grazer = world.snapshot().boids[0];
@@ -258,8 +259,8 @@ describe("Eating Time and hunting", () => {
     }
 
     expect(closestApproach([])).toBeGreaterThan(20);
-    // A Food Patch in the grazer's way.
-    expect(closestApproach([{ x: 450, y: 500, radius: 30 }])).toBeLessThanOrEqual(0);
+    // A Food Patch in the grazer's way, big enough that it is still eating when the hunter arrives.
+    expect(closestApproach([{ x: 450, y: 500, radius: 50 }])).toBeLessThanOrEqual(0);
   });
 });
 

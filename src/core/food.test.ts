@@ -154,8 +154,9 @@ describe("eating Food", () => {
   });
 
   it("Boids taking more of one Food than is left share it in proportion to their Mouthfuls, whatever order they were placed in", () => {
-    // Slow Boids either side of a single Food, both touching it from the first tick: Mass 1, whose
-    // Mouthful is half a Food, and Mass 4, whose Mouthful would be two Food, so capped at one.
+    // Slow Boids either side of a single Food of 20 Energy, both touching it from the first tick:
+    // Mass 1, whose Mouthful is less than the Food, and Mass 4, whose Mouthful is more, so capped
+    // at all there is.
     const west: BoidPlacement = {
       x: 497,
       y: 500,
@@ -171,7 +172,10 @@ describe("eating Food", () => {
     /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
       const conditions = { ...empty, boids, environment: { foodRegrowthRate: 0, movementCost: 0 } };
-      const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 0.01 }] });
+      const fed = createWorld({
+        ...conditions,
+        foodPatches: [{ x: 500, y: 500, radius: 0.01, richness: 20 }],
+      });
       const unfed = createWorld(conditions);
       expect(fed.snapshot().food).toHaveLength(1);
       fed.advance(1);
@@ -187,13 +191,16 @@ describe("eating Food", () => {
       );
     }
 
-    // A pure herbivore keeps all it takes, whatever the Diet curve: a default Food holds 10.
-    expect(gains([west]).get(497)).toBeCloseTo(5, 9);
-    expect(gains([east]).get(503)).toBeCloseTo(10, 9);
-    // Together they ask for 15 of the 10 there is.
+    // A pure herbivore keeps all it takes, whatever the Diet curve.
+    const mouthful = gains([west]).get(497) ?? NaN;
+    expect(mouthful).toBeGreaterThan(0);
+    expect(mouthful).toBeLessThan(20);
+    expect(gains([east]).get(503)).toBeCloseTo(20, 9);
+    // Together they ask for more than the 20 there is.
+    const asked = mouthful + 20;
     for (const together of [gains([west, east]), gains([east, west])]) {
-      expect(together.get(497)).toBeCloseTo((10 * 5) / 15, 9);
-      expect(together.get(503)).toBeCloseTo((10 * 10) / 15, 9);
+      expect(together.get(497)).toBeCloseTo((20 * mouthful) / asked, 9);
+      expect(together.get(503)).toBeCloseTo((20 * 20) / asked, 9);
     }
   });
 });
