@@ -10,7 +10,7 @@ import {
 } from "./mouthfuls";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
-import { CARCASS_ENERGY_PER_SIZE } from "./tunables";
+import { CARCASS_ENERGY_PER_MASS } from "./tunables";
 
 /**
  * Every Carcass in the World. Carcasses live in parallel typed arrays, like Boids and Food, so that
@@ -55,10 +55,18 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 }
 
 /**
- * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y) with `energyLeft` and
- * `gut` in its Gut. It holds Energy in proportion to the Boid's size, plus what was in its Gut (a
- * full belly makes a richer meal), plus whatever Energy the Boid had left, which is nothing after
- * starvation but may be plenty after Death by wounds (ADR 0006).
+ * The Energy a Boid of `mass` that dies with `energyLeft` and `gut` in its Gut is worth: its meat,
+ * in proportion to its Mass, plus what was in its Gut (a full belly makes a richer meal), plus
+ * whatever Energy it had left, which is nothing after starvation but may be plenty after Death by
+ * wounds (ADR 0006). The same for every Death.
+ */
+export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): number {
+  return mass * CARCASS_ENERGY_PER_MASS + Math.max(0, gut) + Math.max(0, energyLeft);
+}
+
+/**
+ * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y), holding `energy`:
+ * all it was worth, less whatever its killers ate of it.
  */
 export function leaveCarcass(
   supply: CarcassSupply,
@@ -66,8 +74,7 @@ export function leaveCarcass(
   y: number,
   speciesId: number,
   size: number,
-  energyLeft: number,
-  gut: number,
+  energy: number,
 ): void {
   if (supply.count === supply.x.length) {
     const capacity = supply.count * 2;
@@ -78,7 +85,6 @@ export function leaveCarcass(
     supply.energy = growFloat64(supply.energy, capacity);
     supply.energyAtDeath = growFloat64(supply.energyAtDeath, capacity);
   }
-  const energy = size * CARCASS_ENERGY_PER_SIZE + Math.max(0, gut) + Math.max(0, energyLeft);
   const c = supply.count;
   supply.x[c] = x;
   supply.y[c] = y;

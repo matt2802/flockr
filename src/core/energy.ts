@@ -1,5 +1,5 @@
 import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, type CarcassSupply } from "./carcasses";
+import { leaveCarcass, worthAtDeathOf, type CarcassSupply } from "./carcasses";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
@@ -10,9 +10,9 @@ import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
 
 /**
  * Charges every Boid for living and for moving, heals every wounded Boid that can pay for it, then
- * removes each Boid that has died, of starvation when its Energy has run out or of its wounds when
- * Bites have brought its Health to 0, leaving its Carcass where it died. The two never drain each
- * other, and a Boid dead of its wounds doesn't heal (ADR 0006). Moving costs Mass × speed²
+ * removes each Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids
+ * killed by Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds
+ * never drain each other (ADR 0006). Moving costs Mass × speed²
  * (ADR 0003). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
  * its movement charge depends on its Genome and the Environment alone, never on where it went, and
  * a held Boid pays none (ADR 0005).
@@ -22,7 +22,7 @@ export function spendEnergy(
   environment: Environment,
   carcasses: CarcassSupply,
 ): void {
-  const { energy, health, livingEnergyPerTick, mass, traits, stoodStill } = boids;
+  const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
   const movingEnergyPerMassSpeedSquared =
     MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED * environment.movementCost;
   let deaths = 0;
@@ -31,21 +31,20 @@ export function spendEnergy(
     const moving = (mass[i] ?? 0) * speed * speed * movingEnergyPerMassSpeedSquared;
     const left = heal(boids, i, (energy[i] ?? 0) - (livingEnergyPerTick[i] ?? 0) - moving);
     energy[i] = left;
-    if (left <= 0 || (health[i] ?? 0) <= 0) deaths++;
+    if (left <= 0) deaths++;
   }
   // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
   if (deaths === 0) return;
   keepBoids(boids, (i) => {
     const left = energy[i] ?? 0;
-    if (left > 0 && (health[i] ?? 0) > 0) return true;
+    if (left > 0) return true;
     leaveCarcass(
       carcasses,
       boids.x[i] ?? 0,
       boids.y[i] ?? 0,
       boids.species[i] ?? 0,
       traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
-      left,
-      boids.gut[i] ?? 0,
+      worthAtDeathOf(mass[i] ?? 0, left, boids.gut[i] ?? 0),
     );
     return false;
   });

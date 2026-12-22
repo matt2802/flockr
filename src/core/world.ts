@@ -18,6 +18,7 @@ import {
 import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
+import { eatKills } from "./kills";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -589,15 +590,16 @@ export function createWorld(conditions: InitialConditions): World {
     // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
     eatFood(food, boids, bounds);
     eatCarcasses(carcasses, boids, bounds);
+    // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
+    fadeCarcasses(carcasses, environment.carcassFadeTicks);
     // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
-    // victim can flee next tick, and before spending, so that a Boid drained to nothing by Bites
-    // dies this tick.
+    // victim can flee next tick.
     biteBoids(boids, contactGrid, bites, bounds);
+    // At once, while this tick's Bites are still written down to find the killers by.
+    eatKills(boids, bites, carcasses);
     // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
     // spending, so that it can save a Boid on its last legs.
     digest(boids);
-    // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
-    fadeCarcasses(carcasses, environment.carcassFadeTicks);
     spendEnergy(boids, environment, carcasses);
     // After this tick's Deaths, so that Divergence is measured against the living.
     averageSpeciesTraits(speciesAverages, boids, species.length);
