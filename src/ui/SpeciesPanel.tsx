@@ -5,9 +5,9 @@ import { buttonStyle, panelStyle } from "./styles";
 import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
 
 const NEW_SPECIES_COLOUR = "#ffd166";
-// How far each generation of Speciation nests under the Species it split from.
+// How far a Species nests under the Species it split from, within its Species Family.
 const FAMILY_INDENT_PX = 12;
-// Deeper families stop nesting further, so a long chain of splits leaves room for names.
+// Species deeper in a Species Family stop nesting further, so a long chain of splits leaves room for names.
 const MAX_FAMILY_DEPTH = 4;
 // Past this height the Extinct section scrolls, so a long run's Extinct Species can't bury the tools.
 const EXTINCT_LIST_MAX_HEIGHT_PX = 180;

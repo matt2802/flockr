@@ -103,8 +103,9 @@ interface Species {
   /** The tick it was created or founded on. */
   readonly foundedTick: number;
   /**
-   * The created Species its family of Speciations goes back to, itself if it was created. New
-   * Species in the family are named after it.
+   * The root Species of its Species Family: the created Species it was founded from by Speciation,
+   * directly or through others, or itself if it was created. Species founded in the family are
+   * named after it.
    */
   readonly rootSpeciesId: number;
   /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */

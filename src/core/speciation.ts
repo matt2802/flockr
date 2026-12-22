@@ -114,8 +114,9 @@ const MIN_FOUNDING_LIGHTNESS = 0.3;
 const MAX_FOUNDING_LIGHTNESS = 0.8;
 
 /**
- * A new Species' name: its family's root name followed by the lowest numeral from II up that no
- * Species in the World is already called, such as "Coral II" and then "Coral III".
+ * A new Species' name: the name of its Species Family's root Species, `rootName`, followed by the
+ * lowest numeral from II up that no Species in the World is already called, such as "Coral II"
+ * and then "Coral III".
  */
 export function foundingName(rootName: string, isTaken: (name: string) => boolean): string {
   for (let numeral = 2; ; numeral++) {

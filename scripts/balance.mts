@@ -451,7 +451,7 @@ function printActivity(runs: readonly RunResult[], options: Options): void {
     percent(r.tallies.starvations, r.tallies.starvations + r.tallies.kills),
   );
   add("Reproduction", "Reproductions", "per minute", (r) => r.tallies.reproductions / minutes);
-  add("Reproduction", "generation time", "ticks", (r) =>
+  add("Reproduction", "Boid-ticks per Reproduction", "ticks", (r) =>
     ratio(r.tallies.boidTicks, r.tallies.reproductions),
   );
   add("Energy Capacity", "Digestion paused at capacity", "% Boid-ticks", (r) =>

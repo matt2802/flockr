@@ -65,7 +65,7 @@ _Avoid_: Plants, resources, pellets
 A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each.
 
 **Food Richness**:
-The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can nibble and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
+The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
 _Avoid_: Food value, quality, density
 
 **Hazard**:
@@ -87,11 +87,11 @@ The store a **Boid** lives on, held up to its **Energy Capacity**. Living, movin
 _Avoid_: HP, fitness
 
 **Upkeep**:
-The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of a default **Seed's** Upkeep, so they stay in step however living and moving costs are tuned.
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of **Mass** 1, the default **Seed's** size with no **Toughness**, so they stay in step however living and moving costs are tuned.
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, so a bigger Boid stores more and rides out famine longer, and a sated one stops eating.
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a sated Boid stops eating because its Gut has no room for a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
@@ -103,7 +103,7 @@ Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
-The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**.
+The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
@@ -181,7 +181,7 @@ _Avoid_: Generation
 A small random change to a **Trait** during **Reproduction**.
 
 **Divergence**:
-How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species that drifts together stays one Species.
+How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species whose Boids change together stays one Species.
 _Avoid_: Drift, genetic distance
 
 **Spread**:
@@ -189,8 +189,12 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
+A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
 _Avoid_: Fork, branching, subspecies
+
+**Species Family**:
+A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
+_Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:
 A **Boid** leaving the **World**: of its wounds, when **Bites** bring its **Health** to 0, or of starvation, when its **Energy** runs out. The two are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)

@@ -318,8 +318,8 @@ describe("Food regrowth and richness", () => {
     expect(Math.abs(rich.energy - poor.energy)).toBeLessThanOrEqual(100);
   });
 
-  it("counts a partly eaten Food by the Energy left in it, so nibbling makes room for regrowth", () => {
-    // A rich Patch with room for two whole Food, and a nibbler on each: neither Food is finished
+  it("counts a partly eaten Food by the Energy left in it, so eating part of it makes room for regrowth", () => {
+    // A rich Patch with room for two whole Food, and a small eater on each: neither Food is finished
     // for a long while, yet a third grows as soon as a Food's worth has been eaten between them.
     const patch = { x: 500, y: 500, radius: 60, richness: 100 };
     const conditions = { ...empty, environment: { foodRegrowthRate: 5, mutationRate: 0 } };
@@ -327,11 +327,11 @@ describe("Food regrowth and richness", () => {
     expect(grown.foodPatches[0]?.foodCap).toBe(2);
     expect(grown.food).toHaveLength(2);
 
-    const nibbler: Partial<Genome> = { size: 3, speed: 0.2 };
+    const smallEater: Partial<Genome> = { size: 3, toughness: 0, speed: 0.2 };
     const world = createWorld({
       ...conditions,
       foodPatches: [patch],
-      boids: grown.food.map(({ x, y }) => ({ x, y, headingRadians: EAST, genome: nibbler })),
+      boids: grown.food.map(({ x, y }) => ({ x, y, headingRadians: EAST, genome: smallEater })),
     });
     let mostFood = 0;
     let crumbsWhenMost = 0;

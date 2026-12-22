@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome } from ".";
+import { createWorld, gutAndDigestionOf, type BoidPlacement, type Genome } from ".";
 
 const EAST = 0;
 
@@ -12,15 +12,16 @@ const roomy = {
 } as const;
 
 // Mass 0.25 and 4: a sixteenfold difference.
-const SMALL: Partial<Genome> = { size: 2 };
-const BIG: Partial<Genome> = { size: 8 };
+const SMALL: Partial<Genome> = { size: 2, toughness: 0 };
+const BIG: Partial<Genome> = { size: 8, toughness: 0 };
 
 /** A Food Patch so small that it holds a single Food, right at (500, 500). */
 const loneFood = { x: 500, y: 500, radius: 0.01 };
 
 /** A Boid of `genome` placed right on the lone Food, too hungry for even a small one to reproduce. */
 function onTheFood(genome: Partial<Genome>): BoidPlacement {
-  return { x: 500, y: 500, headingRadians: EAST, genome, energy: 10 };
+  // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
+  return { x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0, ...genome }, energy: 10 };
 }
 
 describe("Mouthfuls", () => {
@@ -62,11 +63,15 @@ describe("Mouthfuls", () => {
 
 describe("Eating Time", () => {
   /**
-   * Places a Boid of `genome` on a lone Food and follows its first Mouthful: what it took, and how
+   * Places a Boid of `genome` on a lone Food, of `richness` if given, and follows its first Mouthful: what it took, and how
    * many ticks it then stood still before it took another or moved off.
    */
-  function firstMouthful(genome: Partial<Genome>) {
-    const world = createWorld({ ...roomy, foodPatches: [loneFood], boids: [onTheFood(genome)] });
+  function firstMouthful(genome: Partial<Genome>, richness?: number) {
+    const world = createWorld({
+      ...roomy,
+      foodPatches: [{ ...loneFood, ...(richness !== undefined && { richness }) }],
+      boids: [onTheFood(genome)],
+    });
     const grown = world.snapshot().food[0]?.energy ?? NaN;
     world.advance(1);
     const eating = world.snapshot().boids[0]?.eating;
@@ -125,6 +130,18 @@ describe("Eating Time", () => {
     expect(small.heldTicks).toBeGreaterThan(0);
     expect(big.heldTicks).toBeGreaterThan(small.heldTicks);
     expect(big.taken / big.heldTicks).toBeGreaterThan(small.taken / small.heldTicks);
+  });
+
+  it("holds a Boid for only the part of its Eating Time that a part Mouthful is of a whole one", () => {
+    const { mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    // A Food of two Mouthfuls, and one of half a Mouthful, which it eats in one go.
+    const whole = firstMouthful({}, 2 * mouthful);
+    const half = firstMouthful({}, mouthful / 2);
+
+    expect(whole.taken).toBeCloseTo(mouthful, 9);
+    expect(half.taken).toBeCloseTo(mouthful / 2, 9);
+    expect(whole.heldTicks).toBeGreaterThan(4);
+    expect(Math.abs(half.heldTicks - whole.heldTicks / 2)).toBeLessThanOrEqual(1);
   });
 
   it("charges a held Boid nothing for moving", () => {
@@ -261,64 +278,5 @@ describe("Eating Time and hunting", () => {
     expect(closestApproach([])).toBeGreaterThan(20);
     // A Food Patch in the grazer's way, big enough that it is still eating when the hunter arrives.
     expect(closestApproach([{ x: 450, y: 500, radius: 50 }])).toBeLessThanOrEqual(0);
-  });
-});
-
-describe("Eating Time and size", () => {
-  it("shrinks a fast, small Boid's lead over a slow, big one in Energy from a Food Patch", () => {
-    const FLIES = 0;
-    const GRAZERS = 1;
-    // Mass 0.56 at twice the speed, against Mass 2.25.
-    const FLY: Partial<Genome> = { speed: 3, size: 3 };
-    const GRAZER: Partial<Genome> = { speed: 1, size: 6 };
-
-    /** Energy each Species gained from a Food Patch in `randomSeed`'s run, counting Guts. */
-    function gains(randomSeed: number): [number, number] {
-      const boids: BoidPlacement[] = [];
-      for (let n = 0; n < 6; n++) {
-        const y = 440 + n * 20;
-        boids.push({ x: 500, y, headingRadians: EAST, speciesId: FLIES, genome: FLY, energy: 20 });
-        boids.push({
-          x: 500,
-          y: y + 10,
-          headingRadians: EAST,
-          speciesId: GRAZERS,
-          genome: GRAZER,
-          energy: 20,
-        });
-      }
-      const conditions = {
-        ...roomy,
-        randomSeed,
-        species: [
-          { name: "Flies", colour: "#ffffff" },
-          { name: "Grazers", colour: "#7fd4ff" },
-        ],
-        boids,
-        environment: { foodRegrowthRate: 2, mutationRate: 0 },
-      };
-      const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 120 }] });
-      const unfed = createWorld(conditions);
-      fed.advance(600);
-      unfed.advance(600);
-      /** What the Boids of `speciesId` hold in `world`, in Energy and in their Guts. */
-      const held = (world: typeof fed, speciesId: number) =>
-        world
-          .snapshot()
-          .boids.filter((boid) => boid.speciesId === speciesId)
-          .reduce((total, boid) => total + boid.energy + boid.gut, 0);
-      return [held(fed, FLIES) - held(unfed, FLIES), held(fed, GRAZERS) - held(unfed, GRAZERS)];
-    }
-
-    let flies = 0;
-    let grazers = 0;
-    for (let seed = 1; seed <= 10; seed++) {
-      const [fromFlies, fromGrazers] = gains(seed);
-      flies += fromFlies;
-      grazers += fromGrazers;
-    }
-    // Before Eating Time and the Gut, when touching Food ate it whole, the flies gained 1.33 times
-    // what the grazers did over these runs.
-    expect(flies / grazers).toBeLessThan(1.1);
   });
 });

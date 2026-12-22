@@ -25,10 +25,10 @@ function boidWith(energy: number, placement: Partial<BoidPlacement> = {}): BoidP
 }
 
 /**
- * The Energy a default Boid spends in one tick, learnt from the World itself. The drain depends on
+ * The Energy a default Boid spends in one tick, learnt from the World itself. Its Upkeep depends on
  * the Genome and the Environment alone, so it is the same for a parent about to reproduce.
  */
-function drainPerTick(conditions: Partial<InitialConditions> = {}): number {
+function upkeepPerTick(conditions: Partial<InitialConditions> = {}): number {
   const world = createWorld({ ...roomy, ...conditions, boids: [boidWith(50)] });
   world.advance(1);
   return 50 - (world.snapshot().boids[0]?.energy ?? NaN);
@@ -48,7 +48,7 @@ describe("Reproduction", () => {
     expect(boids).toHaveLength(2);
     for (const boid of boids) expect(boid.speciesId).toBe(1);
     const total = boids.reduce((sum, boid) => sum + boid.energy, 0);
-    expect(total).toBeCloseTo(1000 - drainPerTick({ species }), 9);
+    expect(total).toBeCloseTo(1000 - upkeepPerTick({ species }), 9);
     expect(boids[0]?.energy).toBeCloseTo(boids[1]?.energy ?? NaN, 9);
   });
 

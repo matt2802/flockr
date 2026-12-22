@@ -10,7 +10,10 @@ import {
 // Traits whenever it is needed and never stored in the Genome. The core reads them through the
 // scalar functions, which allocate nothing; everyone else through `massAndTurningCircleOf`.
 
-/** A Boid's Mass, from its size and Toughness: 1 for a default Seed's Boid. */
+/**
+ * A Boid's Mass, from its size and Toughness: 1 at the default Seed's size with no Toughness, and
+ * 1.25 for a default Seed's Boid, with its Toughness of 1.
+ */
 export function massOf(size: number, toughness: number): number {
   return MASS_PER_SQUARE_SIZE * size * size + MASS_PER_TOUGHNESS * toughness;
 }

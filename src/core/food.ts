@@ -37,7 +37,7 @@ export interface FoodPatch extends Disc {
  * A Food Patch as the World knows it. Its cap and regrowth are counted in Energy, not Food, so
  * that richness changes only how that Energy is parcelled out: a rich Patch grows fewer, bigger
  * Food, a poor one many small ones. Counting Energy also means a partly eaten Food holds back only
- * the Energy left in it, so a nibbled bush makes room for regrowth as it is eaten.
+ * the Energy left in it, so a part-eaten bush makes room for regrowth as it is eaten.
  */
 interface GrowingPatch extends Disc {
   readonly richness: number;

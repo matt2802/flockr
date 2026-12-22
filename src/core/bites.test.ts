@@ -46,7 +46,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome: { ...SLOW, ...genome },
+    // No Toughness unless a test gives some, so a Bite takes its full strength.
+    genome: { ...SLOW, toughness: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -161,13 +162,13 @@ describe("Bites", () => {
     expect((againstStrong ?? NaN) / (againstWeak ?? NaN)).toBeCloseTo(3, 9);
   });
 
-  it("an armoured grazer: Toughness never makes a Boid immune, even to a Bite weaker than it", () => {
-    const [armoured] = woundsOver([
+  it("a very tough grazer: Toughness never makes a Boid immune, even to a Bite weaker than it", () => {
+    const [veryTough] = woundsOver([
       placed(PREY, 500, 500, { ...HARMLESS, toughness: 10 }),
       placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 5 }),
     ]);
 
-    expect(armoured).toBeGreaterThan(0);
+    expect(veryTough).toBeGreaterThan(0);
   });
 
   it("pack hunters: Bites that each fall short of the target's Toughness add up", () => {

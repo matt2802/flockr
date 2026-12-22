@@ -7,10 +7,10 @@ export interface FamilyRow {
 }
 
 /**
- * The `shown` Species in family order: each one followed by the Species that split from it,
- * nested one level deeper. A Species whose parent isn't shown, say because the parent is Extinct
- * and listed elsewhere, nests under its nearest shown ancestor instead, or starts a family of its
- * own.
+ * The `shown` Species in Species Family order: each one followed by the Species that split from
+ * it, nested one level deeper. A Species whose parent isn't shown, say because the parent is
+ * Extinct and listed elsewhere, nests under its nearest shown ancestor in its Species Family
+ * instead, or heads a list of its own.
  */
 export function familyRows(
   shown: readonly SpeciesSnapshot[],
