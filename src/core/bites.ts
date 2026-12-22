@@ -16,7 +16,7 @@ export const CONTACT_CELL_SIZE = 2 * DEFAULT_SEED.size;
 const MIN_LEDGER_CAPACITY = 16;
 
 /** What a Bite reads and changes of the Boids that Bite: the core's per-Boid buffers. */
-export interface BiteEaters extends GutStores {
+interface BiteEaters extends GutStores {
   readonly traits: Float64Array;
 }
 
@@ -25,6 +25,8 @@ export interface BitingBoids extends CueSource, BiteEaters {
   readonly count: number;
   /** What a Bite drains: the Energy itself, not the Gut. */
   readonly energy: Float64Array;
+  /** Each Boid's Eating Time left, which any Bite on it ends (ADR 0005). */
+  readonly eatingTicksLeft: Float64Array;
   readonly species: Int32Array;
   readonly x: Float64Array;
   readonly y: Float64Array;
@@ -32,8 +34,7 @@ export interface BitingBoids extends CueSource, BiteEaters {
 
 /**
  * The Bites made in one tick, written down as they are found and settled together, so that the
- * order Boids are visited in never changes who gets what. Anything with Energy can be the target,
- * a Boid or a Carcass, each kind in a ledger of its own. Reused across ticks to keep the hot path
+ * order Boids are visited in never changes who gets what. Reused across ticks to keep the hot path
  * allocation-free.
  */
 export interface BiteLedger {
@@ -72,15 +73,12 @@ export function createBiteLedger(): BiteLedger {
 /**
  * The strength of Boid `biter`'s Bite: the Energy it drains each tick from a target of no Toughness.
  */
-export function biteOf(traits: Float64Array, biter: number): number {
+function biteOf(traits: Float64Array, biter: number): number {
   return traits[biter * TRAIT_COUNT + TRAIT_INDEX.bite] ?? 0;
 }
 
-/**
- * Writes down that `biter` Bites `target`, of `toughness`, this tick with a Bite of strength
- * `bite`. Pass 0 for a target with no Toughness, such as a Carcass.
- */
-export function recordBite(
+/** Writes down that `biter` Bites `target`, of `toughness`, this tick with a Bite of strength `bite`. */
+function recordBite(
   ledger: BiteLedger,
   biter: number,
   target: number,
@@ -112,7 +110,7 @@ export function recordBite(
  * curve, in its Gut as far as there is room (ADR 0005); the rest is lost.
  * `targetEnergy` holds the targets' Energy, the first `targetCount` of which can be Bitten.
  */
-export function settleBites(
+function settleBites(
   ledger: BiteLedger,
   targetEnergy: Float64Array,
   targetCount: number,
@@ -160,9 +158,10 @@ export function settleBites(
  * either's Attitude towards the other is to chase: each Bites the other, so a Boid that is Bitten
  * always Bites back with whatever Bite it has (a herbivore keeps none of the Energy, but can still
  * drain its biter). A Boid never Bites its own Species. Contact needs no Sight: a Boid
- * feels what touches it from behind. Run after moving, on where Boids have got to; the approach Cue
- * reads headings from the start of the tick, as steering did. `grid` is the World's contact grid,
- * with cells of CONTACT_CELL_SIZE.
+ * feels what touches it from behind. Any Bite on an eating Boid ends its Eating Time at once, even
+ * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Run after moving and
+ * eating, on where Boids have got to; the approach Cue reads headings from the start of the tick,
+ * as steering did. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE.
  */
 export function biteBoids(
   boids: BitingBoids,
@@ -170,7 +169,7 @@ export function biteBoids(
   ledger: BiteLedger,
   bounds: WorldBounds,
 ): void {
-  const { species, traits, x: xs, y: ys } = boids;
+  const { species, traits, x: xs, y: ys, eatingTicksLeft } = boids;
   // Every fight has a chaser in it, so only the Boids that may chase need to look for one.
   let chasers = 0;
   // The biggest Boid now alive sets how far apart two Boids can be and still touch.
@@ -208,20 +207,13 @@ export function biteBoids(
       ) {
         continue;
       }
-      recordBite(
-        ledger,
-        i,
-        j,
-        biteOf(traits, i),
-        traits[j * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0,
-      );
-      recordBite(
-        ledger,
-        j,
-        i,
-        biteOf(traits, j),
-        traits[i * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0,
-      );
+      const biteOfI = biteOf(traits, i);
+      const biteOfJ = biteOf(traits, j);
+      recordBite(ledger, i, j, biteOfI, traits[j * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0);
+      recordBite(ledger, j, i, biteOfJ, traits[i * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0);
+      // Setting it to 0 twice is the same as once, so the order Boids are visited in can't matter.
+      if (biteOfI > 0) eatingTicksLeft[j] = 0;
+      if (biteOfJ > 0) eatingTicksLeft[i] = 0;
     }
   }
   settleBites(ledger, boids.energy, boids.count, boids);

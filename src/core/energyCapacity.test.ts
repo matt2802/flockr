@@ -75,11 +75,13 @@ function energyKeptFromFood(genome: Partial<Genome>, energy: number): number {
       foodPatches,
       boids: [{ x: meal.x, y: meal.y, headingRadians: EAST, genome, energy }],
     });
-    const foodBefore = world.snapshot().food.length;
+    const foodEnergy = () => world.snapshot().food.reduce((total, f) => total + f.energy, 0);
+    const foodBefore = foodEnergy();
     world.advance(1);
-    const { boids, food } = world.snapshot();
-    if (foodPatches.length > 0 && food.length >= foodBefore)
+    const { boids } = world.snapshot();
+    if (foodPatches.length > 0 && foodEnergy() >= foodBefore) {
       throw new Error("expected the Boid to eat");
+    }
     return boids.reduce((total, boid) => total + boid.energy, 0);
   };
   return familyEnergyAfterATick([patch]) - familyEnergyAfterATick([]);

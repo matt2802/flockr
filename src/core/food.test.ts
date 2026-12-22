@@ -104,7 +104,12 @@ describe("eating Food", () => {
   // doesn't take it to the Reproduction threshold.
   function energyGainedFromFood(genome: Partial<Genome>, ticks = 150): number {
     const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 50 };
-    const conditions = { ...empty, boids: [boid], environment: { foodRegrowthRate: 0 } };
+    // Moving is free, so that standing still to eat saves the eater nothing.
+    const conditions = {
+      ...empty,
+      boids: [boid],
+      environment: { foodRegrowthRate: 0, movementCost: 0 },
+    };
     const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 150 }] });
     const unfed = createWorld(conditions);
     fed.advance(ticks);
@@ -148,20 +153,29 @@ describe("eating Food", () => {
     expect(energyGainedFromFood({ diet: 0, foodAttitude: 0 })).toBeCloseTo(0, 9);
   });
 
-  it("Boids touching the same Food share it equally, whatever order they were placed in", () => {
-    // Slow Boids either side of a single Food, both touching it from the first tick.
-    const slow = { speed: 0.2, diet: 0 };
-    const west: BoidPlacement = { x: 497, y: 500, headingRadians: EAST, genome: slow };
-    const east: BoidPlacement = { x: 503, y: 500, headingRadians: Math.PI, genome: slow };
+  it("Boids taking more of one Food than is left share it in proportion to their Mouthfuls, whatever order they were placed in", () => {
+    // Slow Boids either side of a single Food, both touching it from the first tick: Mass 1, whose
+    // Mouthful is half a Food, and Mass 4, whose Mouthful would be two Food, so capped at one.
+    const west: BoidPlacement = {
+      x: 497,
+      y: 500,
+      headingRadians: EAST,
+      genome: { speed: 0.2, diet: 0, size: 4 },
+    };
+    const east: BoidPlacement = {
+      x: 503,
+      y: 500,
+      headingRadians: Math.PI,
+      genome: { speed: 0.2, diet: 0, size: 8 },
+    };
     /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
-      const conditions = { ...empty, boids, environment: { foodRegrowthRate: 0 } };
+      const conditions = { ...empty, boids, environment: { foodRegrowthRate: 0, movementCost: 0 } };
       const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 0.01 }] });
       const unfed = createWorld(conditions);
       expect(fed.snapshot().food).toHaveLength(1);
       fed.advance(1);
       unfed.advance(1);
-      expect(fed.snapshot().food).toHaveLength(0);
       const unfedBoids = unfed.snapshot().boids;
       return new Map(
         fed
@@ -173,16 +187,14 @@ describe("eating Food", () => {
       );
     }
 
-    const alone = gains([west]).get(497) ?? NaN;
-    const westFirst = gains([west, east]);
-    const eastFirst = gains([east, west]);
-
-    // A pure herbivore keeps the whole Food's Energy, FOOD_ENERGY, whatever the Diet curve.
-    expect(alone).toBeCloseTo(10, 9);
-    expect(westFirst.get(497)).toBeCloseTo(alone / 2, 9);
-    expect(westFirst.get(503)).toBeCloseTo(alone / 2, 9);
-    expect(eastFirst.get(497)).toBeCloseTo(alone / 2, 9);
-    expect(eastFirst.get(503)).toBeCloseTo(alone / 2, 9);
+    // A pure herbivore keeps all it takes, whatever the Diet curve: a whole Food is FOOD_ENERGY, 10.
+    expect(gains([west]).get(497)).toBeCloseTo(5, 9);
+    expect(gains([east]).get(503)).toBeCloseTo(10, 9);
+    // Together they ask for 15 of the 10 there is.
+    for (const together of [gains([west, east]), gains([east, west])]) {
+      expect(together.get(497)).toBeCloseTo((10 * 5) / 15, 9);
+      expect(together.get(503)).toBeCloseTo((10 * 10) / 15, 9);
+    }
   });
 });
 

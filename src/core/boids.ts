@@ -1,4 +1,4 @@
-import { growFloat64, growInt32 } from "./buffers";
+import { growFloat64, growInt32, growUint8 } from "./buffers";
 import {
   livingEnergyPerTickOf,
   TRAIT_COUNT,
@@ -41,6 +41,16 @@ export interface BoidBuffers {
   gut: Float64Array;
   /** How much each Boid digests per tick, worked out once when it is added, like its Mass. */
   digestionEnergyPerTick: Float64Array;
+  /**
+   * The ticks each Boid's Eating Time still holds it still: 0 when it isn't eating (ADR 0005). A
+   * Bite on it sets this back to 0 at once.
+   */
+  eatingTicksLeft: Float64Array;
+  /**
+   * 1 for each Boid its Eating Time held still this tick, so it didn't move and pays nothing for
+   * moving; 0 for the rest.
+   */
+  stoodStill: Uint8Array;
   lineageDepth: Int32Array;
   x: Float64Array;
   y: Float64Array;
@@ -75,6 +85,8 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     maxTurnRadiansPerTick: new Float64Array(capacity),
     gut: new Float64Array(capacity),
     digestionEnergyPerTick: new Float64Array(capacity),
+    eatingTicksLeft: new Float64Array(capacity),
+    stoodStill: new Uint8Array(capacity),
     lineageDepth: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
@@ -152,6 +164,8 @@ export function appendBoid(
     boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
     boids.gut = growFloat64(boids.gut, capacity);
     boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
+    boids.eatingTicksLeft = growFloat64(boids.eatingTicksLeft, capacity);
+    boids.stoodStill = growUint8(boids.stoodStill, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
@@ -167,6 +181,8 @@ export function appendBoid(
   boids.energy[i] = energy;
   // Every Boid starts with nothing in its Gut, a Child included: its parent keeps its own.
   boids.gut[i] = 0;
+  boids.eatingTicksLeft[i] = 0;
+  boids.stoodStill[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   boids.x[i] = x;
   boids.y[i] = y;
@@ -191,6 +207,8 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
+    boids.eatingTicksLeft[kept] = boids.eatingTicksLeft[i] ?? 0;
+    boids.stoodStill[kept] = boids.stoodStill[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;

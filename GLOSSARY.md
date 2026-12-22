@@ -73,7 +73,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus what was in its **Gut** and whatever Energy it had left, and fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
@@ -99,7 +99,7 @@ How much of a **Food** or **Carcass** a **Boid** takes in one go: in proportion 
 _Avoid_: Bite (that is eating a live **Boid**), nibble, portion, chunk
 
 **Eating Time**:
-How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mouthful cut short by the room in the **Gut** or by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:

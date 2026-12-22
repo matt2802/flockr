@@ -60,7 +60,13 @@ describe("World", () => {
         width: 600,
         height: 400,
         species: [
-          { name: "Grazers", colour: "#7fd4ff", seed: { foodAttitude: 2 } },
+          // Wary of carnivores and a little tough, so that enough Grazers outlive Hunters catching
+          // them while they eat to breed and split into new Species.
+          {
+            name: "Grazers",
+            colour: "#7fd4ff",
+            seed: { foodAttitude: 2, dietAttitude: -3, toughness: 1 },
+          },
           {
             name: "Hunters",
             colour: "#ff8a7a",

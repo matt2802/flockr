@@ -22,7 +22,15 @@ const OBSTACLE_COLOUR = 0x3a4458;
 const FOOD_PATCH_COLOUR = 0x4caf50;
 const FOOD_PATCH_ALPHA = 0.08;
 const FOOD_COLOUR = 0x9be564;
+// A whole Food's radius. A partly eaten one shrinks, its area in proportion to the Energy left, down
+// to a speck that stays visible until it is gone.
 const FOOD_RADIUS_PIXELS = 1.6;
+const FOOD_MIN_RADIUS_PIXELS = 0.5;
+// An eating Boid, held still by its Eating Time, wears a ring in the Food colour just outside its
+// body, so standing still to eat reads apart from drifting slowly.
+const EATING_RING_REACH = 1.6;
+const EATING_RING_WIDTH_PIXELS = 1;
+const EATING_RING_ALPHA = 0.7;
 // A Carcass is a hollow, unlit ring in its dead Boid's Species colour, as wide as that Boid was,
 // so it reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
 const CARCASS_FILL_ALPHA = 0.15;
@@ -137,6 +145,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   foodPatches.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
+  const eatingRings = new Graphics();
   // The hovered Boid's Sight cone and Turning Circle.
   const hoverOverlay = new Graphics();
   const boids = new Graphics();
@@ -176,6 +185,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     obstacleMask,
     obstacles,
     hoverOverlay,
+    eatingRings,
     glow,
     boids,
     eyes,
@@ -320,8 +330,10 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
       }
       food.clear();
-      for (const { x, y } of snapshot.food) {
-        food.circle(offsetX + x * scale, offsetY + y * scale, FOOD_RADIUS_PIXELS);
+      for (const { x, y, energy, energyWhenGrown } of snapshot.food) {
+        const left = energyWhenGrown > 0 ? energy / energyWhenGrown : 1;
+        const radius = Math.max(FOOD_MIN_RADIUS_PIXELS, FOOD_RADIUS_PIXELS * Math.sqrt(left));
+        food.circle(offsetX + x * scale, offsetY + y * scale, radius);
       }
       if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
 
@@ -374,6 +386,25 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         boids.fill(species.colour);
       }
       if (snapshot.boids.length > 0) eyes.fill({ color: EYE_COLOUR, alpha: EYE_ALPHA });
+      eatingRings.clear();
+      let eating = 0;
+      for (const boid of snapshot.boids) {
+        if (!boid.eating) continue;
+        eatingRings.circle(
+          offsetX + boid.x * scale,
+          offsetY + boid.y * scale,
+          boid.genome.size * scale * EATING_RING_REACH,
+        );
+        eating++;
+      }
+      // One stroke for every eating Boid.
+      if (eating > 0) {
+        eatingRings.stroke({
+          color: FOOD_COLOUR,
+          width: EATING_RING_WIDTH_PIXELS,
+          alpha: EATING_RING_ALPHA,
+        });
+      }
       if (trails.visible) stampTrails();
 
       hoverOverlay.clear();

@@ -75,7 +75,7 @@ export const TRAIT_NAMES = [
   "foodAttitude",
   /**
    * Attitude towards the nearest Carcass it can see, other than its own Species'. Only a Boid that
-   * chases Carcasses (positive) Bites them.
+   * chases Carcasses (positive) eats them.
    */
   "carcassAttitude",
   /** Attitude towards the Player. */

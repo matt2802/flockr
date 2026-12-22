@@ -35,8 +35,9 @@ function placed(
   };
 }
 
-// Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run.
-const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, bite: 1 };
+// Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run. Of
+// Mass 1, like a default Seed's Boid.
+const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, size: 4 };
 
 interface Feast {
   /**
@@ -44,19 +45,21 @@ interface Feast {
    * a run where it ignores Carcasses.
    */
   readonly eaterGain: number;
-  /** Energy the Carcass lost to Bites: its Energy against a run with no eater beside it. */
+  /** Energy the Carcass lost to Mouthfuls: its Energy against a run with no eater beside it. */
   readonly carcassLoss: number;
 }
 
 /**
  * A Boid of `eaterSpecies` and `eater` Traits beside a Boid of DEAD that dies on the first tick,
- * run for `ticks` ticks of eating its Carcass. Spending on living and moving never depends on
- * where a Boid goes, so the comparison runs isolate what eating did.
+ * run for `ticks` ticks of eating its Carcass. Moving is free, so that standing still to eat saves
+ * nothing, and spending never depends on where a Boid goes: the comparison runs isolate what eating
+ * did.
  */
 function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Feast {
   function run(eaterGenome: Partial<Genome>, withEater: boolean) {
     const world = createWorld({
       ...roomy,
+      environment: { movementCost: 0 },
       boids: [
         placed(DEAD, 500, 500, {}, LAST_GASP),
         ...(withEater ? [placed(eaterSpecies, 497, 500, eaterGenome)] : []),
@@ -124,6 +127,36 @@ describe("Carcasses", () => {
     expect(owing?.energy).toBeCloseTo(barelyAlive?.energy ?? NaN, 9);
   });
 
+  it("a Boid that dies with a meal in its Gut leaves that in its Carcass too", () => {
+    /** The Energy of the Carcass a Boid leaves, dying on its first tick, and the Food it ate. */
+    function deathOnFood(withFood: boolean) {
+      const world = createWorld({
+        ...roomy,
+        environment: { foodRegrowthRate: 0 },
+        ...(withFood && { foodPatches: [{ x: 500, y: 500, radius: 0.01 }] }),
+        // Deep enough in debt that a tick of Digestion can't save it.
+        boids: [placed(DEAD, 500, 500, { diet: 0 }, -50)],
+      });
+      const foodAtStart = world.snapshot().food[0]?.energy ?? 0;
+      world.advance(1);
+      const { boids, carcasses, food } = world.snapshot();
+      expect(boids).toHaveLength(0);
+      return {
+        carcassEnergy: carcasses[0]?.energy ?? NaN,
+        eaten: foodAtStart - (food[0]?.energy ?? 0),
+      };
+    }
+
+    const fed = deathOnFood(true);
+    const unfed = deathOnFood(false);
+    expect(fed.eaten).toBeGreaterThan(0);
+    const fromGut = fed.carcassEnergy - unfed.carcassEnergy;
+    // What it ate, less the little it digested before it died.
+    expect(fromGut).toBeGreaterThan(0);
+    expect(fromGut).toBeLessThan(fed.eaten);
+    expect(fromGut).toBeGreaterThan(fed.eaten / 2);
+  });
+
   it("a Carcass fades steadily to nothing over the Environment's Carcass fade time", () => {
     const carcassFadeTicks = 600;
     const world = createWorld({
@@ -170,59 +203,73 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses[0]?.energy).toBeCloseTo(left * 0.8, 9);
   });
 
-  it("a Boid whose Attitude towards Carcasses is to chase Bites one it touches, a carnivore keeping all the Energy drained, a generalist less than half and a herbivore none", () => {
+  it("a Boid whose Attitude towards Carcasses is to chase eats one it touches in Mouthfuls, a carnivore keeping all the Energy eaten, a generalist less than half and a herbivore none", () => {
     const carnivore = feast({ ...SCAVENGER, diet: 1 }, 20);
     const generalist = feast({ ...SCAVENGER, diet: 0.5 }, 20);
     const herbivore = feast({ ...SCAVENGER, diet: 0 }, 20);
 
-    // One Bite a tick for 20 ticks, at a Bite of 1 Energy per tick.
-    expect(carnivore.carcassLoss).toBeCloseTo(20, 9);
-    expect(carnivore.eaterGain).toBeCloseTo(20, 9);
-    expect(generalist.carcassLoss).toBeCloseTo(20, 9);
+    // Each takes the same Mouthfuls, whatever its Diet.
+    expect(carnivore.carcassLoss).toBeGreaterThan(0);
+    expect(carnivore.eaterGain).toBeCloseTo(carnivore.carcassLoss, 9);
+    expect(generalist.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
     expect(generalist.eaterGain).toBeGreaterThan(0);
-    expect(generalist.eaterGain).toBeLessThan(10);
-    expect(herbivore.carcassLoss).toBeCloseTo(20, 9);
+    expect(generalist.eaterGain).toBeLessThan(generalist.carcassLoss / 2);
+    expect(herbivore.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
     expect(herbivore.eaterGain).toBeCloseTo(0, 9);
   });
 
-  it("a Boid that ignores or flees Carcasses never Bites one", () => {
+  it("sets how fast a Carcass is eaten by the eater's Mass, not its Bite", () => {
+    const plain = feast({ ...SCAVENGER, diet: 1 }, 20);
+    expect(feast({ ...SCAVENGER, diet: 1, bite: 10 }, 20).carcassLoss).toBeCloseTo(
+      plain.carcassLoss,
+      9,
+    );
+    expect(feast({ ...SCAVENGER, diet: 1, size: 8 }, 20).carcassLoss).toBeGreaterThan(
+      plain.carcassLoss,
+    );
+  });
+
+  it("a Boid that ignores or flees Carcasses never eats one", () => {
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: 0 }, 20).carcassLoss).toBe(0);
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: -1 }, 20).carcassLoss).toBe(0);
   });
 
-  it("a Boid never Bites the Carcass of its own Species", () => {
+  it("a Boid never eats the Carcass of its own Species", () => {
     const sameSpecies = feast({ ...SCAVENGER, diet: 1 }, 20, DEAD);
     expect(sameSpecies.carcassLoss).toBe(0);
     expect(sameSpecies.eaterGain).toBe(0);
   });
 
-  it("Bites on one Carcass stack, sharing what it holds when they ask for more, and leave nothing behind", () => {
-    const eater = { ...SCAVENGER, diet: 1, bite: 10 };
+  it("Boids eating one Carcass share what is left in proportion to their Mouthfuls, and leave nothing behind", () => {
     const world = createWorld({
       ...roomy,
+      environment: { movementCost: 0 },
       boids: [
         placed(DEAD, 500, 500, { size: 1 }, LAST_GASP),
-        placed(EATERS, 497, 500, eater),
-        placed(EATERS, 503, 500, eater),
+        // Mass 1 and 4, whose Mouthfuls of 5 and 20 ask for more than a size-1 Carcass holds.
+        placed(EATERS, 497, 500, { ...SCAVENGER, diet: 1 }),
+        placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 }),
       ],
     });
     world.advance(1);
     const held = world.snapshot().carcasses[0]?.energy ?? NaN;
     // Counting what is in each Gut, where eating puts Energy before Digestion turns it into Energy.
     const before = world.snapshot().boids.map((boid) => boid.energy + boid.gut);
-    // Two Bites of 10 ask for more than a size-1 Carcass holds.
-    expect(held).toBeLessThan(20);
+    expect(held).toBeLessThan(25);
 
     world.advance(1);
     const { boids, carcasses } = world.snapshot();
     expect(carcasses).toHaveLength(0);
-    for (const [i, boid] of boids.entries()) {
-      // Each got half of what the Carcass held, less one tick of living and moving, which costs
-      // far less than one Energy.
-      const spent = (before[i] ?? NaN) + held / 2 - (boid.energy + boid.gut);
-      expect(spent).toBeGreaterThan(0);
-      expect(spent).toBeLessThan(0.5);
-    }
+    const [small = NaN, big = NaN] = boids.map(
+      (boid, i) => boid.energy + boid.gut - (before[i] ?? NaN),
+    );
+    // The big Boid's Mouthful is capped at all there is, the small one's is 5, and each gained its
+    // share of what the Carcass held, less one tick of living, which costs far less than one Energy.
+    const asked = 5 + held;
+    expect(small).toBeGreaterThan((held * 5) / asked - 0.5);
+    expect(small).toBeLessThan((held * 5) / asked);
+    expect(big).toBeGreaterThan((held * held) / asked - 0.5);
+    expect(big).toBeLessThan((held * held) / asked);
   });
 });
 
@@ -277,7 +324,7 @@ describe("Attitude towards Carcasses", () => {
     expect(chasing).toEqual(ignoring);
   });
 
-  it("a Boid doesn't react to a Carcass of its own Species, which it never Bites", () => {
+  it("a Boid doesn't react to a Carcass of its own Species, which it never eats", () => {
     const ignoring = boidNearOneCarcass(530, 470, 0, DEAD);
     const chasing = boidNearOneCarcass(530, 470, 2, DEAD);
     expect(chasing).toEqual(ignoring);

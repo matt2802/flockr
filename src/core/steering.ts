@@ -195,7 +195,7 @@ export function steerBoids(
       }
       // Of Food and Carcasses, only the nearest in Sight pulls, so a Boid heads for one at a time
       // rather than for the middle of a Patch, and a full Patch pulls no harder than a single Food.
-      // A Boid skips the Carcasses of its own Species, since it never Bites them.
+      // A Boid skips the Carcasses of its own Species, since it never eats them.
       const foodAttitude = traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0;
       if (foodAttitude !== 0 && findNearestInSight(food, viewer, bounds, sighting)) {
         pull(desire, foodAttitude, sighting);
@@ -288,7 +288,8 @@ function obstacleAvoidanceHeading(
 /**
  * Moves every Boid at its full speed along its heading after this tick's turn and a random
  * wander, then keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
- * of every Obstacle.
+ * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
+ * turning, and has a tick less of it to wait (ADR 0005).
  */
 export function moveBoids(
   boids: BoidBuffers,
@@ -296,9 +297,26 @@ export function moveBoids(
   bounds: WorldBounds,
   random: Random,
 ): void {
-  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
+  const {
+    x: xs,
+    y: ys,
+    heading: headings,
+    turn: turns,
+    traits,
+    eatingTicksLeft,
+    stoodStill,
+  } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
+    const eatingTicks = eatingTicksLeft[i] ?? 0;
+    if (eatingTicks > 0) {
+      // Part of a tick left still holds it for the whole tick, so it may take its next Mouthful
+      // this tick, from where it stands.
+      eatingTicksLeft[i] = Math.max(0, eatingTicks - 1);
+      stoodStill[i] = 1;
+      continue;
+    }
+    stoodStill[i] = 0;
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
