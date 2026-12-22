@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  foodBudgetShareOf,
+  type BoidPlacement,
+  foodPatchArea,
+  type FoodPatch,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const EAST = 0;
 
@@ -344,5 +352,177 @@ describe("Food regrowth and richness", () => {
     }
     expect(mostFood).toBeGreaterThan(2);
     expect(crumbsWhenMost).toBe(2);
+  });
+});
+
+describe("Food Patches of several discs", () => {
+  // Two discs of radius 100 whose centres are 100 apart. Worked out on paper, the lens they share
+  // is 2r²·acos(d / 2r) − (d / 2)·√(4r² − d²) ≈ 12,284 square units, so the shape they make
+  // together covers about 50,548: as much as one disc of radius about 126.85, where the two discs'
+  // areas added up would match one of radius about 141.4.
+  const twoDiscs = { x: 450, y: 500, radius: 100, moreDiscs: [{ x: 550, y: 500, radius: 100 }] };
+  const sameArea = { x: 500, y: 500, radius: 126.85 };
+  const summedAreas = { x: 500, y: 500, radius: 100 * Math.SQRT2 };
+
+  function foodCapOf(patch: FoodPatch): number {
+    return createWorld({ ...empty, foodPatches: [patch] }).snapshot().foodPatches[0]?.foodCap ?? 0;
+  }
+
+  it("holds Food in proportion to the area of all its discs together, counting overlaps once", () => {
+    const blobCap = foodCapOf(twoDiscs);
+    expect(Math.abs(blobCap - foodCapOf(sameArea))).toBeLessThanOrEqual(1);
+    expect(blobCap).toBeLessThan(0.9 * foodCapOf(summedAreas));
+  });
+
+  it("counts towards the Food budget by the area of all its discs together", () => {
+    const blobShare = foodBudgetShareOf({ foodPatches: [twoDiscs] });
+    expect(blobShare).toBeCloseTo(foodBudgetShareOf({ foodPatches: [sameArea] }), 4);
+    expect(blobShare).toBeLessThan(0.9 * foodBudgetShareOf({ foodPatches: [summedAreas] }));
+  });
+
+  it("regrows Food in proportion to the area of all its discs together", () => {
+    // The Patch starts under an Obstacle, so every Food it starts with is lost; the Obstacle then
+    // goes, and it regrows from nothing. Poor Food shows regrowth as many Food, well below the cap.
+    function foodRegrownIn200Ticks(patch: FoodPatch): number {
+      const world = createWorld({
+        ...empty,
+        obstacles: [{ x: 500, y: 500, radius: 300 }],
+        foodPatches: [{ ...patch, richness: 0 }],
+      });
+      expect(world.snapshot().food).toHaveLength(0);
+      world.submit({ type: "removeObstacles", tick: 0, x: 500, y: 500, radius: 1 });
+      world.advance(200);
+      return world.snapshot().food.length;
+    }
+
+    const blobFood = foodRegrownIn200Ticks(twoDiscs);
+    expect(blobFood).toBeGreaterThan(50);
+    expect(Math.abs(blobFood - foodRegrownIn200Ticks(sameArea))).toBeLessThanOrEqual(2);
+    expect(blobFood).toBeLessThan(0.9 * foodRegrownIn200Ticks(summedAreas));
+  });
+
+  it("grows Food only inside its discs, in every one of them, and never inside an Obstacle", () => {
+    // A third disc reaching down from the first two, and an Obstacle over the join between them.
+    const third = { x: 500, y: 650, radius: 80 };
+    const blob = { ...twoDiscs, moreDiscs: [...twoDiscs.moreDiscs, third] };
+    const world = createWorld({
+      ...empty,
+      obstacles: [{ x: 500, y: 500, radius: 40 }],
+      foodPatches: [blob],
+    });
+    world.advance(5_000);
+
+    const { food } = world.snapshot();
+    const discs = [twoDiscs, ...blob.moreDiscs];
+    for (const { x, y } of food) {
+      expect(discs.some((disc) => Math.hypot(x - disc.x, y - disc.y) <= disc.radius)).toBe(true);
+      expect(Math.hypot(x - 500, y - 500)).toBeGreaterThanOrEqual(40);
+    }
+    // Each disc grows Food in the part no earlier disc covers.
+    expect(food.filter(({ x }) => x < 400).length).toBeGreaterThan(0);
+    expect(food.filter(({ x }) => x > 600).length).toBeGreaterThan(0);
+    expect(food.filter(({ y }) => y > 650).length).toBeGreaterThan(0);
+  });
+
+  it("spreads its Food as evenly over the overlap as over the rest of it", () => {
+    // Poor Food fills the blob with hundreds of Food. The lens the two discs share is about 24% of
+    // their combined area; were overlaps grown in twice as often, it would hold about 39%.
+    const world = createWorld({ ...empty, foodPatches: [{ ...twoDiscs, richness: 0 }] });
+    const { food } = world.snapshot();
+    const inLens = food.filter(
+      ({ x, y }) => Math.hypot(x - 450, y - 500) < 100 && Math.hypot(x - 550, y - 500) < 100,
+    );
+
+    expect(food.length).toBeGreaterThan(300);
+    expect(inLens.length / food.length).toBeGreaterThan(0.19);
+    expect(inLens.length / food.length).toBeLessThan(0.3);
+  });
+
+  it("erasing with a brush that touches any one of its discs removes the whole blob and its Food", () => {
+    const elsewhere = { x: 200, y: 200, radius: 40 };
+    const world = createWorld({ ...empty, foodPatches: [twoDiscs, elsewhere] });
+    world.submit({ type: "eraseFoodPatches", tick: 0, x: 660, y: 500, radius: 20 });
+    world.advance(1);
+
+    const { foodPatches, food } = world.snapshot();
+    expect(foodPatches).toEqual([expect.objectContaining(elsewhere)]);
+    expect(food.length).toBeGreaterThan(0);
+    expect(foodInside(world.snapshot(), 200, 200, 40)).toBe(food.length);
+  });
+
+  it("shows every one of its discs in the snapshot", () => {
+    const world = createWorld({ ...empty, foodPatches: [twoDiscs] });
+
+    expect(world.snapshot().foodPatches).toEqual([
+      expect.objectContaining({ x: 450, y: 500, radius: 100, moreDiscs: twoDiscs.moreDiscs }),
+    ]);
+  });
+
+  it("a Patch of one disc plays exactly as a plain Food Patch", () => {
+    function playedWith(patch: FoodPatch): WorldSnapshot {
+      const world = createWorld({ ...empty, boidCount: 30, foodPatches: [patch] });
+      world.advance(300);
+      return world.snapshot();
+    }
+
+    const plain = { x: 500, y: 500, radius: 150 };
+    expect(playedWith({ ...plain, moreDiscs: [] })).toEqual(playedWith(plain));
+  });
+
+  it("a World can't start with a Food Patch any of whose discs lacks a positive radius", () => {
+    const blob = { ...twoDiscs, moreDiscs: [{ x: 550, y: 500, radius: 0 }] };
+    expect(() => createWorld({ ...empty, foodPatches: [blob] })).toThrow(RangeError);
+  });
+});
+
+describe("the area of a Food Patch", () => {
+  const disc = (x: number, y: number, radius: number) => ({ x, y, radius });
+
+  it("is a lone disc's area, and the sum of discs that don't overlap", () => {
+    expect(foodPatchArea(disc(0, 0, 10))).toBeCloseTo(100 * Math.PI, 6);
+    const apart = { ...disc(0, 0, 10), moreDiscs: [disc(30, 0, 20), disc(0, 20, 10)] };
+    expect(foodPatchArea(apart)).toBeCloseTo(600 * Math.PI, 6);
+  });
+
+  it("counts each overlap once", () => {
+    // A chain of three discs of radius 100, 100 apart: each neighbouring pair shares a lens of
+    // 2r²·acos(1/2) − 50·√30,000, and the two ends only touch.
+    const lens = 20_000 * Math.acos(0.5) - 50 * Math.sqrt(30_000);
+    const chain = { ...disc(0, 0, 100), moreDiscs: [disc(100, 0, 100), disc(200, 0, 100)] };
+    expect(foodPatchArea(chain)).toBeCloseTo(30_000 * Math.PI - 2 * lens, 6);
+  });
+
+  it("adds nothing for a disc inside another, or for the same disc twice", () => {
+    const inside = { ...disc(0, 0, 50), moreDiscs: [disc(10, 10, 20), disc(-49, 0, 0.5)] };
+    expect(foodPatchArea(inside)).toBeCloseTo(2500 * Math.PI, 6);
+    const twice = { ...disc(5, 5, 30), moreDiscs: [disc(5, 5, 30), disc(5, 5, 30)] };
+    expect(foodPatchArea(twice)).toBeCloseTo(900 * Math.PI, 6);
+    const aroundTheFirst = { ...disc(0, 0, 10), moreDiscs: [disc(5, 0, 40)] };
+    expect(foodPatchArea(aroundTheFirst)).toBeCloseTo(1600 * Math.PI, 6);
+    const aroundTheFirstCentre = { ...disc(0, 0, 10), moreDiscs: [disc(0, 0, 40)] };
+    expect(foodPatchArea(aroundTheFirstCentre)).toBeCloseTo(1600 * Math.PI, 6);
+  });
+
+  it("matches the area counted square by square for a tangle of overlapping discs", () => {
+    const discs = [
+      disc(0, 0, 40),
+      disc(35, 10, 30),
+      disc(10, 45, 35),
+      disc(-30, 30, 25),
+      disc(20, 20, 15),
+      disc(60, 50, 20),
+    ];
+    const [first = disc(0, 0, 1), ...moreDiscs] = discs;
+    let squares = 0;
+    const side = 0.25;
+    for (let x = -100; x < 100; x += side) {
+      for (let y = -100; y < 100; y += side) {
+        const cx = x + side / 2;
+        const cy = y + side / 2;
+        if (discs.some((d) => Math.hypot(cx - d.x, cy - d.y) < d.radius)) squares++;
+      }
+    }
+    const counted = squares * side * side;
+    expect(Math.abs(foodPatchArea({ ...first, moreDiscs }) / counted - 1)).toBeLessThan(0.002);
   });
 });

@@ -13,15 +13,19 @@ import {
   massLawsOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
+  type Disc,
+  type FoodPatchSnapshot,
   type WorldSnapshot,
 } from "../core";
+import { blobOutline, type BlobShape } from "./blobOutline";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
 const OBSTACLE_COLOUR = 0x3a4458;
-// Food Patches are a faint wash of green, so the Food in them stands out against it.
-const FOOD_PATCH_COLOUR = 0x4caf50;
-const FOOD_PATCH_ALPHA = 0.08;
+// Food Patches are a faint wash of green, so the Food in them stands out against it. They are
+// filled with that wash already blended over the background, opaque, so that where Patches overlap
+// the wash doesn't build up into a darker seam.
+const FOOD_PATCH_COLOUR = blendColours(0x4caf50, BACKGROUND_COLOUR, 0.08);
 const FOOD_COLOUR = 0x9be564;
 // The radius of a whole Food of the default richness. A Food's area is in proportion to the Energy
 // it holds, so rich Food is drawn bigger and a partly eaten one shrinks, down to a speck that stays
@@ -186,10 +190,11 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let trailTexture: RenderTexture | undefined;
   const player = new Graphics();
   const brush = new Graphics();
+  // The Walls go over the Food Patches, whose opaque wash would hide the inner half of the edge.
   app.stage.addChild(
-    walls,
     foodPatchMask,
     foodPatches,
+    walls,
     food,
     carcasses,
     trails,
@@ -209,6 +214,10 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let pointer: { x: number; y: number } | undefined;
   let view: View = { scale: 1, offsetX: 0, offsetY: 0 };
   let brushRadius: number | undefined;
+  // The Food Patches last drawn, which the core keeps as one array until one is painted or erased.
+  let drawnFoodPatches: readonly FoodPatchSnapshot[] | undefined;
+  // Each blob's outline, kept for as long as the core keeps that blob's discs.
+  const blobOutlines = new WeakMap<readonly Disc[], BlobShape[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
   /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
@@ -328,17 +337,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .fill(0xffffff);
-      foodPatches.clear();
-      for (const patch of snapshot.foodPatches) {
-        foodPatches.circle(
-          offsetX + patch.x * scale,
-          offsetY + patch.y * scale,
-          patch.radius * scale,
-        );
-      }
-      // One fill for every Patch, so overlapping ones read as a single shape.
-      if (snapshot.foodPatches.length > 0) {
-        foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
+      // Drawn in World units, so the Patches are traced only when they change, not each time.
+      foodPatches.position.set(offsetX, offsetY);
+      foodPatches.scale.set(scale);
+      if (snapshot.foodPatches !== drawnFoodPatches) {
+        drawnFoodPatches = snapshot.foodPatches;
+        drawFoodPatches(foodPatches, snapshot.foodPatches, blobOutlines);
       }
       food.clear();
       for (const { x, y, energy } of snapshot.food) {
@@ -457,6 +461,44 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       app.destroy({ removeView: true }, { children: true });
     },
   };
+}
+
+/**
+ * Draws every Food Patch into `graphics`, in World units. A Patch of one disc is a circle; a blob of
+ * several is one smooth outline, so its overlaps show no seams and its joins are rounded. Outlines
+ * are traced once per blob and kept in `outlines`.
+ */
+function drawFoodPatches(
+  graphics: Graphics,
+  patches: readonly FoodPatchSnapshot[],
+  outlines: WeakMap<readonly Disc[], BlobShape[]>,
+): void {
+  graphics.clear();
+  for (const patch of patches) {
+    if (patch.moreDiscs.length === 0) {
+      graphics.circle(patch.x, patch.y, patch.radius).fill(FOOD_PATCH_COLOUR);
+      continue;
+    }
+    let shapes = outlines.get(patch.moreDiscs);
+    if (!shapes) {
+      shapes = blobOutline([patch, ...patch.moreDiscs]);
+      outlines.set(patch.moreDiscs, shapes);
+    }
+    for (const { outline, holes } of shapes) {
+      graphics.poly([...outline]).fill(FOOD_PATCH_COLOUR);
+      for (const hole of holes) graphics.poly([...hole]).cut();
+    }
+  }
+}
+
+/** `colour` laid over `under` at opacity `alpha`, as one opaque colour. */
+function blendColours(colour: number, under: number, alpha: number): number {
+  let blended = 0;
+  for (let shift = 0; shift <= 16; shift += 8) {
+    const channel = ((colour >> shift) & 0xff) * alpha + ((under >> shift) & 0xff) * (1 - alpha);
+    blended |= Math.round(channel) << shift;
+  }
+  return blended;
 }
 
 /**
