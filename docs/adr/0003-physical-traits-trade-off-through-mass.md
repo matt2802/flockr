@@ -10,7 +10,7 @@ Every Boid has a **Mass**, derived from its size and increased by its Toughness.
 - **Reproduction** needs Energy in proportion to the parent's Mass, still shared between parent and Child. Small Boids breed quickly on little Energy, and a big Boid's Child starts out sturdier.
 - **Energy Capacity** is in proportion to Mass, set above the Reproduction threshold, and a Boid never holds more: Digestion pauses at it, and what the Boid has eaten waits in its Gut (ADR 0005). Since the Energy a Boid holds grows with Mass but living costs grow more slowly, a big Boid rides out a famine that kills a small one. (Amended after spec #24: in play the capacity rarely or never binds, because a Boid reproduces, halving its Energy, the tick it reaches the threshold, below its capacity. The famine buffer comes from the Mass-scaled Reproduction threshold, not the capacity. Making the capacity matter, for instance by letting a Boid carry its Energy past the threshold before it reproduces, is left to a later spec.)
 
-ADR 0005 adds two more laws through Mass for eating: a **Gut** that everything eaten passes through before **Digestion** turns it into Energy, and **Mouthfuls** that hold a Boid still for an **Eating Time**. ADR 0006 adds **Health**, whose maximum and healing rate both grow with Mass.
+ADR 0005 adds two more laws through Mass for eating: a **Gut** that everything eaten passes through before **Digestion** turns it into Energy, and **Mouthfuls** that hold a Boid still for an **Eating Time**. ADR 0006 adds **Health**, whose maximum and healing rate both grow with Mass, and makes the Energy a Boid is worth at its Death grow with its Mass too.
 
 Diet becomes curved as well: Food Energy is scaled by (1 − diet)^p and Energy from eating other Boids by diet^p, with p > 1, so a generalist earns less from Food than a herbivore and less from meat than a carnivore. Bite and the Toughness rule were left unchanged here; ADR 0006 later made Bites take Health instead of Energy and changed how Toughness reduces them.
 
@@ -28,5 +28,5 @@ This refines ADR 0001 and does not replace it. The laws apply to every Boid alik
 ## Consequences
 
 - Balance is still the main risk: laws that are too strong just pick a different single winner. The balance harness's per-Species Trait trajectories are the check: Traits should settle inside their bounds and differ between niches.
-- Mass and the Turning Circle are derived by anyone who needs them (renderer and panels included) through one shared pure function, so they never need storing and can never drift out of step with the Genome.
+- Mass and the Turning Circle are derived by anyone who needs them (renderer and panels included) through one shared pure function, so they never need storing and can never drift out of step with the Genome. (Amended in #87: every law through Mass, these and the later ones above, is defined once, in the core's Mass laws module, which also decides which of them the hot path caches per Boid and says why.)
 - Mass is seen by other Boids only through size, which is already a Cue. No new Cue is needed.
