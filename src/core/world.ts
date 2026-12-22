@@ -21,7 +21,7 @@ import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome"
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
-import { eat, isSated } from "./eating";
+import { eat, isHeld, isSated } from "./eating";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -721,7 +721,7 @@ export function createWorld(conditions: InitialConditions): World {
         energyCapacityOf(mass),
         gutFill,
       );
-      const eating = (boids.eatingTicksLeft[i] ?? 0) > 0;
+      const eating = isHeld(boids, i);
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,

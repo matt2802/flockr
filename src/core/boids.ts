@@ -29,18 +29,12 @@ export interface BoidBuffers extends MassLawCache {
    * (ADR 0006). It dies of its wounds at 0.
    */
   health: Float64Array;
-  /**
-   * The ticks each Boid's Eating Time still holds it still: 0 when it isn't eating (ADR 0005). A
-   * Bite on it sets this back to 0 at once.
-   */
+  // Each Boid's Eating Time (ADR 0005), which only the eating module changes: `EatingTimes` says
+  // what these hold, and other mechanics ask it whether a Boid is held.
   eatingTicksLeft: Float64Array;
+  stoodStill: Uint8Array;
   /** The Food Richness of the Food each Boid is eating, or 0 for a Carcass (`MouthfulEaters`). */
   eatingFoodRichness: Float64Array;
-  /**
-   * 1 for each Boid its Eating Time held still this tick, so it didn't move and pays nothing for
-   * moving; 0 for the rest.
-   */
-  stoodStill: Uint8Array;
   lineageDepth: Int32Array;
   /**
    * The Species each Boid's Child founded by Speciation, or -1 if none has. A divergent parent's

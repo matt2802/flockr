@@ -11,6 +11,10 @@ import type { MouthfulTally } from "./tallies";
 // supplies only what differs as a `TargetSource`. A kill is a Carcass its killers eat at once,
 // `eatKill`, by the same rule for who may eat and sharing it by their Bites (ADR 0006). Every
 // Mouthful is written down in its Tally here.
+//
+// Eating Time is owned here too, and only changed here: a Mouthful starts it, `holdForTick` counts
+// it down as Boids move, and `endEatingTime` ends it when a Bite lands. Other mechanics ask
+// `isHeld` whether it holds a Boid now, and `wasHeldThisTick` whether it held one still this tick.
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
@@ -18,13 +22,60 @@ const MIN_LEDGER_CAPACITY = 16;
 // short still counts as room for it.
 const ROOM_ROUNDING = 1e-9;
 
-/** What eating in Mouthfuls reads and changes of the Boids: the core's per-Boid buffers. */
-export interface MouthfulEaters extends GutStores {
+/** Each Boid's Eating Time: the core's per-Boid buffers that only this module changes. */
+export interface EatingTimes {
   /**
    * The ticks each Boid's Eating Time still holds it still: 0 when it isn't eating. A Boid takes
    * no Mouthful while it is above 0, so it eats one thing at a time.
    */
   readonly eatingTicksLeft: Float64Array;
+  /**
+   * 1 for each Boid its Eating Time held still this tick, so it didn't move and pays nothing for
+   * moving; 0 for the rest. Kept apart from `eatingTicksLeft`, which the same tick may count down
+   * to 0 or a Bite may end, though the Boid still stood still.
+   */
+  readonly stoodStill: Uint8Array;
+}
+
+/** Whether Boid `i`'s Eating Time holds it now: it is eating, so it neither turns nor moves. */
+export function isHeld(times: EatingTimes, i: number): boolean {
+  return (times.eatingTicksLeft[i] ?? 0) > 0;
+}
+
+/**
+ * Whether Boid `i`'s Eating Time holds it still for this tick, counting a tick of it off if so
+ * (ADR 0005). Part of a tick left still holds it for the whole tick, so it may take its next
+ * Mouthful this tick, from where it stands. Called once a tick for every Boid, as it moves.
+ */
+export function holdForTick(times: EatingTimes, i: number): boolean {
+  const { eatingTicksLeft, stoodStill } = times;
+  const eatingTicks = eatingTicksLeft[i] ?? 0;
+  if (eatingTicks > 0) {
+    eatingTicksLeft[i] = Math.max(0, eatingTicks - 1);
+    stoodStill[i] = 1;
+    return true;
+  }
+  stoodStill[i] = 0;
+  return false;
+}
+
+/** Whether Boid `i`'s Eating Time held it still this tick (`holdForTick`), so it didn't move. */
+export function wasHeldThisTick(times: EatingTimes, i: number): boolean {
+  return times.stoodStill[i] === 1;
+}
+
+/**
+ * A Bite on Boid `i` ends its Eating Time at once, so it can flee next tick (ADR 0005). Returns
+ * whether it was eating; ending it twice is the same as once.
+ */
+export function endEatingTime(times: EatingTimes, i: number): boolean {
+  if (!isHeld(times, i)) return false;
+  times.eatingTicksLeft[i] = 0;
+  return true;
+}
+
+/** What eating in Mouthfuls reads and changes of the Boids: the core's per-Boid buffers. */
+export interface MouthfulEaters extends GutStores, EatingTimes {
   /**
    * The Food Richness of the Food each Boid is eating, or 0 while it eats a Carcass or its kill,
    * which have none. Written with each Mouthful, so it holds even once that Food is all eaten, and
@@ -253,7 +304,7 @@ export interface TargetSource<Supply extends Targets> {
  * every target, a kill included (ADR 0006), so a herbivore that kills in self-defence moves on.
  */
 function mayEat(eaters: Eaters, i: number, attitudeTrait: number): boolean {
-  if ((eaters.eatingTicksLeft[i] ?? 0) > 0) return false;
+  if (isHeld(eaters, i)) return false;
   return (eaters.traits[i * TRAIT_COUNT + attitudeTrait] ?? 0) > 0;
 }
 

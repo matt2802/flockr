@@ -2,6 +2,7 @@ import { attitudeTowardsBoid } from "./attitudes";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import type { CarcassSupply } from "./carcasses";
+import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
@@ -239,7 +240,7 @@ export function steerBoids(
     const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
     turns[i] = clamp(turn, -maxTurn, maxTurn);
     // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
-    if ((turn > maxTurn || turn < -maxTurn) && (boids.eatingTicksLeft[i] ?? 0) <= 0) cutShort++;
+    if ((turn > maxTurn || turn < -maxTurn) && !isHeld(boids, i)) cutShort++;
   }
 
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
@@ -302,26 +303,10 @@ export function moveBoids(
   bounds: WorldBounds,
   random: Random,
 ): void {
-  const {
-    x: xs,
-    y: ys,
-    heading: headings,
-    turn: turns,
-    traits,
-    eatingTicksLeft,
-    stoodStill,
-  } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
-    const eatingTicks = eatingTicksLeft[i] ?? 0;
-    if (eatingTicks > 0) {
-      // Part of a tick left still holds it for the whole tick, so it may take its next Mouthful
-      // this tick, from where it stands.
-      eatingTicksLeft[i] = Math.max(0, eatingTicks - 1);
-      stoodStill[i] = 1;
-      continue;
-    }
-    stoodStill[i] = 0;
+    if (holdForTick(boids, i)) continue;
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
