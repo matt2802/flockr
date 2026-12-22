@@ -6,6 +6,7 @@ Conventions that config files can't express. Formatting, lint rules and compiler
 
 - Name things with the exact terms in `GLOSSARY.md`: `Boid`, `Species`, `Bite`, `Carcass`, `Attitude`, `Cue`. Never use the words a term lists under _Avoid_.
 - A concept with no glossary term gets one in `GLOSSARY.md` in the same PR, before it gets a name in code.
+- An Avoid word is banned as a name for the concept it is listed under, not in every sense: `tests/glossary-avoid-words.test.ts` checks code, tests and comments, and its allowlist holds each use in another sense, with its reason.
 
 ## The pure core
 
@@ -47,7 +48,7 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 - Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target take its Health faster than one"`.
 - An acceptance test fails when the mechanic it names is removed. The reviewer checks this by mutation: switch the mechanic off and see the test go red.
 - Every test is seeded and deterministic. Seeded scenario tests make coarse assertions, so that balance tuning doesn't break them.
-- In the TDD loop, run `npm run test:fast`: every test but the default-World scenarios, in a few seconds. Before a merge, run the full suite with `npm test`, as CI does.
+- In the TDD loop, run `npm run test:fast`: every test but the default-World scenarios. Before a merge, run the full suite with `npm test`, as CI does.
 
 ## Comments
 
@@ -61,4 +62,5 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 ## Pull requests
 
 - One ticket per PR. The PR body includes `Closes #N`.
+- A spec built on an integration branch may go up as one PR, whose body closes the spec and all its tickets.
 - A PR merges when typecheck, lint and tests are green in CI.
