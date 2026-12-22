@@ -6,6 +6,7 @@ import { TWO_PI } from "./geometry";
 import { heal } from "./health";
 import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import type { Random } from "./random";
+import type { RunningTallies } from "./tallies";
 
 /**
  * Charges every Boid its Upkeep and heals every wounded Boid that can pay for it. A Boid whose
@@ -37,13 +38,15 @@ export function spendEnergy(boids: BoidBuffers, environment: Environment): void 
  * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
  * Children made this tick wait until the next to reproduce in turn. Called in the hot path, so a
  * Child's Genome is written straight into its buffers, with nothing allocated. `speciate` is shown
- * every Child once it is complete, and may move it into a new Species it founds.
+ * every Child once it is complete, and may move it into a new Species it founds. Each Child is
+ * counted in `tally`.
  */
 export function reproduceBoids(
   boids: BoidBuffers,
   environment: Environment,
   random: Random,
   speciate: (parent: number, child: number) => void,
+  tally: Pick<RunningTallies, "reproductions">,
 ): void {
   const parents = boids.count;
   for (let i = 0; i < parents; i++) {
@@ -66,5 +69,6 @@ export function reproduceBoids(
     deriveFromGenome(boids, child);
     boids.heading[child] = random() * TWO_PI;
     speciate(i, child);
+    tally.reproductions++;
   }
 }

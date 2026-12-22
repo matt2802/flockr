@@ -16,6 +16,7 @@ import {
   seesPoint,
   type Sighting,
 } from "./sight";
+import type { RunningTallies } from "./tallies";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -56,8 +57,8 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
  * overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at the start
- * of the tick, so the order Boids are visited in never changes the outcome. Returns how many Boids
- * wanted to turn further than their Turning Circle let them.
+ * of the tick, so the order Boids are visited in never changes the outcome. Counts in `tally` the
+ * Boids that wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
@@ -67,7 +68,8 @@ export function steerBoids(
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   bounds: WorldBounds,
-): number {
+  tally: Pick<RunningTallies, "turnsCutShort">,
+): void {
   const viewer = createViewer();
   const sighting = createSighting();
   const desire: Desire = { x: 0, y: 0, steered: false };
@@ -246,7 +248,7 @@ export function steerBoids(
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
-  return cutShort;
+  tally.turnsCutShort += cutShort;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
