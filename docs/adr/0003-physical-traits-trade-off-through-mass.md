@@ -26,6 +26,5 @@ This refines ADR 0001 and does not replace it. The laws apply to every Boid alik
 ## Consequences
 
 - Balance is still the main risk: laws that are too strong just pick a different single winner. The balance harness's per-Species Trait trajectories are the check: Traits should settle inside their bounds and differ between niches.
-- Size pays its way only when Food comes as feast and famine. Balancing the default World at Mutation 0.05 (#33) showed that while each Food was small beside a Boid's Energy Capacity, the smallest Boids bred most per Food and cost least to keep, so every herbivore line shrank to the smallest size and, now that speed cost almost nothing at that Mass, raced to its top speed. Few, rich Food, each more than a default Boid can hold, and an Energy Capacity only a little above the Reproduction threshold, let a big Boid fill up as well as a small one and outlast it between meals. The default World is tuned that way; a World painted with much richer Food favours smaller Boids again.
 - Mass and the Turning Circle are derived by anyone who needs them (renderer and panels included) through one shared pure function, so they never need storing and can never drift out of step with the Genome.
 - Mass is seen by other Boids only through size, which is already a Cue. No new Cue is needed.

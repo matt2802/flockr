@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, TRAIT_BOUNDS, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
 
@@ -13,11 +13,11 @@ function foodInside(snapshot: WorldSnapshot, x: number, y: number, radius: numbe
 describe("Food Patches", () => {
   it("a painted Food Patch starts empty and regrows Food inside it up to its cap", () => {
     const world = createWorld(empty);
-    world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 80 });
+    world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 40 });
     world.advance(1);
 
     const painted = world.snapshot();
-    expect(painted.foodPatches).toEqual([expect.objectContaining({ x: 500, y: 500, radius: 80 })]);
+    expect(painted.foodPatches).toEqual([expect.objectContaining({ x: 500, y: 500, radius: 40 })]);
     const foodCap = painted.foodPatches[0]?.foodCap ?? 0;
     expect(foodCap).toBeGreaterThan(1);
     expect(painted.food.length).toBeLessThan(foodCap);
@@ -25,7 +25,7 @@ describe("Food Patches", () => {
     world.advance(10_000);
     const grown = world.snapshot();
     expect(grown.food).toHaveLength(foodCap);
-    expect(foodInside(grown, 500, 500, 80)).toBe(foodCap);
+    expect(foodInside(grown, 500, 500, 40)).toBe(foodCap);
 
     world.advance(10_000);
     expect(world.snapshot().food).toHaveLength(foodCap);
@@ -44,7 +44,7 @@ describe("Food Patches", () => {
     // A big Patch and a short wait, so that even double regrowth stays well below its cap.
     function foodAfter100Ticks(foodRegrowthRate: number): number {
       const world = createWorld({ ...empty, environment: { foodRegrowthRate } });
-      world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 450 });
+      world.submit({ type: "paintFoodPatch", tick: 0, x: 500, y: 500, radius: 300 });
       world.advance(100);
       return world.snapshot().food.length;
     }
@@ -98,21 +98,12 @@ describe("Food Patches", () => {
   });
 });
 
-const BIGGEST = TRAIT_BOUNDS.size.max;
-
 describe("eating Food", () => {
   // One Boid in the middle of a big, full Food Patch that doesn't regrow, so every Food it gains
-  // Energy from is one it ate. It is as big as a Boid can be, so its Energy Capacity holds every
-  // Food whole, and it starts with a small share of its Reproduction threshold and the run is short,
-  // so that eating doesn't take it there.
+  // Energy from is one it ate. It starts with little Energy and the run is short, so that eating
+  // doesn't take it to the Reproduction threshold.
   function energyGainedFromFood(genome: Partial<Genome>, ticks = 150): number {
-    const boid: BoidPlacement = {
-      x: 500,
-      y: 500,
-      headingRadians: EAST,
-      genome: { size: BIGGEST, ...genome },
-      energy: 500,
-    };
+    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 50 };
     const conditions = { ...empty, boids: [boid], environment: { foodRegrowthRate: 0 } };
     const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 150 }] });
     const unfed = createWorld(conditions);
@@ -155,9 +146,8 @@ describe("eating Food", () => {
   });
 
   it("Boids touching the same Food share it equally, whatever order they were placed in", () => {
-    // Slow Boids either side of a single Food, both touching it from the first tick, big enough
-    // to hold all of it.
-    const slow = { speed: 0.2, diet: 0, size: BIGGEST };
+    // Slow Boids either side of a single Food, both touching it from the first tick.
+    const slow = { speed: 0.2, diet: 0 };
     const west: BoidPlacement = { x: 497, y: 500, headingRadians: EAST, genome: slow };
     const east: BoidPlacement = { x: 503, y: 500, headingRadians: Math.PI, genome: slow };
     /** Energy each Boid gained from the Food in one tick, by its x position. */
@@ -184,7 +174,8 @@ describe("eating Food", () => {
     const westFirst = gains([west, east]);
     const eastFirst = gains([east, west]);
 
-    expect(alone).toBeGreaterThan(0);
+    // A pure herbivore keeps the whole Food's Energy, FOOD_ENERGY, whatever the Diet curve.
+    expect(alone).toBeCloseTo(10, 9);
     expect(westFirst.get(497)).toBeCloseTo(alone / 2, 9);
     expect(westFirst.get(503)).toBeCloseTo(alone / 2, 9);
     expect(eastFirst.get(497)).toBeCloseTo(alone / 2, 9);

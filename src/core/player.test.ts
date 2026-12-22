@@ -132,17 +132,9 @@ describe("the Player", () => {
   });
 
   it("in Scare mode never kills a Boid or costs it Energy, however long it chases a flock", () => {
-    // Moving is free, so that every Boid outlives the sweep on the Energy it starts with.
-    const flock = () =>
-      createWorld({
-        randomSeed: 3,
-        width: 400,
-        height: 300,
-        boidCount: 120,
-        environment: { movementCost: 0 },
-      });
+    const flock = () => createWorld({ randomSeed: 3, width: 400, height: 300, boidCount: 120 });
     const world = flock();
-    // The same flock with no Player, which only living drains.
+    // The same flock with no Player, which only living and moving drain.
     const alone = flock();
     for (let tick = 0; tick < 1200; tick++) {
       // Sweep back and forth through the World, so it runs into Boids over and over.
