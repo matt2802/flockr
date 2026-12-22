@@ -86,6 +86,10 @@ _Avoid_: Corpse, body
 The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the two ways to **Death**. **Bites** never take it.
 _Avoid_: HP, fitness
 
+**Upkeep**:
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of a default **Seed's** Upkeep, so they stay in step however living and moving costs are tuned.
+_Avoid_: Drain, metabolism, burn
+
 **Energy Capacity**:
 The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, so a bigger Boid stores more and rides out famine longer, and a sated one stops eating.
 _Avoid_: Max energy, reserve, stomach
@@ -99,7 +103,7 @@ Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
-The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. It pauses while the Boid is at its **Energy Capacity**.
+The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**.
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
@@ -107,7 +111,7 @@ How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it ha
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Eating Time**:
-How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mouthful cut short by the room in the **Gut** or by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by the room in the **Gut** or by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:

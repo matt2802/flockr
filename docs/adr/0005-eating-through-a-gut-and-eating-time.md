@@ -24,6 +24,17 @@ Carcasses follow the same law as Food: Carcass Mouthfuls replace draining a Carc
 
 **Food Richness.** The laws above are the body half of the foraging trade-off; the terrain half is that **Food Patches** differ in **Food Richness**, the Energy each of their Food holds. A Patch's regrowth and cap are counted in Energy and set by its area alone, so richness only changes how that Energy is parcelled out: a rich Patch grows a few big Food, a poor one many small ones. In a World of identical Patches, cutting a Patch into fragments only adds travel between them, so speed wins. With richness, a rich Food is a "bush" that a big Boid can stand at, taking in more per tick of eating than a small one, while scattered, poor Patches reward the fast searcher that finds each crumb first. Counting Patches in Energy also means a partly eaten Food holds back only the Energy left in it, so nibbling a bush makes room for regrowth as it is eaten.
 
+**Design quantities.** The coefficients of these laws are not tuned one by one. Picked separately, they cancelled out: a Boid took in exactly what it digested while eating, so its Gut never held more than the Mouthful it was eating, and Digestion ran many times faster than living and moving cost, so the Gut drained as fast as it filled. Instead each is derived from a few named design quantities, measured against a default Seed's Boid (Mass 1) and its **Upkeep**, the Energy it spends each tick living and moving:
+
+- **Digestion per Upkeep** (about 3): how many times its Upkeep a Boid digests. It sets how fast a Boid can gain Energy at all.
+- **Intake per Digestion** (about 5 to 10): what a Boid takes in per tick while eating, a whole Mouthful over its Eating Time, as a multiple of its Digestion. Well above 1, so a meal fills the Gut and a sated Boid has to stop and digest.
+- **Gut capacity in ticks of Digestion** (a few hundred), so a full Gut is a real reserve.
+- **Eating Time** of a default Boid's Mouthful, in ticks. With intake per Digestion it sets the Mouthful.
+- **Food Richness in default Mouthfuls**, so "rich" and "poor" are relative to how Boids eat.
+- **Energy Capacity** as a multiple of the Reproduction threshold, above 1 so that a Boid can reach it. A Boid reproduces the tick it reaches the threshold, so the capacity rarely binds in play: a Gut backs up because eating outpaces Digestion, not because Digestion pauses.
+
+The Mass exponents set how each quantity moves away from its default value with Mass. Intake per Digestion falls as Mass^−0.25, so the design value is set high enough that it stays several times Digestion even for the heaviest Boid the Traits allow.
+
 Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to every Boid alike, so whether a small, quick nibbler or a big, slow bulk feeder does better depends on how much Food there is and how many hunters are about.
 
 ## Considered Options
@@ -40,5 +51,5 @@ Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to 
 - Size now pays while foraging: a big Boid empties a Food Patch's regrowth faster once it is there, and a sated one stops grazing and leaves Food for others. Speed still decides who gets there first.
 - Hunters gain a new tactic: catching grazers while they are held, so a slow hunter can live off a faster grazer.
 - The Bite Trait no longer sets how fast a Carcass is eaten; Mass does. Scavengers no longer need a big Bite.
-- Digestion and living costs scale alike with Mass, so how much faster Digestion runs than living costs sets how quickly any Boid can gain Energy at all. Balance (Gut capacity, the Digestion coefficient, the Mouthful and Eating Time coefficients) is tuned with the balance harness, as for ADR 0003.
+- Digestion and living costs scale alike with Mass, so how much faster Digestion runs than living costs sets how quickly any Boid can gain Energy at all. Balance is tuned through the design quantities above, with the balance harness, as for ADR 0003. Because Digestion is pinned to a default Boid's Upkeep while living costs have a part that doesn't scale with Mass (the base and the costs of Sight and Bite), a very small Boid can digest less than its Upkeep and starve however much it eats.
 - A Boid's Energy now lags behind what it eats, so Hunger and Reproduction respond to eating only as fast as Digestion allows.
