@@ -1,3 +1,4 @@
+import type { BiteLedger } from "./bites";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
 import { carcassShareOf, foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
@@ -7,7 +8,9 @@ import type { MouthfulTally } from "./tallies";
 
 // The eating module. Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still
 // for its Eating Time, both laws through Mass (ADR 0005). Eating either is one process, `eat`; each
-// supplies only what differs as a `TargetSource`. Every Mouthful is written down in its Tally here.
+// supplies only what differs as a `TargetSource`. A kill is a Carcass its killers eat at once,
+// `eatKill`, by the same rule for who may eat and sharing it by their Bites (ADR 0006). Every
+// Mouthful is written down in its Tally here.
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
@@ -39,6 +42,10 @@ export interface MouthfulLedger {
   /** How many Mouthfuls are written down; the arrays below hold them at indices 0 to count − 1. */
   count: number;
   eater: Int32Array;
+  /**
+   * What each eater takes its Mouthful from: a Food or a Carcass, or for a kill the eater's Bite on
+   * it, by its index in the Bite ledger, since that Bite sets the eater's share of the kill.
+   */
   target: Int32Array;
   /** The Energy each eater asks to take from its target. */
   asked: Float64Array;
@@ -93,7 +100,7 @@ function askForMouthful(
  * Mouthful is of a whole one (ADR 0005). `foodRichness` is the Food Richness of the Food it is
  * eating, or 0 for a Carcass or a kill.
  */
-export function swallow(
+function swallow(
   eaters: MouthfulEaters,
   i: number,
   taken: number,
@@ -116,12 +123,7 @@ export function swallow(
  * eating, free to flock or flee, until Digestion has made that room (ADR 0005). A Boid that keeps
  * none of it (share 0) needs only some room.
  */
-export function mouthfulAskedOf(
-  eaters: MouthfulEaters,
-  i: number,
-  left: number,
-  share: number,
-): number {
+function mouthfulAskedOf(eaters: MouthfulEaters, i: number, left: number, share: number): number {
   if (!hasRoomForMouthful(eaters, i, share)) return 0;
   return Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
 }
@@ -247,7 +249,8 @@ export interface TargetSource<Supply extends Targets> {
 /**
  * Whether Boid `i` may start eating a target whose Attitude is set by `attitudeTrait`: like a
  * Bite, eating needs a chasing Attitude, so a Boid that ignores or flees a kind of target never
- * eats it, and it isn't already eating, since a Boid eats one thing at a time.
+ * eats it, and it isn't already eating, since a Boid eats one thing at a time. The one rule for
+ * every target, a kill included (ADR 0006), so a herbivore that kills in self-defence moves on.
  */
 function mayEat(eaters: Eaters, i: number, attitudeTrait: number): boolean {
   if ((eaters.eatingTicksLeft[i] ?? 0) > 0) return false;
@@ -292,4 +295,75 @@ export function eat<Supply extends Targets>(
   if (mouthfuls.count === 0) return;
   settleMouthfuls(mouthfuls, energy, source.foodRichnessOf(supply), supply.count, eaters, tally);
   source.afterEating(supply);
+}
+
+/** What eating a kill reads of the Boids besides what all eating does: which of its killers live. */
+export interface KillEaters extends Eaters {
+  readonly health: Float64Array;
+}
+
+/**
+ * The killers of Boid `victim`, which this tick's Bites (`bites`) brought to 0 Health, eat it at
+ * once as one of `source`'s targets worth `worth` (ADR 0006): every killer that is still alive and
+ * may eat it (`mayEat`) asks for a Mouthful of it, by the law of any Mouthful, and is held by its
+ * Eating Time. If together they ask for more than it is worth, they share it by their Bites, not
+ * their Mouthfuls (`settleKill`). Uses `supply`'s Mouthful ledger, which is empty between eatings.
+ * Called in the hot path, so it allocates nothing once that ledger has grown to fit. Each Mouthful
+ * is written down in `tally`. Returns the Energy the killers leave, which becomes its Carcass.
+ */
+export function eatKill<Supply extends Targets>(
+  supply: Supply,
+  source: TargetSource<Supply>,
+  victim: number,
+  worth: number,
+  bites: BiteLedger,
+  eaters: KillEaters,
+  tally: MouthfulTally,
+): number {
+  const { biter, target, wound } = bites;
+  const { health, traits } = eaters;
+  const { mouthfuls } = supply;
+  let wounds = 0;
+  for (let b = 0; b < bites.count; b++) {
+    if (target[b] !== victim) continue;
+    wounds += wound[b] ?? 0;
+    const k = biter[b] ?? 0;
+    // A killer Bitten to Death in the same fight eats nothing.
+    if ((health[k] ?? 0) <= 0 || !mayEat(eaters, k, source.attitudeTrait)) continue;
+    const share = source.shareOf(traits[k * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
+    askForMouthful(mouthfuls, eaters, k, b, worth, share);
+  }
+  return settleKill(mouthfuls, wound, wounds, worth, eaters, tally);
+}
+
+/**
+ * Settles the killers' Mouthfuls of a kill worth `worth`, written down against their Bites, then
+ * clears the ledger. When they ask for more than it is worth, each gets no more than its share by
+ * the Health its Bite took (`wound`, of `wounds` that all its killers took), so the Boids that did
+ * most of the killing eat most and the order Boids are visited in never changes who gets what. The
+ * shares of killers that don't eat stay in the kill. Returns what is left of it.
+ */
+function settleKill(
+  ledger: MouthfulLedger,
+  wound: Float64Array,
+  wounds: number,
+  worth: number,
+  eaters: MouthfulEaters,
+  tally: MouthfulTally,
+): number {
+  const { eater, target: bite, asked, share } = ledger;
+  let total = 0;
+  for (let m = 0; m < ledger.count; m++) total += asked[m] ?? 0;
+  const scarce = total > worth;
+  let left = worth;
+  for (let m = 0; m < ledger.count; m++) {
+    const wanted = asked[m] ?? 0;
+    const byBite = (worth * (wound[bite[m] ?? 0] ?? 0)) / wounds;
+    const taken = scarce ? Math.min(wanted, byBite) : wanted;
+    // A kill is eaten as a Carcass, which has no Food Richness.
+    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, 0, tally);
+    left -= taken;
+  }
+  ledger.count = 0;
+  return left;
 }
