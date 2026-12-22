@@ -76,9 +76,9 @@ describe("the default World", () => {
     expect(population(world.snapshot(), false)).toBe(0);
   });
 
-  it("its carnivore Seed, among herbivores, gains Energy from Bites within a bounded time", () => {
+  it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
-    // herbivore Diet left can't gain Energy any other way than by Biting.
+    // herbivore Diet left can't gain Energy any other way than by killing and eating its prey.
     const world = createWorld({
       randomSeed: 1,
       width: 800,

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type InitialConditions } from ".";
+import {
+  createWorld,
+  healthAndHealingOf,
+  reproductionAndCapacityOf,
+  type BoidPlacement,
+  type BoidSnapshot,
+  type Genome,
+  type InitialConditions,
+} from ".";
 
 const EAST = 0;
 const PREY = 0;
@@ -20,8 +28,10 @@ const roomy = {
 const HUNTER: Partial<Genome> = { approachAttitude: -5 };
 // Slow, so a biter just behind its prey stays touching it for the whole run.
 const SLOW: Partial<Genome> = { speed: 0.2 };
-// Bites nothing back, so the prey's Energy changes only through what is done to it.
+// Bites nothing back, so the prey's Health changes only through what is done to it.
 const HARMLESS: Partial<Genome> = { bite: 0 };
+// Biters that don't push each other apart, so a pack stays on its prey.
+const PACK: Partial<Genome> = { ...HUNTER, separationWeight: 0 };
 
 function placed(
   speciesId: number,
@@ -29,6 +39,7 @@ function placed(
   y: number,
   genome: Partial<Genome>,
   energy?: number,
+  health?: number,
 ): BoidPlacement {
   return {
     x,
@@ -37,191 +48,195 @@ function placed(
     speciesId,
     genome: { ...SLOW, ...genome },
     ...(energy !== undefined && { energy }),
+    ...(health !== undefined && { health }),
   };
 }
 
-/** Each Boid's Energy after `ticks` ticks, in placement order. */
-function energiesAfter(conditions: InitialConditions, ticks: number): number[] {
+/** The Health `boid` has when whole; NaN if there is no such Boid. */
+function maxHealthOf(boid: BoidSnapshot | undefined): number {
+  return boid ? healthAndHealingOf(boid.genome).maxHealth : NaN;
+}
+
+/** Each Boid after `ticks` ticks, in placement order while none has died. */
+function boidsAfter(conditions: InitialConditions, ticks: number): readonly BoidSnapshot[] {
   const world = createWorld(conditions);
   world.advance(ticks);
-  return world.snapshot().boids.map((boid) => boid.energy);
+  return world.snapshot().boids;
 }
 
 /**
- * Energy each Boid gained from Bites over `ticks` ticks, in placement order (negative for Energy
- * drained from it): its Energy against a run with the same Boids spread far apart, which spends
- * the same on living and moving because that charge never depends on where a Boid goes.
+ * The Health Bites took from each Boid over `ticks` ticks, in placement order: how far it is below
+ * whole, plus what it healed meanwhile. A Boid below whole was Bitten from the first tick on, harder
+ * than it heals, so it healed as much as it can on every tick.
  */
-function energyFromBites(boids: readonly BoidPlacement[], ticks = 20): number[] {
-  const together = energiesAfter({ ...roomy, boids }, ticks);
-  const apart = energiesAfter(
-    { ...roomy, boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i, y: 100 })) },
-    ticks,
-  );
+function woundsOver(boids: readonly BoidPlacement[], ticks = 5): number[] {
+  return boidsAfter({ ...roomy, boids }, ticks).map(({ genome, health }) => {
+    const { maxHealth, healthHealedPerTick } = healthAndHealingOf(genome);
+    return health === maxHealth ? 0 : maxHealth - health + ticks * healthHealedPerTick;
+  });
+}
+
+/**
+ * Energy each Boid gained over `ticks` ticks from being beside the others, in placement order
+ * (negative for Energy it lost), counting what is still in its Gut: against a run with the same
+ * Boids spread far apart, which spends the same on living and moving because that charge never
+ * depends on where a Boid goes.
+ */
+function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
+  const energies = (conditions: InitialConditions) =>
+    boidsAfter(conditions, ticks).map((boid) => boid.energy + boid.gut);
+  const together = energies({ ...roomy, boids });
+  const apart = energies({
+    ...roomy,
+    boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i, y: 100 })),
+  });
   return together.map((energy, i) => energy - (apart[i] ?? NaN));
 }
 
 describe("Bites", () => {
-  it("a Boid that chases a Boid it touches Bites it, a carnivore keeping all the Energy drained and a generalist less than half", () => {
-    const carnivore = energyFromBites([
+  it("a Boid that chases a Boid it touches Bites it, taking Health and moving no Energy", () => {
+    const boids = [
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
-    ]);
-    const generalist = energyFromBites([
-      placed(PREY, 500, 500, HARMLESS),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 0.5, bite: 1 }),
-    ]);
+    ];
+    const [preyWound, biterWound] = woundsOver(boids);
+    const [preyEnergy, biterEnergy] = energyFromBites(boids);
+    const { healingEnergyPerTick } = healthAndHealingOf({ size: 4, toughness: 0 });
 
-    const [preyGain, carnivoreGain] = carnivore;
-    // One Bite a tick for 20 ticks, at a Bite of 1 Energy per tick.
-    expect(preyGain).toBeCloseTo(-20, 9);
-    expect(carnivoreGain).toBeCloseTo(20, 9);
-    expect(generalist[0]).toBeCloseTo(-20, 9);
-    expect(generalist[1]).toBeGreaterThan(0);
-    expect(generalist[1]).toBeLessThan(10);
+    // One Bite a tick for 5 ticks, at a Bite of 1 Health per tick on a Boid with no Toughness.
+    expect(preyWound).toBeCloseTo(5, 9);
+    expect(biterWound).toBe(0);
+    // The prey's only Energy lost is what it spent healing, and the carnivore gains none.
+    expect(preyEnergy).toBeCloseTo(-5 * healingEnergyPerTick, 9);
+    expect(biterEnergy).toBe(0);
   });
 
-  it("two Boids Biting one target drain it faster than one, and each keeps what it drains", () => {
-    // Biters that don't push each other apart, so both stay on the prey.
-    const biter = { ...HUNTER, diet: 1, bite: 1, separationWeight: 0 };
-    const [preyAgainstOne] = energyFromBites([
+  it("two Boids Biting one target wound it twice as fast as one", () => {
+    const biter = { ...PACK, diet: 1, bite: 1 };
+    const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, biter),
     ]);
-    const [preyAgainstTwo, first, second] = energyFromBites([
+    const [preyAgainstTwo] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, biter),
       placed(BITER, 496, 504, biter),
     ]);
 
-    expect(preyAgainstOne).toBeCloseTo(-20, 9);
-    expect(preyAgainstTwo).toBeCloseTo(-40, 9);
-    expect(first).toBeCloseTo(20, 9);
-    expect(second).toBeCloseTo(20, 9);
+    expect(preyAgainstOne).toBeCloseTo(5, 9);
+    expect(preyAgainstTwo).toBeCloseTo(10, 9);
   });
 
-  it("two Boids Biting a tough target drain it faster than one", () => {
-    const biter = { ...HUNTER, diet: 1, bite: 2, separationWeight: 0 };
-    const tough = { ...HARMLESS, toughness: 1 };
-    const [preyAgainstOne] = energyFromBites([
-      placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, biter),
-    ]);
-    const [preyAgainstTwo] = energyFromBites([
-      placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, biter),
-      placed(BITER, 496, 504, biter),
-    ]);
-
-    // One Bites 2 a tick, 1 past the Toughness; two Bite 4, 3 past it.
-    expect(preyAgainstOne).toBeCloseTo(-20, 9);
-    expect(preyAgainstTwo).toBeCloseTo(-60, 9);
-  });
-
-  it("higher Toughness reduces the drain of Bites on a Boid", () => {
+  it("a tougher Boid loses less Health to the same Bite, with diminishing returns", () => {
     const biter = placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 3 });
-    const [soft] = energyFromBites([placed(PREY, 500, 500, HARMLESS), biter]);
-    const [tough, biterOnTough] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 1 }),
-      biter,
-    ]);
-    const [tougher] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2.5 }),
-      biter,
-    ]);
+    const woundAt = (toughness: number) =>
+      woundsOver([placed(PREY, 500, 500, { ...HARMLESS, toughness }), biter])[0] ?? NaN;
+    const [soft, tough, tougher] = [woundAt(0), woundAt(1), woundAt(2)];
 
-    // Toughness comes off the Bite: 3 a tick, then 2, then 0.5, for 20 ticks.
-    expect(soft).toBeCloseTo(-60, 9);
-    expect(tough).toBeCloseTo(-40, 9);
-    expect(biterOnTough).toBeCloseTo(40, 9);
-    expect(tougher).toBeCloseTo(-10, 9);
+    expect(soft).toBeCloseTo(15, 9);
+    expect(tough).toBeLessThan(soft);
+    expect(tougher).toBeLessThan(tough);
+    expect(tougher).toBeGreaterThan(0);
+    // The first unit of Toughness saves more than the second.
+    expect(soft - tough).toBeGreaterThan(tough - tougher);
   });
 
-  it("a solo heavy hitter: one Bite stronger than the target's Toughness drains it on its own", () => {
-    const [prey, biter] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 4 }),
+  it("Toughness cuts every Bite by the same fraction, however strong", () => {
+    const tough = { ...HARMLESS, toughness: 2 };
+    const [againstWeak] = woundsOver([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
+    ]);
+    const [againstStrong] = woundsOver([
+      placed(PREY, 500, 500, tough),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 3 }),
+    ]);
+
+    expect((againstStrong ?? NaN) / (againstWeak ?? NaN)).toBeCloseTo(3, 9);
+  });
+
+  it("an armoured grazer: Toughness never makes a Boid immune, even to a Bite weaker than it", () => {
+    const [armoured] = woundsOver([
+      placed(PREY, 500, 500, { ...HARMLESS, toughness: 10 }),
       placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 5 }),
     ]);
 
-    expect(prey).toBeCloseTo(-20, 9);
-    expect(biter).toBeCloseTo(20, 9);
+    expect(armoured).toBeGreaterThan(0);
   });
 
-  it("pack hunters: Bites that each fall short of the target's Toughness drain it together", () => {
-    const hunter = { ...HUNTER, diet: 1, bite: 1.5, separationWeight: 0 };
+  it("pack hunters: Bites that each fall short of the target's Toughness add up", () => {
+    const hunter = { ...PACK, diet: 1, bite: 1.5 };
     const tough = { ...HARMLESS, toughness: 2 };
-    const [preyAgainstOne] = energyFromBites([
+    const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, tough),
       placed(BITER, 494, 500, hunter),
     ]);
-    const [preyAgainstPack, first, second] = energyFromBites([
+    const [preyAgainstPack] = woundsOver([
       placed(PREY, 500, 500, tough),
       placed(BITER, 494, 500, hunter),
       placed(BITER, 496, 504, hunter),
     ]);
 
-    expect(preyAgainstOne).toBeCloseTo(0, 9);
-    // Together they Bite 3 a tick, 1 past the Toughness, and each drains half of that.
-    expect(preyAgainstPack).toBeCloseTo(-20, 9);
-    expect(first).toBeCloseTo(10, 9);
-    expect(second).toBeCloseTo(10, 9);
+    expect(preyAgainstOne).toBeGreaterThan(0);
+    expect(preyAgainstPack).toBeCloseTo(2 * (preyAgainstOne ?? NaN), 9);
   });
 
-  it("each Boid Biting one target drains a share of it in proportion to its Bite", () => {
-    const hunter = { ...HUNTER, diet: 1, separationWeight: 0 };
-    const [prey, weak, strong] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2 }),
-      placed(BITER, 494, 500, { ...hunter, bite: 1 }),
-      placed(BITER, 496, 504, { ...hunter, bite: 3 }),
-    ]);
+  it("several biters overwhelm a tough Boid that a single biter cannot kill", () => {
+    // Tough and big, so it heals faster than a lone weak Bite wounds it.
+    const fortress = { ...HARMLESS, toughness: 6, size: 6 };
+    const hunter = { ...PACK, diet: 1, bite: 0.5 };
+    const survivorsOf = (biters: number) => {
+      const world = createWorld({
+        ...roomy,
+        boids: [
+          // Fed well enough to keep paying for its healing all run.
+          placed(PREY, 500, 500, fortress, 1000),
+          ...[
+            [492, 500],
+            [492, 506],
+            [492, 494],
+            [496, 510],
+            [496, 490],
+            [500, 510],
+          ]
+            .slice(0, biters)
+            .map(([x, y]) => placed(BITER, x ?? 0, y ?? 0, hunter)),
+        ],
+      });
+      world.advance(600);
+      return world.snapshot().boids.filter((boid) => boid.speciesId === PREY);
+    };
+    const [unbitten] = survivorsOf(0);
+    const [alone] = survivorsOf(1);
 
-    // Together they Bite 4 a tick, 2 past the Toughness: a quarter to one, three quarters to the other.
-    expect(prey).toBeCloseTo(-40, 9);
-    expect(weak).toBeCloseTo(10, 9);
-    expect(strong).toBeCloseTo(30, 9);
-  });
-
-  it("an armoured grazer: a lone Bite no stronger than the target's Toughness drains nothing", () => {
-    const [even, biterOnEven] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 2 }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 2 }),
-    ]);
-    const [armoured, biterOnArmoured] = energyFromBites([
-      placed(PREY, 500, 500, { ...HARMLESS, toughness: 3 }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
-    ]);
-
-    expect(even).toBeCloseTo(0, 9);
-    expect(biterOnEven).toBeCloseTo(0, 9);
-    expect(armoured).toBeCloseTo(0, 9);
-    expect(biterOnArmoured).toBeCloseTo(0, 9);
+    // Bitten all along, as the Energy it spent healing shows, but it heals faster than one weak
+    // Bite wounds it.
+    expect(alone?.energy).toBeLessThan((unbitten?.energy ?? NaN) - 1);
+    expect(survivorsOf(6)).toEqual([]);
   });
 
   it("a Bitten Boid Bites its biter back, even when it doesn't chase it", () => {
     // The prey ignores its biter, which it can't even see behind it, and is a herbivore.
-    const [prey, biter] = energyFromBites([
+    const boids = [
       placed(PREY, 500, 500, { bite: 2, diet: 0 }),
       placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
-    ]);
+    ];
+    const [prey, biter] = woundsOver(boids);
 
-    expect(prey).toBeCloseTo(-20, 9);
-    // It keeps 20 from its own Bites and loses 40 to the prey's.
-    expect(biter).toBeCloseTo(-20, 9);
+    expect(prey).toBeCloseTo(5, 9);
+    expect(biter).toBeCloseTo(10, 9);
   });
 
   it("Boids never Bite their own Species", () => {
-    const [target, biter] = energyFromBites([
-      placed(PREY, 500, 500, {}),
-      placed(PREY, 494, 500, { ...HUNTER, diet: 1, bite: 5 }),
-    ]);
+    const boids = [placed(PREY, 500, 500, {}), placed(PREY, 494, 500, { ...HUNTER, bite: 5 })];
 
-    expect(target).toBe(0);
-    expect(biter).toBe(0);
+    expect(woundsOver(boids)).toEqual([0, 0]);
+    expect(energyFromBites(boids)).toEqual([0, 0]);
   });
 
   it("Boids Bite only what they touch", () => {
     // Close behind its prey and chasing it, but a gap away from touching it.
-    const [prey, biter] = energyFromBites([
+    const [prey, biter] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 490, 500, { ...HUNTER, diet: 1, bite: 1 }),
     ]);
@@ -231,65 +246,114 @@ describe("Bites", () => {
   });
 
   it("Boids touching across a wrapping edge Bite", () => {
-    const [prey, biter] = energyFromBites([
-      placed(PREY, 2, 500, HARMLESS),
-      placed(BITER, 996, 500, { ...HUNTER, diet: 1, bite: 1 }),
-    ]);
-    expect(prey).toBe(0);
-
-    const wrapping = { ...roomy, wraparound: true };
     const boids = [
       placed(PREY, 2, 500, HARMLESS),
       placed(BITER, 996, 500, { ...HUNTER, diet: 1, bite: 1 }),
     ];
-    const [preyWrapped, biterWrapped] = energiesAfter({ ...wrapping, boids }, 20);
-    const [preyApart, biterApart] = energiesAfter(
-      { ...wrapping, boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i })) },
-      20,
-    );
-    expect(biter).toBe(0);
-    expect((preyWrapped ?? NaN) - (preyApart ?? NaN)).toBeCloseTo(-20, 9);
-    expect((biterWrapped ?? NaN) - (biterApart ?? NaN)).toBeCloseTo(20, 9);
+    const [walled] = woundsOver(boids);
+    const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 20);
+    const maxHealth = maxHealthOf(wrapped);
+
+    expect(walled).toBe(0);
+    expect(wrapped?.health).toBeLessThan(maxHealth);
   });
 });
 
 describe("Death by Bites", () => {
-  it("a Boid drained to zero Energy by Bites dies", () => {
+  it("a Boid whose Health Bites bring to zero dies of its wounds, however much Energy it has", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(PREY, 500, 500, HARMLESS, 5),
+        placed(PREY, 500, 500, HARMLESS, 150, 3),
         placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
       ],
     });
-    world.advance(4);
+    world.advance(2);
     expect(world.snapshot().species[PREY]?.population).toBe(1);
 
-    world.advance(2);
+    world.advance(3);
     const { boids, species } = world.snapshot();
     expect(boids.map((boid) => boid.speciesId)).toEqual([BITER]);
     expect(species[PREY]?.extinct).toBe(true);
   });
 
-  it("Bites never drain more Energy than their target has, and share out what it has", () => {
-    const biter = { ...HUNTER, diet: 1, bite: 1, separationWeight: 0 };
-    const boids = [
-      placed(PREY, 500, 500, HARMLESS, 2.5),
-      placed(BITER, 494, 500, biter),
-      placed(BITER, 496, 504, biter),
-    ];
-    // The prey dies, so only the biters are left to compare, in order.
-    const [first, second] = energiesAfter({ ...roomy, boids }, 5);
-    const [, firstApart, secondApart] = energiesAfter(
-      { ...roomy, boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i, y: 100 })) },
-      5,
-    );
-    const firstGain = (first ?? NaN) - (firstApart ?? NaN);
-    const secondGain = (second ?? NaN) - (secondApart ?? NaN);
+  it("a Boid killed by Bites is eaten by its killer, which goes on eating the Carcass of the rest", () => {
+    const carcassFadeTicks = 1000;
+    const world = createWorld({
+      ...roomy,
+      environment: { carcassFadeTicks },
+      boids: [
+        placed(PREY, 500, 500, HARMLESS, undefined, 1),
+        placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 2, carcassAttitude: 1 }),
+      ],
+    });
+    world.advance(1);
+    const killed = world.snapshot();
+    expect(killed.boids.map((boid) => boid.speciesId)).toEqual([BITER]);
+    expect(killed.boids[0]?.gut).toBeGreaterThan(0);
+    expect(killed.boids[0]?.eating).toBe(true);
+    expect(killed.carcasses).toHaveLength(1);
+    const { energy: left = NaN, energyAtDeath = NaN } = killed.carcasses[0] ?? {};
 
-    // The prey dies on the second tick, its 2.5 Energy less one tick of living spent on Bites.
-    expect(firstGain).toBeCloseTo(secondGain, 9);
-    expect(firstGain + secondGain).toBeLessThan(2.5);
-    expect(firstGain + secondGain).toBeGreaterThan(2.4);
+    // Once its Eating Time is over, it takes Mouthfuls of the Carcass, which loses more than fading.
+    world.advance(30);
+    const fadedOnly = left - (30 * energyAtDeath) / carcassFadeTicks;
+    expect(world.snapshot().carcasses[0]?.energy ?? 0).toBeLessThan(fadedOnly);
+  });
+});
+
+describe("Healing", () => {
+  // A lone Boid, so nothing Bites it while it heals.
+  function aloneAfter(ticks: number, genome: Partial<Genome>, energy?: number, health?: number) {
+    const [boid] = boidsAfter(
+      { ...roomy, boids: [placed(PREY, 500, 500, genome, energy, health)] },
+      ticks,
+    );
+    return boid;
+  }
+
+  it("a wounded Boid heals over time and spends Energy to do so", () => {
+    const whole = aloneAfter(100, {}, 100);
+    const wounded = aloneAfter(100, {}, 100, 5);
+    const maxHealth = maxHealthOf(whole);
+
+    expect(whole?.health).toBe(maxHealth);
+    expect(wounded?.health).toBeGreaterThan(5);
+    expect(wounded?.health).toBeLessThan(maxHealth);
+    expect(wounded?.energy).toBeLessThan(whole?.energy ?? NaN);
+  });
+
+  it("a heavier Boid heals more Health per tick, but more slowly for its size", () => {
+    const heavy = { size: 8 };
+    const light = aloneAfter(50, {}, 100, 1);
+    const big = aloneAfter(50, heavy, 400, 1);
+    const lightHealed = (light?.health ?? NaN) - 1;
+    const bigHealed = (big?.health ?? NaN) - 1;
+
+    expect(bigHealed).toBeGreaterThan(lightHealed);
+    expect(bigHealed / maxHealthOf(big)).toBeLessThan(lightHealed / maxHealthOf(light));
+  });
+
+  it("a Boid with no Energy to spare doesn't heal", () => {
+    // Enough to live through a tick, but not to pay for a tick's healing as well.
+    const starving = aloneAfter(1, {}, 0.04, 5);
+
+    expect(starving).toBeDefined();
+    expect(starving?.health).toBe(5);
+  });
+
+  it("a Child is born at full Health, and its parent stays as wounded as it was", () => {
+    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      boids: [placed(PREY, 500, 500, {}, reproductionEnergy * 1.05, 2)],
+    });
+    world.advance(1);
+    const [parent, child] = world.snapshot().boids;
+    const maxHealth = maxHealthOf(child);
+
+    expect(child?.health).toBe(maxHealth);
+    expect(parent?.health).toBeLessThan(3);
   });
 });

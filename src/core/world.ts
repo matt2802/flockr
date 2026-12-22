@@ -1,7 +1,7 @@
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { biteCarcasses, createCarcassSupply, fadeCarcasses, indexCarcasses } from "./carcasses";
+import { createCarcassSupply, eatCarcasses, fadeCarcasses, indexCarcasses } from "./carcasses";
 import { spendEnergy, reproduceBoids } from "./energy";
 import { changeEnvironment, type Environment } from "./environment";
 import {
@@ -17,6 +17,8 @@ import {
 } from "./food";
 import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
+import { digest } from "./gut";
+import { eatKills } from "./kills";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -127,6 +129,11 @@ export interface BoidPlacement {
    * Reproductions, but such a Boid gains nothing until it is back under its capacity.
    */
   readonly energy?: number;
+  /**
+   * The Health it starts with, as if Bites had already wounded it: whole by default, and never more
+   * than whole. At zero or below it dies of its wounds on its first tick.
+   */
+  readonly health?: number;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
@@ -203,6 +210,8 @@ export type Action =
       readonly x: number;
       readonly y: number;
       readonly radius: number;
+      /** The Patch's Food richness, the Energy each of its Food holds; the default if left out. */
+      readonly richness?: number;
     }
   | {
       /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
@@ -237,6 +246,22 @@ export interface BoidSnapshot {
   readonly genome: Genome;
   /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
+  /**
+   * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
+   * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
+   */
+  readonly gut: number;
+  /**
+   * What Bites have left of the Boid's Health, up to its maximum when whole
+   * (`healthAndHealingOf`). It dies of its wounds when this reaches zero, and heals over time,
+   * paying for it from its Energy.
+   */
+  readonly health: number;
+  /**
+   * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
+   * Carcass. A Bite on it ends this at once.
+   */
+  readonly eating: boolean;
   /**
    * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
    * placed Boid, its parent's plus one for a Child.
@@ -283,26 +308,31 @@ export interface SpeciesSnapshot {
   readonly extinct: boolean;
 }
 
-/** A Food Patch, with the most Food it can hold at once. */
+/** A Food Patch, with its Food richness and the most whole Food it can hold at once. */
 export interface FoodPatchSnapshot extends FoodPatch {
+  readonly richness: number;
   readonly foodCap: number;
 }
 
-/** One Food, a stationary resource a Boid eats for Energy. */
+/** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
   readonly x: number;
   readonly y: number;
+  /** The Energy it still holds: it lasts until it has all been eaten. */
+  readonly energy: number;
+  /** The Energy it held when it grew, so `energy / energyWhenGrown` is how much of it is left. */
+  readonly energyWhenGrown: number;
 }
 
-/** The remains a Boid leaves on Death, which fade over time and are eaten by Biting. */
+/** The remains a Boid leaves on Death, which fade over time and are eaten in Mouthfuls. */
 export interface CarcassSnapshot {
   readonly x: number;
   readonly y: number;
-  /** The Species of the Boid that died. Its own Species never Bites it. */
+  /** The Species of the Boid that died. Its own Species never eats it. */
   readonly speciesId: number;
   /** The dead Boid's size Trait, the radius its Carcass reaches. */
   readonly size: number;
-  /** The Energy it still holds, which fading and Bites take away. */
+  /** The Energy it still holds, which fading and Mouthfuls take away. */
   readonly energy: number;
   /** The Energy it held when it was left, so `energy / energyAtDeath` is how much of it is left. */
   readonly energyAtDeath: number;
@@ -363,7 +393,6 @@ export function createWorld(conditions: InitialConditions): World {
   const grid = createNeighbourGrid(width, height, SIGHT_CELL_SIZE);
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
-  const carcassBites = createBiteLedger();
   const species: Species[] = speciesDefinitions.map((definition, id) =>
     createSpecies(definition, id, 0),
   );
@@ -405,6 +434,7 @@ export function createWorld(conditions: InitialConditions): World {
       placement.y,
       placement.headingRadians,
       placement.energy,
+      placement.health,
     );
   }
   ownBoidCounts.forEach((count, speciesId) => {
@@ -448,10 +478,11 @@ export function createWorld(conditions: InitialConditions): World {
     y: number,
     headingRadians: number,
     energy?: number,
+    health?: number,
   ): void {
     const point = nearestFreePoint(obstacles, bounds, clamp(x, 0, width), clamp(y, 0, height));
     if (!point) return;
-    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians);
+    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians, health);
     const added = species[speciesId];
     if (added) added.hasLived = true;
   }
@@ -567,13 +598,20 @@ export function createWorld(conditions: InitialConditions): World {
     indexCarcasses(carcasses);
     steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
     moveBoids(boids, obstacles, bounds, random);
-    // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
+    // Before spending, so that a Boid that reaches Food on its last legs is saved by it. Food
+    // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
     eatFood(food, boids, bounds);
-    // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
-    biteBoids(boids, contactGrid, bites, bounds);
-    biteCarcasses(carcasses, boids, carcassBites, bounds);
+    eatCarcasses(carcasses, boids, bounds);
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
+    // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
+    // victim can flee next tick.
+    biteBoids(boids, contactGrid, bites, bounds);
+    // At once, while this tick's Bites are still written down to find the killers by.
+    eatKills(boids, bites, carcasses);
+    // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
+    // spending, so that it can save a Boid on its last legs.
+    digest(boids);
     spendEnergy(boids, environment, carcasses);
     // After this tick's Deaths, so that Divergence is measured against the living.
     averageSpeciesTraits(speciesAverages, boids, species.length);
@@ -630,6 +668,9 @@ export function createWorld(conditions: InitialConditions): World {
         headingRadians: boids.heading[i] ?? 0,
         genome: genomeOf(boids, i),
         energy: boids.energy[i] ?? 0,
+        gut: boids.gut[i] ?? 0,
+        health: boids.health[i] ?? 0,
+        eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };
     }
@@ -653,7 +694,12 @@ export function createWorld(conditions: InitialConditions): World {
     });
     const snapshotFood: FoodSnapshot[] = new Array<FoodSnapshot>(food.count);
     for (let k = 0; k < food.count; k++) {
-      snapshotFood[k] = { x: food.x[k] ?? 0, y: food.y[k] ?? 0 };
+      snapshotFood[k] = {
+        x: food.x[k] ?? 0,
+        y: food.y[k] ?? 0,
+        energy: food.energy[k] ?? 0,
+        energyWhenGrown: food.energyWhenGrown[k] ?? 0,
+      };
     }
     const snapshotCarcasses: CarcassSnapshot[] = new Array<CarcassSnapshot>(carcasses.count);
     for (let c = 0; c < carcasses.count; c++) {
@@ -676,7 +722,13 @@ export function createWorld(conditions: InitialConditions): World {
       populationSampleIntervalTicks,
       boids: snapshotBoids,
       obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-      foodPatches: food.patches.map(({ x, y, radius, foodCap }) => ({ x, y, radius, foodCap })),
+      foodPatches: food.patches.map(({ x, y, radius, richness, foodCap }) => ({
+        x,
+        y,
+        radius,
+        richness,
+        foodCap,
+      })),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
       ...(player.present && { player: { x: player.x, y: player.y } }),

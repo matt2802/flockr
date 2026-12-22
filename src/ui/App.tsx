@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
+  DEFAULT_FOOD_RICHNESS,
   DEFAULT_WORLD,
   type Environment,
   type SpeciesDefinition,
@@ -59,6 +60,7 @@ export function App() {
   const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
+  const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -118,9 +120,14 @@ export function App() {
     };
   }, [world]);
 
-  // The latest tool and Species, read by the pointer handler that the renderer keeps for good.
+  // The latest tool, Species and Food Richness, read by the pointer handler that the renderer keeps
+  // for good.
   const toolRef = useRef(tool);
   const selectedSpeciesIdRef = useRef(selectedSpeciesId);
+  const foodRichnessRef = useRef(foodRichness);
+  useEffect(() => {
+    foodRichnessRef.current = foodRichness;
+  }, [foodRichness]);
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
@@ -145,6 +152,7 @@ export function App() {
         y,
         tick,
         speciesId: selectedSpeciesIdRef.current,
+        foodRichness: foodRichnessRef.current,
       });
       if (action) world.submit(action);
       lastDab = { x, y };
@@ -242,6 +250,8 @@ export function App() {
         onCreateSpecies={createSpecies}
         tool={tool}
         onToolChange={setTool}
+        foodRichness={foodRichness}
+        onFoodRichnessChange={setFoodRichness}
       />
       {environment && (
         <EnvironmentPanel environment={environment} onEnvironmentChange={changeEnvironment} />

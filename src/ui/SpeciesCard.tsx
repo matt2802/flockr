@@ -1,5 +1,7 @@
 import { Fragment, type CSSProperties } from "react";
 import {
+  gutAndDigestionOf,
+  healthAndHealingOf,
   massAndTurningCircleOf,
   reproductionAndCapacityOf,
   TRAIT_NAMES,
@@ -67,7 +69,7 @@ const TRAIT_DISPLAY: {
   bite: {
     section: "Body",
     label: "Bite",
-    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} Energy/s`,
+    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} Health/s`,
   },
   toughness: { section: "Body", label: "Toughness", format: (value) => value.toFixed(2) },
   separationWeight: {
@@ -169,31 +171,40 @@ function formatTicks(ticks: number): string {
 function averageOverBoids(
   speciesId: number,
   boids: readonly BoidSnapshot[],
-  measure: (genome: Genome) => number,
+  measure: (boid: BoidSnapshot) => number,
 ): number | null {
   let total = 0;
   let count = 0;
   for (const boid of boids) {
     if (boid.speciesId !== speciesId) continue;
-    total += measure(boid.genome);
+    total += measure(boid);
     count++;
   }
   return count === 0 ? null : total / count;
 }
 
-const massOf = (genome: Genome) => massAndTurningCircleOf(genome).mass;
-const energyCapacityOf = (genome: Genome) => reproductionAndCapacityOf(genome).energyCapacity;
+const massOf = ({ genome }: BoidSnapshot) => massAndTurningCircleOf(genome).mass;
+const energyCapacityOf = ({ genome }: BoidSnapshot) =>
+  reproductionAndCapacityOf(genome).energyCapacity;
+/** How whole a Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
+const healthFractionOf = ({ genome, health }: BoidSnapshot) =>
+  health / healthAndHealingOf(genome).maxHealth;
+/** How full a Boid's Gut is, from 0 (empty) to 1 (full). */
+const gutFillOf = ({ genome, gut }: BoidSnapshot) => gut / gutAndDigestionOf(genome).gutCapacity;
 
 /**
  * A live summary of one Species: where it split from, its population, its average Traits with
- * their Spread beside its Seed, its average Mass and Energy Capacity, and how far its deepest line
- * has evolved.
+ * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
+ * deepest line has evolved.
  */
 export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   const averageMass = averageOverBoids(species.id, boids, massOf);
+  const averageHealth = averageOverBoids(species.id, boids, ({ health }) => health);
+  const averageHealthFraction = averageOverBoids(species.id, boids, healthFractionOf);
   const averageEnergyCapacity = averageOverBoids(species.id, boids, energyCapacityOf);
+  const averageGutFill = averageOverBoids(species.id, boids, gutFillOf);
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -281,10 +292,28 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
+        title="What Bites have left of the Species' Boids' Health on average, and how whole that leaves them. Health when whole grows with Mass; a wounded Boid heals over time, paying for it from its Energy, and dies at 0."
+      >
+        <span>Average Health</span>
+        <span>
+          {averageHealth === null || averageHealthFraction === null
+            ? "–"
+            : `${averageHealth.toFixed(0)} (${(averageHealthFraction * 100).toFixed(0)}%)`}
+        </span>
+      </div>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
         title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Energy gained beyond it is lost, so bigger Boids store more and ride out famine longer."
       >
         <span>Average Energy Capacity</span>
         <span>{averageEnergyCapacity === null ? "–" : averageEnergyCapacity.toFixed(0)}</span>
+      </div>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
+        title="How full the Species' Boids' Guts are on average. What a Boid eats waits in its Gut until Digestion turns it into Energy, and a Boid with a full Gut can't eat."
+      >
+        <span>Average Gut fill</span>
+        <span>{averageGutFill === null ? "–" : `${(averageGutFill * 100).toFixed(0)}%`}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}

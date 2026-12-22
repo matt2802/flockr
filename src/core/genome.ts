@@ -28,13 +28,14 @@ export const TRAIT_NAMES = [
   /** Full width of the Boid's forward-facing Sight cone. */
   "sightConeWidthRadians",
   /**
-   * Energy per tick the Boid drains from a Boid it Bites, before the target's Toughness reduces
-   * it. Its Diet scales how much of that it keeps.
+   * Health per tick the Boid takes from a Boid it Bites, before the target's Toughness cuts it. A
+   * Bite moves no Energy: a biter feeds only by eating what it kills (ADR 0006).
    */
   "bite",
   /**
-   * How much the Boid takes off the total of the Bites on it each tick: they drain
-   * max(0, total − toughness), so a lone Bite no stronger than it drains nothing.
+   * How much the Boid cuts each Bite on it: a Bite takes bite × K / (K + toughness) of its Health,
+   * K being TOUGHNESS_HALVING_BITES, so more always helps, with diminishing returns, and never makes
+   * it immune (ADR 0006).
    */
   "toughness",
   // Flocking Rule weights, towards the Boid's own Species only.
@@ -43,8 +44,8 @@ export const TRAIT_NAMES = [
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Bites by
-   * `biteShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
+   * signal Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by
+   * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
@@ -75,7 +76,7 @@ export const TRAIT_NAMES = [
   "foodAttitude",
   /**
    * Attitude towards the nearest Carcass it can see, other than its own Species'. Only a Boid that
-   * chases Carcasses (positive) Bites them.
+   * chases Carcasses (positive) eats them.
    */
   "carcassAttitude",
   /** Attitude towards the Player. */
@@ -180,8 +181,8 @@ export function foodShareOf(diet: number): number {
   return (1 - diet) ** DIET_CURVE_EXPONENT;
 }
 
-/** The share of what its Bites drain that a Boid of this Diet keeps: all for a pure carnivore. */
-export function biteShareOf(diet: number): number {
+/** The share of a Carcass's Energy a Boid of this Diet keeps: all of it for a pure carnivore. */
+export function carcassShareOf(diet: number): number {
   return diet ** DIET_CURVE_EXPONENT;
 }
 

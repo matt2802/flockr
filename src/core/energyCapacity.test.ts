@@ -61,8 +61,8 @@ describe("Reproduction threshold", () => {
 
 /**
  * How much more Energy a Boid of `genome` placed with `energy` right on a Food, and its Child if it
- * reproduces, hold after one tick than the same Boid in a World with no Food: the Energy it kept
- * from eating.
+ * reproduces, hold after one tick than the same Boid in a World with no Food: the Energy it has
+ * digested from eating, not counting what still waits in its Gut.
  */
 function energyKeptFromFood(genome: Partial<Genome>, energy: number): number {
   const patch = { x: 500, y: 500, radius: 100 };
@@ -75,18 +75,20 @@ function energyKeptFromFood(genome: Partial<Genome>, energy: number): number {
       foodPatches,
       boids: [{ x: meal.x, y: meal.y, headingRadians: EAST, genome, energy }],
     });
-    const foodBefore = world.snapshot().food.length;
+    const foodEnergy = () => world.snapshot().food.reduce((total, f) => total + f.energy, 0);
+    const foodBefore = foodEnergy();
     world.advance(1);
-    const { boids, food } = world.snapshot();
-    if (foodPatches.length > 0 && food.length >= foodBefore)
+    const { boids } = world.snapshot();
+    if (foodPatches.length > 0 && foodEnergy() >= foodBefore) {
       throw new Error("expected the Boid to eat");
+    }
     return boids.reduce((total, boid) => total + boid.energy, 0);
   };
   return familyEnergyAfterATick([patch]) - familyEnergyAfterATick([]);
 }
 
 describe("Energy Capacity", () => {
-  it("loses Energy gained beyond it, and is bigger for a bigger Boid", () => {
+  it("is never digested past, and is bigger for a bigger Boid", () => {
     // Plenty of room under a small Boid's capacity: it keeps what it eats.
     expect(energyKeptFromFood(SMALL, 20)).toBeGreaterThan(0);
     // Placed beyond a small Boid's capacity, but well within a big one's.
