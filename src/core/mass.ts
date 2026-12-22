@@ -1,39 +1,42 @@
 import { TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
 import {
   CARCASS_ENERGY_PER_MASS,
-  DIGESTION_ENERGY_PER_MASS,
+  DEFAULT_ENVIRONMENT,
+  DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
+  DIGESTION_PER_UPKEEP,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
   ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY,
-  GUT_CAPACITY_PER_MASS,
+  GUT_CAPACITY_DIGESTION_TICKS,
   HEALING_ENERGY_PER_HEALTH,
   HEALING_MASS_EXPONENT,
   HEALTH_HEALED_PER_MASS,
   HEALTH_PER_MASS,
+  INTAKE_PER_DIGESTION,
   LIGHTEST_TURN_RADIANS_PER_TICK,
   LIVING_ENERGY_PER_MASS,
   LIVING_MASS_EXPONENT,
   MASS_PER_SQUARE_SIZE,
   MASS_PER_TOUGHNESS,
-  MOUTHFUL_ENERGY_PER_MASS,
+  MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED,
   REPRODUCTION_ENERGY_PER_MASS,
   SPEED_MASS_HALVING_TURN,
   TRAIT_ENERGY_PER_TICK,
 } from "./tunables";
 
 // The laws through Mass: every quantity a Boid's Mass sets, each defined here and nowhere else
-// (ADR 0003, with ADR 0005's Gut, Digestion, Mouthful and Eating Time, and ADR 0006's Health,
-// healing and the Energy a Boid is worth at Death). None is stored in the Genome. The mechanics
-// read them through the scalar laws, which allocate nothing, or from the per-Boid cache
-// (`MassLawCache`); a Genome not yet in a World through the Genome query at the end.
+// (ADR 0003's Upkeep among them, with ADR 0005's Gut, Digestion, Mouthful and Eating Time, and ADR
+// 0006's Health, healing and the Energy a Boid is worth at Death). None is stored in the Genome.
+// The mechanics read them through the scalar laws, which allocate nothing, or from the per-Boid
+// cache (`MassLawCache`); a Genome not yet in a World through the Genome query at the end.
 
 // Each Trait's Energy cost per tick in TRAIT_NAMES order, so the living cost loops by index.
 const TRAIT_ENERGY = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_ENERGY_PER_TICK[name] ?? 0);
 
 /**
  * A Boid's Mass, from its size and Toughness: 1 at the default Seed's size with no Toughness, and
- * 1.25 for a default Seed's Boid, with its Toughness of 1.
+ * a little more for a default Seed's own Boid, with its Toughness.
  */
 export function massOf(size: number, toughness: number): number {
   return MASS_PER_SQUARE_SIZE * size * size + MASS_PER_TOUGHNESS * toughness;
@@ -49,17 +52,73 @@ export function maxTurnRadiansPerTickOf(speed: number, mass: number): number {
 }
 
 /**
- * The Energy a Boid with the Traits at `base` and `mass` spends per tick on living, before moving:
- * its Mass's upkeep, which grows more slowly than its Mass (ADR 0003), and the costs of its
- * Sight and Bite.
+ * The part of a Boid's Upkeep that is set by its Genome alone: the upkeep of its Mass, which grows
+ * more slowly than its Mass (ADR 0003), and the costs of its Sight and Bite. It is the first term of
+ * `upkeepEnergyPerTickOf`, kept apart only so the cache can hold it.
  */
-export function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
+function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
   let energyPerTick = LIVING_ENERGY_PER_MASS * mass ** LIVING_MASS_EXPONENT;
   for (let t = 0; t < TRAIT_COUNT; t++) {
     energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
   }
   return energyPerTick;
 }
+
+/**
+ * Upkeep: the Energy a Boid spends in one tick living and moving, before healing. `living` is its
+ * living cost, as `MassLawCache` holds it. Moving costs Mass × speed² at the Environment's
+ * `movementCost` (ADR 0003), for the `speed` it moved at this tick: its full speed, or none if its
+ * Eating Time held it still (ADR 0005). Speed costs Energy only here, so a movement cost of 0
+ * makes it free. The foraging rates are scaled from this same law, through `MASS_1_UPKEEP`.
+ */
+export function upkeepEnergyPerTickOf(
+  living: number,
+  mass: number,
+  speed: number,
+  movementCost: number,
+): number {
+  return living + mass * speed * speed * (MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED * movementCost);
+}
+
+/**
+ * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness, with the default
+ * Seed's other Traits, moving at the default movement cost. The foraging rates below are
+ * scaled from it (ADR 0005), so Digestion, Mouthfuls, the Gut and Food richness follow Upkeep
+ * however living and moving costs are tuned. It is worked out by the same Upkeep law the World
+ * charges, so it can't differ from what such a Boid pays. A default Seed's own Boid, with its
+ * Toughness, is a little heavier.
+ */
+const MASS_1_UPKEEP = (() => {
+  const traits = Float64Array.from(TRAIT_NAMES, (name) =>
+    name === "toughness" ? 0 : DEFAULT_SEED[name],
+  );
+  const mass = massOf(DEFAULT_SEED.size, 0);
+  return upkeepEnergyPerTickOf(
+    livingEnergyPerTickOf(traits, 0, mass),
+    mass,
+    DEFAULT_SEED.speed,
+    DEFAULT_ENVIRONMENT.movementCost,
+  );
+})();
+
+/**
+ * The Energy Digestion moves from a Boid's Gut into its Energy each tick, per unit of Mass raised to
+ * DIGESTION_MASS_EXPONENT (ADR 0005): DIGESTION_PER_UPKEEP times a Mass 1 Boid's Upkeep.
+ */
+const DIGESTION_ENERGY_PER_MASS = DIGESTION_PER_UPKEEP * MASS_1_UPKEEP;
+
+/**
+ * The Energy of Food or Carcass a Boid takes in one Mouthful, per unit of Mass (ADR 0005): what a
+ * Mass 1 Boid takes in over one Eating Time at INTAKE_PER_DIGESTION times its Digestion.
+ */
+const MOUTHFUL_ENERGY_PER_MASS =
+  INTAKE_PER_DIGESTION * DIGESTION_ENERGY_PER_MASS * EATING_TIME_TICKS_PER_MASS;
+
+/**
+ * The Energy a Boid's Gut holds per unit of Mass (ADR 0005): GUT_CAPACITY_DIGESTION_TICKS of a
+ * Mass 1 Boid's Digestion.
+ */
+const GUT_CAPACITY_PER_MASS = GUT_CAPACITY_DIGESTION_TICKS * DIGESTION_ENERGY_PER_MASS;
 
 /**
  * The Energy at which a Boid of `mass` reproduces. Small Boids breed fast on little Energy; big
@@ -97,6 +156,12 @@ export function mouthfulOf(mass: number): number {
   return MOUTHFUL_ENERGY_PER_MASS * mass;
 }
 
+/**
+ * The Energy of a Mass 1 Boid's whole Mouthful. Food richness is counted in it, so "rich" and
+ * "poor" stay relative to how Boids eat however the foraging rates are tuned.
+ */
+export const MASS_1_MOUTHFUL = mouthfulOf(1);
+
 /** The ticks a whole Mouthful holds a Boid of `mass` still. */
 export function eatingTicksOf(mass: number): number {
   return EATING_TIME_TICKS_PER_MASS * mass ** EATING_TIME_MASS_EXPONENT;
@@ -132,7 +197,8 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  *
  * - Mass itself, which nearly every law and mechanic reads;
  * - its Turning Circle, which steering reads every tick (a division);
- * - its living cost, charged every tick (a power of Mass plus a sum over its Traits);
+ * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass
+ *   plus a sum over its Traits);
  * - its Digestion, run every tick it has anything in its Gut (a power of Mass);
  * - its healing, run every tick it is wounded (a power of Mass).
  *
@@ -148,8 +214,9 @@ export interface MassLawCache {
   /** The most each Boid can turn in one tick, which sets its Turning Circle. */
   readonly maxTurnRadiansPerTick: Float64Array;
   /**
-   * The Energy each Boid spends per tick on living and on its physical Traits. Moving is charged
-   * separately, because the Environment's movement cost can change while it lives.
+   * The Energy each Boid spends per tick on living and on its physical Traits: the first term of its
+   * Upkeep. `upkeepEnergyPerTickOf` adds moving each tick, because the Environment's movement cost
+   * can change while it lives, and Eating Time can hold it still.
    */
   readonly livingEnergyPerTick: Float64Array;
   /** How much each Boid digests per tick. */
