@@ -46,6 +46,7 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 - Test through the **seam**, the core's public interface: build a small World, submit actions, advance ticks, assert on the snapshot. Internals stay free to change.
 - Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target take its Health faster than one"`.
 - Every test is seeded and deterministic. Seeded scenario tests make coarse assertions, so that balance tuning doesn't break them.
+- In the TDD loop, run `npm run test:fast`: every test but the default-World scenarios, in a few seconds. Before a merge, run the full suite with `npm test`, as CI does.
 
 ## Comments
 
