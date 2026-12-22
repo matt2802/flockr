@@ -11,6 +11,12 @@ export interface ActivityMeasure {
   readonly unit: string;
   /** Its reading in each run: NaN where a run had nothing to measure, such as no carnivores. */
   readonly readings: readonly number[];
+  /**
+   * True for a measure that stays small while its mechanism is in play, such as the share of Boids
+   * that are generalists, which the Diet curve punishes. It is reported but never flagged: another
+   * measure of the mechanism shows it acting.
+   */
+  readonly smallWhenInPlay?: boolean;
 }
 
 /** The mean, lowest and highest of some readings, leaving out NaN; all NaN if none are left. */
@@ -30,24 +36,38 @@ export function summarise(readings: readonly number[]): ReadingSummary {
   };
 }
 
-// A reading is near zero below a tenth of its unit. The harness reports each measure in a unit of
-// which one is a small but real amount of activity (1% of Boid-ticks or of Boids, one event a
-// minute, one Speciation a run), so a tenth of one is a mechanism that has as good as never acted.
-// It sits well below the sparsest measure that still shows a mechanism working, the share of Boids
-// that are generalists, which the Diet curve keeps small on purpose. Measures of an amount, such as
-// mean Mass, never come near it; they are checked so that a run with nothing to measure is caught.
-const NEAR_ZERO = 0.1;
+// A reading is near zero below the least activity that counts as a mechanism acting at all, which
+// depends on its kind of unit:
+// - A share ("% Boids", "% capacity") is near zero below one percent: one Boid, Boid-tick or unit
+//   of capacity in a hundred. The Gut sat at 0.5% fill until it was noticed by eye (#51), so a
+//   share must clear a whole percent, not a fraction of one.
+// - A count of events ("per minute", "per run") is near zero below one: a mechanism that acts less
+//   than once a minute among hundreds of Boids, or a run with no Speciation.
+// - An amount, such as mean Mass, is near zero below a tenth of its unit. Amounts sit far above it;
+//   they are checked so that a run with nothing to measure is caught.
+// A measure is flagged only if it is near zero in every run: one that clears its threshold in any
+// run, such as Speciations, which a few seeds never have, shows its mechanism can act in the
+// default World, and which seeds it acts in is chance, not balance.
+const NEAR_ZERO = { share: 1, events: 1, amount: 0.1 };
+
+/** The reading below which a measure in `unit` is near zero. */
+function nearZeroFor(unit: string): number {
+  if (unit.startsWith("%")) return NEAR_ZERO.share;
+  if (unit.startsWith("per ")) return NEAR_ZERO.events;
+  return NEAR_ZERO.amount;
+}
 
 /**
  * Every activity measure that stays near zero, or has nothing to measure, in every run: a measure
- * of a mechanism not in play. A measure that leaves zero in any run, such as Speciations in a few
- * seeds, shows its mechanism is in play.
+ * of a mechanism not in play.
  */
 export function findInertMeasures(measures: readonly ActivityMeasure[]): ActivityMeasure[] {
-  return measures.filter(({ readings }) => {
+  return measures.filter(({ unit, readings, smallWhenInPlay }) => {
+    if (smallWhenInPlay) return false;
     // With nothing to measure, lowest and highest are NaN, so neither is far enough from zero.
     const { lowest, highest } = summarise(readings);
-    const inPlay = Math.abs(lowest) >= NEAR_ZERO || Math.abs(highest) >= NEAR_ZERO;
+    const nearZero = nearZeroFor(unit);
+    const inPlay = Math.abs(lowest) >= nearZero || Math.abs(highest) >= nearZero;
     return !inPlay;
   });
 }

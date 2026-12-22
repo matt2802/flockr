@@ -465,9 +465,13 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     const taken = t.foodTaken + t.carcassTaken + t.killTaken;
     return 100 - percent(t.foodKept + t.carcassKept + t.killKept, taken);
   });
-  add("Diet curve", "generalist Boids", "% Boids", (r) =>
-    percent(r.samples.generalists, both(r.samples.boids)),
-  );
+  measures.push({
+    mechanism: "Diet curve",
+    name: "generalist Boids",
+    unit: "% Boids",
+    readings: runs.map((r) => percent(r.samples.generalists, both(r.samples.boids))),
+    smallWhenInPlay: true,
+  });
   add("Gut, Digestion", "herbivore Gut fill", "% capacity", (r) =>
     sampled(r, herbivores, "gutFill"),
   );
