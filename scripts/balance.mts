@@ -2,7 +2,9 @@
 // core's public interface for a number of ticks, across several Random Seeds and Food regrowth
 // rates, and prints each Species' population over time, the trajectory of its chosen Traits
 // (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
-// its bound, and how many Speciations happened. Retune the numbers in src/core/tunables.ts and run
+// its bound, how many Speciations happened, and one activity measure per mechanism (from the
+// World's Tallies and from snapshots sampled every --sample ticks), so that "every mechanism is in
+// play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run
 // it again:
 //
 //   npm run balance
@@ -11,14 +13,25 @@
 //
 // --rates are Food regrowth rates; --mutation and --threshold override the default Mutation rate
 // and Speciation threshold; --traits picks the Traits whose trajectories are printed and checked
-// for runaways.
+// for runaways; --sample sets the ticks between activity samples.
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
 import { execFile } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
-import { createWorld, DEFAULT_WORLD, TRAIT_BOUNDS, TRAIT_NAMES, type TraitName } from "../src/core";
+import {
+  createWorld,
+  DEFAULT_WORLD,
+  gutAndDigestionOf,
+  healthAndHealingOf,
+  massAndTurningCircleOf,
+  TRAIT_BOUNDS,
+  TRAIT_NAMES,
+  type Tallies,
+  type TraitName,
+  type WorldSnapshot,
+} from "../src/core";
 
 interface Options {
   readonly seeds: readonly number[];
@@ -31,6 +44,8 @@ interface Options {
   readonly threshold: number | undefined;
   /** Traits whose trajectories to print and check for runaways. */
   readonly traits: readonly TraitName[];
+  /** Ticks between the activity samples. */
+  readonly sample: number;
 }
 
 /** One Trait of one Species at one checkpoint: its average and Spread over the living Boids. */
@@ -52,6 +67,7 @@ interface RunResult {
    */
   readonly herbivores: readonly number[];
   readonly carnivores: readonly number[];
+  /** Per checkpoint, the Energy all the Food holds. */
   readonly food: readonly number[];
   /** Per checkpoint, per Species, a reading of each of `Options.traits`, or null with no Boids. */
   readonly traits: readonly (readonly (readonly TraitReading[] | null)[])[];
@@ -59,7 +75,40 @@ interface RunResult {
   readonly speciations: number;
   /** Each Species founded by Speciation, in the order founded. */
   readonly foundings: readonly Founding[];
+  /** The World's Tallies at the end of the run. */
+  readonly tallies: Tallies;
+  /** What the activity samples, taken every `Options.sample` ticks, added up to. */
+  readonly samples: ActivitySums;
 }
+
+/**
+ * Totals over the activity samples of a run, for herbivores and carnivores by their own Diet. A
+ * sample is a snapshot; each Boid in it adds to the counts and sums of its class.
+ */
+interface ActivitySums {
+  readonly boids: Pair;
+  readonly mass: Pair;
+  readonly massSquared: Pair;
+  /** The share of its Gut capacity each Boid had filled. */
+  readonly gutFill: Pair;
+  /** Boids whose Gut had no room for a whole Mouthful. */
+  readonly sated: Pair;
+  /** Boids held by their Eating Time. */
+  readonly eating: Pair;
+  /** Boids with less than their whole Health. */
+  readonly wounded: Pair;
+  readonly toughness: Pair;
+  /** Boids with a Diet between GENERALIST_DIET.min and .max. */
+  readonly generalists: number;
+  /** Herbivores eating at Food of a rich and of a poor Patch, and the sum of their sizes. */
+  readonly eatingRich: number;
+  readonly eatingPoor: number;
+  readonly sizeEatingRich: number;
+  readonly sizeEatingPoor: number;
+}
+
+/** [herbivores, carnivores]. */
+type Pair = [number, number];
 
 /** A Species founded during a run, and how it fared. */
 interface Founding {
@@ -81,7 +130,8 @@ const DEFAULT_OPTIONS: Options = {
   every: 3_000,
   mutation: undefined,
   threshold: undefined,
-  traits: ["diet", "foodAttitude", "bite", "toughness", "speed"],
+  traits: ["diet", "foodAttitude", "bite", "toughness", "speed", "size"],
+  sample: 300,
 };
 
 function parseOptions(argv: readonly string[]): Options & { readonly single: boolean } {
@@ -105,6 +155,7 @@ function parseOptions(argv: readonly string[]): Options & { readonly single: boo
     mutation: numbers("mutation")?.[0] ?? DEFAULT_OPTIONS.mutation,
     threshold: numbers("threshold")?.[0] ?? DEFAULT_OPTIONS.threshold,
     traits: traits ?? DEFAULT_OPTIONS.traits,
+    sample: Number(value("sample") ?? DEFAULT_OPTIONS.sample),
     single: argv.includes("--single"),
   };
 }
@@ -131,7 +182,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet > 0.5).length;
     carnivores.push(carnivoreCount);
     herbivores.push(snapshot.boids.length - carnivoreCount);
-    food.push(snapshot.food.length);
+    food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
     traits.push(
       snapshot.species.map(({ averageTraits, traitSpread }) =>
         averageTraits === null || traitSpread === null
@@ -140,9 +191,16 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       ),
     );
   };
+  const samples = emptySums();
   record();
-  for (let tick = 0; tick < options.ticks; tick += options.every) {
-    world.advance(Math.min(options.every, options.ticks - tick));
+  for (let tick = 0; tick < options.ticks;) {
+    const nextCheckpoint = Math.min(tick + options.every, options.ticks);
+    while (tick < nextCheckpoint) {
+      const step = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
+      world.advance(step);
+      tick += step;
+      if (tick % options.sample === 0) addSample(samples, world.snapshot());
+    }
     record();
   }
   const end = world.snapshot();
@@ -165,7 +223,77 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       end: species.population,
       diet: species.averageTraits?.diet ?? null,
     })),
+    tallies: end.tallies,
+    samples,
   };
+}
+
+// Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
+const GENERALIST_DIET = { min: 0.2, max: 0.8 };
+// How far, beyond touching, an eating Boid's Food may be: it moved before eating on its last tick.
+const EATING_REACH_SLACK = 5;
+
+function emptySums(): ActivitySums {
+  return {
+    boids: [0, 0],
+    mass: [0, 0],
+    massSquared: [0, 0],
+    gutFill: [0, 0],
+    sated: [0, 0],
+    eating: [0, 0],
+    wounded: [0, 0],
+    toughness: [0, 0],
+    generalists: 0,
+    eatingRich: 0,
+    eatingPoor: 0,
+    sizeEatingRich: 0,
+    sizeEatingPoor: 0,
+  };
+}
+
+/** Adds one snapshot's Boids to a run's activity sums. */
+function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
+  const richness = snapshot.foodPatches.map((patch) => patch.richness);
+  // Food richer than halfway (geometrically) between the poorest and richest Patch is "rich"; with
+  // only one richness in the World, all Food is "poor".
+  const richFrom = Math.sqrt(Math.min(...richness) * Math.max(...richness)) * 1.000001;
+  const mutable = sums as { -readonly [K in keyof ActivitySums]: ActivitySums[K] };
+  for (const boid of snapshot.boids) {
+    const { genome } = boid;
+    const c = genome.diet > 0.5 ? 1 : 0;
+    const { mass } = massAndTurningCircleOf(genome);
+    const { gutCapacity, mouthful } = gutAndDigestionOf(genome);
+    sums.boids[c]++;
+    sums.mass[c] += mass;
+    sums.massSquared[c] += mass * mass;
+    sums.gutFill[c] += boid.gut / gutCapacity;
+    if (gutCapacity - boid.gut < mouthful) sums.sated[c]++;
+    if (boid.eating) sums.eating[c]++;
+    if (boid.health < healthAndHealingOf(genome).maxHealth - 1e-9) sums.wounded[c]++;
+    sums.toughness[c] += genome.toughness;
+    if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
+      mutable.generalists++;
+    }
+    if (!boid.eating || c === 1) continue;
+    // The Food it is eating: the nearest one, if it is near enough to have been touching it.
+    let nearest = Infinity;
+    let grown = 0;
+    for (const food of snapshot.food) {
+      const distance = Math.hypot(food.x - boid.x, food.y - boid.y);
+      if (distance < nearest) {
+        nearest = distance;
+        grown = food.energyWhenGrown;
+      }
+    }
+    if (nearest > genome.size + EATING_REACH_SLACK) continue;
+    if (grown >= richFrom) {
+      mutable.eatingRich++;
+      mutable.sizeEatingRich += genome.size;
+    } else {
+      mutable.eatingPoor++;
+      mutable.sizeEatingPoor += genome.size;
+    }
+  }
 }
 
 /** Runs one (seed, rate) in a child process, so that runs share the machine's cores. */
@@ -176,7 +304,7 @@ function runInChild(seed: number, rate: number, options: Options): Promise<RunRe
     "--single",
     ...["--seeds", String(seed), "--rates", String(rate)],
     ...["--ticks", String(options.ticks), "--every", String(options.every)],
-    ...["--traits", options.traits.join(",")],
+    ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
     ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
     ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
   ];
@@ -238,7 +366,7 @@ function printReport(results: readonly RunResult[], options: Options): void {
       console.log(row(`seed ${run.seed} total`, run.populations.map(sum)));
       console.log(row(`seed ${run.seed} herbivores`, run.herbivores));
       console.log(row(`seed ${run.seed} carnivores`, run.carnivores));
-      console.log(row(`seed ${run.seed} Food`, run.food));
+      console.log(row(`seed ${run.seed} Food Energy`, run.food));
       console.log(
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
@@ -282,8 +410,120 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
+    printActivity(runs, options);
     printTrajectories(runs, ticks, options);
     printRunaways(runs, options);
+  }
+}
+
+/** Ticks in a minute at normal speed. */
+const TICKS_PER_MINUTE = 3600;
+
+/**
+ * One activity measure per mechanism, so that "every mechanism is in play" is measured, not
+ * assumed. Each is the mean over the runs, with its range over runs.
+ */
+function printActivity(runs: readonly RunResult[], options: Options): void {
+  const minutes = options.ticks / TICKS_PER_MINUTE;
+  const rows: [mechanism: string, measure: string, values: number[], unit: string][] = [];
+  const add = (mechanism: string, measure: string, unit: string, of: (run: RunResult) => number) =>
+    rows.push([mechanism, measure, runs.map(of), unit]);
+  const ratio = (a: number, b: number): number => (b > 0 ? a / b : NaN);
+  const percent = (a: number, b: number): number => 100 * ratio(a, b);
+  const herbivores = (pair: Pair): number => pair[0];
+  const carnivores = (pair: Pair): number => pair[1];
+  const both = (pair: Pair): number => pair[0] + pair[1];
+  const sampled = (run: RunResult, of: (pair: Pair) => number, key: keyof ActivitySums): number =>
+    percent(of(run.samples[key] as Pair), of(run.samples.boids));
+  const massStd = (run: RunResult, c: 0 | 1): number => {
+    const n = run.samples.boids[c];
+    const mean = ratio(run.samples.mass[c], n);
+    return Math.sqrt(Math.max(0, ratio(run.samples.massSquared[c], n) - mean * mean));
+  };
+
+  add("Turning Circle", "turns cut short", "% Boid-ticks", (r) =>
+    percent(r.tallies.turnsCutShort, r.tallies.boidTicks),
+  );
+  add("Mass costs", "herbivore Mass", "mean", (r) => ratio(r.samples.mass[0], r.samples.boids[0]));
+  add("Mass costs", "herbivore Mass spread", "std dev", (r) => massStd(r, 0));
+  add("Mass costs", "carnivore Mass", "mean", (r) => ratio(r.samples.mass[1], r.samples.boids[1]));
+  add("Mass costs", "starvations", "% of Deaths", (r) =>
+    percent(r.tallies.starvations, r.tallies.starvations + r.tallies.kills),
+  );
+  add("Reproduction", "Reproductions", "per minute", (r) => r.tallies.reproductions / minutes);
+  add("Reproduction", "generation time", "ticks", (r) =>
+    ratio(r.tallies.boidTicks, r.tallies.reproductions),
+  );
+  add("Energy Capacity", "Digestion paused at capacity", "% Boid-ticks", (r) =>
+    percent(r.tallies.digestionPaused, r.tallies.boidTicks),
+  );
+  add("Diet curve", "Energy eaten lost to Diet", "% of taken", (r) => {
+    const t = r.tallies;
+    const taken = t.foodTaken + t.carcassTaken + t.killTaken;
+    return 100 - percent(t.foodKept + t.carcassKept + t.killKept, taken);
+  });
+  add("Diet curve", "generalist Boids", "% Boids", (r) =>
+    percent(r.samples.generalists, both(r.samples.boids)),
+  );
+  add("Gut, Digestion", "herbivore Gut fill", "% capacity", (r) =>
+    sampled(r, herbivores, "gutFill"),
+  );
+  add("Gut, Digestion", "carnivore Gut fill", "% capacity", (r) =>
+    sampled(r, carnivores, "gutFill"),
+  );
+  add("Gut, Digestion", "sated (no room for a Mouthful)", "% Boids", (r) =>
+    sampled(r, both, "sated"),
+  );
+  add("Eating Time", "herbivores held eating", "% Boids", (r) => sampled(r, herbivores, "eating"));
+  add("Eating Time", "carnivores held eating", "% Boids", (r) => sampled(r, carnivores, "eating"));
+  add(
+    "Eating Time",
+    "meals ended by Bites",
+    "per minute",
+    (r) => r.tallies.mealsInterrupted / minutes,
+  );
+  add("Mouthfuls", "Food Mouthfuls", "per minute", (r) => r.tallies.foodMouthfuls / minutes);
+  add("Food Richness", "grazers eating at rich Food", "% grazers eating", (r) =>
+    percent(r.samples.eatingRich, r.samples.eatingRich + r.samples.eatingPoor),
+  );
+  add("Food Richness", "size of grazers at rich Food", "mean", (r) =>
+    ratio(r.samples.sizeEatingRich, r.samples.eatingRich),
+  );
+  add("Food Richness", "size of grazers at poor Food", "mean", (r) =>
+    ratio(r.samples.sizeEatingPoor, r.samples.eatingPoor),
+  );
+  add("Health", "herbivores wounded", "% Boids", (r) => sampled(r, herbivores, "wounded"));
+  add("Health", "carnivores wounded", "% Boids", (r) => sampled(r, carnivores, "wounded"));
+  add("Health", "kills", "per minute", (r) => r.tallies.kills / minutes);
+  add(
+    "Toughness",
+    "Bite strength kept off",
+    "%",
+    (r) => 100 - percent(r.tallies.wounds, r.tallies.biteStrength),
+  );
+  add("Toughness", "herbivore Toughness", "mean", (r) =>
+    ratio(r.samples.toughness[0], r.samples.boids[0]),
+  );
+  add("Kill, then eat", "kill Mouthfuls", "per minute", (r) => r.tallies.killMouthfuls / minutes);
+  add("Kill, then eat", "carnivore Energy from kills", "% of meat kept", (r) =>
+    percent(r.tallies.killKept, r.tallies.killKept + r.tallies.carcassKept),
+  );
+  add("Speciation", "Speciations", "per run", (r) => r.speciations);
+
+  console.log("Mechanism activity, mean over seeds [lowest–highest run]");
+  const mechanismWidth = Math.max(...rows.map(([m]) => m.length)) + 2;
+  const measureWidth = Math.max(...rows.map(([, m]) => m.length)) + 2;
+  for (const [mechanism, measure, values, unit] of rows) {
+    const finite = values.filter(Number.isFinite);
+    const mean = finite.length === 0 ? NaN : sum(finite) / finite.length;
+    const range =
+      finite.length === 0
+        ? ""
+        : `[${formatValue(Math.min(...finite))}–${formatValue(Math.max(...finite))}]`;
+    console.log(
+      `  ${mechanism.padEnd(mechanismWidth)}${measure.padEnd(measureWidth)}` +
+        `${(Number.isFinite(mean) ? formatValue(mean) : "–").padStart(8)} ${range.padEnd(16)}${unit}`,
+    );
   }
 }
 
