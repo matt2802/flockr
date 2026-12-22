@@ -63,9 +63,7 @@ export function createMouthfulLedger(): MouthfulLedger {
 
 /**
  * Writes down that Boid `i` takes a Mouthful from `target`, which holds `left` Energy, keeping
- * `share` of it by its Diet. The Mouthful is in proportion to its Mass, and no more than what is
- * left or what its Gut has room for once its Diet has scaled it. A Boid whose Gut is full takes
- * nothing. A Boid that keeps none of it (share 0) is limited by Mass and what is left alone.
+ * `share` of it by its Diet: as much as `mouthfulAskedOf` allows.
  */
 export function askForMouthful(
   ledger: MouthfulLedger,
@@ -75,10 +73,7 @@ export function askForMouthful(
   left: number,
   share: number,
 ): void {
-  const room = roomInGut(eaters, i);
-  if (room <= 0) return;
-  let asked = Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
-  if (share > 0) asked = Math.min(asked, room / share);
+  const asked = mouthfulAskedOf(eaters, i, left, share);
   if (!(asked > 0)) return;
   if (ledger.count === ledger.eater.length) {
     const capacity = ledger.count * 2;
@@ -92,6 +87,35 @@ export function askForMouthful(
   ledger.asked[ledger.count] = asked;
   ledger.share[ledger.count] = share;
   ledger.count++;
+}
+
+/**
+ * Boid `i` swallows a Mouthful of `taken` Energy, keeping `share` of it by its Diet: what it keeps
+ * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
+ * Mouthful is of a whole one (ADR 0005).
+ */
+export function swallow(eaters: MouthfulEaters, i: number, taken: number, share: number): void {
+  fillGut(eaters, i, taken * share);
+  const mass = eaters.mass[i] ?? 0;
+  eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
+}
+
+/**
+ * The most Energy of a target holding `left` that Boid `i` takes in a Mouthful, keeping `share` of
+ * it by its Diet: in proportion to its Mass, and no more than what is left or what its Gut has room
+ * for once its Diet has scaled it. Nothing when its Gut is full. A Boid that keeps none of it
+ * (share 0) is limited by Mass and what is left alone.
+ */
+export function mouthfulAskedOf(
+  eaters: MouthfulEaters,
+  i: number,
+  left: number,
+  share: number,
+): number {
+  const room = roomInGut(eaters, i);
+  if (room <= 0) return 0;
+  const asked = Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
+  return share > 0 ? Math.min(asked, room / share) : asked;
 }
 
 /**
@@ -117,7 +141,6 @@ export function settleMouthfuls(
     const t = target[m] ?? 0;
     askedByTarget[t] = (askedByTarget[t] ?? 0) + (asked[m] ?? 0);
   }
-  const { eatingTicksLeft, mass } = eaters;
   for (let m = 0; m < ledger.count; m++) {
     const t = target[m] ?? 0;
     // Worked out from the Energy the target held before this tick's Mouthfuls, so every eater of it
@@ -126,10 +149,7 @@ export function settleMouthfuls(
     const held = targetEnergy[t] ?? 0;
     const granted = total > held ? held / total : 1;
     const taken = (asked[m] ?? 0) * granted;
-    const i = eater[m] ?? 0;
-    fillGut(eaters, i, taken * (share[m] ?? 0));
-    const boidMass = mass[i] ?? 0;
-    eatingTicksLeft[i] = (eatingTicksOf(boidMass) * taken) / mouthfulOf(boidMass);
+    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {

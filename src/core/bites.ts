@@ -30,8 +30,10 @@ export interface BitingBoids extends CueSource {
 
 /**
  * The Bites made in one tick, written down as they are found and settled together once all are
- * known, so that who Bit whom on a tick can be read back whatever order Boids are visited in.
- * Reused across ticks to keep the hot path allocation-free.
+ * known, so that who Bit whom on a tick can be read back whatever order Boids are visited in. They
+ * stay written down for the rest of the tick, so that the killers of a Boid Bitten to Death can be
+ * found (`eatKills`), and are cleared when the next tick's Biting starts. Reused across ticks to
+ * keep the hot path allocation-free.
  */
 export interface BiteLedger {
   /** How many Bites are written down; the arrays below hold them at indices 0 to count − 1. */
@@ -84,10 +86,10 @@ function recordBite(
 }
 
 /**
- * Takes every Bite written down off its target's Health, then clears the ledger. Toughness has
+ * Takes every Bite written down off its target's Health. Toughness has
  * already cut each Bite by the same fraction, so Bites from several Boids add up and a pack can
  * kill what no lone biter can. No Energy moves: a biter feeds only by eating what it kills. A Boid
- * whose Health this brings to 0 dies of its wounds when Deaths are settled, later in the tick.
+ * whose Health this brings to 0 dies of its wounds, and its killers eat it (`eatKills`).
  */
 function settleBites(ledger: BiteLedger, health: Float64Array): void {
   const { target, wound } = ledger;
@@ -95,7 +97,6 @@ function settleBites(ledger: BiteLedger, health: Float64Array): void {
     const t = target[b] ?? 0;
     health[t] = (health[t] ?? 0) - (wound[b] ?? 0);
   }
-  ledger.count = 0;
 }
 
 /**
@@ -106,7 +107,8 @@ function settleBites(ledger: BiteLedger, health: Float64Array): void {
  * feels what touches it from behind. Any Bite on an eating Boid ends its Eating Time at once, even
  * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Run after moving and
  * eating, on where Boids have got to; the approach Cue reads headings from the start of the tick,
- * as steering did. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE.
+ * as steering did. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE. Leaves this
+ * tick's Bites written down in `ledger`.
  */
 export function biteBoids(
   boids: BitingBoids,
@@ -115,6 +117,7 @@ export function biteBoids(
   bounds: WorldBounds,
 ): void {
   const { species, traits, x: xs, y: ys, eatingTicksLeft } = boids;
+  ledger.count = 0;
   // Every fight has a chaser in it, so only the Boids that may chase need to look for one.
   let chasers = 0;
   // The biggest Boid now alive sets how far apart two Boids can be and still touch.

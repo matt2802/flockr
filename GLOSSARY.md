@@ -77,7 +77,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
@@ -139,7 +139,7 @@ A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energ
 _Avoid_: Food type, carnivory
 
 **Bite**:
-The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also the physical **Trait** that sets how much Health one Bite takes from a Boid with no **Toughness**. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough.
+The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also the physical **Trait** that sets how much Health one Bite takes from a Boid with no **Toughness**. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill and whose **Attitude** towards **Carcasses** is to chase takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough; any other killer moves on.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:

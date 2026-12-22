@@ -199,10 +199,11 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
 export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
 /**
- * Energy a Carcass holds per unit of the dead Boid's size, on top of what was in its Gut and
- * whatever Energy it had left: a default-sized Boid leaves at least 40.
+ * The meat of a dead Boid: the Energy it is worth per unit of its Mass, on top of what was in its
+ * Gut and whatever Energy it had left (ADR 0006). A default Seed's Boid, of Mass 1, is worth at
+ * least 40, as it was when a body's worth was set by size.
  */
-export const CARCASS_ENERGY_PER_SIZE = 10;
+export const CARCASS_ENERGY_PER_MASS = 40;
 
 /**
  * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
