@@ -220,7 +220,7 @@ export function SpeciesPanel({
         >
           <span style={{ display: "flex", justifyContent: "space-between" }}>
             <span>Food richness</span>
-            <span>{foodRichness} Energy</span>
+            <span>{Number(foodRichness.toPrecision(2))} Energy</span>
           </span>
           <input
             type="range"
