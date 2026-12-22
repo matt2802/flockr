@@ -43,7 +43,15 @@ function placed(
   genome: Partial<Genome> = {},
   extra: Partial<BoidPlacement> = {},
 ): BoidPlacement {
-  return { x, y, headingRadians: EAST, speciesId: PREY, genome, ...extra };
+  // No Toughness unless a test gives some, so a Bite takes its full strength.
+  return {
+    x,
+    y,
+    headingRadians: EAST,
+    speciesId: PREY,
+    genome: { toughness: 0, ...genome },
+    ...extra,
+  };
 }
 
 /** A World of `boids` after `ticks` ticks. */
@@ -122,8 +130,8 @@ describe("Tallies", () => {
     const world = createWorld({
       ...roomy,
       species: [
-        { name: "Prey", colour: "#7fd4ff", seed: { size: 1, bite: 0, speed: 0.2 } },
-        { name: "Hunters", colour: "#ff7f7f", seed: hunter },
+        { name: "Prey", colour: "#7fd4ff", seed: { size: 1, toughness: 0, bite: 0, speed: 0.2 } },
+        { name: "Hunters", colour: "#ff7f7f", seed: { ...hunter, toughness: 0 } },
       ],
       boids: [
         // A big Boid that starves on its first tick, leaving a Carcass the sated hunter eats from.

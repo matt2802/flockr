@@ -21,8 +21,8 @@ const roomy = {
 
 // Mass 0.25 and 4: a sixteenfold difference. Slow, so each turns tightly enough to keep finding
 // the Food of a small Patch.
-const SMALL: Partial<Genome> = { size: 2, speed: 0.5 };
-const BIG: Partial<Genome> = { size: 8, speed: 0.5 };
+const SMALL: Partial<Genome> = { size: 2, toughness: 0, speed: 0.5 };
+const BIG: Partial<Genome> = { size: 8, toughness: 0, speed: 0.5 };
 
 /** A small, poor Food Patch round the middle of the World: about a dozen Food. */
 const smallPatch = { x: 500, y: 500, radius: 40, richness: 10 };
@@ -182,7 +182,7 @@ describe("the foraging design quantities", () => {
       ...roomy,
       foodPatches: pileOfFood(20),
       // Hungry enough that Digestion never pauses and it doesn't reproduce while this runs.
-      boids: [{ x: 500, y: 500, headingRadians: EAST, energy: 20 }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0 }, energy: 20 }],
     });
     const { gutCapacity, digestionEnergyPerTick } = gutAndDigestionOf({ size: 4, toughness: 0 });
     const gut = () => world.snapshot().boids[0]?.gut ?? NaN;
@@ -211,9 +211,9 @@ describe("the foraging design quantities", () => {
   });
 
   it("let a small Boid with modest Sight and Bite digest at least twice its Upkeep", () => {
-    // Size 2, a quarter of a default Boid's Mass, with the default Sight and half its Bite: small
+    // Size 2 with no Toughness, a quarter of the Mass of a default-sized Boid with none, with the default Sight and half its Bite: small
     // Boids are cheap to keep alive, so being small costs being eaten, not starving.
-    const small = { size: 2, bite: 0.5 };
+    const small = { size: 2, toughness: 0, bite: 0.5 };
     const world = createWorld({
       ...roomy,
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: small, energy: 10 }],

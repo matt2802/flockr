@@ -15,7 +15,7 @@ A Bite used to drain Energy straight from its victim, so one pool did three jobs
 
 **Toughness** reduces each Bite separately: a Bite of strength Bite takes Bite × K / (K + Toughness) Health, where K is a tunable. Toughness always helps, with diminishing returns, and never makes a Boid immune to any Bite. Bites from several Boids still add up, so a pack can kill what no lone biter can, but the pack has to be big enough for the Health of the Boid it hunts. Toughness stays paid for through Mass (ADR 0003), which also raises the Boid's maximum Health.
 
-**Starting values.** Toughness only evolves if its first units already count. So Seeds and Templates start with some Toughness, and K sits near the starting Bites, where one unit of Toughness takes a clear share off every Bite.
+**Starting values.** Toughness only evolves if its first units already count. So Seeds and Templates start with some Toughness, and K sits near the starting Bites, where one unit of Toughness takes a clear share off every Bite. The default Seed, which a Species created without one starts from, has Toughness 1, like the default World's herbivores.
 
 **Kill, then eat.** A dead Boid is worth Energy in proportion to its Mass (its meat), plus the Energy it had left and what was in its Gut. This holds for every Death, wounds or starvation, and replaces a value set by size. When Bites kill a Boid:
 

@@ -327,7 +327,7 @@ describe("Food regrowth and richness", () => {
     expect(grown.foodPatches[0]?.foodCap).toBe(2);
     expect(grown.food).toHaveLength(2);
 
-    const smallEater: Partial<Genome> = { size: 3, speed: 0.2 };
+    const smallEater: Partial<Genome> = { size: 3, toughness: 0, speed: 0.2 };
     const world = createWorld({
       ...conditions,
       foodPatches: [patch],

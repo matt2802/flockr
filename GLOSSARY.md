@@ -87,7 +87,7 @@ The store a **Boid** lives on, held up to its **Energy Capacity**. Living, movin
 _Avoid_: HP, fitness
 
 **Upkeep**:
-The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of a default **Seed's** Upkeep, so they stay in step however living and moving costs are tuned.
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of **Mass** 1, the default **Seed's** size with no **Toughness**, so they stay in step however living and moving costs are tuned.
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:

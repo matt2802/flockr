@@ -30,7 +30,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome,
+    // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
+    genome: { toughness: 0, ...genome },
     ...(energy !== undefined && { energy }),
   };
 }

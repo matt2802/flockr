@@ -68,7 +68,14 @@ describe("the default World", () => {
       name: "Speck",
       colour: "#e0d070",
       boidCount: 150,
-      seed: { size: 2, speed: 1.2, bite: 0, sightConeWidthRadians: 2 * Math.PI, dietAttitude: -4 },
+      seed: {
+        size: 2,
+        toughness: 0,
+        speed: 1.2,
+        bite: 0,
+        sightConeWidthRadians: 2 * Math.PI,
+        dietAttitude: -4,
+      },
     };
     for (const randomSeed of [1, 2]) {
       const world = createWorld({ randomSeed, ...DEFAULT_WORLD, species: [small, hunter] });

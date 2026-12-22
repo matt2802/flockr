@@ -6,8 +6,8 @@ const EAST = 0;
 // A roomy walled World, so a Boid in its middle meets no Wall for a while.
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
 
-const SMALL: Partial<Genome> = { size: 2 };
-const BIG: Partial<Genome> = { size: 8 };
+const SMALL: Partial<Genome> = { size: 2, toughness: 0 };
+const BIG: Partial<Genome> = { size: 8, toughness: 0 };
 
 /** A World holding one Boid of `genome` in its middle, starting with the Energy a Spawned one does. */
 function lone(genome: Partial<Genome>, conditions: Partial<InitialConditions> = {}) {

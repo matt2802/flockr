@@ -12,15 +12,16 @@ const roomy = {
 } as const;
 
 // Mass 0.25 and 4: a sixteenfold difference.
-const SMALL: Partial<Genome> = { size: 2 };
-const BIG: Partial<Genome> = { size: 8 };
+const SMALL: Partial<Genome> = { size: 2, toughness: 0 };
+const BIG: Partial<Genome> = { size: 8, toughness: 0 };
 
 /** A Food Patch so small that it holds a single Food, right at (500, 500). */
 const loneFood = { x: 500, y: 500, radius: 0.01 };
 
 /** A Boid of `genome` placed right on the lone Food, too hungry for even a small one to reproduce. */
 function onTheFood(genome: Partial<Genome>): BoidPlacement {
-  return { x: 500, y: 500, headingRadians: EAST, genome, energy: 10 };
+  // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
+  return { x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0, ...genome }, energy: 10 };
 }
 
 describe("Mouthfuls", () => {

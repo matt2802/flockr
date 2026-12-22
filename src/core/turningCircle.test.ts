@@ -37,6 +37,7 @@ const CHASER_SIZE = 8;
 const CHASER: Partial<Genome> = {
   speed: CHASER_SPEED,
   size: CHASER_SIZE,
+  toughness: 0,
   diet: 1,
   dietAttitude: 5,
   bite: 0,
@@ -47,6 +48,7 @@ const CHASER: Partial<Genome> = {
 };
 // Looks carnivorous, so the chaser chases it, and flees anything that does, so it flees the chaser.
 const QUARRY: Partial<Genome> = {
+  toughness: 0,
   diet: 1,
   dietAttitude: -5,
   bite: 0,

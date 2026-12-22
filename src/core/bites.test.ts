@@ -46,7 +46,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome: { ...SLOW, ...genome },
+    // No Toughness unless a test gives some, so a Bite takes its full strength.
+    genome: { ...SLOW, toughness: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };

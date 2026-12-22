@@ -53,7 +53,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome,
+    // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
+    genome: { toughness: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -206,8 +207,8 @@ describe("Kill, then eat", () => {
       createWorld({
         ...roomy,
         species: [
-          { name: "Prey", colour: "#7fd4ff", seed: { size: 1, bite: 0, speed: 0.2 } },
-          { name: "Killers", colour: "#ff7f7f", seed: { ...killer, ...attitude } },
+          { name: "Prey", colour: "#7fd4ff", seed: { size: 1, toughness: 0, bite: 0, speed: 0.2 } },
+          { name: "Killers", colour: "#ff7f7f", seed: { ...killer, toughness: 0, ...attitude } },
           { name: "Carrion", colour: "#ffd27f" },
         ],
         boids,
