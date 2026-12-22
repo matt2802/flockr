@@ -3,9 +3,9 @@
 // rates, and prints each Species' population over time, the trajectory of its chosen Traits
 // (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
-// World's Tallies and from snapshots sampled every --sample ticks), so that "every mechanism is in
-// play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run
-// it again:
+// World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
+// flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
+// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run it again:
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
@@ -31,6 +31,7 @@ import {
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
+import { findInertMechanisms, type ActivityMeasure } from "./inert";
 import { findRunaways, type TraitReading, type TraitReadings } from "./runaways";
 
 interface Options {
@@ -410,9 +411,11 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
-    printActivity(runs, options);
+    const measures = activityMeasures(runs, options);
+    printActivity(measures);
     printTrajectories(runs, ticks, options);
     printRunaways(runs, options);
+    printInertMechanisms(measures);
   }
 }
 
@@ -420,14 +423,14 @@ function printReport(results: readonly RunResult[], options: Options): void {
 const TICKS_PER_MINUTE = 3600;
 
 /**
- * One activity measure per mechanism, so that "every mechanism is in play" is measured, not
- * assumed. Each is the mean over the runs, with its range over runs.
+ * One activity measure per mechanism, as each run read it, so that "every mechanism is in play" is
+ * measured, not assumed.
  */
-function printActivity(runs: readonly RunResult[], options: Options): void {
+function activityMeasures(runs: readonly RunResult[], options: Options): ActivityMeasure[] {
   const minutes = options.ticks / TICKS_PER_MINUTE;
-  const rows: [mechanism: string, measure: string, values: number[], unit: string][] = [];
+  const measures: ActivityMeasure[] = [];
   const add = (mechanism: string, measure: string, unit: string, of: (run: RunResult) => number) =>
-    rows.push([mechanism, measure, runs.map(of), unit]);
+    measures.push({ mechanism, measure, unit, runs: runs.map(of) });
   const ratio = (a: number, b: number): number => (b > 0 ? a / b : NaN);
   const percent = (a: number, b: number): number => 100 * ratio(a, b);
   const herbivores = (pair: Pair): number => pair[0];
@@ -509,12 +512,16 @@ function printActivity(runs: readonly RunResult[], options: Options): void {
     percent(r.tallies.killKept, r.tallies.killKept + r.tallies.carcassKept),
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
+  return measures;
+}
 
+/** Each activity measure: the mean over the runs, with its lowest and highest run. */
+function printActivity(measures: readonly ActivityMeasure[]): void {
   console.log("Mechanism activity, mean over seeds [lowest–highest run]");
-  const mechanismWidth = Math.max(...rows.map(([m]) => m.length)) + 2;
-  const measureWidth = Math.max(...rows.map(([, m]) => m.length)) + 2;
-  for (const [mechanism, measure, values, unit] of rows) {
-    const finite = values.filter(Number.isFinite);
+  const mechanismWidth = Math.max(...measures.map(({ mechanism }) => mechanism.length)) + 2;
+  const measureWidth = Math.max(...measures.map(({ measure }) => measure.length)) + 2;
+  for (const { mechanism, measure, runs, unit } of measures) {
+    const finite = runs.filter(Number.isFinite);
     const mean = finite.length === 0 ? NaN : sum(finite) / finite.length;
     const range =
       finite.length === 0
@@ -586,6 +593,19 @@ function printRunaways(runs: readonly RunResult[], options: Options): void {
     ),
   );
   console.log(`Runaway Traits (start → mid-run → end):${flags.length === 0 ? " none" : ""}`);
+  for (const flag of flags) console.log(flag);
+}
+
+/** Flags every mechanism with an activity measure that stayed near zero in every run. */
+function printInertMechanisms(measures: readonly ActivityMeasure[]): void {
+  const flags = findInertMechanisms(measures).map(({ mechanism, measure, unit, mean, highest }) =>
+    Number.isFinite(mean)
+      ? `  ${mechanism}: ${measure} ${formatValue(mean)} ${unit} (highest run ${formatValue(highest)})`
+      : `  ${mechanism}: ${measure}, nothing to measure in any run`,
+  );
+  console.log(
+    `Mechanisms not in play (activity near zero in every run):${flags.length === 0 ? " none" : ""}`,
+  );
   for (const flag of flags) console.log(flag);
 }
 
