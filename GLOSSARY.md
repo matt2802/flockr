@@ -94,7 +94,7 @@ The **Energy** a **Boid** spends each **Tick** living and moving, before healing
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a sated Boid stops eating because its Gut has no room for a whole **Mouthful**.
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
@@ -102,7 +102,7 @@ How much **Bites** can take from a **Boid** before it dies of its wounds: a pool
 _Avoid_: HP, hit points, life
 
 **Gut**:
-Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for a whole **Mouthful** can't eat.
+Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for what it would keep of a whole **Mouthful** takes none (**Sated**).
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
@@ -110,11 +110,11 @@ The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for a whole one, so a sated Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for all it would keep of a whole one, by its **Diet**, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Sated**:
-A **Boid** is Sated when its **Gut** has no room for what it would keep, by its **Diet**, of a whole **Mouthful** of what it keeps the most of (**Food** for a Boid on the herbivore side of its Diet, **Carcasses** on the carnivore side), allowing for rounding. A Sated Boid takes no Mouthful of that until **Digestion** has made room. A generalist keeps only part of each Mouthful, so it is Sated only once its Gut has no room for that part.
+A **Boid** is Sated when, of every kind of thing its **Attitudes** let it eat (**Food**, **Carcasses**, or both), its **Gut** has no room for what it would keep, by its **Diet**, of a whole **Mouthful**, allowing for rounding: it takes no Mouthful of any of them until **Digestion** has made room. A generalist keeps only part of each Mouthful, and a different part of Food than of Carcasses, so it is Sated only once its Gut has no room for the part it keeps of what it eats. A Boid whose Attitudes let it eat nothing is never Sated, since its Gut isn't what stops it.
 _Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:

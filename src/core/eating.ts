@@ -1,7 +1,7 @@
 import type { BiteLedger } from "./bites";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { carcassShareOf, foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, roomInGut, type GutStores } from "./gut";
 import { eatingTicksOf, mouthfulOf } from "./mass";
 import type { MouthfulTally } from "./tallies";
@@ -190,11 +190,25 @@ function hasRoomForMouthful(eaters: GutStores, i: number, share: number): boolea
 }
 
 /**
- * Whether Boid `i`, of this `diet`, is Sated: its Gut has no room for what it would keep of a whole
- * Mouthful of what it keeps the most of, Food or Carcasses, so it takes no Mouthful of that.
+ * Whether Boid `i` is Sated, by the rule it takes a Mouthful by: of every kind of target in
+ * `sources` that its Attitude lets it eat, its Gut has no room for what it would keep, by its Diet,
+ * of a whole Mouthful, so it takes a Mouthful of none of them until Digestion has made room. A Boid
+ * whose Attitudes let it eat none of them is never Sated: whatever its Gut holds, it isn't what
+ * keeps the Boid from eating. Read for snapshots, not in the hot path.
  */
-export function isSated(eaters: GutStores, i: number, diet: number): boolean {
-  return !hasRoomForMouthful(eaters, i, Math.max(foodShareOf(diet), carcassShareOf(diet)));
+export function isSated(
+  eaters: Eaters,
+  i: number,
+  sources: readonly Pick<TargetSource<Targets>, "attitudeTrait" | "shareOf">[],
+): boolean {
+  const diet = eaters.traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
+  let eatsAny = false;
+  for (const source of sources) {
+    if (!chases(eaters, i, source.attitudeTrait)) continue;
+    eatsAny = true;
+    if (hasRoomForMouthful(eaters, i, source.shareOf(diet))) return false;
+  }
+  return eatsAny;
 }
 
 /**
@@ -304,7 +318,11 @@ export interface TargetSource<Supply extends Targets> {
  * every target, a kill included (ADR 0006), so a herbivore that kills in self-defence moves on.
  */
 function mayEat(eaters: Eaters, i: number, attitudeTrait: number): boolean {
-  if (isHeld(eaters, i)) return false;
+  return !isHeld(eaters, i) && chases(eaters, i, attitudeTrait);
+}
+
+/** Whether Boid `i`'s Attitude set by `attitudeTrait` is to chase. */
+function chases(eaters: Eaters, i: number, attitudeTrait: number): boolean {
   return (eaters.traits[i * TRAIT_COUNT + attitudeTrait] ?? 0) > 0;
 }
 

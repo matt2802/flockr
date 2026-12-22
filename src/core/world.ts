@@ -9,12 +9,13 @@ import {
 } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { createCarcassSupply } from "./carcasses";
+import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
   eraseFoodPatches,
   fillFoodPatch,
+  FOOD_SOURCE,
   paintFoodPatch,
   type FoodGround,
   type FoodPatch,
@@ -235,9 +236,9 @@ export interface BoidSnapshot {
   /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
   readonly gutFill: number;
   /**
-   * True while the Boid is Sated: its Gut has no room for what it would keep, by its Diet, of a
-   * whole Mouthful of what it keeps the most of, so it takes no Mouthful of that until Digestion
-   * has made room.
+   * True while the Boid is Sated: of every kind of thing its Attitudes let it eat, Food or
+   * Carcasses, its Gut has no room for what it would keep, by its Diet, of a whole Mouthful, so it
+   * takes no Mouthful until Digestion has made room. Never true of a Boid that eats neither.
    */
   readonly sated: boolean;
   /**
@@ -268,6 +269,9 @@ export interface BoidSnapshot {
  */
 export type EatingWhatSnapshot =
   { readonly type: "food"; readonly richness: number } | { readonly type: "carcass" };
+
+// Every kind of target a Boid eats, for whether it is Sated.
+const EATEN_SOURCES = [FOOD_SOURCE, CARCASS_SOURCE];
 
 // Every Boid eating a Carcass says the same, so they share one.
 const EATING_CARCASS: EatingWhatSnapshot = Object.freeze({ type: "carcass" });
@@ -617,7 +621,7 @@ export function createWorld(conditions: InitialConditions): World {
         energy: boids.energy[i] ?? 0,
         gut,
         gutFill,
-        sated: isSated(boids, i, genome.diet),
+        sated: isSated(boids, i, EATEN_SOURCES),
         health,
         healthFraction,
         eating,
