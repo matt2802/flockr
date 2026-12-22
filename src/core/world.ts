@@ -2,12 +2,12 @@ import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { createCarcassSupply, eatCarcasses, fadeCarcasses, indexCarcasses } from "./carcasses";
+import { CARCASS_SOURCE, createCarcassSupply, fadeCarcasses, indexCarcasses } from "./carcasses";
 import { spendEnergy, reproduceBoids } from "./energy";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
-  eatFood,
+  FOOD_SOURCE,
   eraseFoodPatches,
   fillFoodPatch,
   indexFood,
@@ -21,7 +21,7 @@ import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
 import { eatKills } from "./kills";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
-import { isSated } from "./mouthfuls";
+import { eat, isSated } from "./eating";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -642,8 +642,8 @@ export function createWorld(conditions: InitialConditions): World {
     moveBoids(boids, obstacles, bounds, random);
     // Before spending, so that a Boid that reaches Food on its last legs is saved by it. Food
     // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
-    eatFood(food, boids, bounds, tallies.food);
-    eatCarcasses(carcasses, boids, bounds, tallies.carcasses);
+    eat(food, FOOD_SOURCE, boids, bounds, tallies.food);
+    eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses);
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
     // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
