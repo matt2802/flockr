@@ -107,14 +107,13 @@ describe("Digestion", () => {
       })),
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 5 }],
     });
-    const { gutCapacity } = gutAndDigestionOf(tiny);
+    const { gutCapacity, mouthful } = gutAndDigestionOf(tiny);
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
 
     let before = foodEnergy();
     world.advance(1);
     // Its first Mouthful, into an empty Gut, is a whole one.
-    const mouthful = before - foodEnergy();
-    expect(mouthful).toBeGreaterThan(0);
+    expect(before - foodEnergy()).toBeCloseTo(mouthful, 9);
 
     let gutBefore = world.snapshot().boids[0]?.gut ?? NaN;
     let eaten = mouthful;
