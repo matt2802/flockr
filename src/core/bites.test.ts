@@ -319,6 +319,24 @@ describe("Healing", () => {
     return boid;
   }
 
+  it("a Boid's Health fraction says how whole it is, from a wounded Boid's part of its maximum Health to 1 when whole", () => {
+    const heavy = { size: 8 };
+    const maxHealth = healthAndHealingOf({ size: 8, toughness: 0 }).maxHealth;
+    const [whole, wounded] = boidsAfter(
+      {
+        ...roomy,
+        boids: [
+          placed(PREY, 300, 500, heavy, 400),
+          placed(PREY, 700, 500, heavy, 400, maxHealth / 4),
+        ],
+      },
+      0,
+    );
+
+    expect(whole?.healthFraction).toBe(1);
+    expect(wounded?.healthFraction).toBeCloseTo(1 / 4, 12);
+  });
+
   it("a wounded Boid heals over time and spends Energy to do so", () => {
     const whole = aloneAfter(100, {}, 100);
     const wounded = aloneAfter(100, {}, 100, 5);

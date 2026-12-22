@@ -1,4 +1,5 @@
 import { growFloat64, growInt32 } from "./buffers";
+import { carcassShareOf, foodShareOf } from "./genome";
 import { fillGut, roomInGut, type GutStores } from "./gut";
 import { eatingTicksOf, mouthfulOf } from "./mass";
 import type { MouthfulTally } from "./tallies";
@@ -110,11 +111,26 @@ export function mouthfulAskedOf(
   left: number,
   share: number,
 ): number {
+  if (!hasRoomForMouthful(eaters, i, share)) return 0;
+  return Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
+}
+
+/**
+ * Whether Boid `i`'s Gut has room for all it would keep, by `share`, of a whole Mouthful, allowing
+ * for rounding. A Boid that keeps none of it (share 0) needs only some room.
+ */
+function hasRoomForMouthful(eaters: GutStores, i: number, share: number): boolean {
   const room = roomInGut(eaters, i);
-  if (room <= 0) return 0;
-  const whole = mouthfulOf(eaters.mass[i] ?? 0);
-  if (whole * share > room * (1 + ROOM_ROUNDING)) return 0;
-  return Math.min(whole, left);
+  if (room <= 0) return false;
+  return mouthfulOf(eaters.mass[i] ?? 0) * share <= room * (1 + ROOM_ROUNDING);
+}
+
+/**
+ * Whether Boid `i`, of this `diet`, is Sated: its Gut has no room for what it would keep of a whole
+ * Mouthful of what it keeps the most of, Food or Carcasses, so it takes no Mouthful of that.
+ */
+export function isSated(eaters: GutStores, i: number, diet: number): boolean {
+  return !hasRoomForMouthful(eaters, i, Math.max(foodShareOf(diet), carcassShareOf(diet)));
 }
 
 /**
