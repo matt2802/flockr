@@ -4,18 +4,16 @@ import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
-import { reproductionEnergyOf, worthAtDeathOf } from "./mass";
+import { reproductionEnergyOf, upkeepEnergyPerTickOf, worthAtDeathOf } from "./mass";
 import type { Random } from "./random";
-import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
 
 /**
- * Charges every Boid for living and for moving, heals every wounded Boid that can pay for it, then
- * removes each Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids
- * killed by Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds
- * stay separate (ADR 0006). Moving costs Mass × speed²
- * (ADR 0003). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
- * its movement charge depends on its Genome and the Environment alone, never on where it went, and
- * a held Boid pays none (ADR 0005).
+ * Charges every Boid its Upkeep, heals every wounded Boid that can pay for it, then removes each
+ * Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids killed by
+ * Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds stay separate
+ * (ADR 0006). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
+ * its Upkeep depends on its Genome and the Environment alone, never on where it went, and a held
+ * Boid pays nothing for moving (ADR 0005).
  */
 export function spendEnergy(
   boids: BoidBuffers,
@@ -23,13 +21,17 @@ export function spendEnergy(
   carcasses: CarcassSupply,
 ): void {
   const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
-  const movingEnergyPerMassSpeedSquared =
-    MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED * environment.movementCost;
+  const { movementCost } = environment;
   let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
     const speed = stoodStill[i] === 1 ? 0 : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
-    const moving = (mass[i] ?? 0) * speed * speed * movingEnergyPerMassSpeedSquared;
-    const left = heal(boids, i, (energy[i] ?? 0) - (livingEnergyPerTick[i] ?? 0) - moving);
+    const upkeep = upkeepEnergyPerTickOf(
+      livingEnergyPerTick[i] ?? 0,
+      mass[i] ?? 0,
+      speed,
+      movementCost,
+    );
+    const left = heal(boids, i, (energy[i] ?? 0) - upkeep);
     energy[i] = left;
     if (left <= 0) deaths++;
   }
