@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   DEFAULT_WORLD,
-  reproductionAndCapacityOf,
+  massLawsOf,
   type SpeciesSnapshot,
   type WorldSnapshot,
 } from ".";
@@ -123,7 +123,7 @@ describe("the default World", () => {
     // starts with Energy enough to hunt for the whole time, but not to reproduce.
     const carnivoreId = species.findIndex((definition) => (definition.seed?.diet ?? 0) > 0.5);
     const { size = 4, toughness = 0 } = species[carnivoreId]?.seed ?? {};
-    const { reproductionEnergy } = reproductionAndCapacityOf({ size, toughness });
+    const { reproductionEnergy } = massLawsOf({ speed: 0, size, toughness });
     const world = createWorld({
       randomSeed: 1,
       width: 800,

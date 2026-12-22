@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createWorld,
-  massAndTurningCircleOf,
-  reproductionAndCapacityOf,
-  type BoidSnapshot,
-  type Genome,
-  type WorldSnapshot,
-} from ".";
+import { createWorld, massLawsOf, type BoidSnapshot, type Genome, type WorldSnapshot } from ".";
 
 const blue = { name: "Blue", colour: "#7fd4ff" };
 const coral = { name: "Coral", colour: "#ff8a7a" };
@@ -192,7 +185,7 @@ describe("Species averages", () => {
     });
     // Mass depends on size and Toughness alone; the query asks for a speed too.
     const massOf = (genome: Pick<Genome, "size" | "toughness">) =>
-      massAndTurningCircleOf({ ...genome, speed: 0 }).mass;
+      massLawsOf({ ...genome, speed: 0 }).mass;
     const averageMass = world.snapshot().species[0]?.averages?.mass;
 
     expect(averageMass).toBeCloseTo((massOf(SMALL) + massOf(BIG)) / 2, 12);
@@ -217,8 +210,7 @@ describe("Species averages", () => {
     const boids = boidsOf(snapshot, 0);
     const averageOf = (measure: (boid: BoidSnapshot) => number) =>
       boids.reduce((total, boid) => total + measure(boid), 0) / boids.length;
-    const capacityOf = ({ genome }: BoidSnapshot) =>
-      reproductionAndCapacityOf(genome).energyCapacity;
+    const capacityOf = ({ genome }: BoidSnapshot) => massLawsOf(genome).energyCapacity;
 
     expect(boids).toHaveLength(3);
     expect(averageOf(({ gutFill }) => gutFill)).toBeGreaterThan(0);

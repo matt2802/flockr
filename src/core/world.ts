@@ -256,7 +256,7 @@ export interface BoidSnapshot {
   readonly energy: number;
   /**
    * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
-   * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
+   * the Boid's Gut capacity (`massLawsOf`), and Digestion turns it into Energy.
    */
   readonly gut: number;
   /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
@@ -269,7 +269,7 @@ export interface BoidSnapshot {
   readonly sated: boolean;
   /**
    * What Bites have left of the Boid's Health, up to its maximum when whole
-   * (`healthAndHealingOf`). It dies of its wounds when this reaches zero, and heals over time,
+   * (`massLawsOf`). It dies of its wounds when this reaches zero, and heals over time,
    * paying for it from its Energy.
    */
   readonly health: number;

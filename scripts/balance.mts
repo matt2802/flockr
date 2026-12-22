@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import {
   createWorld,
   DEFAULT_WORLD,
-  massAndTurningCircleOf,
+  massLawsOf,
   TRAIT_NAMES,
   type Tallies,
   type TraitName,
@@ -256,7 +256,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   for (const boid of snapshot.boids) {
     const { genome } = boid;
     const c = genome.diet > 0.5 ? 1 : 0;
-    const { mass } = massAndTurningCircleOf(genome);
+    const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
     sums.massSquared[c] += mass * mass;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, gutAndDigestionOf, type BoidPlacement, type Genome } from ".";
+import { createWorld, massLawsOf, type BoidPlacement, type Genome } from ".";
 
 const EAST = 0;
 
@@ -133,7 +133,7 @@ describe("Eating Time", () => {
   });
 
   it("holds a Boid for only the part of its Eating Time that a part Mouthful is of a whole one", () => {
-    const { mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     // A Food of two Mouthfuls, and one of half a Mouthful, which it eats in one go.
     const whole = firstMouthful({}, 2 * mouthful);
     const half = firstMouthful({}, mouthful / 2);

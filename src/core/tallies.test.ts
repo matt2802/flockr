@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
-  gutAndDigestionOf,
-  reproductionAndCapacityOf,
+  massLawsOf,
   type BoidPlacement,
   type FoodPatch,
   type Genome,
@@ -72,7 +71,7 @@ describe("Tallies", () => {
   });
 
   it("count each Reproduction, and each Death by wounds or by starvation", () => {
-    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const { reproductionEnergy } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const { tallies } = after(
       [
         // Ready to reproduce on its first tick, but not again for a long while.
@@ -139,7 +138,7 @@ describe("Tallies", () => {
         placed(490, 500, {}, { speciesId: HUNTERS }),
       ],
     });
-    const { gutCapacity, mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { gutCapacity, mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const sated = () => {
       const boid = world.snapshot().boids[0];
       return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
@@ -191,7 +190,7 @@ describe("Tallies", () => {
   });
 
   it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {
-    const { energyCapacity } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const { energyCapacity } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const pile = { x: 500, y: 500, radius: 0.01 };
     // Above its capacity on its first tick, it reproduces at the end of it, halving its Energy.
     const full = after([placed(500, 500, {}, { energy: energyCapacity + 50 })], 2, [pile]);
