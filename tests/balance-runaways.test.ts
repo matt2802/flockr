@@ -15,7 +15,7 @@ function readings(
 }
 
 describe("the balance harness's runaway flags", () => {
-  it("flags a Trait running away to its bound even when only other Traits are printed", () => {
+  it("flags a Trait whose average is running away to its bound", () => {
     const { max } = TRAIT_BOUNDS.foodAttitude;
     const run = {
       seed: 1,
@@ -27,7 +27,7 @@ describe("the balance harness's runaway flags", () => {
       ],
     };
 
-    expect(findRunaways(run, ["speed"])).toEqual([
+    expect(findRunaways(run)).toEqual([
       {
         seed: 1,
         species: "Coral",

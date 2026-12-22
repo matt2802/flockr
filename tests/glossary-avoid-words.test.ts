@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..");
 const GLOSSARY = readFileSync(join(ROOT, "GLOSSARY.md"), "utf8");
-const SOURCE_DIRECTORIES = ["src", "scripts"];
+const SOURCE_DIRECTORIES = ["src", "scripts", "tests"];
+// This file names Avoid words in its fixtures and allowlist on purpose.
+const THIS_FILE = "tests/glossary-avoid-words.test.ts";
 
 /** Text that uses an Avoid word in a sense the Glossary doesn't mean, and why it may. */
 interface Allowance {
@@ -21,17 +23,34 @@ interface Allowance {
 
 const RENDERER = "src/renderer/index.ts";
 
+// Words a few files use in another sense are allowed there; words used in many files are allowed
+// only in a context that rules the avoided sense out, so that the avoided sense is still caught.
 const ALLOWLIST: readonly Allowance[] = [
-  // Names the language, PixiJS or CSS defines, which can't be renamed.
-  { text: /\bexport\b/g, reason: "TypeScript's export keyword" },
+  // Names the language, the DOM, PixiJS or CSS defines, which can't be renamed.
   {
-    text: /\btype\b/g,
+    text: /\bexport(?=\s+(?:const|let|function|interface|type|class|default|async|enum|\{|\*))/g,
+    reason: "TypeScript's export keyword",
+  },
+  {
+    text: /\btype(?=\s*[:=]|\s+[A-Z{])|(?<=\.)type\b/g,
     reason: "TypeScript's type keyword, an Action's type field and an input's type attribute",
   },
-  { text: /\bMap\b|(?<=\.)map\b/g, reason: "JavaScript's Map and an array's map()" },
+  { text: /\bMap(?=\s*[<(])|(?<=\.)map\b/g, reason: "JavaScript's Map and an array's map()" },
+  {
+    text: /(?<=document\.)body\b/g,
+    files: ["tests/lint-boundaries.test.ts"],
+    reason: "the DOM's document.body",
+  },
+  {
+    text: /\bno-restricted-globals\b/g,
+    files: ["tests/lint-boundaries.test.ts"],
+    reason: "an ESLint rule's name",
+  },
   { text: /\bSprite\b/g, files: [RENDERER], reason: "PixiJS's Sprite" },
   { text: /\bcanvas\b/g, files: [RENDERER], reason: "the HTML canvas PixiJS draws on" },
   { text: /\bquality(?=:)/g, files: [RENDERER], reason: "an option of PixiJS's BlurFilter" },
+  { text: /(?<=\.)create\b/g, files: [RENDERER], reason: "PixiJS's create()" },
+  { text: /(?<=\.)add\b|"add"/g, files: [RENDERER], reason: "PixiJS's add() and add blend mode" },
   { text: /\bcursor(?=:)/g, files: ["src/ui/styles.ts"], reason: "CSS's cursor property" },
   {
     text: /\bstep\b/g,
@@ -39,30 +58,46 @@ const ALLOWLIST: readonly Allowance[] = [
     reason: "a range input's step attribute",
   },
   // Words the Glossary avoids in one sense only, used here in another.
-  { text: /\bturn\b/gi, reason: "steering, as in Turning Circle; avoided only for a Tick" },
-  { text: /\brange\b/gi, reason: "Sight range and a Trait's range; avoided only for a Spread" },
-  { text: /\bframe\b/gi, reason: "a display frame (ADR 0002); avoided only for a Tick" },
-  { text: /\bdead\b/gi, reason: "a dead Boid, as Carcass says; avoided only for Extinct" },
-  { text: /\bstate\b/gi, reason: "World and random generator state; avoided only for a Drive" },
   {
-    text: /\bcreate\b/gi,
-    reason: "creating a Species, as Seed says, and PixiJS's create(); avoided only for Spawn",
+    text: /(?<!\b(?:each|every|per|next|this|last|one)\s+)\bturn\b(?!\s+rate\b)/gi,
+    reason: "steering, as in Turning Circle, and 'in turn'; avoided for a Tick and in 'turn rate'",
   },
   {
-    text: /\badd\b/gi,
-    reason: "the verb, as Bite says (Bites add up), and PixiJS's add; avoided only for Spawn",
+    text: /\brange\b(?!\s+of\b)/gi,
+    reason: "Sight range and a Trait's range; avoided for a Spread, as in 'the range of Diet'",
+  },
+  {
+    text: /\bdisplay frames?\b/gi,
+    reason: "a display frame (ADR 0002); avoided only for a Tick",
+  },
+  {
+    text: /\bframe\b/gi,
+    files: [RENDERER, "src/ui/App.tsx"],
+    reason: "outside the core every frame is a display frame (ADR 0002); avoided only for a Tick",
+  },
+  {
+    text: /(?<!\bSpecies\s+(?:is|was|are|were)\s+)\bdead\b(?!\s+Species\b)/gi,
+    reason: "a dead Boid, as Carcass says, and 'dead ahead'; avoided for an Extinct Species",
+  },
+  {
+    text: /\bstate\b/g,
+    files: ["src/core/random.ts"],
+    reason: "the random generator's state; avoided only for a Drive",
+  },
+  {
+    text: /\bcreate\b(?!\s+(?:\w+\s+){0,2}Boids?\b)/gi,
+    files: ["src/ui/SpeciesPanel.tsx"],
+    reason: "creating a Species, as Seed says; avoided for Spawning Boids",
+  },
+  {
+    text: /\badd\b(?!\s+(?:\w+\s+){0,2}Boids?\b)/gi,
+    reason: "the verb, as Bite says (Bites add up); avoided for Spawning Boids",
   },
   { text: /\bSpawning\b/g, reason: "the Spawn term, capitalised; avoided only for Reproduction" },
   { text: /\bin step\b/gi, reason: "the idiom 'in step with'; avoided only for a Tick" },
   { text: /\bscenario tests?\b/gi, reason: "a kind of test; avoided only for the Sandbox" },
   { text: /\bself-defence\b/gi, reason: "Biting back (ADR 0006); avoided only for Toughness" },
-  { text: /\bDiet[\s*]+signal\b/gi, reason: "the Glossary's own name for the Diet Cue" },
   { text: /\bFlocking Rule weight\b/gi, reason: "the Glossary's own name, in Trait" },
-  {
-    text: /\bbody\b/gi,
-    files: [RENDERER, "src/ui/SpeciesCard.tsx"],
-    reason: "a living Boid's drawn shape and physical Traits; avoided only for a Carcass",
-  },
 ];
 
 describe("Glossary Avoid words", () => {
@@ -110,7 +145,30 @@ describe("Glossary Avoid words", () => {
   });
 });
 
-describe("Source and scripts", () => {
+describe("The allowlist", () => {
+  const words = avoidWords(GLOSSARY);
+
+  it.each([
+    ["// Speciation leaves a dead Species behind.", "dead", "Extinct"],
+    ["// The Species was dead by then.", "dead", "Extinct"],
+    ["// Click to create Boids of a Species.", "create", "Spawn"],
+    ["// Add 20 Boids where the pointer is.", "Add", "Spawn"],
+    ["// Mass slows its turn rate.", "turn rate", "Turning Circle"],
+    ["// Every turn, the Boids move.", "turn", "Tick"],
+    ["// Each Food type feeds a Diet.", "Food type", "Diet"],
+    ["// Draw the Map's edges.", "Map", "World"],
+    ["// Export it to share the Species.", "Export", "Species Code"],
+    ["// The range of Diet among its Boids.", "range", "Spread"],
+    ["// Each frame the World advances.", "frame", "Tick"],
+    ["// Hunger is a state.", "state", "Drive"],
+  ])("still catches the avoided sense: %s", (source, word, term) => {
+    expect(findAvoidWords(source, words, allowancesFor("src/core/example.ts"))).toEqual([
+      { line: 1, word, term },
+    ]);
+  });
+});
+
+describe("Source, scripts and tests", () => {
   const words = avoidWords(GLOSSARY);
 
   it("use no Glossary Avoid word outside the allowlist", () => {
@@ -209,7 +267,9 @@ function sourceFiles(): string[] {
     readdirSync(join(ROOT, directory), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => relative(ROOT, join(entry.parentPath, entry.name))),
-  ).sort();
+  )
+    .filter((file) => file !== THIS_FILE)
+    .sort();
 }
 
 function read(file: string): string {

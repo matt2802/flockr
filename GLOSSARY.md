@@ -127,7 +127,7 @@ A **Trait** that says how a **Boid** responds to something it can see, on a scal
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** signal (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** Cue (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
@@ -254,6 +254,12 @@ A chart of each **Species'** population over time. A Species' line starts when i
 **Tallies**:
 Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
 _Avoid_: Stats, metrics, telemetry
+
+**In Play**:
+Said of a mechanism that acts in the default **World**. The balance harness measures each mechanism's activity, from the **Tallies** and from **Boids** it samples, and flags a measure that stays near zero in every run as a mechanism not in play. One that acts in any run counts as in play: which **Random Seeds** it acts in is chance.
+
+**Runaway Trait**:
+A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

@@ -54,9 +54,9 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
- * overruled by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so
- * the order Boids are visited in never changes the outcome. Returns how many Boids wanted to turn
- * further than their Turning Circle let them.
+ * overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at the start
+ * of the tick, so the order Boids are visited in never changes the outcome. Returns how many Boids
+ * wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
