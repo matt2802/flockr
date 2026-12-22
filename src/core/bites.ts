@@ -4,6 +4,7 @@ import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { woundOf } from "./health";
 import type { NeighbourGrid } from "./neighbourGrid";
+import type { BiteTally } from "./tallies";
 import { DEFAULT_SEED } from "./tunables";
 
 /**
@@ -91,12 +92,20 @@ function recordBite(
  * kill what no lone biter can. No Energy moves: a biter feeds only by eating what it kills. A Boid
  * whose Health this brings to 0 dies of its wounds, and its killers eat it (`eatKills`).
  */
-function settleBites(ledger: BiteLedger, health: Float64Array): void {
-  const { target, wound } = ledger;
+function settleBites(
+  ledger: BiteLedger,
+  traits: Float64Array,
+  health: Float64Array,
+  tally: BiteTally,
+): void {
+  const { biter, target, wound } = ledger;
   for (let b = 0; b < ledger.count; b++) {
     const t = target[b] ?? 0;
     health[t] = (health[t] ?? 0) - (wound[b] ?? 0);
+    tally.strength += biteOf(traits, biter[b] ?? 0);
+    tally.wounds += wound[b] ?? 0;
   }
+  tally.bites += ledger.count;
 }
 
 /**
@@ -108,13 +117,14 @@ function settleBites(ledger: BiteLedger, health: Float64Array): void {
  * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Run after moving and
  * eating, on where Boids have got to; the approach Cue reads headings from the start of the tick,
  * as steering did. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE. Leaves this
- * tick's Bites written down in `ledger`.
+ * tick's Bites written down in `ledger`, and counts them in `tally`.
  */
 export function biteBoids(
   boids: BitingBoids,
   grid: NeighbourGrid,
   ledger: BiteLedger,
   bounds: WorldBounds,
+  tally: BiteTally,
 ): void {
   const { species, traits, x: xs, y: ys, eatingTicksLeft } = boids;
   ledger.count = 0;
@@ -160,9 +170,15 @@ export function biteBoids(
       recordBite(ledger, traits, i, j, biteOfI);
       recordBite(ledger, traits, j, i, biteOfJ);
       // Setting it to 0 twice is the same as once, so the order Boids are visited in can't matter.
-      if (biteOfI > 0) eatingTicksLeft[j] = 0;
-      if (biteOfJ > 0) eatingTicksLeft[i] = 0;
+      if (biteOfI > 0 && (eatingTicksLeft[j] ?? 0) > 0) {
+        eatingTicksLeft[j] = 0;
+        tally.mealsInterrupted++;
+      }
+      if (biteOfJ > 0 && (eatingTicksLeft[i] ?? 0) > 0) {
+        eatingTicksLeft[i] = 0;
+        tally.mealsInterrupted++;
+      }
     }
   }
-  settleBites(ledger, boids.health);
+  settleBites(ledger, traits, boids.health, tally);
 }

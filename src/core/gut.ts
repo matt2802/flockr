@@ -54,20 +54,26 @@ export interface DigestingBoids extends GutStores {
 /**
  * Moves Energy from every Boid's Gut into its Energy, at no more than its Digestion rate and never
  * past its Energy Capacity. So Digestion pauses while a Boid is at its capacity, and its Gut stays
- * full: a sated Boid stops eating and wastes nothing. Called in the hot path; allocates nothing.
+ * full: a sated Boid stops eating and wastes nothing. Returns how many Boids it paused for.
+ * Called in the hot path; allocates nothing.
  */
-export function digest(boids: DigestingBoids): void {
+export function digest(boids: DigestingBoids): number {
   const { energy, gut, mass, digestionEnergyPerTick } = boids;
+  let paused = 0;
   for (let i = 0; i < boids.count; i++) {
     const held = gut[i] ?? 0;
     if (held <= 0) continue;
     const current = energy[i] ?? 0;
     const room = energyCapacityOf(mass[i] ?? 0) - current;
-    if (room <= 0) continue;
+    if (room <= 0) {
+      paused++;
+      continue;
+    }
     const moved = Math.min(held, digestionEnergyPerTick[i] ?? 0, room);
     gut[i] = held - moved;
     energy[i] = current + moved;
   }
+  return paused;
 }
 
 /** A Boid's Gut capacity and Digestion rate, as derived from its Genome. */

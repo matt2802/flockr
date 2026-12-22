@@ -247,6 +247,10 @@ A live summary of a **Species**: its population, the average and spread of its *
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
+**Tallies**:
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+_Avoid_: Stats, metrics, telemetry
+
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
 

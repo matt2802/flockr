@@ -1,5 +1,6 @@
 import { growFloat64, growInt32 } from "./buffers";
 import { fillGut, roomInGut, type GutStores } from "./gut";
+import type { MouthfulTally } from "./tallies";
 import {
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
@@ -97,8 +98,16 @@ export function askForMouthful(
  * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
  * Mouthful is of a whole one (ADR 0005).
  */
-export function swallow(eaters: MouthfulEaters, i: number, taken: number, share: number): void {
-  fillGut(eaters, i, taken * share);
+export function swallow(
+  eaters: MouthfulEaters,
+  i: number,
+  taken: number,
+  share: number,
+  tally: MouthfulTally,
+): void {
+  tally.mouthfuls++;
+  tally.taken += taken;
+  tally.kept += fillGut(eaters, i, taken * share);
   const mass = eaters.mass[i] ?? 0;
   eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
 }
@@ -128,13 +137,14 @@ export function mouthfulAskedOf(
  * than it holds, what it holds is shared in proportion to what they asked. Each eater's Mouthful
  * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
- * `targetCount` of which can be eaten.
+ * `targetCount` of which can be eaten. Each is written down in `tally`.
  */
 export function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
   targetCount: number,
   eaters: MouthfulEaters,
+  tally: MouthfulTally,
 ): void {
   if (ledger.count === 0) return;
   if (ledger.askedByTarget.length < targetCount) {
@@ -154,7 +164,7 @@ export function settleMouthfuls(
     const held = targetEnergy[t] ?? 0;
     const granted = total > held ? held / total : 1;
     const taken = (asked[m] ?? 0) * granted;
-    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0);
+    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, tally);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {

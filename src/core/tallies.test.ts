@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import {
+  createWorld,
+  FOOD_RICHNESS_BOUNDS,
+  reproductionAndCapacityOf,
+  type BoidPlacement,
+  type FoodPatch,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
+
+const EAST = 0;
+const PREY = 0;
+const HUNTERS = 1;
+
+// A roomy walled World with two Species and no Mutation, so a Boid of one can kill a Boid of the
+// other and every Child is its parent's copy.
+const roomy = {
+  randomSeed: 1,
+  width: 1000,
+  height: 1000,
+  environment: { mutationRate: 0 },
+  species: [
+    { name: "Prey", colour: "#7fd4ff" },
+    { name: "Hunters", colour: "#ff7f7f" },
+  ],
+} as const;
+
+// Chases any Boid retreating from it and eats what it kills. Slow, so it stays touching its prey.
+const HUNTER: Partial<Genome> = {
+  approachAttitude: -5,
+  separationWeight: 0,
+  speed: 0.2,
+  diet: 1,
+  bite: 2,
+  carcassAttitude: 1,
+};
+
+function placed(
+  x: number,
+  y: number,
+  genome: Partial<Genome> = {},
+  extra: Partial<BoidPlacement> = {},
+): BoidPlacement {
+  return { x, y, headingRadians: EAST, speciesId: PREY, genome, ...extra };
+}
+
+/** A World of `boids` after `ticks` ticks. */
+function after(
+  boids: readonly BoidPlacement[],
+  ticks: number,
+  foodPatches: readonly FoodPatch[] = [],
+): WorldSnapshot {
+  const world = createWorld({ ...roomy, boids, foodPatches });
+  world.advance(ticks);
+  return world.snapshot();
+}
+
+describe("Tallies", () => {
+  it("start at nothing", () => {
+    const { tallies } = createWorld({ ...roomy, boids: [placed(500, 500)] }).snapshot();
+    expect(Object.values(tallies).every((value) => value === 0)).toBe(true);
+  });
+
+  it("count each Reproduction, and each Death by wounds or by starvation", () => {
+    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const { tallies } = after(
+      [
+        // Ready to reproduce on its first tick, but not again for a long while.
+        placed(200, 200, {}, { energy: reproductionEnergy + 1 }),
+        // Starves on its first tick.
+        placed(800, 200, {}, { energy: 0.001 }),
+        // Bitten to Death on its first tick.
+        placed(500, 500, { bite: 0, speed: 0.2 }, { health: 0.5 }),
+        placed(494, 500, HUNTER, { speciesId: HUNTERS }),
+      ],
+      3,
+    );
+    expect(tallies.reproductions).toBe(1);
+    expect(tallies.starvations).toBe(1);
+    expect(tallies.kills).toBe(1);
+  });
+
+  it("count Mouthfuls of Food, Carcasses and kills, and the Energy each took and its eaters kept by their Diet", () => {
+    const pile = { x: 300, y: 300, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
+    const { tallies } = after(
+      [
+        // A generalist on rich Food: it keeps a quarter of what it takes.
+        placed(300, 300, { diet: 0.5 }),
+        // Starves on its first tick beside a scavenger, which eats its Carcass on the next.
+        placed(700, 700, {}, { energy: 0.001 }),
+        placed(
+          706,
+          700,
+          { diet: 1, foodAttitude: 0, carcassAttitude: 1, speed: 0.2, bite: 0 },
+          {
+            speciesId: HUNTERS,
+          },
+        ),
+        // Bitten to Death on its first tick by a hunter that eats it.
+        placed(500, 500, { bite: 0, speed: 0.2 }, { health: 0.5 }),
+        placed(494, 500, HUNTER, { speciesId: HUNTERS }),
+      ],
+      2,
+      [pile],
+    );
+    expect(tallies.foodMouthfuls).toBe(1);
+    expect(tallies.foodTaken).toBeGreaterThan(0);
+    expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken / 4, 9);
+    expect(tallies.carcassMouthfuls).toBe(1);
+    expect(tallies.carcassKept).toBeCloseTo(tallies.carcassTaken, 9);
+    expect(tallies.killMouthfuls).toBe(1);
+    expect(tallies.killKept).toBeGreaterThan(0);
+  });
+
+  it("count Bites, the Health they would take with no Toughness and what they took, and the meals they ended", () => {
+    const pile = { x: 500, y: 500, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
+    const { tallies } = after(
+      [
+        // A tough grazer, eating on its first tick, Bitten by a hunter it Bites back.
+        placed(500, 500, { toughness: 2, bite: 1, speed: 0.2 }),
+        placed(494, 500, { ...HUNTER, bite: 2 }, { speciesId: HUNTERS }),
+      ],
+      1,
+      [pile],
+    );
+    expect(tallies.bites).toBe(2);
+    // Bites of 2 and 1; Toughness 2 halves the hunter's.
+    expect(tallies.biteStrength).toBeCloseTo(3, 9);
+    expect(tallies.wounds).toBeCloseTo(2, 9);
+    expect(tallies.mealsInterrupted).toBe(1);
+  });
+
+  it("count Boid-ticks, and those in which the Turning Circle cut a turn short", () => {
+    // Heavy and fast, it wants to turn round to the Food behind it but turns only a little a tick.
+    const heavy = { size: 12, speed: 3, sightConeWidthRadians: 2 * Math.PI, sightRange: 40 };
+    const food = { x: 470, y: 500, radius: 0.01 };
+    const turning = after([placed(500, 500, heavy)], 5, [food]).tallies;
+    expect(turning.boidTicks).toBe(5);
+    expect(turning.turnsCutShort).toBeGreaterThan(0);
+    // Alone with nothing to steer by, it never turns at all.
+    expect(after([placed(500, 500)], 5).tallies.turnsCutShort).toBe(0);
+  });
+
+  it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {
+    const { energyCapacity } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const pile = { x: 500, y: 500, radius: 0.01 };
+    // Above its capacity on its first tick, it reproduces at the end of it, halving its Energy.
+    const full = after([placed(500, 500, {}, { energy: energyCapacity + 50 })], 2, [pile]);
+    expect(full.tallies.digestionPaused).toBe(1);
+    expect(after([placed(500, 500, {}, { energy: 20 })], 2, [pile]).tallies.digestionPaused).toBe(
+      0,
+    );
+  });
+});

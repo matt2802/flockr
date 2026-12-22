@@ -1,3 +1,4 @@
+import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
@@ -362,6 +363,11 @@ export interface WorldSnapshot {
   readonly foodPatches: readonly FoodPatchSnapshot[];
   readonly food: readonly FoodSnapshot[];
   readonly carcasses: readonly CarcassSnapshot[];
+  /**
+   * What has happened in the World since it began: Reproductions, Deaths, Mouthfuls, Bites and
+   * more, for measuring balance.
+   */
+  readonly tallies: Tallies;
   /** Absent until the user brings the Player into the World. */
   readonly player?: PlayerSnapshot;
 }
@@ -397,6 +403,7 @@ export function createWorld(conditions: InitialConditions): World {
     createSpecies(definition, id, 0),
   );
   const speciesAverages = createSpeciesAverages(species.length);
+  const tallies = createTallies();
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
   const carcasses = createCarcassSupply(width, height);
@@ -596,26 +603,33 @@ export function createWorld(conditions: InitialConditions): World {
     }
     indexFood(food);
     indexCarcasses(carcasses);
-    steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
+    tallies.boidTicks += boids.count;
+    tallies.turnsCutShort += steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
     moveBoids(boids, obstacles, bounds, random);
     // Before spending, so that a Boid that reaches Food on its last legs is saved by it. Food
     // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
-    eatFood(food, boids, bounds);
-    eatCarcasses(carcasses, boids, bounds);
+    eatFood(food, boids, bounds, tallies.food);
+    eatCarcasses(carcasses, boids, bounds, tallies.carcasses);
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
     // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
     // victim can flee next tick.
-    biteBoids(boids, contactGrid, bites, bounds);
+    biteBoids(boids, contactGrid, bites, bounds, tallies.bites);
     // At once, while this tick's Bites are still written down to find the killers by.
-    eatKills(boids, bites, carcasses);
+    const beforeKills = boids.count;
+    eatKills(boids, bites, carcasses, tallies.killed);
+    tallies.kills += beforeKills - boids.count;
     // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
     // spending, so that it can save a Boid on its last legs.
-    digest(boids);
+    tallies.digestionPaused += digest(boids);
+    const beforeSpending = boids.count;
     spendEnergy(boids, environment, carcasses);
+    tallies.starvations += beforeSpending - boids.count;
     // After this tick's Deaths, so that Divergence is measured against the living.
     averageSpeciesTraits(speciesAverages, boids, species.length);
+    const beforeReproduction = boids.count;
     reproduceBoids(boids, environment, random, speciate);
+    tallies.reproductions += boids.count - beforeReproduction;
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
     if (tick % populationSampleIntervalTicks === 0) samplePopulations();
@@ -731,6 +745,7 @@ export function createWorld(conditions: InitialConditions): World {
       })),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
+      tallies: tallySnapshotOf(tallies),
       ...(player.present && { player: { x: player.x, y: player.y } }),
     };
   }

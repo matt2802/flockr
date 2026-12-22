@@ -3,6 +3,7 @@ import { keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, worthAtDeathOf, type CarcassSupply } from "./carcasses";
 import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { mouthfulAskedOf, swallow } from "./mouthfuls";
+import type { MouthfulTally } from "./tallies";
 
 // Sharing a dead Boid out can leave a hair of it behind through rounding; anything below this
 // share of what it was worth counts as eaten.
@@ -36,9 +37,15 @@ function shareOf(boids: BoidBuffers, k: number): number {
  * killing eat most and the order Boids are visited in never changes who gets what; the shares of
  * killers that don't eat stay in the body. Whatever is left becomes its Carcass, and the dead Boid
  * is removed. Run straight after Biting, with its Bites still written down in `bites`, and before
- * Digestion, so a killer starts digesting its kill at once.
+ * Digestion, so a killer starts digesting its kill at once. Each Mouthful is written down in
+ * `tally`.
  */
-export function eatKills(boids: BoidBuffers, bites: BiteLedger, carcasses: CarcassSupply): void {
+export function eatKills(
+  boids: BoidBuffers,
+  bites: BiteLedger,
+  carcasses: CarcassSupply,
+  tally: MouthfulTally,
+): void {
   const { health } = boids;
   let deaths = 0;
   for (let v = 0; v < boids.count; v++) {
@@ -67,7 +74,7 @@ export function eatKills(boids: BoidBuffers, bites: BiteLedger, carcasses: Carca
         const share = shareOf(boids, k);
         const wanted = mouthfulAskedOf(boids, k, worth, share);
         const taken = scarce ? Math.min(wanted, (worth * (wound[b] ?? 0)) / wounds) : wanted;
-        swallow(boids, k, taken, share);
+        swallow(boids, k, taken, share, tally);
         left -= taken;
       }
     }

@@ -11,6 +11,7 @@ import {
 } from "./mouthfuls";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
+import type { MouthfulTally } from "./tallies";
 import { SIGHT_CELL_SIZE } from "./sight";
 import {
   DEFAULT_FOOD_RICHNESS,
@@ -246,9 +247,14 @@ export interface FoodEaters extends MouthfulEaters {
  * so a Boid that ignores or flees Food never eats it. A Food lasts until it has all been eaten, and
  * Boids taking more than is left of one share it in proportion to their Mouthfuls, so the order
  * Boids are visited in never changes who gets what. Called in the hot path, so it allocates
- * nothing once its buffers have grown to fit.
+ * nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`.
  */
-export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBounds): void {
+export function eatFood(
+  supply: FoodSupply,
+  boids: FoodEaters,
+  bounds: WorldBounds,
+  tally: MouthfulTally,
+): void {
   if (supply.count === 0) return;
   const { traits, x: xs, y: ys, eatingTicksLeft } = boids;
   const { x: foodXs, y: foodYs, energy, grid, mouthfuls } = supply;
@@ -279,7 +285,7 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
     askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
   }
   if (mouthfuls.count === 0) return;
-  settleMouthfuls(mouthfuls, energy, supply.count, boids);
+  settleMouthfuls(mouthfuls, energy, supply.count, boids, tally);
 
   // Keeps the Food with Energy left, in order so replays match, and totals each Patch's Energy
   // afresh from what its Food now hold.
