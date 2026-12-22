@@ -13,10 +13,8 @@ import { DEFAULT_SPECIES, SPECIATION_HUE_SHIFT_DEGREES, TRAIT_BOUNDS } from "./t
 export interface SpeciesAverages {
   /** TRAIT_COUNT averages per Species, in TRAIT_NAMES order, by Species id. */
   traits: Float64Array;
-  /** How many living Boids each Species has, by Species id. */
+  /** How many living Boids each Species has, by Species id, to average over. */
   populations: Int32Array;
-  /** How many Species have at least one living Boid. */
-  livingSpecies: number;
 }
 
 // One over each Trait's width, in TRAIT_NAMES order, so every Trait counts equally in Divergence.
@@ -29,7 +27,6 @@ export function createSpeciesAverages(speciesCapacity: number): SpeciesAverages 
   return {
     traits: new Float64Array(speciesCapacity * TRAIT_COUNT),
     populations: new Int32Array(speciesCapacity),
-    livingSpecies: 0,
   };
 }
 
@@ -56,16 +53,13 @@ export function averageSpeciesTraits(
       traits[base + t] = (traits[base + t] ?? 0) + (boids.traits[boidBase + t] ?? 0);
     }
   }
-  let livingSpecies = 0;
   for (let s = 0; s < speciesCount; s++) {
     const population = populations[s] ?? 0;
     if (population === 0) continue;
-    livingSpecies++;
     for (let t = 0; t < TRAIT_COUNT; t++) {
       traits[s * TRAIT_COUNT + t] = (traits[s * TRAIT_COUNT + t] ?? 0) / population;
     }
   }
-  averages.livingSpecies = livingSpecies;
 }
 
 /**

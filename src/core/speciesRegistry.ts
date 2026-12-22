@@ -1,4 +1,4 @@
-import { countPopulations, genomeOf, type BoidBuffers } from "./boids";
+import { genomeOf, type BoidBuffers } from "./boids";
 import { constrainGenome, TRAIT_COUNT, type Genome } from "./genome";
 import type { Random } from "./random";
 import {
@@ -46,9 +46,10 @@ export interface SpeciesRegistryWorld {
 }
 
 /**
- * The World's Species: the list of them, by id, with their Species Families, Extinction and
- * population history, and founding by Speciation with its rules (ADR 0004). The World tells it of
- * every Boid it adds, and a Tick shows it every Reproduction.
+ * The World's Species: the list of them, by id, with their Species Families, populations,
+ * Extinction and population history, and founding by Speciation with its rules (ADR 0004). It keeps
+ * each Species' population itself: the World tells it of every Boid it adds or removes, and a Tick
+ * shows it every Reproduction and every Death.
  */
 export interface SpeciesRegistry extends TickSpecies {
   /** Every Species the World has had, by id, Extinct ones included. */
@@ -65,13 +66,17 @@ export interface SpeciesRegistry extends TickSpecies {
   add(creation: SpeciesCreation): void;
   /** Told of every Boid the World adds, other than a Child, so that its Species has lived. */
   boidAdded(speciesId: number): void;
+  /** Told of every Boid the World removes other than by Death, such as with the remove brush. */
+  boidRemoved(speciesId: number): void;
+  /** How many living Boids Species `speciesId` has. */
+  populationOf(speciesId: number): number;
   /** Samples every Species' population, if a sample falls due at the current tick. */
   samplePopulations(): void;
   /**
-   * Whether Species `speciesId`, with `population` living Boids, is Extinct: it has had Boids and
-   * has none left. One never yet Spawned isn't.
+   * Whether Species `speciesId` is Extinct: it has had Boids and has none left. One never yet
+   * Spawned isn't.
    */
-  isExtinct(speciesId: number, population: number): boolean;
+  isExtinct(speciesId: number): boolean;
   /**
    * Species `speciesId`'s population at the samples since it was created or founded. It is frozen
    * and reused until the next sample.
@@ -88,6 +93,8 @@ const MAX_POPULATION_SAMPLES = 600;
 interface Entry extends SpeciesRecord {
   /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */
   hasLived: boolean;
+  /** How many living Boids it has. */
+  population: number;
   /** Its population at every sample since it was created or founded; see `populationSampleCount`. */
   readonly populationHistory: number[];
   /** A frozen copy of `populationHistory` for snapshots, made when one asks after a new sample. */
@@ -104,28 +111,54 @@ export function createSpeciesRegistry(
     createdEntry(creation, id, world.tick()),
   );
   const averages = createSpeciesAverages(entries.length);
+  // How many Species have living Boids, kept as their populations rise from and fall to 0.
+  let livingSpecies = 0;
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
   // Population samples taken so far, at ticks 0, I, 2I… Every Species' history ends at the latest.
   let populationSampleCount = 0;
+
+  /** Counts a Boid into Species `id`'s population. */
+  function countIn(id: number): void {
+    const entry = entries[id];
+    if (!entry) return;
+    entry.population++;
+    if (entry.population === 1) livingSpecies++;
+  }
+
+  /** Counts a Boid out of Species `id`'s population. */
+  function countOut(id: number): void {
+    const entry = entries[id];
+    if (!entry || entry.population === 0) return;
+    entry.population--;
+    if (entry.population === 0) livingSpecies--;
+  }
+
+  /** Shown every Child: it may found or join a Species by Speciation, then is counted into its own. */
+  function speciate(parent: number, child: number): void {
+    foundOrJoin(parent, child);
+    countIn(boids.species[child] ?? 0);
+  }
 
   /**
    * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
    * past the threshold from their Species' average Traits this tick, unless the World already has
    * its most living Species. If an earlier Child of the same parent founded a Species that still
    * lives, the Child joins it instead, so a divergent parent founds one Species, not one per Child.
+   * The parent's own record of the Species its Child founded lives with the Boids, since only they
+   * keep track of a Boid as the buffers are compacted.
    */
-  function speciate(parent: number, child: number): void {
+  function foundOrJoin(parent: number, child: number): void {
     const threshold = world.speciationThreshold();
     const speciesId = boids.species[parent] ?? 0;
     const { traits } = boids;
     if (divergenceOf(traits, child * TRAIT_COUNT, averages, speciesId) <= threshold) return;
     if (divergenceOf(traits, parent * TRAIT_COUNT, averages, speciesId) <= threshold) return;
     const sibling = boids.foundedSpeciesId[parent] ?? -1;
-    if (sibling >= 0 && isLiving(sibling)) {
+    if (sibling >= 0 && (entries[sibling]?.population ?? 0) > 0) {
       boids.species[child] = sibling;
       return;
     }
-    if (averages.livingSpecies >= MAX_LIVING_SPECIES) return;
+    if (livingSpecies >= MAX_LIVING_SPECIES) return;
     const parentEntry = entries[speciesId];
     if (!parentEntry) return;
     const rootName = entries[parentEntry.rootSpeciesId]?.name ?? parentEntry.name;
@@ -138,17 +171,12 @@ export function createSpeciesRegistry(
       foundedTick: world.tick(),
       rootSpeciesId: parentEntry.rootSpeciesId,
       hasLived: true,
+      population: 0,
       populationHistory: [],
       populationHistoryView: undefined,
     });
     boids.species[child] = id;
     boids.foundedSpeciesId[parent] = id;
-    averages.livingSpecies++;
-  }
-
-  /** Whether Species `id` has living Boids, counting one founded earlier this tick. */
-  function isLiving(id: number): boolean {
-    return (averages.populations[id] ?? 0) > 0 || entries[id]?.foundedTick === world.tick();
   }
 
   function has(speciesId: number): boolean {
@@ -157,11 +185,10 @@ export function createSpeciesRegistry(
 
   function samplePopulations(): void {
     if (world.tick() % populationSampleIntervalTicks !== 0) return;
-    const populations = countPopulations(boids, entries.length);
-    entries.forEach((entry, id) => {
-      entry.populationHistory.push(populations[id] ?? 0);
+    for (const entry of entries) {
+      entry.populationHistory.push(entry.population);
       entry.populationHistoryView = undefined;
-    });
+    }
     populationSampleCount++;
     if (populationSampleCount <= MAX_POPULATION_SAMPLES) return;
     // Keep the samples at even multiples of the interval, then sample half as often. A Species
@@ -186,6 +213,7 @@ export function createSpeciesRegistry(
     },
     averageTraits: () => averageSpeciesTraits(averages, boids, entries.length),
     speciate,
+    died: countOut,
     has,
     seedOf: (speciesId) => entries[speciesId]?.seed ?? DEFAULT_SEED,
     add(creation) {
@@ -194,10 +222,15 @@ export function createSpeciesRegistry(
     boidAdded(speciesId) {
       const entry = entries[speciesId];
       if (entry) entry.hasLived = true;
+      countIn(speciesId);
     },
+    boidRemoved: countOut,
+    populationOf: (speciesId) => entries[speciesId]?.population ?? 0,
     samplePopulations,
-    isExtinct: (speciesId, population) =>
-      (entries[speciesId]?.hasLived ?? false) && population === 0,
+    isExtinct(speciesId) {
+      const entry = entries[speciesId];
+      return entry !== undefined && entry.hasLived && entry.population === 0;
+    },
     populationHistoryOf(speciesId) {
       const entry = entries[speciesId];
       if (!entry) return [];
@@ -217,6 +250,7 @@ function createdEntry({ name, colour, seed }: SpeciesCreation, id: number, tick:
     foundedTick: tick,
     rootSpeciesId: id,
     hasLived: false,
+    population: 0,
     populationHistory: [],
     populationHistoryView: undefined,
   };

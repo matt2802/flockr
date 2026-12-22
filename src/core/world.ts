@@ -1,12 +1,5 @@
 import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
-import {
-  addBoid,
-  countPopulations,
-  createBoidBuffers,
-  genomeOf,
-  keepBoids,
-  type BoidBuffers,
-} from "./boids";
+import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
 import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
@@ -518,12 +511,12 @@ export function createWorld(conditions: InitialConditions): World {
         if (registry.has(action.speciesId)) spawn(action);
         break;
       case "removeBoids":
-        removeBoids(boids, action);
+        removeBoids(boids, action, registry.boidRemoved);
         break;
       case "placeObstacle":
         if (action.radius > 0) {
           obstacles.push({ x: action.x, y: action.y, radius: action.radius });
-          moveBoidsOutOfObstacles(boids, obstacles, tickWorld.bounds);
+          moveBoidsOutOfObstacles(boids, obstacles, tickWorld.bounds, registry.boidRemoved);
         }
         break;
       case "removeObstacles":
@@ -584,7 +577,6 @@ export function createWorld(conditions: InitialConditions): World {
    */
   function takeSnapshot(): WorldSnapshot {
     const speciesCount = registry.species.length;
-    const populations = countPopulations(boids, speciesCount);
     const deepestLineageDepths = new Array<number>(speciesCount).fill(0);
     resetTraitStatistics(snapshotTraitStatistics, speciesCount);
     const snapshotBoids: BoidSnapshot[] = new Array<BoidSnapshot>(boids.count);
@@ -628,7 +620,6 @@ export function createWorld(conditions: InitialConditions): World {
       };
     }
     const snapshotSpecies = registry.species.map((entry, id): SpeciesSnapshot => {
-      const population = populations[id] ?? 0;
       return {
         id,
         name: entry.name,
@@ -636,12 +627,12 @@ export function createWorld(conditions: InitialConditions): World {
         seed: entry.seed,
         parentSpeciesId: entry.parentSpeciesId,
         foundedTick: entry.foundedTick,
-        population,
+        population: registry.populationOf(id),
         averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
         traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
         averages: speciesAveragesOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
-        extinct: registry.isExtinct(id, population),
+        extinct: registry.isExtinct(id),
         populationHistory: registry.populationHistoryOf(id),
       };
     });
@@ -716,12 +707,14 @@ function eatingWhatOf(foodRichness: number): EatingWhatSnapshot {
   return foodRichness > 0 ? { type: "food", richness: foodRichness } : EATING_CARCASS;
 }
 
-/** Removes every Boid inside `brush`. */
-function removeBoids(boids: BoidBuffers, brush: Disc): void {
+/** Removes every Boid inside `brush`, telling `removed` of each one's Species. */
+function removeBoids(boids: BoidBuffers, brush: Disc, removed: (speciesId: number) => void): void {
   const radiusSquared = brush.radius * brush.radius;
   keepBoids(boids, (i) => {
     const dx = (boids.x[i] ?? 0) - brush.x;
     const dy = (boids.y[i] ?? 0) - brush.y;
-    return dx * dx + dy * dy > radiusSquared;
+    if (dx * dx + dy * dy > radiusSquared) return true;
+    removed(boids.species[i] ?? 0);
+    return false;
   });
 }

@@ -24,6 +24,8 @@ export interface TickSpecies {
   readonly averageTraits: () => void;
   /** Shown every Child once it is complete; may move it into a new Species it founds. */
   readonly speciate: (parent: number, child: number) => void;
+  /** Told of every Death, by the dead Boid's Species. */
+  readonly died: (speciesId: number) => void;
 }
 
 /**
@@ -99,7 +101,7 @@ function eating(world: TickWorld): void {
 function bitesAndKills(world: TickWorld): void {
   const { boids, bites, carcasses, tallies } = world;
   biteBoids(boids, world.contactGrid, bites, world.bounds, tallies.bites);
-  settleDeathsByWounds(boids, bites, carcasses, tallies);
+  settleDeathsByWounds(boids, bites, carcasses, tallies, world.species);
 }
 
 /**
@@ -111,7 +113,7 @@ function digestionSpendingAndStarving(world: TickWorld): void {
   const { boids, carcasses, tallies } = world;
   digest(boids, tallies);
   spendEnergy(boids, world.environment);
-  settleStarvations(boids, carcasses, tallies);
+  settleStarvations(boids, carcasses, tallies, world.species);
 }
 
 /**

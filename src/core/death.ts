@@ -5,6 +5,7 @@ import { eatKill } from "./eating";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { worthAtDeathOf } from "./mass";
 import type { RunningTallies } from "./tallies";
+import type { TickSpecies } from "./tick";
 
 /**
  * Why a Boid died: of its wounds, its Health brought to 0 by Bites, or of starvation, its Energy
@@ -26,8 +27,9 @@ export function settleDeathsByWounds(
   bites: BiteLedger,
   carcasses: CarcassSupply,
   tallies: Pick<RunningTallies, "deaths" | "killed">,
+  species: Pick<TickSpecies, "died">,
 ): void {
-  settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies);
+  settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies, species);
 }
 
 /** Settles every Death by starvation this tick: each Boid whose Energy has run out. */
@@ -35,16 +37,17 @@ export function settleStarvations(
   boids: BoidBuffers,
   carcasses: CarcassSupply,
   tallies: Pick<RunningTallies, "deaths" | "killed">,
+  species: Pick<TickSpecies, "died">,
 ): void {
-  settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies);
+  settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies, species);
 }
 
 /**
  * Settles every Death of `cause` this tick, by one rule whatever the cause (ADR 0006). Each Boid
  * whose `store` for that cause has run out is worth its meat, Energy left and Gut
  * (`worthAtDeathOf`). Its killers eat it first if Bites killed it, which only Deaths by wounds pass
- * `bites` to find. Whatever is left becomes its Carcass, the dead Boid is removed, and each Death
- * is tallied by its cause. Killers' Mouthfuls are written down in `tallies.killed`.
+ * `bites` to find. Whatever is left becomes its Carcass, the dead Boid is removed, `species` is
+ * told of it, and each Death is tallied by its cause. Killers' Mouthfuls are written down in `tallies.killed`.
  */
 function settleDeaths(
   boids: BoidBuffers,
@@ -53,11 +56,13 @@ function settleDeaths(
   bites: BiteLedger | null,
   carcasses: CarcassSupply,
   tallies: Pick<RunningTallies, "deaths" | "killed">,
+  species: Pick<TickSpecies, "died">,
 ): void {
   let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
     if ((store[i] ?? 0) > 0) continue;
     deaths++;
+    species.died(boids.species[i] ?? 0);
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
     const left = bites ? eatKill(carcasses, i, worth, bites, boids, tallies.killed) : worth;
     if (left <= worth * LEFTOVER_ROUNDING) continue;
