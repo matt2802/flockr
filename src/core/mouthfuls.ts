@@ -12,6 +12,9 @@ import {
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
+// Digestion can leave a Gut's room a hair short of a whole Mouthful through rounding; that much
+// short still counts as room for it.
+const ROOM_ROUNDING = 1e-9;
 
 /** The Energy of Food or Carcass a Boid of `mass` takes in a whole Mouthful. */
 export function mouthfulOf(mass: number): number {
@@ -102,9 +105,10 @@ export function swallow(eaters: MouthfulEaters, i: number, taken: number, share:
 
 /**
  * The most Energy of a target holding `left` that Boid `i` takes in a Mouthful, keeping `share` of
- * it by its Diet: in proportion to its Mass, and no more than what is left or what its Gut has room
- * for once its Diet has scaled it. Nothing when its Gut is full. A Boid that keeps none of it
- * (share 0) is limited by Mass and what is left alone.
+ * it by its Diet: a whole Mouthful, in proportion to its Mass, or what is left if that is less.
+ * Nothing unless its Gut has room for all it would keep of a whole Mouthful, so a sated Boid stops
+ * eating, free to flock or flee, until Digestion has made that room (ADR 0005). A Boid that keeps
+ * none of it (share 0) needs only some room.
  */
 export function mouthfulAskedOf(
   eaters: MouthfulEaters,
@@ -114,8 +118,9 @@ export function mouthfulAskedOf(
 ): number {
   const room = roomInGut(eaters, i);
   if (room <= 0) return 0;
-  const asked = Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
-  return share > 0 ? Math.min(asked, room / share) : asked;
+  const whole = mouthfulOf(eaters.mass[i] ?? 0);
+  if (whole * share > room * (1 + ROOM_ROUNDING)) return 0;
+  return Math.min(whole, left);
 }
 
 /**

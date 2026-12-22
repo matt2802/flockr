@@ -99,7 +99,7 @@ How much **Bites** can take from a **Boid** before it dies of its wounds: a pool
 _Avoid_: HP, hit points, life
 
 **Gut**:
-Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid with a full Gut can't eat.
+Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for a whole **Mouthful** can't eat.
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
@@ -107,11 +107,11 @@ The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than the room in its **Gut** or what is left. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for a whole one, so a sated Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Eating Time**:
-How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by the room in the **Gut** or by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:

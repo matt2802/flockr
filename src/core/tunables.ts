@@ -313,7 +313,7 @@ export const DIGESTION_ENERGY_PER_MASS = DIGESTION_PER_UPKEEP * DEFAULT_SEED_UPK
 /**
  * The Energy of Food or Carcass a Boid takes in one Mouthful, per unit of Mass (ADR 0005). Derived:
  * what a default Boid takes in over one Eating Time at INTAKE_PER_DIGESTION times its Digestion,
- * about 10. Capped by the room in its Gut and by what is left.
+ * about 10. Capped by what is left, and taken only when the Gut has room for it whole.
  */
 export const MOUTHFUL_ENERGY_PER_MASS =
   INTAKE_PER_DIGESTION * DIGESTION_ENERGY_PER_MASS * EATING_TIME_TICKS_PER_MASS;
