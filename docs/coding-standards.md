@@ -45,12 +45,14 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 
 - Test through the **seam**, the core's public interface: build a small World, submit actions, advance ticks, assert on the snapshot. Internals stay free to change.
 - Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target take its Health faster than one"`.
+- An acceptance test fails when the mechanic it names is removed. The reviewer checks this by mutation: switch the mechanic off and see the test go red.
 - Every test is seeded and deterministic. Seeded scenario tests make coarse assertions, so that balance tuning doesn't break them.
 - In the TDD loop, run `npm run test:fast`: every test but the default-World scenarios, in a few seconds. Before a merge, run the full suite with `npm test`, as CI does.
 
 ## Comments
 
 - Comments explain _why_: a trade-off, a gotcha, or a link to the ADR behind a choice. Code says _what_.
+- Describe a tunable by how it relates to other tunables, such as "a few times Upkeep", never by a number computed from them, which goes stale on a retune. If a number matters, a test pins it.
 
 ## Dependencies
 
