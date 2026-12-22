@@ -1,54 +1,34 @@
 import { growFloat64, growInt32, growUint8 } from "./buffers";
-import {
-  livingEnergyPerTickOf,
-  TRAIT_COUNT,
-  TRAIT_INDEX,
-  writeGenome,
-  type Genome,
-} from "./genome";
-import { reproductionEnergyOf } from "./energyCapacity";
-import { digestionEnergyPerTickOf } from "./gut";
-import { healthHealedPerTickOf, maxHealthOf } from "./health";
-import { massOf, maxTurnRadiansPerTickOf } from "./mass";
+import { TRAIT_COUNT, writeGenome, type Genome } from "./genome";
+import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
 
 /**
  * Every Boid in the World. Boids live in parallel typed arrays, reused across ticks, to keep the
  * hot path allocation-free. A new per-Boid buffer must be grown in `appendBoid` and copied in
  * `keepBoids`.
  */
-export interface BoidBuffers {
+export interface BoidBuffers extends MassLawCache {
   count: number;
   species: Int32Array;
   /** Each Boid's Genome: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
   traits: Float64Array;
   energy: Float64Array;
-  /**
-   * The Energy each Boid spends per tick on living and on its physical Traits, worked out once
-   * when it is added, since its Genome never changes. Moving is charged separately, because the
-   * Environment's movement cost can change while it lives.
-   */
+  // The laws through Mass the hot path caches per Boid: `MassLawCache` says which, and why.
   livingEnergyPerTick: Float64Array;
-  /** Each Boid's Mass, worked out once when it is added, since its Genome never changes. */
   mass: Float64Array;
-  /**
-   * The most each Boid can turn in one tick, which sets its Turning Circle. Worked out once when it
-   * is added, like its Mass.
-   */
   maxTurnRadiansPerTick: Float64Array;
+  digestionEnergyPerTick: Float64Array;
+  healthHealedPerTick: Float64Array;
   /**
    * The Energy each Boid has eaten and not yet digested, already scaled by its Diet (ADR 0005). It
    * holds up to the Boid's Gut capacity, in proportion to its Mass.
    */
   gut: Float64Array;
-  /** How much each Boid digests per tick, worked out once when it is added, like its Mass. */
-  digestionEnergyPerTick: Float64Array;
   /**
    * What Bites have left of each Boid's Health, up to its maximum in proportion to its Mass
    * (ADR 0006). It dies of its wounds at 0.
    */
   health: Float64Array;
-  /** How much Health each Boid heals per tick, worked out once when it is added, like its Mass. */
-  healthHealedPerTick: Float64Array;
   /**
    * The ticks each Boid's Eating Time still holds it still: 0 when it isn't eating (ADR 0005). A
    * Bite on it sets this back to 0 at once.
@@ -140,26 +120,13 @@ export function addBoid(
 
 /**
  * Works out everything about Boid `i` that follows from its Genome alone, once its Traits are
- * written: what living costs it, its Mass, its Turning Circle, how fast it digests and heals. Its
- * Genome never changes, so this runs once, when it is added, and so it also starts the Boid at full
- * Health, as every Boid is born or Spawned (ADR 0006).
+ * written: the laws through Mass the hot path caches (`MassLawCache`). Its Genome never changes, so
+ * this runs once, when it is added, and so it also starts the Boid at full Health, as every Boid is
+ * born or Spawned (ADR 0006).
  */
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
-  const base = i * TRAIT_COUNT;
-  const { traits } = boids;
-  const mass = massOf(
-    traits[base + TRAIT_INDEX.size] ?? 0,
-    traits[base + TRAIT_INDEX.toughness] ?? 0,
-  );
-  boids.livingEnergyPerTick[i] = livingEnergyPerTickOf(traits, base, mass);
-  boids.mass[i] = mass;
-  boids.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(
-    traits[base + TRAIT_INDEX.speed] ?? 0,
-    mass,
-  );
-  boids.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
-  boids.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
-  boids.health[i] = maxHealthOf(mass);
+  cacheMassLaws(boids, i, boids.traits, i * TRAIT_COUNT);
+  boids.health[i] = maxHealthOf(boids.mass[i] ?? 0);
 }
 
 /**

@@ -1,7 +1,8 @@
 import type { BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, worthAtDeathOf, type CarcassSupply } from "./carcasses";
+import { leaveCarcass, type CarcassSupply } from "./carcasses";
 import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { worthAtDeathOf } from "./mass";
 import { mouthfulAskedOf, swallow } from "./mouthfuls";
 import type { MouthfulTally } from "./tallies";
 

@@ -1,31 +1,16 @@
 import { growFloat64, growInt32 } from "./buffers";
 import { fillGut, roomInGut, type GutStores } from "./gut";
+import { eatingTicksOf, mouthfulOf } from "./mass";
 import type { MouthfulTally } from "./tallies";
-import {
-  EATING_TIME_MASS_EXPONENT,
-  EATING_TIME_TICKS_PER_MASS,
-  MOUTHFUL_ENERGY_PER_MASS,
-} from "./tunables";
 
 // Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still for its Eating
-// Time, both through Mass (ADR 0005). A Mouthful grows in proportion to Mass and Eating Time more
-// slowly, so a big Boid takes in more per tick of eating but stands still longer each time.
+// Time, both laws through Mass (ADR 0005).
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
 // Digestion can leave a Gut's room a hair short of a whole Mouthful through rounding; that much
 // short still counts as room for it.
 const ROOM_ROUNDING = 1e-9;
-
-/** The Energy of Food or Carcass a Boid of `mass` takes in a whole Mouthful. */
-export function mouthfulOf(mass: number): number {
-  return MOUTHFUL_ENERGY_PER_MASS * mass;
-}
-
-/** The ticks a whole Mouthful holds a Boid of `mass` still. */
-export function eatingTicksOf(mass: number): number {
-  return EATING_TIME_TICKS_PER_MASS * mass ** EATING_TIME_MASS_EXPONENT;
-}
 
 /** What eating in Mouthfuls reads and changes of the Boids: the core's per-Boid buffers. */
 export interface MouthfulEaters extends GutStores {

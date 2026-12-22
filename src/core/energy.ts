@@ -1,11 +1,11 @@
 import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, worthAtDeathOf, type CarcassSupply } from "./carcasses";
+import { leaveCarcass, type CarcassSupply } from "./carcasses";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
+import { reproductionEnergyOf, worthAtDeathOf } from "./mass";
 import type { Random } from "./random";
-import { reproductionEnergyOf } from "./energyCapacity";
 import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
 
 /**
