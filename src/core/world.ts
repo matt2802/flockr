@@ -20,7 +20,7 @@ import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome"
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
 import { eatKills } from "./kills";
-import { gutCapacityOf, maxHealthOf } from "./mass";
+import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isSated } from "./mouthfuls";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
@@ -43,13 +43,17 @@ import { moveBoids, steerBoids, type PlayerState } from "./steering";
 import {
   averageTraitsOf,
   createTraitStatistics,
+  gatherAverages,
   gatherTraits,
   resetTraitStatistics,
+  speciesAveragesOf,
   traitSpreadOf,
+  type SpeciesAverages,
 } from "./traitStatistics";
 import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, MAX_LIVING_SPECIES } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
+export type { SpeciesAverages } from "./traitStatistics";
 
 export interface InitialConditions {
   /** Seeds the World's random generator; the same value replays the same World. */
@@ -306,6 +310,11 @@ export interface SpeciesSnapshot {
    * no Boids.
    */
   readonly traitSpread: Genome | null;
+  /**
+   * The averages over the Species' living Boids of their Mass, Health, Health fraction, Energy
+   * Capacity and Gut fill; null when it has none.
+   */
+  readonly averages: SpeciesAverages | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
@@ -692,6 +701,17 @@ export function createWorld(conditions: InitialConditions): World {
       const mass = boids.mass[i] ?? 0;
       const gut = boids.gut[i] ?? 0;
       const health = boids.health[i] ?? 0;
+      const gutFill = gut / gutCapacityOf(mass);
+      const healthFraction = health / maxHealthOf(mass);
+      gatherAverages(
+        snapshotTraitStatistics,
+        speciesId,
+        mass,
+        health,
+        healthFraction,
+        energyCapacityOf(mass),
+        gutFill,
+      );
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
@@ -700,10 +720,10 @@ export function createWorld(conditions: InitialConditions): World {
         genome,
         energy: boids.energy[i] ?? 0,
         gut,
-        gutFill: gut / gutCapacityOf(mass),
+        gutFill,
         sated: isSated(boids, i, genome.diet),
         health,
-        healthFraction: health / maxHealthOf(mass),
+        healthFraction,
         eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };
@@ -721,6 +741,7 @@ export function createWorld(conditions: InitialConditions): World {
         population,
         averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
         traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
+        averages: speciesAveragesOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
         extinct: entry.hasLived && population === 0,
         populationHistory: entry.populationHistoryView,
