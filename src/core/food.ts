@@ -235,14 +235,13 @@ export function indexFood(supply: FoodSupply): void {
 
 /**
  * Food as eating sees it (ADR 0005). A Boid whose Attitude towards Food is to chase eats the
- * nearest Food it touches, keeping the herbivore end of its Diet's curve. Food has no Species, so
- * none is excluded. A Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
+ * nearest Food it touches, whatever its Species, keeping the herbivore end of its Diet's curve. A
+ * Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
  */
 export const FOOD_SOURCE: TargetSource<FoodSupply> = {
   attitudeTrait: TRAIT_INDEX.foodAttitude,
   shareOf: foodShareOf,
-  ownSpeciesExcluded: false,
-  nearestReached(supply, x, y, size, _excludedSpecies, bounds) {
+  nearestReached(supply, x, y, size, _species, bounds) {
     const { x: foodXs, y: foodYs, grid } = supply;
     const reach = size + FOOD_RADIUS;
     let nearest = -1;

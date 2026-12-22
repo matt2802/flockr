@@ -2,7 +2,7 @@ import { biteBoids, type BiteLedger } from "./bites";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import { CARCASS_SOURCE, fadeCarcasses, indexCarcasses, type CarcassSupply } from "./carcasses";
-import { settleDeaths } from "./death";
+import { settleDeathsByWounds, settleStarvations } from "./death";
 import { eat } from "./eating";
 import { reproduceBoids, spendEnergy } from "./energy";
 import type { Environment } from "./environment";
@@ -96,7 +96,7 @@ function eatTargets(world: TickWorld): void {
 function biteAndEatKills(world: TickWorld): void {
   const { boids, bites, carcasses, tallies } = world;
   biteBoids(boids, world.contactGrid, bites, world.bounds, tallies.bites);
-  settleDeaths(boids, "wounds", bites, carcasses, tallies);
+  settleDeathsByWounds(boids, bites, carcasses, tallies);
 }
 
 /**
@@ -105,10 +105,10 @@ function biteAndEatKills(world: TickWorld): void {
  * once, and before spending, so that it can save a Boid on its last legs.
  */
 function digestSpendAndDie(world: TickWorld): void {
-  const { boids, bites, carcasses, tallies } = world;
+  const { boids, carcasses, tallies } = world;
   digest(boids, tallies);
   spendEnergy(boids, world.environment);
-  settleDeaths(boids, "starvation", bites, carcasses, tallies);
+  settleStarvations(boids, carcasses, tallies);
 }
 
 /**

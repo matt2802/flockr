@@ -1,6 +1,10 @@
 import { growFloat64, growInt32 } from "./buffers";
-import { carcassShareOf, TRAIT_INDEX } from "./genome";
-import { createMouthfulLedger, type MouthfulLedger, type TargetSource } from "./eating";
+import {
+  CARCASS_EATING,
+  createMouthfulLedger,
+  type MouthfulLedger,
+  type TargetSource,
+} from "./eating";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
 
@@ -92,16 +96,13 @@ export function indexCarcasses(supply: CarcassSupply): void {
 }
 
 /**
- * Carcasses as eating sees them, by the same law as Food (ADR 0005). A Boid whose Attitude towards
- * Carcasses is to chase eats the touching Carcass whose edge is nearest its own, keeping the
- * carnivore end of its Diet's curve. A Boid never eats the Carcass of its own Species. A Carcass
- * eaten to nothing goes when Carcasses next fade, later this tick.
+ * Carcasses as eating sees them, by the same law as Food (ADR 0005), eaten by whoever
+ * `CARCASS_EATING` says: a Boid eats the touching Carcass whose edge is nearest its own, never one
+ * of its own Species. A Carcass eaten to nothing stays until Carcasses next fade.
  */
 export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
-  attitudeTrait: TRAIT_INDEX.carcassAttitude,
-  shareOf: carcassShareOf,
-  ownSpeciesExcluded: true,
-  nearestReached(supply, x, y, size, excludedSpecies, bounds) {
+  ...CARCASS_EATING,
+  nearestReached(supply, x, y, size, species, bounds) {
     const { x: carcassXs, y: carcassYs, species: carcassSpecies, size: sizes, grid } = supply;
     let nearest = -1;
     let nearestGap = 0;
@@ -109,7 +110,7 @@ export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
     const found = grid.found;
     for (let f = 0; f < candidates; f++) {
       const c = found[f] ?? 0;
-      if (carcassSpecies[c] === excludedSpecies) continue;
+      if (carcassSpecies[c] === species) continue;
       const dx = bounds.offsetX((carcassXs[c] ?? 0) - x);
       const dy = bounds.offsetY((carcassYs[c] ?? 0) - y);
       const gap = Math.sqrt(dx * dx + dy * dy) - size - (sizes[c] ?? 0);
@@ -120,8 +121,6 @@ export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
     }
     return nearest;
   },
-  foodRichnessOf: () => null,
-  afterEating: () => {},
 };
 
 // Fading takes the same amount off each tick, which rounding can leave a hair above zero after the
