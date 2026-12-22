@@ -135,8 +135,9 @@ export const CARCASS_ENERGY_PER_MASS = 40;
  * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
  * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
  * Boid starts with half of what it needs, as a Child does: 30 for a default Seed's Boid, of Mass 1.
- * Low enough that a well-fed default Boid can breed every 500 ticks or so of Digestion, so a
- * default World's Boid reproduces about every 2,000 ticks, and well over a dozen times in ten minutes.
+ * Low enough that a well-fed default Boid goes from a Spawned Boid's Energy to Reproduction in about
+ * 330 ticks of Digestion, so a default World's Boid reproduces about every 2,000 ticks, and well over
+ * a dozen times in ten minutes.
  */
 export const REPRODUCTION_ENERGY_PER_MASS = 60;
 
@@ -252,14 +253,14 @@ export const DIGESTION_ENERGY_PER_MASS = DIGESTION_PER_UPKEEP * DEFAULT_SEED_UPK
 /**
  * The Energy of Food or Carcass a Boid takes in one Mouthful, per unit of Mass (ADR 0005). Derived:
  * what a default Boid takes in over one Eating Time at INTAKE_PER_DIGESTION times its Digestion,
- * about 10. Capped by what is left, and taken only when the Gut has room for it whole.
+ * about 11. Capped by what is left, and taken only when the Gut has room for it whole.
  */
 export const MOUTHFUL_ENERGY_PER_MASS =
   INTAKE_PER_DIGESTION * DIGESTION_ENERGY_PER_MASS * EATING_TIME_TICKS_PER_MASS;
 
 /**
  * The Energy a Boid's Gut holds per unit of Mass (ADR 0005). Derived: GUT_CAPACITY_DIGESTION_TICKS
- * of a default Boid's Digestion, about 51, or five of its Mouthfuls.
+ * of a default Boid's Digestion, about 55, or five of its Mouthfuls.
  */
 export const GUT_CAPACITY_PER_MASS = GUT_CAPACITY_DIGESTION_TICKS * DIGESTION_ENERGY_PER_MASS;
 
@@ -278,10 +279,10 @@ const DEFAULT_FOOD_RICHNESS_MOUTHFULS = 2;
  */
 const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
 
-/** The Energy each Food of a Patch painted without a Food richness holds: about 21. */
+/** The Energy each Food of a Patch painted without a Food richness holds: about 22. */
 export const DEFAULT_FOOD_RICHNESS = DEFAULT_FOOD_RICHNESS_MOUTHFULS * MOUTHFUL_ENERGY_PER_MASS;
 
-/** The poorest and richest a Food Patch can be, in Energy per Food: about 1 to 205. */
+/** The poorest and richest a Food Patch can be, in Energy per Food: about 1.1 to 219. */
 export const FOOD_RICHNESS_BOUNDS = {
   min: FOOD_RICHNESS_BOUNDS_MOUTHFULS.min * MOUTHFUL_ENERGY_PER_MASS,
   max: FOOD_RICHNESS_BOUNDS_MOUTHFULS.max * MOUTHFUL_ENERGY_PER_MASS,
@@ -296,8 +297,9 @@ const CRUMB_RICHNESS = 0.5 * MOUTHFUL_ENERGY_PER_MASS;
 /**
  * The Food Patches the default World opens with, full of Food so there is something to graze, in
  * World units of a 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the
- * middle, which hold about four fifths of the Food's Energy and suit big Boids that stand and eat,
- * and eight small, poor Patches of crumbs scattered round the edges, which reward fast searchers.
+ * middle, which hold nearly three quarters of the Food's Energy and suit big Boids that stand and
+ * eat, and eight small, poor Patches of crumbs scattered round the edges, which reward fast
+ * searchers.
  */
 const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
   { x: 500, y: 450, radius: 190, richness: BUSH_RICHNESS },
@@ -370,9 +372,10 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
 
 /**
  * The Health a Boid has when whole, per unit of Mass (ADR 0006): 35 for a default Seed's Boid
- * (Mass 1), so the default World's carnivores, Biting 2 a tick, need about 26 ticks of contact to
- * kill a herbivore of its Seed (Mass 1.25, Toughness 1). At 45 the carnivores starved in the
- * opening minutes in some Random Seeds; at 30 hunting pushed herbivores small and fast.
+ * (Mass 1), so the default World's carnivores, Biting 2 a tick, need about 33 ticks of contact to
+ * kill a herbivore of its Seed: Mass 1.25 gives it 43.75 Health, and Toughness 1 cuts each Bite to
+ * 1.33. At 45 the carnivores starved in the opening minutes in some Random Seeds; at 30 hunting
+ * pushed herbivores small and fast.
  */
 export const HEALTH_PER_MASS = 35;
 
@@ -386,7 +389,7 @@ export const TOUGHNESS_HALVING_BITES = 2;
 
 /**
  * The Health a wounded Boid heals each tick, per unit of Mass raised to HEALING_MASS_EXPONENT
- * (ADR 0006): a default Seed's Boid heals from nothing to whole in 900 ticks (15 s at normal
+ * (ADR 0006): a default Seed's Boid heals from nothing to whole in 700 ticks (about 12 s at normal
  * speed), so one that gets away from a hunter is still weak if caught again soon.
  */
 export const HEALTH_HEALED_PER_MASS = 0.05;
@@ -399,7 +402,7 @@ export const HEALING_MASS_EXPONENT = 0.75;
 
 /**
  * The Energy a Boid spends on each unit of Health it heals (ADR 0006), so wounds cost food: a
- * default Seed's Boid pays 45 Energy to heal from nothing to whole, under a quarter of what its
+ * default Seed's Boid pays 35 Energy to heal from nothing to whole, over half of the 60 its
  * Reproduction needs.
  */
 export const HEALING_ENERGY_PER_HEALTH = 1;
