@@ -1,5 +1,5 @@
 import { growFloat64, growInt32, growUint8 } from "./buffers";
-import { TRAIT_COUNT, writeGenome, type Genome } from "./genome";
+import { readGenome, TRAIT_COUNT, writeGenome, type Genome } from "./genome";
 import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
 
 /**
@@ -225,4 +225,17 @@ export function countPopulations(boids: BoidBuffers, speciesCount: number): numb
     populations[speciesId] = (populations[speciesId] ?? 0) + 1;
   }
   return populations;
+}
+
+/**
+ * Boid `index`'s Genome as the snapshot and Speciation give it out: made the first time it is asked
+ * for, then reused for as long as the Boid lives, since its Genome never changes.
+ */
+export function genomeOf(boids: BoidBuffers, index: number): Genome {
+  let genome = boids.genomes[index];
+  if (genome === undefined) {
+    genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT));
+    boids.genomes[index] = genome;
+  }
+  return genome;
 }
