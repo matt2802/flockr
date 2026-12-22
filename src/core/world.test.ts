@@ -113,7 +113,7 @@ describe("World", () => {
       world.submit({
         type: "setEnvironment",
         tick: 100,
-        environment: { speciationThreshold: 0.05 },
+        environment: { speciationThreshold: 0.04 },
       });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
@@ -153,7 +153,7 @@ describe("World", () => {
     const otherSeed = run(6);
 
     // Deaths left Carcasses, Reproduction made Children with Mutations, Hunters (who can't eat
-    // Food) fed well enough by Biting to reproduce, Food grew, the created Species lived, and
+    // Food) fed well enough on their kills to reproduce, Food grew, the created Species lived, and
     // lineages split off as new Species.
     expect(first.mostCarcasses).toBeGreaterThan(0);
     expect(first.deepestLineageDepth).toBeGreaterThan(0);

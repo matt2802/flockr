@@ -8,6 +8,7 @@ import {
 } from "./genome";
 import { reproductionEnergyOf } from "./energyCapacity";
 import { digestionEnergyPerTickOf } from "./gut";
+import { healthHealedPerTickOf, maxHealthOf } from "./health";
 import { massOf, maxTurnRadiansPerTickOf } from "./mass";
 
 /**
@@ -41,6 +42,13 @@ export interface BoidBuffers {
   gut: Float64Array;
   /** How much each Boid digests per tick, worked out once when it is added, like its Mass. */
   digestionEnergyPerTick: Float64Array;
+  /**
+   * What Bites have left of each Boid's Health, up to its maximum in proportion to its Mass
+   * (ADR 0006). It dies of its wounds at 0.
+   */
+  health: Float64Array;
+  /** How much Health each Boid heals per tick, worked out once when it is added, like its Mass. */
+  healthHealedPerTick: Float64Array;
   /**
    * The ticks each Boid's Eating Time still holds it still: 0 when it isn't eating (ADR 0005). A
    * Bite on it sets this back to 0 at once.
@@ -85,6 +93,8 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     maxTurnRadiansPerTick: new Float64Array(capacity),
     gut: new Float64Array(capacity),
     digestionEnergyPerTick: new Float64Array(capacity),
+    health: new Float64Array(capacity),
+    healthHealedPerTick: new Float64Array(capacity),
     eatingTicksLeft: new Float64Array(capacity),
     stoodStill: new Uint8Array(capacity),
     lineageDepth: new Int32Array(capacity),
@@ -102,7 +112,8 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
 
 /**
  * Adds a Boid with `genome`, after every Boid already there. With no `energy` it starts as a Spawned
- * Boid does: like a Child of its Mass, with half what its Reproduction needs.
+ * Boid does: like a Child of its Mass, with half what its Reproduction needs. With no `health` it
+ * starts whole, as every Spawned Boid does; it never starts with more Health than when whole.
  */
 export function addBoid(
   boids: BoidBuffers,
@@ -112,17 +123,20 @@ export function addBoid(
   x: number,
   y: number,
   headingRadians: number,
+  health?: number,
 ): void {
   const i = appendBoid(boids, speciesId, energy ?? 0, x, y, headingRadians, 0);
   writeGenome(boids.traits, i * TRAIT_COUNT, genome);
   deriveFromGenome(boids, i);
   if (energy === undefined) boids.energy[i] = reproductionEnergyOf(boids.mass[i] ?? 0) / 2;
+  if (health !== undefined) boids.health[i] = Math.min(health, boids.health[i] ?? 0);
 }
 
 /**
  * Works out everything about Boid `i` that follows from its Genome alone, once its Traits are
- * written: what living costs it, its Mass, its Turning Circle and how fast it digests. Its Genome never changes, so this
- * runs once, when it is added.
+ * written: what living costs it, its Mass, its Turning Circle, how fast it digests and heals. Its
+ * Genome never changes, so this runs once, when it is added, and so it also starts the Boid at full
+ * Health, as every Boid is born or Spawned (ADR 0006).
  */
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
   const base = i * TRAIT_COUNT;
@@ -138,6 +152,8 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
     mass,
   );
   boids.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
+  boids.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
+  boids.health[i] = maxHealthOf(mass);
 }
 
 /**
@@ -164,6 +180,8 @@ export function appendBoid(
     boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
     boids.gut = growFloat64(boids.gut, capacity);
     boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
+    boids.health = growFloat64(boids.health, capacity);
+    boids.healthHealedPerTick = growFloat64(boids.healthHealedPerTick, capacity);
     boids.eatingTicksLeft = growFloat64(boids.eatingTicksLeft, capacity);
     boids.stoodStill = growUint8(boids.stoodStill, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
@@ -207,6 +225,8 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
+    boids.health[kept] = boids.health[i] ?? 0;
+    boids.healthHealedPerTick[kept] = boids.healthHealedPerTick[i] ?? 0;
     boids.eatingTicksLeft[kept] = boids.eatingTicksLeft[i] ?? 0;
     boids.stoodStill[kept] = boids.stoodStill[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
