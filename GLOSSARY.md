@@ -32,6 +32,13 @@ One named part of a **Tick**: sensing and moving; eating; **Bites** and the kill
 The number a **World's** random generator starts from. The same Random Seed and the same user actions replay the same World exactly. It is unrelated to a **Species'** **Seed**.
 _Avoid_: Seed (that means a starting **Genome**)
 
+**Landscape**:
+A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids.
+_Avoid_: Map, scenario, level, Template (that is a named **Seed**)
+
+**Food Budget**:
+The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
+
 ### Creatures
 
 **Boid**:
