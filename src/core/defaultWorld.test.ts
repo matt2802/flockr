@@ -56,7 +56,7 @@ describe("the default World", () => {
       expect(population(end, false), `herbivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(population(end, true), `carnivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
     }
-  }, 60_000);
+  });
 
   it("lets a small, low-cost Species persist alongside a hunter Species", () => {
     // The default World's Food Patches and carnivores, with herbivores as small and cheap as a Boid
@@ -88,7 +88,7 @@ describe("the default World", () => {
       expect(specks?.population, `small Species, Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(hunters?.population, `hunters, Random Seed ${randomSeed}`).toBeGreaterThan(0);
     }
-  }, 60_000);
+  });
 
   it("holds more Boids the faster its Food regrows", () => {
     function boidsAfterAWhile(foodRegrowthRate: number): number {
@@ -102,7 +102,7 @@ describe("the default World", () => {
     }
 
     expect(boidsAfterAWhile(2)).toBeGreaterThan(boidsAfterAWhile(0.5));
-  }, 20_000);
+  });
 
   it("with no Food, its herbivores die out", () => {
     const world = createWorld({
