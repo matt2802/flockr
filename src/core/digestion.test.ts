@@ -49,6 +49,73 @@ describe("the Gut", () => {
   });
 });
 
+describe("Gut fill", () => {
+  it("is 0 for an empty Gut, and what the Gut holds as a part of its capacity once it has eaten", () => {
+    const genome = { size: 8, toughness: 0 };
+    const world = createWorld({
+      ...roomy,
+      foodPatches: [{ x: 500, y: 500, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy: 20 }],
+    });
+    expect(world.snapshot().boids[0]?.gutFill).toBe(0);
+
+    world.advance(1);
+    const eater = world.snapshot().boids[0];
+    const { gutCapacity } = gutAndDigestionOf(genome);
+    expect(eater?.gut).toBeGreaterThan(0);
+    expect(eater?.gutFill).toBeCloseTo((eater?.gut ?? NaN) / gutCapacity, 12);
+  });
+});
+
+describe("Sated", () => {
+  it("a generalist with room for what it keeps of a Mouthful, but not a whole one, isn't sated and takes Mouthfuls, and takes none while it is sated", () => {
+    // A tiny, slow generalist on a pile of the richest Food, which keeps about half of each
+    // Mouthful by its Diet. It sees all round, so it circles back to the pile once it has room
+    // again. It starts hungry, and is followed only until it reproduces, so it eats alone.
+    const generalist = {
+      size: 1.5,
+      toughness: 0,
+      speed: 0.2,
+      sightConeWidthRadians: 2 * Math.PI,
+      diet: 0.3,
+    };
+    const world = createWorld({
+      ...roomy,
+      foodPatches: Array.from({ length: 5 }, () => ({
+        x: 500,
+        y: 500,
+        radius: 0.01,
+        richness: FOOD_RICHNESS_BOUNDS.max,
+      })),
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: generalist, energy: 1 }],
+    });
+    const { gutCapacity, mouthful } = gutAndDigestionOf(generalist);
+    const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
+
+    let satedTicks = 0;
+    let mouthfulsWithoutRoomForAWholeOne = 0;
+    for (let t = 0; t < 1000; t++) {
+      const before = world.snapshot().boids[0];
+      const foodBefore = foodEnergy();
+      world.advance(1);
+      if (world.snapshot().boids.length > 1 || before === undefined) break;
+      const tookAMouthful = foodBefore - foodEnergy() > 1e-9;
+      if (before.sated) {
+        satedTicks++;
+        expect(tookAMouthful).toBe(false);
+      }
+      if (tookAMouthful && gutCapacity - before.gut < mouthful) {
+        mouthfulsWithoutRoomForAWholeOne++;
+        expect(before.sated).toBe(false);
+      }
+    }
+    // It filled its Gut as far as its Diet lets it, stopped while sated, and kept eating with less
+    // room than a whole Mouthful.
+    expect(satedTicks).toBeGreaterThan(10);
+    expect(mouthfulsWithoutRoomForAWholeOne).toBeGreaterThan(3);
+  });
+});
+
 describe("Digestion", () => {
   /**
    * The Energy a Boid of `genome` placed right on a lone Food digests in its first tick: its Energy

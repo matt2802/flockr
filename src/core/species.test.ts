@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidSnapshot, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  massAndTurningCircleOf,
+  reproductionAndCapacityOf,
+  type BoidSnapshot,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const blue = { name: "Blue", colour: "#7fd4ff" };
 const coral = { name: "Coral", colour: "#ff8a7a" };
@@ -167,5 +174,69 @@ describe("Removing Boids", () => {
     };
 
     expect(run()).toEqual(run());
+  });
+});
+
+describe("Species averages", () => {
+  const SMALL = { size: 2, toughness: 0 };
+  const BIG = { size: 8, toughness: 0 };
+
+  it("a Species' average Mass is the average of its Boids' Masses, not the Mass of their average size", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [blue],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0, genome: SMALL },
+        { x: 300, y: 300, headingRadians: 0, genome: BIG },
+      ],
+    });
+    // Mass depends on size and Toughness alone; the query asks for a speed too.
+    const massOf = (genome: Pick<Genome, "size" | "toughness">) =>
+      massAndTurningCircleOf({ ...genome, speed: 0 }).mass;
+    const averageMass = world.snapshot().species[0]?.averages?.mass;
+
+    expect(averageMass).toBeCloseTo((massOf(SMALL) + massOf(BIG)) / 2, 12);
+    // Mass grows with the square of size, so the Mass of the average size is far lighter.
+    expect(averageMass).toBeGreaterThan(1.2 * massOf({ size: 5, toughness: 0 }));
+  });
+
+  it("are each Species' Health, Health fraction, Energy Capacity and Gut fill averaged over its living Boids, and an Extinct Species has none", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [blue, coral],
+      foodPatches: [{ x: 200, y: 200, radius: 60, richness: 30 }],
+      boids: [
+        { x: 190, y: 200, headingRadians: 0, genome: SMALL, health: 1 },
+        { x: 210, y: 200, headingRadians: 0, genome: BIG },
+        { x: 200, y: 210, headingRadians: 0, genome: BIG, energy: 30 },
+        { x: 350, y: 350, headingRadians: 0, speciesId: 1, energy: 0.001 },
+      ],
+    });
+    world.advance(20);
+    const snapshot = world.snapshot();
+    const boids = boidsOf(snapshot, 0);
+    const averageOf = (measure: (boid: BoidSnapshot) => number) =>
+      boids.reduce((total, boid) => total + measure(boid), 0) / boids.length;
+    const capacityOf = ({ genome }: BoidSnapshot) =>
+      reproductionAndCapacityOf(genome).energyCapacity;
+
+    expect(boids).toHaveLength(3);
+    expect(averageOf(({ gutFill }) => gutFill)).toBeGreaterThan(0);
+    expect(averageOf(({ healthFraction }) => healthFraction)).toBeLessThan(1);
+    const averages = snapshot.species[0]?.averages;
+    expect(averages?.health).toBeCloseTo(
+      averageOf(({ health }) => health),
+      12,
+    );
+    expect(averages?.healthFraction).toBeCloseTo(
+      averageOf(({ healthFraction }) => healthFraction),
+      12,
+    );
+    expect(averages?.energyCapacity).toBeCloseTo(averageOf(capacityOf), 12);
+    expect(averages?.gutFill).toBeCloseTo(
+      averageOf(({ gutFill }) => gutFill),
+      12,
+    );
+    expect(snapshot.species[1]).toMatchObject({ extinct: true, averages: null });
   });
 });

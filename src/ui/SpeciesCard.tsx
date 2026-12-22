@@ -1,15 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
-import {
-  gutAndDigestionOf,
-  healthAndHealingOf,
-  massAndTurningCircleOf,
-  reproductionAndCapacityOf,
-  TRAIT_NAMES,
-  type BoidSnapshot,
-  type Genome,
-  type SpeciesSnapshot,
-  type TraitName,
-} from "../core";
+import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
 import { PANEL_MARGIN, panelStyle } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
@@ -157,8 +147,6 @@ interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
   /** The Species it split from by Speciation, if it did. */
   readonly parentSpecies?: SpeciesSnapshot | undefined;
-  /** Every living Boid in the World, from the same snapshot as `species`. */
-  readonly boids: readonly BoidSnapshot[];
 }
 
 /** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
@@ -169,46 +157,14 @@ function formatTicks(ticks: number): string {
 }
 
 /**
- * The average of `measure` over the Species' living Boids, or null when it has none. Averaged over
- * the Boids rather than worked out from the average Traits, since Mass grows faster than size.
- */
-function averageOverBoids(
-  speciesId: number,
-  boids: readonly BoidSnapshot[],
-  measure: (boid: BoidSnapshot) => number,
-): number | null {
-  let total = 0;
-  let count = 0;
-  for (const boid of boids) {
-    if (boid.speciesId !== speciesId) continue;
-    total += measure(boid);
-    count++;
-  }
-  return count === 0 ? null : total / count;
-}
-
-const massOf = ({ genome }: BoidSnapshot) => massAndTurningCircleOf(genome).mass;
-const energyCapacityOf = ({ genome }: BoidSnapshot) =>
-  reproductionAndCapacityOf(genome).energyCapacity;
-/** How whole a Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
-const healthFractionOf = ({ genome, health }: BoidSnapshot) =>
-  health / healthAndHealingOf(genome).maxHealth;
-/** How full a Boid's Gut is, from 0 (empty) to 1 (full). */
-const gutFillOf = ({ genome, gut }: BoidSnapshot) => gut / gutAndDigestionOf(genome).gutCapacity;
-
-/**
  * A live summary of one Species: where it split from, its population, its average Traits with
  * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
  * deepest line has evolved.
  */
-export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
-  const averageMass = averageOverBoids(species.id, boids, massOf);
-  const averageHealth = averageOverBoids(species.id, boids, ({ health }) => health);
-  const averageHealthFraction = averageOverBoids(species.id, boids, healthFractionOf);
-  const averageEnergyCapacity = averageOverBoids(species.id, boids, energyCapacityOf);
-  const averageGutFill = averageOverBoids(species.id, boids, gutFillOf);
+  const { averages } = species;
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -292,7 +248,7 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
         title="How heavy the Species' Boids are on average, from their size and Toughness. A default Seed's Boid has a Mass of 1; heavier Boids have a wider Turning Circle."
       >
         <span>Average Mass</span>
-        <span>{averageMass === null ? "–" : averageMass.toFixed(2)}</span>
+        <span>{averages ? averages.mass.toFixed(2) : "–"}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
@@ -300,9 +256,9 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
       >
         <span>Average Health</span>
         <span>
-          {averageHealth === null || averageHealthFraction === null
-            ? "–"
-            : `${averageHealth.toFixed(0)} (${(averageHealthFraction * 100).toFixed(0)}%)`}
+          {averages
+            ? `${averages.health.toFixed(0)} (${(averages.healthFraction * 100).toFixed(0)}%)`
+            : "–"}
         </span>
       </div>
       <div
@@ -310,14 +266,14 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
         title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Digestion pauses at it, keeping what they have eaten in their Gut, but a Boid reproduces as soon as it has enough Energy, so it rarely gets there."
       >
         <span>Average Energy Capacity</span>
-        <span>{averageEnergyCapacity === null ? "–" : averageEnergyCapacity.toFixed(0)}</span>
+        <span>{averages ? averages.energyCapacity.toFixed(0) : "–"}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
         title="How full the Species' Boids' Guts are on average. What a Boid eats waits in its Gut until Digestion turns it into Energy, and a Boid with a full Gut can't eat."
       >
         <span>Average Gut fill</span>
-        <span>{averageGutFill === null ? "–" : `${(averageGutFill * 100).toFixed(0)}%`}</span>
+        <span>{averages ? `${(averages.gutFill * 100).toFixed(0)}%` : "–"}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}

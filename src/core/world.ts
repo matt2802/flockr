@@ -20,6 +20,8 @@ import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome"
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
 import { eatKills } from "./kills";
+import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
+import { isSated } from "./mouthfuls";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -41,13 +43,17 @@ import { moveBoids, steerBoids, type PlayerState } from "./steering";
 import {
   averageTraitsOf,
   createTraitStatistics,
+  gatherAverages,
   gatherTraits,
   resetTraitStatistics,
+  speciesAveragesOf,
   traitSpreadOf,
+  type SpeciesAverages,
 } from "./traitStatistics";
 import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, MAX_LIVING_SPECIES } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
+export type { SpeciesAverages } from "./traitStatistics";
 
 export interface InitialConditions {
   /** Seeds the World's random generator; the same value replays the same World. */
@@ -253,12 +259,22 @@ export interface BoidSnapshot {
    * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
    */
   readonly gut: number;
+  /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
+  readonly gutFill: number;
+  /**
+   * True while the Boid is Sated: its Gut has no room for what it would keep, by its Diet, of a
+   * whole Mouthful of what it keeps the most of, so it takes no Mouthful of that until Digestion
+   * has made room.
+   */
+  readonly sated: boolean;
   /**
    * What Bites have left of the Boid's Health, up to its maximum when whole
    * (`healthAndHealingOf`). It dies of its wounds when this reaches zero, and heals over time,
    * paying for it from its Energy.
    */
   readonly health: number;
+  /** How whole the Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
+  readonly healthFraction: number;
   /**
    * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
    * Carcass. A Bite on it ends this at once.
@@ -294,6 +310,11 @@ export interface SpeciesSnapshot {
    * no Boids.
    */
   readonly traitSpread: Genome | null;
+  /**
+   * The averages over the Species' living Boids of their Mass, Health, Health fraction, Energy
+   * Capacity and Gut fill; null when it has none.
+   */
+  readonly averages: SpeciesAverages | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
@@ -676,15 +697,33 @@ export function createWorld(conditions: InitialConditions): World {
         lineageDepth,
       );
       gatherTraits(snapshotTraitStatistics, speciesId, boids.traits, i * TRAIT_COUNT);
+      const genome = genomeOf(boids, i);
+      const mass = boids.mass[i] ?? 0;
+      const gut = boids.gut[i] ?? 0;
+      const health = boids.health[i] ?? 0;
+      const gutFill = gut / gutCapacityOf(mass);
+      const healthFraction = health / maxHealthOf(mass);
+      gatherAverages(
+        snapshotTraitStatistics,
+        speciesId,
+        mass,
+        health,
+        healthFraction,
+        energyCapacityOf(mass),
+        gutFill,
+      );
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
         y: boids.y[i] ?? 0,
         headingRadians: boids.heading[i] ?? 0,
-        genome: genomeOf(boids, i),
+        genome,
         energy: boids.energy[i] ?? 0,
-        gut: boids.gut[i] ?? 0,
-        health: boids.health[i] ?? 0,
+        gut,
+        gutFill,
+        sated: isSated(boids, i, genome.diet),
+        health,
+        healthFraction,
         eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };
@@ -702,6 +741,7 @@ export function createWorld(conditions: InitialConditions): World {
         population,
         averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
         traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
+        averages: speciesAveragesOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
         extinct: entry.hasLived && population === 0,
         populationHistory: entry.populationHistoryView,

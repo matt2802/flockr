@@ -35,6 +35,7 @@ export type {
   InitialConditions,
   Obstacle,
   PlayerSnapshot,
+  SpeciesAverages,
   SpeciesDefinition,
   SpeciesSnapshot,
   World,

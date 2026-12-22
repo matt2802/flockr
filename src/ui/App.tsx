@@ -262,13 +262,7 @@ export function App() {
         tick={worldTick}
         selectedSpeciesId={selectedSpeciesId}
       />
-      {selectedSpecies && snapshot && (
-        <SpeciesCard
-          species={selectedSpecies}
-          parentSpecies={parentSpecies}
-          boids={snapshot.boids}
-        />
-      )}
+      {selectedSpecies && <SpeciesCard species={selectedSpecies} parentSpecies={parentSpecies} />}
     </div>
   );
 }
