@@ -156,11 +156,17 @@ export function mouthfulOf(mass: number): number {
   return MOUTHFUL_ENERGY_PER_MASS * mass;
 }
 
+/** The Energy of a Mass 1 Boid's whole Mouthful. */
+const MASS_1_MOUTHFUL = mouthfulOf(1);
+
 /**
- * The Energy of a Mass 1 Boid's whole Mouthful. Food richness is counted in it, so "rich" and
- * "poor" stay relative to how Boids eat however the foraging rates are tuned.
+ * The Food Richness, in Energy, of Food that holds `mouthfuls` of a Mass 1 Boid's whole Mouthfuls.
+ * The tunables count Food richness in these, so "rich" and "poor" stay relative to how Boids eat
+ * however the foraging rates are tuned.
  */
-export const MASS_1_MOUTHFUL = mouthfulOf(1);
+export function foodRichnessOfMouthfuls(mouthfuls: number): number {
+  return mouthfuls * MASS_1_MOUTHFUL;
+}
 
 /** The ticks a whole Mouthful holds a Boid of `mass` still. */
 export function eatingTicksOf(mass: number): number {
