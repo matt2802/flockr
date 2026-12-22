@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
-  gutAndDigestionOf,
-  reproductionAndCapacityOf,
+  massLawsOf,
   TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
@@ -45,6 +44,123 @@ describe("the Gut", () => {
     expect(foodLeftAfter(BIG)).toBe(0);
     // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third.
     expect(foodLeftAfter(SMALL)).toBeGreaterThan(8);
+  });
+});
+
+describe("Gut fill", () => {
+  it("is 0 for an empty Gut, and what the Gut holds as a part of its capacity once it has eaten", () => {
+    const genome = { size: 8, toughness: 0 };
+    const world = createWorld({
+      ...roomy,
+      foodPatches: [{ x: 500, y: 500, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy: 20 }],
+    });
+    expect(world.snapshot().boids[0]?.gutFill).toBe(0);
+
+    world.advance(1);
+    const eater = world.snapshot().boids[0];
+    const { gutCapacity } = massLawsOf({ ...genome, speed: 0 });
+    expect(eater?.gut).toBeGreaterThan(0);
+    expect(eater?.gutFill).toBeCloseTo((eater?.gut ?? NaN) / gutCapacity, 12);
+  });
+});
+
+describe("Sated", () => {
+  it("a generalist with room for what it keeps of a Mouthful, but not a whole one, isn't sated and takes Mouthfuls, and takes none while it is sated", () => {
+    // A tiny, slow generalist on a pile of the richest Food, which keeps about half of each
+    // Mouthful by its Diet. It sees all round, so it circles back to the pile once it has room
+    // again. It starts hungry, and is followed only until it reproduces, so it eats alone.
+    const generalist = {
+      size: 1.5,
+      toughness: 0,
+      speed: 0.2,
+      sightConeWidthRadians: 2 * Math.PI,
+      diet: 0.3,
+    };
+    const world = createWorld({
+      ...roomy,
+      foodPatches: Array.from({ length: 5 }, () => ({
+        x: 500,
+        y: 500,
+        radius: 0.01,
+        richness: FOOD_RICHNESS_BOUNDS.max,
+      })),
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: generalist, energy: 1 }],
+    });
+    const { gutCapacity, mouthful } = massLawsOf(generalist);
+    const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
+
+    let satedTicks = 0;
+    let mouthfulsWithoutRoomForAWholeOne = 0;
+    for (let t = 0; t < 1000; t++) {
+      const before = world.snapshot().boids[0];
+      const foodBefore = foodEnergy();
+      world.advance(1);
+      if (world.snapshot().boids.length > 1 || before === undefined) break;
+      const tookAMouthful = foodBefore - foodEnergy() > 1e-9;
+      if (before.sated) {
+        satedTicks++;
+        expect(tookAMouthful).toBe(false);
+      }
+      if (tookAMouthful && gutCapacity - before.gut < mouthful) {
+        mouthfulsWithoutRoomForAWholeOne++;
+        expect(before.sated).toBe(false);
+      }
+    }
+    // It filled its Gut as far as its Diet lets it, stopped while sated, and kept eating with less
+    // room than a whole Mouthful.
+    expect(satedTicks).toBeGreaterThan(10);
+    expect(mouthfulsWithoutRoomForAWholeOne).toBeGreaterThan(3);
+  });
+
+  it("a generalist that eats only Carcasses is sated by its share of a Carcass Mouthful, not of a Food one it never eats", () => {
+    // A tiny, slow generalist on the herbivore side of its Diet, but chasing Carcasses and ignoring
+    // Food: it keeps less of a Carcass Mouthful than it would of a Food one. Its meal
+    // is the Carcass of a big Boid of another Species, which dies of its wounds on the first tick
+    // and lasts far longer than the run.
+    const generalist = {
+      size: 1.5,
+      toughness: 0,
+      speed: 0.2,
+      sightConeWidthRadians: 2 * Math.PI,
+      diet: 0.45,
+      foodAttitude: 0,
+      carcassAttitude: 1,
+    };
+    const world = createWorld({
+      ...roomy,
+      environment: { ...roomy.environment, carcassFadeTicks: 18000 },
+      species: [
+        { name: "Prey", colour: "#ff8a7a" },
+        { name: "Scavenger", colour: "#7fd4ff" },
+      ],
+      boids: [
+        { x: 500, y: 500, headingRadians: EAST, genome: { size: 15 }, health: 0 },
+        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: generalist, energy: 1 },
+      ],
+    });
+    world.advance(1);
+    expect(world.snapshot().carcasses).toHaveLength(1);
+    const carcassMouthfuls = () => world.snapshot().tallies.carcassMouthfuls;
+
+    let satedTicks = 0;
+    let mouthfuls = 0;
+    for (let t = 0; t < 1000; t++) {
+      const before = world.snapshot().boids[0];
+      const mouthfulsBefore = carcassMouthfuls();
+      world.advance(1);
+      if (world.snapshot().boids.length > 1 || before === undefined) break;
+      const tookAMouthful = carcassMouthfuls() > mouthfulsBefore;
+      if (tookAMouthful) mouthfuls++;
+      if (before.sated) {
+        satedTicks++;
+        expect(tookAMouthful).toBe(false);
+      }
+      if (tookAMouthful) expect(before.sated).toBe(false);
+    }
+    // It ate, and filled its Gut until even its share of a Carcass Mouthful had no room.
+    expect(mouthfuls).toBeGreaterThan(3);
+    expect(satedTicks).toBeGreaterThan(10);
   });
 });
 
@@ -106,7 +222,7 @@ describe("Digestion", () => {
       })),
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 1 }],
     });
-    const { gutCapacity, mouthful } = gutAndDigestionOf(tiny);
+    const { gutCapacity, mouthful } = massLawsOf(tiny);
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
 
     let before = foodEnergy();
@@ -155,7 +271,7 @@ describe("Digestion", () => {
         eaten: grown - (world.snapshot().food[0]?.energy ?? 0),
       };
     }
-    const { energyCapacity } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const { energyCapacity } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
 
     // A pure herbivore puts all it eats in its Gut.
     const hungry = gutAfterEatingWith(20);
@@ -177,6 +293,23 @@ describe("the foraging design quantities", () => {
     }));
   }
 
+  it("are scaled from the Upkeep the World charges a Boid of Mass 1, whatever shape Upkeep takes", () => {
+    // The default Seed's size with no Toughness: Mass 1, the Boid the foraging rates are scaled from.
+    const massOne = { toughness: 0 };
+    expect(massLawsOf({ speed: 1.5, size: 4, ...massOne }).mass).toBe(1);
+    const world = createWorld({
+      ...roomy,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: massOne, energy: 10 }],
+    });
+    world.advance(1);
+    const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
+
+    // Its Digestion is the design's multiple of that Upkeep, to the last few digits, so a reference
+    // worked out apart from what the World charges fails here as soon as the two differ.
+    const { digestionEnergyPerTick } = massLawsOf({ speed: 0, size: 4, ...massOne });
+    expect(digestionEnergyPerTick / upkeep).toBeCloseTo(3, 9);
+  });
+
   it("fill a default Boid's Gut several times faster while it eats than Digestion empties it once it stops", () => {
     const world = createWorld({
       ...roomy,
@@ -184,7 +317,7 @@ describe("the foraging design quantities", () => {
       // Hungry enough that Digestion never pauses and it doesn't reproduce while this runs.
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0 }, energy: 20 }],
     });
-    const { gutCapacity, digestionEnergyPerTick } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { gutCapacity, digestionEnergyPerTick } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const gut = () => world.snapshot().boids[0]?.gut ?? NaN;
 
     // It eats only while its Gut has room for a whole Mouthful, a fifth of it, so it fills to
@@ -222,7 +355,7 @@ describe("the foraging design quantities", () => {
     const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
 
     expect(upkeep).toBeGreaterThan(0);
-    expect(gutAndDigestionOf({ size: 2, toughness: 0 }).digestionEnergyPerTick).toBeGreaterThan(
+    expect(massLawsOf({ speed: 0, size: 2, toughness: 0 }).digestionEnergyPerTick).toBeGreaterThan(
       2 * upkeep,
     );
   });
@@ -246,7 +379,9 @@ describe("the foraging design quantities", () => {
       let ticksPerMouthful = 0;
       for (; ticksPerMouthful < 1000 && foodEnergy() === left; ticksPerMouthful++) world.advance(1);
       const intakePerTick = (grown - left) / ticksPerMouthful;
-      expect(intakePerTick).toBeGreaterThan(3 * gutAndDigestionOf(genome).digestionEnergyPerTick);
+      expect(intakePerTick).toBeGreaterThan(
+        3 * massLawsOf({ ...genome, speed: 0 }).digestionEnergyPerTick,
+      );
     }
   });
 });

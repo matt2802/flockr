@@ -2,12 +2,26 @@ import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
 import { DEFAULT_SEED } from "./tunables";
 
+// The quantities in `SpeciesAverages`, in the order the statistics lay them out.
+const AVERAGE_NAMES = ["mass", "health", "healthFraction", "energyCapacity", "gutFill"] as const;
+const AVERAGE_COUNT = AVERAGE_NAMES.length;
+type AverageName = (typeof AVERAGE_NAMES)[number];
+
 /**
- * Each Species' average and Spread of every Trait, gathered one Boid at a time for a snapshot. The
- * buffers are kept from one snapshot to the next, since the renderer takes one every display frame.
+ * What a Species' living Boids average of the quantities Mass sets and of how whole and how full
+ * they are: Mass, Health, Health fraction, Energy Capacity and Gut fill. Each is averaged over the
+ * Boids, not worked out from the average Traits, since Mass grows faster than size.
+ */
+export type SpeciesAverages = { readonly [Name in AverageName]: number };
+
+/**
+ * Each Species' average and Spread of every Trait, and its `SpeciesAverages`, gathered one Boid at
+ * a time for a snapshot. The buffers are kept from one snapshot to the next, since the renderer
+ * takes one every display frame.
  *
- * It uses Welford's running method rather than totals and totals of squares: a Species whose Boids
- * all share one Genome then gets a Spread of exactly 0, not rounding noise.
+ * The Traits use Welford's running method rather than totals and totals of squares: a Species
+ * whose Boids all share one Genome then gets a Spread of exactly 0, not rounding noise. The
+ * `SpeciesAverages` have no Spread, so plain totals do.
  */
 export interface TraitStatistics {
   /** Boids gathered so far, per Species. */
@@ -16,6 +30,8 @@ export interface TraitStatistics {
   means: Float64Array;
   /** Running sum of squared differences from the average, laid out like `means`. */
   squaredDeviations: Float64Array;
+  /** Totals of each `SpeciesAverages` quantity, `speciesId * AVERAGE_COUNT + quantity`. */
+  totals: Float64Array;
 }
 
 export function createTraitStatistics(): TraitStatistics {
@@ -23,6 +39,7 @@ export function createTraitStatistics(): TraitStatistics {
     boidCounts: new Int32Array(0),
     means: new Float64Array(0),
     squaredDeviations: new Float64Array(0),
+    totals: new Float64Array(0),
   };
 }
 
@@ -36,10 +53,12 @@ export function resetTraitStatistics(statistics: TraitStatistics, speciesCount: 
       statistics.squaredDeviations,
       capacity * TRAIT_COUNT,
     );
+    statistics.totals = growFloat64(statistics.totals, capacity * AVERAGE_COUNT);
   }
   statistics.boidCounts.fill(0, 0, speciesCount);
   statistics.means.fill(0, 0, speciesCount * TRAIT_COUNT);
   statistics.squaredDeviations.fill(0, 0, speciesCount * TRAIT_COUNT);
+  statistics.totals.fill(0, 0, speciesCount * AVERAGE_COUNT);
 }
 
 /** Gathers one Boid of `speciesId`, whose Traits start at `offset` in `traits`. */
@@ -61,6 +80,36 @@ export function gatherTraits(
     squaredDeviations[base + t] =
       (squaredDeviations[base + t] ?? 0) + (value - mean) * (value - nextMean);
   }
+}
+
+/**
+ * Adds one Boid of `speciesId`, whose quantities are `boid`, to its Species' `SpeciesAverages`. Call
+ * it for the same Boids as `gatherTraits`, which counts them.
+ */
+export function gatherAverages(
+  statistics: TraitStatistics,
+  speciesId: number,
+  boid: SpeciesAverages,
+): void {
+  const { totals } = statistics;
+  const base = speciesId * AVERAGE_COUNT;
+  AVERAGE_NAMES.forEach((name, q) => {
+    totals[base + q] = (totals[base + q] ?? 0) + boid[name];
+  });
+}
+
+/** The `SpeciesAverages` of the gathered Boids of `speciesId`; null when there were none. */
+export function speciesAveragesOf(
+  statistics: TraitStatistics,
+  speciesId: number,
+): SpeciesAverages | null {
+  const count = statistics.boidCounts[speciesId] ?? 0;
+  if (count === 0) return null;
+  const { totals } = statistics;
+  const base = speciesId * AVERAGE_COUNT;
+  return Object.fromEntries(
+    AVERAGE_NAMES.map((name, q) => [name, (totals[base + q] ?? 0) / count]),
+  ) as SpeciesAverages;
 }
 
 /** Each Trait averaged over the gathered Boids of `speciesId`; null when there were none. */

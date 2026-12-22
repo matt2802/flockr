@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createWorld,
-  healthAndHealingOf,
-  reproductionAndCapacityOf,
-  type World,
-  type WorldSnapshot,
-} from ".";
+import { createWorld, massLawsOf, type World, type WorldSnapshot } from ".";
 
 const conditions = { width: 400, height: 300, boidCount: 50 };
 
@@ -80,7 +74,7 @@ describe("World", () => {
       cohesionWeight: 10,
       playerAttitude: 5,
     };
-    const { reproductionEnergy } = reproductionAndCapacityOf(divergentGrazer);
+    const { reproductionEnergy } = massLawsOf(divergentGrazer);
 
     function run(randomSeed: number) {
       const world = createWorld({
@@ -190,7 +184,7 @@ describe("World", () => {
     const bitten = boids.find(
       ({ speciesId, x, y }) => speciesId === GRAZERS && Math.hypot(x - 200, y - 360) < 10,
     );
-    const wholeHealth = bitten ? healthAndHealingOf(bitten.genome).maxHealth : 0;
+    const wholeHealth = bitten ? massLawsOf(bitten.genome).maxHealth : 0;
     expect(bitten?.health).toBeLessThan(wholeHealth);
     expect(food.length).toBeGreaterThan(0);
     expect(tallies.reproductions).toBeGreaterThan(0);

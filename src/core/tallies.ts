@@ -1,6 +1,8 @@
 // Running counts of what has happened in a World since it began. Nothing in the sim reads them:
 // they let the balance harness check that every mechanism is in play, not assume it.
 
+import type { DeathCause } from "./death";
+
 /** Where one kind of eating writes down its Mouthfuls as they are taken. */
 export interface MouthfulTally {
   mouthfuls: number;
@@ -27,8 +29,8 @@ export interface RunningTallies {
   turnsCutShort: number;
   digestionPaused: number;
   reproductions: number;
-  starvations: number;
-  kills: number;
+  /** Deaths by their cause, as each is settled. */
+  readonly deaths: Record<DeathCause, number>;
   readonly food: MouthfulTally;
   readonly carcasses: MouthfulTally;
   /** Mouthfuls killers take of their kills. */
@@ -46,9 +48,15 @@ export interface Tallies {
   readonly digestionPaused: number;
   /** Children born. */
   readonly reproductions: number;
-  /** Deaths with Energy run out. */
+  /**
+   * Deaths by starvation: every Boid that died with its Energy run out but Health left, whether
+   * spending used it up or it was placed with none.
+   */
   readonly starvations: number;
-  /** Deaths by wounds: Boids Bitten to no Health. */
+  /**
+   * Deaths by wounds: every Boid that died with no Health left, whether Bites took it or it was
+   * placed with none.
+   */
   readonly kills: number;
   /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept by their Diet. */
   readonly foodMouthfuls: number;
@@ -77,8 +85,7 @@ export function createTallies(): RunningTallies {
     turnsCutShort: 0,
     digestionPaused: 0,
     reproductions: 0,
-    starvations: 0,
-    kills: 0,
+    deaths: { wounds: 0, starvation: 0 },
     food: createMouthfulTally(),
     carcasses: createMouthfulTally(),
     killed: createMouthfulTally(),
@@ -87,14 +94,14 @@ export function createTallies(): RunningTallies {
 }
 
 export function tallySnapshotOf(tallies: RunningTallies): Tallies {
-  const { food, carcasses, killed, bites } = tallies;
+  const { deaths, food, carcasses, killed, bites } = tallies;
   return {
     boidTicks: tallies.boidTicks,
     turnsCutShort: tallies.turnsCutShort,
     digestionPaused: tallies.digestionPaused,
     reproductions: tallies.reproductions,
-    starvations: tallies.starvations,
-    kills: tallies.kills,
+    starvations: deaths.starvation,
+    kills: deaths.wounds,
     foodMouthfuls: food.mouthfuls,
     foodTaken: food.taken,
     foodKept: food.kept,

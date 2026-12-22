@@ -1,25 +1,27 @@
-import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { foodShareOf, TRAIT_INDEX } from "./genome";
 import { clamp, discsOverlap, TWO_PI, type Disc } from "./geometry";
-import {
-  askForMouthful,
-  createMouthfulLedger,
-  settleMouthfuls,
-  type MouthfulEaters,
-  type MouthfulLedger,
-} from "./mouthfuls";
+import { createMouthfulLedger, type MouthfulLedger, type TargetSource } from "./eating";
+import { foodRichnessOfMouthfuls } from "./mass";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
-import type { MouthfulTally } from "./tallies";
 import { SIGHT_CELL_SIZE } from "./sight";
 import {
-  DEFAULT_FOOD_RICHNESS,
+  DEFAULT_FOOD_RICHNESS_MOUTHFULS,
   FOOD_ENERGY_PER_SQUARE_UNIT,
   FOOD_RADIUS,
   FOOD_REGROWTH_TICKS,
-  FOOD_RICHNESS_BOUNDS,
+  FOOD_RICHNESS_BOUNDS_MOUTHFULS,
 } from "./tunables";
+
+/** The Energy each Food of a Patch painted without a Food richness holds. */
+export const DEFAULT_FOOD_RICHNESS = foodRichnessOfMouthfuls(DEFAULT_FOOD_RICHNESS_MOUTHFULS);
+
+/** The poorest and richest a Food Patch can be, in Energy per Food. */
+export const FOOD_RICHNESS_BOUNDS = {
+  min: foodRichnessOfMouthfuls(FOOD_RICHNESS_BOUNDS_MOUTHFULS.min),
+  max: foodRichnessOfMouthfuls(FOOD_RICHNESS_BOUNDS_MOUTHFULS.max),
+} as const;
 
 /**
  * A disc of the World where Food regrows. Painting overlapping discs builds larger shapes. Food
@@ -231,41 +233,17 @@ export function indexFood(supply: FoodSupply): void {
   supply.grid.rebuild(supply.x, supply.y, supply.count);
 }
 
-/** What eating Food reads and changes of the Boids: the core's per-Boid buffers. */
-export interface FoodEaters extends MouthfulEaters {
-  readonly count: number;
-  readonly traits: Float64Array;
-  readonly x: Float64Array;
-  readonly y: Float64Array;
-}
-
 /**
- * Every Boid whose Attitude towards Food is to chase, and that isn't already eating, takes a
- * Mouthful of the nearest Food it touches (ADR 0005). Scaled by the herbivore end of its
- * Diet's curve, the Mouthful goes into its Gut, and it holds the Boid still for its Eating Time. A
- * Boid whose Gut is full leaves the Food for others. Like a Bite, eating needs a chasing Attitude,
- * so a Boid that ignores or flees Food never eats it. A Food lasts until it has all been eaten, and
- * Boids taking more than is left of one share it in proportion to their Mouthfuls, so the order
- * Boids are visited in never changes who gets what. Called in the hot path, so it allocates
- * nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`.
+ * Food as eating sees it (ADR 0005). A Boid whose Attitude towards Food is to chase eats the
+ * nearest Food it touches, whatever its Species, keeping the herbivore end of its Diet's curve. A
+ * Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
  */
-export function eatFood(
-  supply: FoodSupply,
-  boids: FoodEaters,
-  bounds: WorldBounds,
-  tally: MouthfulTally,
-): void {
-  if (supply.count === 0) return;
-  const { traits, x: xs, y: ys, eatingTicksLeft } = boids;
-  const { x: foodXs, y: foodYs, energy, grid, mouthfuls } = supply;
-  for (let i = 0; i < boids.count; i++) {
-    if ((eatingTicksLeft[i] ?? 0) > 0) continue;
-    const traitBase = i * TRAIT_COUNT;
-    if ((traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0) <= 0) continue;
-    const x = xs[i] ?? 0;
-    const y = ys[i] ?? 0;
-    const reach = (traits[traitBase + TRAIT_INDEX.size] ?? 0) + FOOD_RADIUS;
-    // It eats one thing at a time: the nearest Food it touches, the first found if two are as near.
+export const FOOD_SOURCE: TargetSource<FoodSupply> = {
+  attitudeTrait: TRAIT_INDEX.foodAttitude,
+  shareOf: foodShareOf,
+  nearestReached(supply, x, y, size, _species, bounds) {
+    const { x: foodXs, y: foodYs, grid } = supply;
+    const reach = size + FOOD_RADIUS;
     let nearest = -1;
     let nearestSquared = reach * reach;
     const candidates = grid.collectNear(x, y, reach, bounds.wraparound);
@@ -280,16 +258,19 @@ export function eatFood(
       nearest = k;
       nearestSquared = distanceSquared;
     }
-    if (nearest === -1) continue;
-    const share = foodShareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
-    askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
-  }
-  if (mouthfuls.count === 0) return;
-  settleMouthfuls(mouthfuls, energy, supply.count, boids, tally);
+    return nearest;
+  },
+  // Each Food holds the Food Richness of its Patch as the Energy it grew with.
+  foodRichnessOf: (supply) => supply.energyWhenGrown,
+  afterEating: removeEatenFood,
+};
 
-  // Keeps the Food with Energy left, in order so replays match, and totals each Patch's Energy
-  // afresh from what its Food now hold.
-  const { patch: foodPatch, patches, energyWhenGrown } = supply;
+/**
+ * Keeps the Food with Energy left, in order so replays match, and totals each Patch's Energy
+ * afresh from what its Food now hold.
+ */
+function removeEatenFood(supply: FoodSupply): void {
+  const { x: foodXs, y: foodYs, patch: foodPatch, patches, energy, energyWhenGrown } = supply;
   for (let p = 0; p < patches.length; p++) {
     const patch = patches[p];
     if (patch) patch.energy = 0;

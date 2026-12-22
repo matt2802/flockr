@@ -5,7 +5,8 @@
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run it again:
+// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts, the default World's
+// included, and run it again:
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
@@ -23,9 +24,7 @@ import { fileURLToPath } from "node:url";
 import {
   createWorld,
   DEFAULT_WORLD,
-  gutAndDigestionOf,
-  healthAndHealingOf,
-  massAndTurningCircleOf,
+  massLawsOf,
   TRAIT_NAMES,
   type Tallies,
   type TraitName,
@@ -89,7 +88,7 @@ interface ActivitySums {
   readonly massSquared: Pair;
   /** The share of its Gut capacity each Boid had filled. */
   readonly gutFill: Pair;
-  /** Boids whose Gut had no room for a whole Mouthful. */
+  /** Boids that were Sated: no room in the Gut for what they keep of a Mouthful. */
   readonly sated: Pair;
   /** Boids held by their Eating Time. */
   readonly eating: Pair;
@@ -98,7 +97,7 @@ interface ActivitySums {
   readonly toughness: Pair;
   /** Boids with a Diet between GENERALIST_DIET.min and .max. */
   readonly generalists: number;
-  /** Herbivores eating at Food of a rich and of a poor Patch, and the sum of their sizes. */
+  /** Herbivores eating rich and poor Food, by its Food Richness, and the sum of their sizes. */
   readonly eatingRich: number;
   readonly eatingPoor: number;
   readonly sizeEatingRich: number;
@@ -229,8 +228,6 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
 
 // Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
 const GENERALIST_DIET = { min: 0.2, max: 0.8 };
-// How far, beyond touching, an eating Boid's Food may be: it moved before eating on its last tick.
-const EATING_REACH_SLACK = 5;
 
 function emptySums(): ActivitySums {
   return {
@@ -260,32 +257,20 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   for (const boid of snapshot.boids) {
     const { genome } = boid;
     const c = genome.diet > 0.5 ? 1 : 0;
-    const { mass } = massAndTurningCircleOf(genome);
-    const { gutCapacity, mouthful } = gutAndDigestionOf(genome);
+    const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
     sums.massSquared[c] += mass * mass;
-    sums.gutFill[c] += boid.gut / gutCapacity;
-    if (gutCapacity - boid.gut < mouthful) sums.sated[c]++;
+    sums.gutFill[c] += boid.gutFill;
+    if (boid.sated) sums.sated[c]++;
     if (boid.eating) sums.eating[c]++;
-    if (boid.health < healthAndHealingOf(genome).maxHealth - 1e-9) sums.wounded[c]++;
+    if (boid.healthFraction < 1 - 1e-9) sums.wounded[c]++;
     sums.toughness[c] += genome.toughness;
     if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
       mutable.generalists++;
     }
-    if (!boid.eating || c === 1) continue;
-    // The Food it is eating: the nearest one, if it is near enough to have been touching it.
-    let nearest = Infinity;
-    let grown = 0;
-    for (const food of snapshot.food) {
-      const distance = Math.hypot(food.x - boid.x, food.y - boid.y);
-      if (distance < nearest) {
-        nearest = distance;
-        grown = food.energyWhenGrown;
-      }
-    }
-    if (nearest > genome.size + EATING_REACH_SLACK) continue;
-    if (grown >= richFrom) {
+    if (boid.eatingWhat?.type !== "food" || c === 1) continue;
+    if (boid.eatingWhat.richness >= richFrom) {
       mutable.eatingRich++;
       mutable.sizeEatingRich += genome.size;
     } else {

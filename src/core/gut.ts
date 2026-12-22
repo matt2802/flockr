@@ -1,26 +1,8 @@
-import { energyCapacityOf } from "./energyCapacity";
-import type { Genome } from "./genome";
-import { massOf } from "./mass";
-import { mouthfulOf } from "./mouthfuls";
-import {
-  DIGESTION_ENERGY_PER_MASS,
-  DIGESTION_MASS_EXPONENT,
-  GUT_CAPACITY_PER_MASS,
-} from "./tunables";
+import { energyCapacityOf, gutCapacityOf } from "./mass";
+import type { RunningTallies } from "./tallies";
 
-// Everything a Boid eats goes into its Gut, and Digestion turns it into Energy, both through Mass
-// (ADR 0005). Gut capacity grows in proportion to Mass and Digestion more slowly, so a big Boid can
-// take in a big meal but takes longer to digest it, and a small one fills up fast and must stop.
-
-/** The most Energy the Gut of a Boid of `mass` can hold. */
-export function gutCapacityOf(mass: number): number {
-  return GUT_CAPACITY_PER_MASS * mass;
-}
-
-/** The most Energy Digestion moves from the Gut of a Boid of `mass` into its Energy each tick. */
-export function digestionEnergyPerTickOf(mass: number): number {
-  return DIGESTION_ENERGY_PER_MASS * mass ** DIGESTION_MASS_EXPONENT;
-}
+// Everything a Boid eats goes into its Gut, and Digestion turns it into Energy, both at rates set
+// by laws through Mass (ADR 0005).
 
 /** What eating and Digestion read and change of the Boids: the core's per-Boid buffers. */
 export interface GutStores {
@@ -48,7 +30,7 @@ export function fillGut(boids: GutStores, i: number, eaten: number): number {
 export interface DigestingBoids extends GutStores {
   readonly count: number;
   readonly energy: Float64Array;
-  /** How much each Boid digests per tick, worked out once from its Mass when it is added. */
+  /** How much each Boid digests per tick, from the per-Boid cache (`MassLawCache`). */
   readonly digestionEnergyPerTick: Float64Array;
 }
 
@@ -56,9 +38,12 @@ export interface DigestingBoids extends GutStores {
  * Moves Energy from every Boid's Gut into its Energy, at no more than its Digestion rate and never
  * past its Energy Capacity. So Digestion pauses while a Boid is at its capacity, and its Gut stays
  * full and wastes nothing; in play a Boid reproduces before it gets there, so this rarely happens.
- * Returns how many Boids it paused for. Called in the hot path; allocates nothing.
+ * Counts in `tally` the Boids it paused for. Called in the hot path; allocates nothing.
  */
-export function digest(boids: DigestingBoids): number {
+export function digest(
+  boids: DigestingBoids,
+  tally: Pick<RunningTallies, "digestionPaused">,
+): void {
   const { energy, gut, mass, digestionEnergyPerTick } = boids;
   let paused = 0;
   for (let i = 0; i < boids.count; i++) {
@@ -74,31 +59,5 @@ export function digest(boids: DigestingBoids): number {
     gut[i] = held - moved;
     energy[i] = current + moved;
   }
-  return paused;
-}
-
-/** A Boid's Gut capacity, Digestion rate and Mouthful, as derived from its Genome. */
-export interface GutAndDigestion {
-  /** The most Energy its Gut can hold. */
-  readonly gutCapacity: number;
-  /** The most Energy Digestion moves from its Gut into its Energy each tick. */
-  readonly digestionEnergyPerTick: number;
-  /**
-   * The Energy of Food or Carcass it takes in a whole Mouthful. It starts one only when its Gut has
-   * room for what it keeps of it.
-   */
-  readonly mouthful: number;
-}
-
-/**
- * The Gut capacity, Digestion rate and Mouthful of a Boid with `genome`. Pure, so the UI derives them
- * exactly as the core does, from a Boid's Genome.
- */
-export function gutAndDigestionOf(genome: Pick<Genome, "size" | "toughness">): GutAndDigestion {
-  const mass = massOf(genome.size, genome.toughness);
-  return {
-    gutCapacity: gutCapacityOf(mass),
-    digestionEnergyPerTick: digestionEnergyPerTickOf(mass),
-    mouthful: mouthfulOf(mass),
-  };
+  tally.digestionPaused += paused;
 }

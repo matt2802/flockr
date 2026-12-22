@@ -2,23 +2,16 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
-export { massAndTurningCircleOf } from "./mass";
-export type { MassAndTurningCircle } from "./mass";
-export { reproductionAndCapacityOf } from "./energyCapacity";
-export type { ReproductionAndCapacity } from "./energyCapacity";
-export { gutAndDigestionOf } from "./gut";
-export type { GutAndDigestion } from "./gut";
-export { healthAndHealingOf } from "./health";
-export type { HealthAndHealing } from "./health";
+export { massLawsOf } from "./mass";
+export type { MassLaws } from "./mass";
 export type { Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
+export { DEFAULT_WORLD } from "./defaultWorld";
+export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
 export {
-  DEFAULT_FOOD_RICHNESS,
-  DEFAULT_WORLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
-  FOOD_RICHNESS_BOUNDS,
   MAX_LIVING_SPECIES,
   TRAIT_BOUNDS,
 } from "./tunables";
@@ -27,11 +20,13 @@ export type {
   BoidPlacement,
   BoidSnapshot,
   CarcassSnapshot,
+  EatingWhatSnapshot,
   FoodPatchSnapshot,
   FoodSnapshot,
   InitialConditions,
   Obstacle,
   PlayerSnapshot,
+  SpeciesAverages,
   SpeciesDefinition,
   SpeciesSnapshot,
   World,

@@ -25,6 +25,9 @@ _Avoid_: Rock, barrier
 One fixed-length step of the **World's** simulation. All time inside the World is counted in Ticks; speeding up or slowing down time changes how many Ticks run per second, never what a Tick does.
 _Avoid_: Frame, turn, step
 
+**Phase**:
+One named part of a **Tick**: sensing and moving; eating; **Bites** and the kills they make; **Digestion**, spending and starving; and **Reproduction** and **Food** regrowth. Every Tick runs its Phases in that order, and each runs its own mechanics in a fixed order and keeps its own **Tallies**, so a new mechanic joins the Phase whose order it must keep.
+
 **Random Seed**:
 The number a **World's** random generator starts from. The same Random Seed and the same user actions replay the same World exactly. It is unrelated to a **Species'** **Seed**.
 _Avoid_: Seed (that means a starting **Genome**)
@@ -91,24 +94,36 @@ The **Energy** a **Boid** spends each **Tick** living and moving, before healing
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a sated Boid stops eating because its Gut has no room for a whole **Mouthful**.
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
 How much **Bites** can take from a **Boid** before it dies of its wounds: a pool of its own, separate from **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
 _Avoid_: HP, hit points, life
 
+**Health fraction**:
+How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead of its wounds) to 1 (unwounded), so Boids of different **Mass** compare.
+_Avoid_: Health percent, HP bar
+
 **Gut**:
-Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for a whole **Mouthful** can't eat.
+Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for what it would keep of a whole **Mouthful** takes none (**Sated**).
 _Avoid_: Stomach, belly, crop
+
+**Gut fill**:
+How full a **Boid's** **Gut** is: what it holds as a part of its capacity, from 0 (empty) to 1 (full), so Boids of different **Mass** compare. A **Sated** Boid's Gut fill is near 1, but not always 1: it is Sated once there is no room for its share of a whole **Mouthful**.
+_Avoid_: Fullness, satiety
 
 **Digestion**:
 The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for a whole one, so a sated Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for all it would keep of a whole one, by its **Diet**, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
+
+**Sated**:
+A **Boid** is Sated when, of every kind of thing its **Attitudes** let it eat (**Food**, **Carcasses**, or both), its **Gut** has no room for what it would keep, by its **Diet**, of a whole **Mouthful**, allowing for rounding: it takes no Mouthful of any of them until **Digestion** has made room. A generalist keeps only part of each Mouthful, and a different part of Food than of Carcasses, so it is Sated only once its Gut has no room for the part it keeps of what it eats. A Boid whose Attitudes let it eat nothing is never Sated, since its Gut isn't what stops it.
+_Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:
 How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
-  massAndTurningCircleOf,
+  massLawsOf,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
@@ -108,7 +108,7 @@ describe("Energy", () => {
     ];
     for (const genomes of heavier) {
       const costs = livingCostOf(genomes);
-      const masses = genomes.map((genome) => massAndTurningCircleOf(genome).mass);
+      const masses = genomes.map((genome) => massLawsOf(genome).mass);
       // What each extra unit of Mass adds to living, from the lightest to the middle Boid, and from
       // the middle to the heaviest.
       const [lighterStep = NaN, heavierStep = NaN] = [0, 1].map(

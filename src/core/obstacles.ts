@@ -89,16 +89,20 @@ export function removeObstacles(obstacles: Obstacle[], brush: Disc): void {
 
 /**
  * Moves each Boid inside an Obstacle to the nearest point outside them all, removing any Boid
- * that has nowhere to go because Obstacles fill the World.
+ * that has nowhere to go because Obstacles fill the World, and telling `removed` of its Species.
  */
 export function moveBoidsOutOfObstacles(
   boids: BoidBuffers,
   obstacles: readonly Obstacle[],
   bounds: WorldBounds,
+  removed: (speciesId: number) => void,
 ): void {
   keepBoids(boids, (i) => {
     const point = nearestFreePoint(obstacles, bounds, boids.x[i] ?? 0, boids.y[i] ?? 0);
-    if (!point) return false;
+    if (!point) {
+      removed(boids.species[i] ?? 0);
+      return false;
+    }
     boids.x[i] = point.x;
     boids.y[i] = point.y;
     return true;

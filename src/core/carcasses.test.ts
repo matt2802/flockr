@@ -231,6 +231,21 @@ describe("Carcasses", () => {
     );
   });
 
+  it("a Boid eating a Carcass reports a Carcass, with no Food Richness", () => {
+    const world = createWorld({
+      ...roomy,
+      environment: { movementCost: 0 },
+      boids: [placed(DEAD, 500, 500, {}, LAST_GASP), placed(EATERS, 497, 500, SCAVENGER)],
+    });
+    // The first tick kills the Boid and leaves its Carcass; the eater takes a Mouthful on the next.
+    world.advance(1);
+    expect(world.snapshot().boids[0]?.eatingWhat).toBeNull();
+    world.advance(1);
+    const [eater] = world.snapshot().boids;
+    expect(eater?.eating).toBe(true);
+    expect(eater?.eatingWhat).toEqual({ type: "carcass" });
+  });
+
   it("a Boid that ignores or flees Carcasses never eats one", () => {
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: 0 }, 20).carcassLoss).toBe(0);
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: -1 }, 20).carcassLoss).toBe(0);

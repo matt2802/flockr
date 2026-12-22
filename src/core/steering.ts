@@ -2,6 +2,7 @@ import { attitudeTowardsBoid } from "./attitudes";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import type { CarcassSupply } from "./carcasses";
+import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
@@ -15,6 +16,7 @@ import {
   seesPoint,
   type Sighting,
 } from "./sight";
+import type { RunningTallies } from "./tallies";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -55,8 +57,8 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
  * overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at the start
- * of the tick, so the order Boids are visited in never changes the outcome. Returns how many Boids
- * wanted to turn further than their Turning Circle let them.
+ * of the tick, so the order Boids are visited in never changes the outcome. Counts in `tally` the
+ * Boids that wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
@@ -66,7 +68,8 @@ export function steerBoids(
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   bounds: WorldBounds,
-): number {
+  tally: Pick<RunningTallies, "turnsCutShort">,
+): void {
   const viewer = createViewer();
   const sighting = createSighting();
   const desire: Desire = { x: 0, y: 0, steered: false };
@@ -239,13 +242,13 @@ export function steerBoids(
     const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
     turns[i] = clamp(turn, -maxTurn, maxTurn);
     // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
-    if ((turn > maxTurn || turn < -maxTurn) && (boids.eatingTicksLeft[i] ?? 0) <= 0) cutShort++;
+    if ((turn > maxTurn || turn < -maxTurn) && !isHeld(boids, i)) cutShort++;
   }
 
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
-  return cutShort;
+  tally.turnsCutShort += cutShort;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
@@ -302,26 +305,10 @@ export function moveBoids(
   bounds: WorldBounds,
   random: Random,
 ): void {
-  const {
-    x: xs,
-    y: ys,
-    heading: headings,
-    turn: turns,
-    traits,
-    eatingTicksLeft,
-    stoodStill,
-  } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
-    const eatingTicks = eatingTicksLeft[i] ?? 0;
-    if (eatingTicks > 0) {
-      // Part of a tick left still holds it for the whole tick, so it may take its next Mouthful
-      // this tick, from where it stands.
-      eatingTicksLeft[i] = Math.max(0, eatingTicks - 1);
-      stoodStill[i] = 1;
-      continue;
-    }
-    stoodStill[i] = 0;
+    if (holdForTick(boids, i)) continue;
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;

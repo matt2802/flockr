@@ -1,53 +1,35 @@
-import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, worthAtDeathOf, type CarcassSupply } from "./carcasses";
+import { appendBoid, deriveFromGenome, type BoidBuffers } from "./boids";
+import { wasHeldThisTick } from "./eating";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
+import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import type { Random } from "./random";
-import { reproductionEnergyOf } from "./energyCapacity";
-import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
+import type { RunningTallies } from "./tallies";
 
 /**
- * Charges every Boid for living and for moving, heals every wounded Boid that can pay for it, then
- * removes each Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids
- * killed by Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds
- * stay separate (ADR 0006). Moving costs Mass × speed²
- * (ADR 0003). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
- * its movement charge depends on its Genome and the Environment alone, never on where it went, and
- * a held Boid pays none (ADR 0005).
+ * Charges every Boid its Upkeep and heals every wounded Boid that can pay for it. A Boid whose
+ * Energy this runs out has starved, and dies when Deaths by starvation are next settled
+ * (`settleDeaths`). Every Boid moves at its full speed each tick unless its Eating Time held it
+ * still, so its Upkeep depends on its Genome and the Environment alone, never on where it went,
+ * and a held Boid pays nothing for moving (ADR 0005).
  */
-export function spendEnergy(
-  boids: BoidBuffers,
-  environment: Environment,
-  carcasses: CarcassSupply,
-): void {
-  const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
-  const movingEnergyPerMassSpeedSquared =
-    MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED * environment.movementCost;
-  let deaths = 0;
+export function spendEnergy(boids: BoidBuffers, environment: Environment): void {
+  const { energy, livingEnergyPerTick, mass, traits } = boids;
+  const { movementCost } = environment;
   for (let i = 0; i < boids.count; i++) {
-    const speed = stoodStill[i] === 1 ? 0 : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
-    const moving = (mass[i] ?? 0) * speed * speed * movingEnergyPerMassSpeedSquared;
-    const left = heal(boids, i, (energy[i] ?? 0) - (livingEnergyPerTick[i] ?? 0) - moving);
-    energy[i] = left;
-    if (left <= 0) deaths++;
-  }
-  // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
-  if (deaths === 0) return;
-  keepBoids(boids, (i) => {
-    const left = energy[i] ?? 0;
-    if (left > 0) return true;
-    leaveCarcass(
-      carcasses,
-      boids.x[i] ?? 0,
-      boids.y[i] ?? 0,
-      boids.species[i] ?? 0,
-      traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
-      worthAtDeathOf(mass[i] ?? 0, left, boids.gut[i] ?? 0),
+    const speed = wasHeldThisTick(boids, i)
+      ? 0
+      : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
+    const upkeep = upkeepEnergyPerTickOf(
+      livingEnergyPerTick[i] ?? 0,
+      mass[i] ?? 0,
+      speed,
+      movementCost,
     );
-    return false;
-  });
+    energy[i] = heal(boids, i, (energy[i] ?? 0) - upkeep);
+  }
 }
 
 /**
@@ -56,13 +38,15 @@ export function spendEnergy(
  * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
  * Children made this tick wait until the next to reproduce in turn. Called in the hot path, so a
  * Child's Genome is written straight into its buffers, with nothing allocated. `speciate` is shown
- * every Child once it is complete, and may move it into a new Species it founds.
+ * every Child once it is complete, and may move it into a new Species it founds. Each Child is
+ * counted in `tally`.
  */
 export function reproduceBoids(
   boids: BoidBuffers,
   environment: Environment,
   random: Random,
   speciate: (parent: number, child: number) => void,
+  tally: Pick<RunningTallies, "reproductions">,
 ): void {
   const parents = boids.count;
   for (let i = 0; i < parents; i++) {
@@ -85,5 +69,6 @@ export function reproduceBoids(
     deriveFromGenome(boids, child);
     boids.heading[child] = random() * TWO_PI;
     speciate(i, child);
+    tally.reproductions++;
   }
 }

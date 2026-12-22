@@ -1,14 +1,6 @@
 import { clamp } from "./geometry";
 import type { Random } from "./random";
-import {
-  DEFAULT_SEED,
-  DIET_CURVE_EXPONENT,
-  LIVING_ENERGY_PER_MASS,
-  LIVING_MASS_EXPONENT,
-  MAX_SIGHT_AREA,
-  TRAIT_BOUNDS,
-  TRAIT_ENERGY_PER_TICK,
-} from "./tunables";
+import { DEFAULT_SEED, DIET_CURVE_EXPONENT, MAX_SIGHT_AREA, TRAIT_BOUNDS } from "./tunables";
 
 /**
  * Every Trait a Genome holds, in a fixed order. A Genome is a flat record of numbers keyed by
@@ -94,12 +86,11 @@ export const TRAIT_INDEX = Object.fromEntries(TRAIT_NAMES.map((name, index) => [
 
 export const TRAIT_COUNT = TRAIT_NAMES.length;
 
-// Each Trait's bounds, default and Energy cost in TRAIT_NAMES order, so that code working on the
-// core's per-Boid Trait buffer can loop by index without allocating.
+// Each Trait's bounds and default in TRAIT_NAMES order, so that code working on the core's
+// per-Boid Trait buffer can loop by index without allocating.
 const TRAIT_MIN = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_BOUNDS[name].min);
 const TRAIT_MAX = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_BOUNDS[name].max);
 const TRAIT_DEFAULT = Float64Array.from(TRAIT_NAMES, (name) => DEFAULT_SEED[name]);
-const TRAIT_ENERGY = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_ENERGY_PER_TICK[name] ?? 0);
 const SIGHT_RANGE = TRAIT_INDEX.sightRange;
 const SIGHT_CONE_WIDTH = TRAIT_INDEX.sightConeWidthRadians;
 
@@ -159,19 +150,6 @@ export function readGenome(traits: Float64Array, base: number): Genome {
     if (name !== undefined) genome[name] = traits[base + t] ?? 0;
   }
   return genome;
-}
-
-/**
- * The Energy a Boid with the Traits at `base` and `mass` spends per tick on living, before moving:
- * its Mass's upkeep, which grows more slowly than its Mass (ADR 0003), and the costs of its
- * Sight and Bite.
- */
-export function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
-  let energyPerTick = LIVING_ENERGY_PER_MASS * mass ** LIVING_MASS_EXPONENT;
-  for (let t = 0; t < TRAIT_COUNT; t++) {
-    energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
-  }
-  return energyPerTick;
 }
 
 /** The share of a Food's Energy a Boid of this Diet keeps: all of it for a pure herbivore. */

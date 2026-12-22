@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, gutAndDigestionOf, type BoidPlacement, type Genome } from ".";
+import { createWorld, massLawsOf, type BoidPlacement, type Genome } from ".";
 
 const EAST = 0;
 
@@ -133,7 +133,7 @@ describe("Eating Time", () => {
   });
 
   it("holds a Boid for only the part of its Eating Time that a part Mouthful is of a whole one", () => {
-    const { mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     // A Food of two Mouthfuls, and one of half a Mouthful, which it eats in one go.
     const whole = firstMouthful({}, 2 * mouthful);
     const half = firstMouthful({}, mouthful / 2);
@@ -170,6 +170,34 @@ describe("Eating Time", () => {
     // Fast and big, so moving would cost it plenty.
     const heavy = { size: 8, speed: 3 };
     expect(spentWhileEating(heavy, 5)).toBeCloseTo(spentWhileEating(heavy, 0), 9);
+  });
+});
+
+describe("what an eating Boid is eating", () => {
+  it("a Boid eating Food reports Food and the Food Richness it grew with, even once it has eaten it all, and nothing once it stops", () => {
+    /** A Boid of `genome` on a lone Food of `richness`, after `ticks` ticks. */
+    function boidAfter(genome: Partial<Genome>, richness: number, ticks: number) {
+      const world = createWorld({
+        ...roomy,
+        foodPatches: [{ ...loneFood, richness }],
+        boids: [onTheFood(genome)],
+      });
+      world.advance(ticks);
+      return { boid: world.snapshot().boids[0], foodLeft: world.snapshot().food.length };
+    }
+
+    // A small Boid takes part of a rich Food.
+    expect(boidAfter(SMALL, 100, 1).boid?.eatingWhat).toEqual({ type: "food", richness: 100 });
+    // A big Boid eats a poor Food whole, and still says what it was while it is held.
+    const big = boidAfter(BIG, 5, 1);
+    expect(big.foodLeft).toBe(0);
+    expect(big.boid?.eatingWhat).toEqual({ type: "food", richness: 5 });
+
+    // Before it touches the Food, and once its Eating Time is over with none left.
+    expect(boidAfter(BIG, 5, 0).boid?.eatingWhat).toBeNull();
+    const done = boidAfter(BIG, 5, 30).boid;
+    expect(done?.eating).toBe(false);
+    expect(done?.eatingWhat).toBeNull();
   });
 });
 
