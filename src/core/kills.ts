@@ -77,7 +77,8 @@ export function eatKills(
         const taken = scarce ? Math.min(wanted, (worth * (wound[b] ?? 0)) / wounds) : wanted;
         // A killer with no room for a whole Mouthful takes nothing, so it isn't counted as eating.
         if (!(taken > 0)) continue;
-        swallow(boids, k, taken, share, tally);
+        // A kill is eaten as a Carcass, which has no Food Richness.
+        swallow(boids, k, taken, share, 0, tally);
         left -= taken;
       }
     }

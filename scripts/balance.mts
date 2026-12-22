@@ -96,7 +96,7 @@ interface ActivitySums {
   readonly toughness: Pair;
   /** Boids with a Diet between GENERALIST_DIET.min and .max. */
   readonly generalists: number;
-  /** Herbivores eating at Food of a rich and of a poor Patch, and the sum of their sizes. */
+  /** Herbivores eating rich and poor Food, by its Food Richness, and the sum of their sizes. */
   readonly eatingRich: number;
   readonly eatingPoor: number;
   readonly sizeEatingRich: number;
@@ -227,8 +227,6 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
 
 // Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
 const GENERALIST_DIET = { min: 0.2, max: 0.8 };
-// How far, beyond touching, an eating Boid's Food may be: it moved before eating on its last tick.
-const EATING_REACH_SLACK = 5;
 
 function emptySums(): ActivitySums {
   return {
@@ -270,19 +268,8 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
       mutable.generalists++;
     }
-    if (!boid.eating || c === 1) continue;
-    // The Food it is eating: the nearest one, if it is near enough to have been touching it.
-    let nearest = Infinity;
-    let grown = 0;
-    for (const food of snapshot.food) {
-      const distance = Math.hypot(food.x - boid.x, food.y - boid.y);
-      if (distance < nearest) {
-        nearest = distance;
-        grown = food.energyWhenGrown;
-      }
-    }
-    if (nearest > genome.size + EATING_REACH_SLACK) continue;
-    if (grown >= richFrom) {
+    if (boid.eatingWhat?.type !== "food" || c === 1) continue;
+    if (boid.eatingWhat.richness >= richFrom) {
       mutable.eatingRich++;
       mutable.sizeEatingRich += genome.size;
     } else {

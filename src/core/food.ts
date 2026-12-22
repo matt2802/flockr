@@ -285,7 +285,7 @@ export function eatFood(
     askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
   }
   if (mouthfuls.count === 0) return;
-  settleMouthfuls(mouthfuls, energy, supply.count, boids, tally);
+  settleMouthfuls(mouthfuls, energy, supply.energyWhenGrown, supply.count, boids, tally);
 
   // Keeps the Food with Energy left, in order so replays match, and totals each Patch's Energy
   // afresh from what its Food now hold.

@@ -31,6 +31,7 @@ export type {
   BoidPlacement,
   BoidSnapshot,
   CarcassSnapshot,
+  EatingWhatSnapshot,
   FoodPatchSnapshot,
   FoodSnapshot,
   InitialConditions,

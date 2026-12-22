@@ -20,6 +20,12 @@ export interface MouthfulEaters extends GutStores {
    * no Mouthful while it is above 0, so it eats one thing at a time.
    */
   readonly eatingTicksLeft: Float64Array;
+  /**
+   * The Food Richness of the Food each Boid is eating, or 0 while it eats a Carcass or its kill,
+   * which have none. Written with each Mouthful, so it holds even once that Food is all eaten, and
+   * read only while the Boid's Eating Time holds it.
+   */
+  readonly eatingFoodRichness: Float64Array;
 }
 
 /**
@@ -82,13 +88,15 @@ export function askForMouthful(
 /**
  * Boid `i` swallows a Mouthful of `taken` Energy, keeping `share` of it by its Diet: what it keeps
  * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
- * Mouthful is of a whole one (ADR 0005).
+ * Mouthful is of a whole one (ADR 0005). `foodRichness` is the Food Richness of the Food it is
+ * eating, or 0 for a Carcass or a kill.
  */
 export function swallow(
   eaters: MouthfulEaters,
   i: number,
   taken: number,
   share: number,
+  foodRichness: number,
   tally: MouthfulTally,
 ): void {
   tally.mouthfuls++;
@@ -96,6 +104,7 @@ export function swallow(
   tally.kept += fillGut(eaters, i, taken * share);
   const mass = eaters.mass[i] ?? 0;
   eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
+  eaters.eatingFoodRichness[i] = foodRichness;
 }
 
 /**
@@ -138,11 +147,13 @@ export function isSated(eaters: GutStores, i: number, diet: number): boolean {
  * than it holds, what it holds is shared in proportion to what they asked. Each eater's Mouthful
  * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
- * `targetCount` of which can be eaten. Each is written down in `tally`.
+ * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
+ * Food (null for Carcasses). Each is written down in `tally`.
  */
 export function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
+  targetFoodRichness: Float64Array | null,
   targetCount: number,
   eaters: MouthfulEaters,
   tally: MouthfulTally,
@@ -166,7 +177,8 @@ export function settleMouthfuls(
     const held = targetEnergy[t] ?? 0;
     const granted = total > held ? held / total : 1;
     const taken = (asked[m] ?? 0) * granted;
-    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, tally);
+    const foodRichness = targetFoodRichness ? (targetFoodRichness[t] ?? 0) : 0;
+    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, foodRichness, tally);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {

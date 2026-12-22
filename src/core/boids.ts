@@ -34,6 +34,8 @@ export interface BoidBuffers extends MassLawCache {
    * Bite on it sets this back to 0 at once.
    */
   eatingTicksLeft: Float64Array;
+  /** The Food Richness of the Food each Boid is eating, or 0 for a Carcass (`MouthfulEaters`). */
+  eatingFoodRichness: Float64Array;
   /**
    * 1 for each Boid its Eating Time held still this tick, so it didn't move and pays nothing for
    * moving; 0 for the rest.
@@ -81,6 +83,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     health: new Float64Array(capacity),
     healthHealedPerTick: new Float64Array(capacity),
     eatingTicksLeft: new Float64Array(capacity),
+    eatingFoodRichness: new Float64Array(capacity),
     stoodStill: new Uint8Array(capacity),
     lineageDepth: new Int32Array(capacity),
     foundedSpeciesId: new Int32Array(capacity),
@@ -156,6 +159,7 @@ export function appendBoid(
     boids.health = growFloat64(boids.health, capacity);
     boids.healthHealedPerTick = growFloat64(boids.healthHealedPerTick, capacity);
     boids.eatingTicksLeft = growFloat64(boids.eatingTicksLeft, capacity);
+    boids.eatingFoodRichness = growFloat64(boids.eatingFoodRichness, capacity);
     boids.stoodStill = growUint8(boids.stoodStill, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
     boids.foundedSpeciesId = growInt32(boids.foundedSpeciesId, capacity);
@@ -174,6 +178,7 @@ export function appendBoid(
   // Every Boid starts with nothing in its Gut, a Child included: its parent keeps its own.
   boids.gut[i] = 0;
   boids.eatingTicksLeft[i] = 0;
+  boids.eatingFoodRichness[i] = 0;
   boids.stoodStill[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   boids.foundedSpeciesId[i] = -1;
@@ -203,6 +208,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.health[kept] = boids.health[i] ?? 0;
     boids.healthHealedPerTick[kept] = boids.healthHealedPerTick[i] ?? 0;
     boids.eatingTicksLeft[kept] = boids.eatingTicksLeft[i] ?? 0;
+    boids.eatingFoodRichness[kept] = boids.eatingFoodRichness[i] ?? 0;
     boids.stoodStill[kept] = boids.stoodStill[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
     boids.foundedSpeciesId[kept] = boids.foundedSpeciesId[i] ?? -1;

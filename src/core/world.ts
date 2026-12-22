@@ -276,12 +276,24 @@ export interface BoidSnapshot {
    * Carcass. A Bite on it ends this at once.
    */
   readonly eating: boolean;
+  /** What the Boid is eating while its Eating Time holds it; null when it isn't eating. */
+  readonly eatingWhat: EatingWhatSnapshot | null;
   /**
    * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
    * placed Boid, its parent's plus one for a Child.
    */
   readonly lineageDepth: number;
 }
+
+/**
+ * What an eating Boid is eating: Food, with the Food Richness that Food grew with, or a Carcass,
+ * which a killer's Mouthful of its kill counts as.
+ */
+export type EatingWhatSnapshot =
+  { readonly type: "food"; readonly richness: number } | { readonly type: "carcass" };
+
+// Every Boid eating a Carcass says the same, so they share one.
+const EATING_CARCASS: EatingWhatSnapshot = Object.freeze({ type: "carcass" });
 
 export interface SpeciesSnapshot {
   readonly id: number;
@@ -692,6 +704,7 @@ export function createWorld(conditions: InitialConditions): World {
       const mass = boids.mass[i] ?? 0;
       const gut = boids.gut[i] ?? 0;
       const health = boids.health[i] ?? 0;
+      const eating = (boids.eatingTicksLeft[i] ?? 0) > 0;
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
@@ -704,7 +717,8 @@ export function createWorld(conditions: InitialConditions): World {
         sated: isSated(boids, i, genome.diet),
         health,
         healthFraction: health / maxHealthOf(mass),
-        eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
+        eating,
+        eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
       };
     }
@@ -822,6 +836,11 @@ function genomeOf(boids: BoidBuffers, index: number): Genome {
     boids.genomes[index] = genome;
   }
   return genome;
+}
+
+/** What a Boid eating Food of `foodRichness` is eating: a Carcass when that is 0. */
+function eatingWhatOf(foodRichness: number): EatingWhatSnapshot {
+  return foodRichness > 0 ? { type: "food", richness: foodRichness } : EATING_CARCASS;
 }
 
 /** Removes every Boid inside `brush`. */
