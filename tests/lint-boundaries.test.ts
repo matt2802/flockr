@@ -40,6 +40,31 @@ describe("the pure core (ADR 0002)", () => {
   });
 });
 
+describe("core tests stay at the seam", () => {
+  const coreTestPath = "src/core/breach.test.ts";
+
+  it.each([
+    'import { TUNABLES } from "./tunables";',
+    'import { createWorld } from "./index";',
+    'import { createWorld } from "../core/world";',
+  ])("fails lint when a core test imports past the public entry point: %s", async (code) => {
+    expect(await lintRules(`${code}\nexport {};\n`, coreTestPath)).toContain(
+      "no-restricted-imports",
+    );
+  });
+
+  it("allows a core test to import the core's public entry point", async () => {
+    const code =
+      'import { expect, it } from "vitest";\nimport { createWorld } from ".";\nit("runs", () => expect(createWorld).toBeDefined());\n';
+    expect(await lintRules(code, coreTestPath)).toEqual([]);
+  });
+
+  it("still keeps core tests pure", async () => {
+    const code = 'import { App } from "../ui";\nexport { App };\n';
+    expect(await lintRules(code, coreTestPath)).toContain("no-restricted-imports");
+  });
+});
+
 describe("module seams", () => {
   it("fails lint when a module imports past another's public entry point", async () => {
     const code = 'import { createWorld } from "../core/world";\nexport { createWorld };\n';
