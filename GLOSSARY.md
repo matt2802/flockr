@@ -58,11 +58,15 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches in **Mouthfuls** when its **Attitude** towards Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Attitude** towards Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. The user can paint and erase them.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each.
+
+**Food Richness**:
+The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can nibble and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
+_Avoid_: Food value, quality, density
 
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.

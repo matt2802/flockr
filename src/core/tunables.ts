@@ -89,25 +89,33 @@ export const ENVIRONMENT_BOUNDS: {
 };
 
 /**
- * How many Food a Food Patch holds when full, per square World unit of its area: about one Food
- * per 20 × 20 units. Every Patch holds at least one.
+ * The Energy a Food Patch holds when full, per square World unit of its area, whatever its Food
+ * richness: one default Food per 20 × 20 units. It also sets how fast a Patch regrows, so Food
+ * regrowth stays a clean dial for population size however rich or poor the Patches are. Every
+ * Patch holds at least one Food.
  */
-export const FOOD_CAP_PER_SQUARE_UNIT = 1 / 400;
+export const FOOD_ENERGY_PER_SQUARE_UNIT = 10 / 400;
 
 /**
  * Ticks an emptied Food Patch takes to regrow to its cap at the default regrowth rate (7.5 s at
- * normal speed). Bigger Patches regrow more Food per tick, in proportion to their cap. Grazed
+ * normal speed). Bigger Patches regrow more Energy per tick, in proportion to their area. Grazed
  * Patches regrow at this pace however much is left in them, so it sets how many herbivores the
  * default Food Patches feed: about 400 at the default regrowth rate.
  */
 export const FOOD_REGROWTH_TICKS = 450;
 
 /**
- * Energy a pure herbivore gains from eating one Food: enough to live about 200 ticks at the default
- * Seed's drain. A Boid's Diet scales it by (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore
- * gains none.
+ * The Food richness of a Patch painted without one: the Energy each of its Food holds, enough to
+ * live about 200 ticks at the default Seed's drain. A Boid's Diet scales what it eats by
+ * (1 − diet)^DIET_CURVE_EXPONENT, so a pure carnivore gains none.
  */
-export const FOOD_ENERGY = 10;
+export const DEFAULT_FOOD_RICHNESS = 10;
+
+/**
+ * The poorest and richest a Food Patch can be. At the poor end a Food is a crumb a small Boid takes
+ * in one Mouthful; at the rich end a "bush" fills even a big Boid's Gut several times over.
+ */
+export const FOOD_RICHNESS_BOUNDS = { min: 1, max: 200 } as const;
 
 /**
  * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
@@ -185,7 +193,8 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
 
 /**
  * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
- * With FOOD_CAP_PER_SQUARE_UNIT it sets how much Food each dab adds: about 7.
+ * With FOOD_ENERGY_PER_SQUARE_UNIT it sets how much Energy each dab adds: about 70, or 7 Food of
+ * the default richness.
  */
 export const FOOD_PATCH_BRUSH_RADIUS = 30;
 

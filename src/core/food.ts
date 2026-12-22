@@ -1,7 +1,7 @@
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
 import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
-import { discsOverlap, TWO_PI, type Disc } from "./geometry";
+import { clamp, discsOverlap, TWO_PI, type Disc } from "./geometry";
 import {
   askForMouthful,
   createMouthfulLedger,
@@ -13,25 +13,42 @@ import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import {
-  FOOD_CAP_PER_SQUARE_UNIT,
-  FOOD_ENERGY,
+  DEFAULT_FOOD_RICHNESS,
+  FOOD_ENERGY_PER_SQUARE_UNIT,
   FOOD_RADIUS,
   FOOD_REGROWTH_TICKS,
+  FOOD_RICHNESS_BOUNDS,
 } from "./tunables";
 
 /**
  * A disc of the World where Food regrows. Painting overlapping discs builds larger shapes. Food
  * grows only where a Boid could reach it: inside the World and outside every Obstacle.
  */
-export type FoodPatch = Disc;
+export interface FoodPatch extends Disc {
+  /**
+   * Its Food richness: the Energy each of its Food grows with. DEFAULT_FOOD_RICHNESS if left out,
+   * and kept within FOOD_RICHNESS_BOUNDS.
+   */
+  readonly richness?: number;
+}
 
-/** A Food Patch as the World knows it. */
+/**
+ * A Food Patch as the World knows it. Its cap and regrowth are counted in Energy, not Food, so
+ * that richness changes only how that Energy is parcelled out: a rich Patch grows fewer, bigger
+ * Food, a poor one many small ones. Counting Energy also means a partly eaten Food holds back only
+ * the Energy left in it, so a nibbled bush makes room for regrowth as it is eaten.
+ */
 interface GrowingPatch extends Disc {
-  /** The most Food it holds at once, in proportion to its area. */
+  readonly richness: number;
+  /** The most Energy it holds at once: in proportion to its area, but at least one Food. */
+  readonly energyCap: number;
+  /** The most whole Food it holds at once. */
   readonly foodCap: number;
-  /** How much Food it holds now. */
-  foodCount: number;
-  /** Regrowth so far towards its next Food, which grows when this reaches 1. */
+  /** The Energy it regrows each tick at a regrowth rate of 1, in proportion to its area alone. */
+  readonly regrowthPerTick: number;
+  /** The Energy its Food holds now. */
+  energy: number;
+  /** Energy regrown so far towards its next Food, which grows when this reaches its richness. */
   regrowth: number;
 }
 
@@ -63,8 +80,9 @@ export type FoodGround = (x: number, y: number) => boolean;
 // Room for a few Patches' worth of Food before the arrays first have to grow.
 const MIN_FOOD_CAPACITY = 64;
 // Eating takes the Energy off a Food in Mouthfuls, which rounding can leave a hair above zero
-// after the last one; anything below this share of what it grew with counts as eaten.
-const EATEN_ROUNDING = 1e-9;
+// after the last one; anything below this share of what it grew with counts as eaten. Likewise a
+// Patch's room for one more Food may come out a hair short of its richness.
+const ROUNDING = 1e-9;
 
 export function createFoodSupply(width: number, height: number): FoodSupply {
   return {
@@ -81,10 +99,28 @@ export function createFoodSupply(width: number, height: number): FoodSupply {
 }
 
 /** Adds an empty Food Patch, which regrows from nothing. A radius that isn't positive adds none. */
-export function paintFoodPatch(supply: FoodSupply, { x, y, radius }: FoodPatch): void {
+export function paintFoodPatch(supply: FoodSupply, { x, y, radius, richness }: FoodPatch): void {
   if (!(radius > 0)) return;
-  const foodCap = Math.max(1, Math.floor(Math.PI * radius * radius * FOOD_CAP_PER_SQUARE_UNIT));
-  supply.patches.push({ x, y, radius, foodCap, foodCount: 0, regrowth: 0 });
+  const energyEachFood = foodRichnessOf(richness);
+  const energyOfArea = Math.PI * radius * radius * FOOD_ENERGY_PER_SQUARE_UNIT;
+  const energyCap = Math.max(energyEachFood, energyOfArea);
+  supply.patches.push({
+    x,
+    y,
+    radius,
+    richness: energyEachFood,
+    energyCap,
+    foodCap: Math.floor(energyCap / energyEachFood + ROUNDING),
+    regrowthPerTick: energyOfArea / FOOD_REGROWTH_TICKS,
+    energy: 0,
+    regrowth: 0,
+  });
+}
+
+/** The Food richness a Patch painted with `richness` gets: the default if none, within bounds. */
+function foodRichnessOf(richness: number | undefined): number {
+  if (richness === undefined || Number.isNaN(richness)) return DEFAULT_FOOD_RICHNESS;
+  return clamp(richness, FOOD_RICHNESS_BOUNDS.min, FOOD_RICHNESS_BOUNDS.max);
 }
 
 /** Grows Patch `p` straight to its cap, each Food at a random point in it. */
@@ -98,7 +134,8 @@ export function fillFoodPatch(
   if (!patch) return;
   // One try per missing Food, so that a Patch partly under an Obstacle fills only partly, just as
   // it would regrow.
-  for (let missing = patch.foodCap - patch.foodCount; missing > 0; missing--) {
+  const room = patch.energyCap - patch.energy;
+  for (let missing = Math.floor(room / patch.richness + ROUNDING); missing > 0; missing--) {
     growFood(supply, p, ground, random);
   }
 }
@@ -131,9 +168,10 @@ export function eraseFoodPatches(supply: FoodSupply, brush: Disc): void {
 }
 
 /**
- * Grows Food in every Patch below its cap. A Patch regrows its whole cap in FOOD_REGROWTH_TICKS
- * at a regrowth rate of 1, each new Food at a random point inside it. A point Food can't grow at
- * is lost, so a Patch half under an Obstacle regrows about half as fast.
+ * Grows Food in every Patch below its cap. A Patch regrows Energy in proportion to its area, its
+ * whole cap in FOOD_REGROWTH_TICKS at a regrowth rate of 1, whatever its richness. Each time a
+ * Food's worth has regrown, a new Food grows at a random point inside it. A point Food can't grow
+ * at is lost, so a Patch half under an Obstacle regrows about half as fast.
  */
 export function regrowFood(
   supply: FoodSupply,
@@ -145,14 +183,16 @@ export function regrowFood(
   for (let p = 0; p < patches.length; p++) {
     const patch = patches[p];
     if (!patch) continue;
-    if (patch.foodCount >= patch.foodCap) {
-      // A full Patch saves up nothing, so eating from it restarts regrowth from scratch.
-      patch.regrowth = 0;
-      continue;
-    }
-    patch.regrowth += (patch.foodCap / FOOD_REGROWTH_TICKS) * regrowthRate;
-    while (patch.regrowth >= 1 && patch.foodCount < patch.foodCap) {
-      patch.regrowth -= 1;
+    // A Patch saves up only as much as it has room for, so a full one saves nothing and eating
+    // from it restarts regrowth from scratch.
+    const room = patch.energyCap - patch.energy;
+    patch.regrowth = Math.max(
+      0,
+      Math.min(patch.regrowth + patch.regrowthPerTick * regrowthRate, room),
+    );
+    const { richness } = patch;
+    while (patch.regrowth >= richness * (1 - ROUNDING)) {
+      patch.regrowth -= richness;
       growFood(supply, p, ground, random);
     }
   }
@@ -179,10 +219,10 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
   supply.x[supply.count] = x;
   supply.y[supply.count] = y;
   supply.patch[supply.count] = p;
-  supply.energy[supply.count] = FOOD_ENERGY;
-  supply.energyWhenGrown[supply.count] = FOOD_ENERGY;
+  supply.energy[supply.count] = patch.richness;
+  supply.energyWhenGrown[supply.count] = patch.richness;
   supply.count++;
-  patch.foodCount++;
+  patch.energy += patch.richness;
 }
 
 /** Files every Food into the grid by position. Call once a tick, before any Boid looks for Food. */
@@ -241,15 +281,18 @@ export function eatFood(supply: FoodSupply, boids: FoodEaters, bounds: WorldBoun
   if (mouthfuls.count === 0) return;
   settleMouthfuls(mouthfuls, energy, supply.count, boids);
 
-  // Keeps the Food with Energy left, in order so replays match.
+  // Keeps the Food with Energy left, in order so replays match, and totals each Patch's Energy
+  // afresh from what its Food now hold.
   const { patch: foodPatch, patches, energyWhenGrown } = supply;
+  for (let p = 0; p < patches.length; p++) {
+    const patch = patches[p];
+    if (patch) patch.energy = 0;
+  }
   let kept = 0;
   for (let k = 0; k < supply.count; k++) {
-    if ((energy[k] ?? 0) <= (energyWhenGrown[k] ?? 0) * EATEN_ROUNDING) {
-      const patch = patches[foodPatch[k] ?? 0];
-      if (patch) patch.foodCount--;
-      continue;
-    }
+    if ((energy[k] ?? 0) <= (energyWhenGrown[k] ?? 0) * ROUNDING) continue;
+    const patch = patches[foodPatch[k] ?? 0];
+    if (patch) patch.energy += energy[k] ?? 0;
     foodXs[kept] = foodXs[k] ?? 0;
     foodYs[kept] = foodYs[k] ?? 0;
     foodPatch[kept] = foodPatch[k] ?? 0;

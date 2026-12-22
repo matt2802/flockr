@@ -204,6 +204,8 @@ export type Action =
       readonly x: number;
       readonly y: number;
       readonly radius: number;
+      /** The Patch's Food richness, the Energy each of its Food holds; the default if left out. */
+      readonly richness?: number;
     }
   | {
       /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
@@ -294,8 +296,9 @@ export interface SpeciesSnapshot {
   readonly extinct: boolean;
 }
 
-/** A Food Patch, with the most Food it can hold at once. */
+/** A Food Patch, with its Food richness and the most whole Food it can hold at once. */
 export interface FoodPatchSnapshot extends FoodPatch {
+  readonly richness: number;
   readonly foodCap: number;
 }
 
@@ -691,7 +694,13 @@ export function createWorld(conditions: InitialConditions): World {
       populationSampleIntervalTicks,
       boids: snapshotBoids,
       obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-      foodPatches: food.patches.map(({ x, y, radius, foodCap }) => ({ x, y, radius, foodCap })),
+      foodPatches: food.patches.map(({ x, y, radius, richness, foodCap }) => ({
+        x,
+        y,
+        radius,
+        richness,
+        foodCap,
+      })),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
       ...(player.present && { player: { x: player.x, y: player.y } }),

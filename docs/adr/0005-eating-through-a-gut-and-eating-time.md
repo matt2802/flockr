@@ -22,6 +22,8 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 
 Carcasses follow the same law as Food: Carcass Mouthfuls replace draining a Carcass by Biting it. Otherwise eating a Carcass is unchanged: it needs a chasing Attitude towards Carcasses, its Energy is scaled by the carnivore end of the Diet's curve, and a Boid never eats the Carcass of its own Species. Bites on live Boids are not Mouthfuls: they drain at once and never hold the biter.
 
+**Food Richness.** The laws above are the body half of the foraging trade-off; the terrain half is that **Food Patches** differ in **Food Richness**, the Energy each of their Food holds. A Patch's regrowth and cap are counted in Energy and set by its area alone, so richness only changes how that Energy is parcelled out: a rich Patch grows a few big Food, a poor one many small ones. In a World of identical Patches, cutting a Patch into fragments only adds travel between them, so speed wins. With richness, a rich Food is a "bush" that a big Boid can stand at, taking in more per tick of eating than a small one, while scattered, poor Patches reward the fast searcher that finds each crumb first. Counting Patches in Energy also means a partly eaten Food holds back only the Energy left in it, so nibbling a bush makes room for regrowth as it is eaten.
+
 Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to every Boid alike, so whether a small, quick nibbler or a big, slow bulk feeder does better depends on how much Food there is and how many hunters are about.
 
 ## Considered Options
@@ -30,6 +32,7 @@ Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to 
 - **A Gut alone**, with eating still instant. Rejected: the Gut stops a fly taking more than it can hold, but a grazer is no easier to catch, and a whole Food is either too big for a small Gut, and so uneatable, or wasted. Mouthfuls let a small Boid take part of a Food and leave the rest.
 - **A flat cap on intake**, the same most-Energy-per-tick for every Boid. Rejected: one number for everyone, priced on its own, is the flat-cost problem ADR 0003 set out to remove. It gives size no advantage and makes no grazer catchable.
 - **A steeper moving cost**, to price the fly out. Rejected: moving already costs Mass × speed². Making speed dearer everywhere punishes hunters and fleeing Prey as much as flies, and does nothing about who reaches Food first.
+- **Regrowing a partly eaten Food in place**, so a nibbled bush grows back rather than a new Food growing elsewhere in its Patch. Rejected for now: counting the Patch's Energy gets the same Energy back as fast, keeps Food fixed once grown, and needs no per-Food regrowth.
 - **Taking a Mouthful at the end of its Eating Time.** Rejected: a Bite would then cost the eater a Mouthful it had half eaten, and the Food would need to hold Energy reserved for a Boid that might leave. Taking it at the start keeps the Food and Gut simple, and the hold still makes the grazer catchable.
 
 ## Consequences
