@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { LANDSCAPES, landscapeConditions, landscapeNamed } from "../core";
-import { worldFromUrl } from "./worldFromUrl";
+import {
+  LANDSCAPE_CHOICES,
+  newWorld,
+  RANDOM_LANDSCAPE,
+  searchOf,
+  worldFromUrl,
+} from "./worldFromUrl";
 
 const classic = landscapeNamed("classic");
 if (!classic) throw new Error("Classic is missing from the Landscapes");
@@ -40,5 +46,58 @@ describe("the World a page URL opens", () => {
     expect(startingCounts("?landscape=classic")).toEqual([300, 40]);
     expect(startingCounts("?landscape=classic&boids=680")).toEqual([600, 80]);
     expect(startingCounts("?landscape=classic&boids=-5")).toEqual([300, 40]);
+  });
+});
+
+describe("the URL of the running World", () => {
+  it("names its Landscape and Random Seed, so that reloading it replays the World", () => {
+    const world = worldFromUrl("", always(0.25));
+    const search = searchOf(world, "");
+
+    expect(search).toBe(`?landscape=classic&seed=${String(2 ** 30)}`);
+    expect(worldFromUrl(search, always(0.75)).conditions).toEqual(world.conditions);
+  });
+
+  it("keeps ?boids= and the rest of the query string", () => {
+    const search = searchOf(worldFromUrl("?boids=680", always(0)), "?seed=9&boids=680&debug=1");
+
+    expect(new URLSearchParams(search).get("seed")).toBe("0");
+    expect(new URLSearchParams(search).get("debug")).toBe("1");
+    expect(startingCounts(search)).toEqual([600, 80]);
+  });
+});
+
+describe("a New World", () => {
+  it("is the chosen Landscape laid out from a newly drawn Random Seed", () => {
+    const world = newWorld("classic", "?landscape=classic&seed=123", always(0.5));
+
+    expect(world.landscape).toBe(classic);
+    expect(world.randomSeed).toBe(2 ** 31);
+    expect(world.conditions).toEqual(landscapeConditions(classic, 2 ** 31));
+  });
+
+  it("starts about as many Boids as the running World's ?boids= asks for", () => {
+    const world = newWorld("classic", "?landscape=classic&seed=123&boids=680", always(0));
+
+    expect((world.conditions.species ?? []).map(({ boidCount }) => boidCount)).toEqual([600, 80]);
+  });
+});
+
+describe("the Landscape picker", () => {
+  it("offers Random first, then every Landscape by its label", () => {
+    expect(LANDSCAPE_CHOICES[0]).toEqual({ name: RANDOM_LANDSCAPE, label: "Random" });
+    expect(LANDSCAPE_CHOICES.slice(1)).toEqual(
+      LANDSCAPES.map(({ name, label }) => ({ name, label })),
+    );
+    expect(LANDSCAPE_CHOICES.slice(1)).toContainEqual({ name: "classic", label: "Classic" });
+  });
+
+  it("makes Random a New World on any Landscape, whichever is running", () => {
+    LANDSCAPES.forEach((landscape, index) => {
+      const draw = (index + 0.5) / LANDSCAPES.length;
+      const world = newWorld(RANDOM_LANDSCAPE, "?landscape=classic&seed=123", always(draw));
+
+      expect(world.landscape).toBe(landscape);
+    });
   });
 });
