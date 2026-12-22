@@ -59,7 +59,7 @@ describe("Genome", () => {
     expect(snapshot.boids).toHaveLength(4);
   });
 
-  it("lets a faster Boid cover more distance", () => {
+  it("lets a faster Boid travel further", () => {
     // 60 ticks keeps even the fast Boid clear of the far Wall, so both fly nearly straight.
     const slow = distanceCovered({ speed: 1 }, 60);
     const fast = distanceCovered({ speed: 3 }, 60);

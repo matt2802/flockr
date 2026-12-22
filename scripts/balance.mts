@@ -11,7 +11,7 @@
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
 //   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speed,bite,toughness
 //
-// --rates are Food regrowth rates; --mutation and --threshold override the default Mutation rate
+// --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
 // and Speciation threshold; --traits picks the Traits whose trajectories are printed (every Trait
 // is checked for runaways, whichever are printed); --sample sets the ticks between activity samples.
 //
@@ -80,7 +80,7 @@ interface RunResult {
 
 /**
  * Totals over the activity samples of a run, for herbivores and carnivores by their own Diet. A
- * sample is a snapshot; each Boid in it adds to the counts and sums of its class.
+ * sample is a snapshot; each Boid in it adds to the counts and sums of its side.
  */
 interface ActivitySums {
   readonly boids: Pair;
@@ -194,9 +194,9 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   for (let tick = 0; tick < options.ticks;) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
     while (tick < nextCheckpoint) {
-      const step = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
-      world.advance(step);
-      tick += step;
+      const ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
+      world.advance(ticks);
+      tick += ticks;
       if (tick % options.sample === 0) addSample(samples, world.snapshot());
     }
     record();

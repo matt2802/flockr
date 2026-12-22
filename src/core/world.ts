@@ -246,7 +246,7 @@ export interface BoidSnapshot {
   readonly y: number;
   readonly headingRadians: number;
   readonly genome: Genome;
-  /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
+  /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
    * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
@@ -596,7 +596,7 @@ export function createWorld(conditions: InitialConditions): World {
     }
   }
 
-  function step(): void {
+  function runTick(): void {
     latestSnapshot = undefined;
     while (pendingActions[0]?.tick === tick) {
       const action = pendingActions.shift();
@@ -763,7 +763,7 @@ export function createWorld(conditions: InitialConditions): World {
     },
 
     advance(ticks) {
-      for (let i = 0; i < ticks; i++) step();
+      for (let i = 0; i < ticks; i++) runTick();
     },
 
     snapshot() {

@@ -20,7 +20,7 @@ export const TRAIT_NAMES = [
   // Physical Traits.
   /** World units a Boid moves each tick. */
   "speed",
-  /** The Boid's body radius, in World units. */
+  /** The Boid's radius, in World units. */
   "size",
   /** How far the Boid can see, in World units. */
   "sightRange",

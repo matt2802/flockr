@@ -132,7 +132,7 @@ export function App() {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
     renderer?.setBrushRadius(TOOLS[tool].brushRadius);
-    // The Player is in the World only while its tool is in hand.
+    // The Player is in the World only while its tool is selected.
     if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
 
@@ -349,7 +349,7 @@ function speciesScaledToBoidCountFromUrl(): readonly SpeciesDefinition[] {
   }));
 }
 
-/** The named query parameter as an integer, or undefined when it is missing or not one. */
+/** The named URL query value as an integer, or undefined when it is missing or not one. */
 function integerFromUrl(name: string): number | undefined {
   const param = new URLSearchParams(window.location.search).get(name);
   const fromUrl = param === null || param === "" ? NaN : Number(param);

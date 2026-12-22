@@ -74,9 +74,9 @@ const EYE_ANGLE_WIDEST_CONE_RADIANS = 1.4;
 const EYE_RADIUS_RATIO = 0.22;
 const EYE_COLOUR = 0xf5f7fa;
 const EYE_ALPHA = 0.9;
-// Below this body radius on screen the eyes would cover the body, so they are left out.
+// Below this body radius on screen the eyes would hide the body, so they are left out.
 const EYE_MIN_BODY_RADIUS_PIXELS = 3;
-// Eyes smaller than this on screen are drawn as squares, which look the same at that size and
+// Eyes smaller than this on screen are drawn as squares, which seem the same at that size and
 // take PixiJS half the time of circles to build; there are two per Boid every frame.
 const EYE_ROUND_MIN_RADIUS_PIXELS = 1.5;
 // The glow is the Boids' bodies again, blurred and added on top of what lies beneath. It blurs at
@@ -132,7 +132,7 @@ export interface Renderer {
   destroy(): void;
 }
 
-/** How World units map to screen pixels for the latest frame. */
+/** How World units scale to screen pixels for the latest frame. */
 interface View {
   readonly scale: number;
   readonly offsetX: number;
@@ -461,7 +461,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
 /**
  * Adds a Boid's body, pointing along its heading, to `bodies` for the next fill, and its eyes to
- * `eyes`. Runs for every Boid every frame, so it reads the Genome once and rotates by hand.
+ * `eyes`. Runs for every Boid every frame, so it reads the Genome once and rotates its points itself.
  */
 function drawBoid(bodies: Graphics, eyes: Graphics, boid: BoidSnapshot, view: View): void {
   const { size, diet, sightConeWidthRadians } = boid.genome;

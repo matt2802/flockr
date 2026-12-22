@@ -18,7 +18,7 @@ function formatDiet(value: number): string {
   return `${(value * 100).toFixed(0)}% carnivore`;
 }
 
-/** A Spread of Diet, in percentage points of carnivory. */
+/** A Spread of Diet, in percentage points of Diet. */
 function formatDietSpread(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
