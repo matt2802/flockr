@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type World, type WorldSnapshot } from ".";
+import { createWorld, reproductionAndCapacityOf, type World, type WorldSnapshot } from ".";
 
 const conditions = { width: 400, height: 300, boidCount: 50 };
 
@@ -54,15 +54,34 @@ describe("World", () => {
   it("replays every mechanic and action identically from the same random seed, and diverges for another", () => {
     // Two Species, one a carnivore that Bites the other and scavenges Carcasses, with Food,
     // Reproduction, Mutation and Speciation, and every kind of action stamped part-way through.
+    // Each mechanic the test asserts on is set off by a Boid placed for it on the first tick, not
+    // left to the World's balance, so retuning Bites, Mass or thresholds can't break the test:
+    // - a Grazer whose Genome is far from its Species' Seed, with Energy to reproduce at once. Its
+    //   Divergence is many times the low Speciation threshold, and Mutation at this rate can't bring
+    //   its Child back under it, so the Child founds a Species on tick 0.
+    // - a Grazer with almost no Energy, which starves on tick 0 and leaves a Carcass.
+    // - a Hunter touching a smaller Grazer: its size Attitude makes it chase, so it Bites on tick 0.
+    // The low threshold also lets lineages split later, which the replay covers but the test doesn't
+    // count on.
+    const GRAZERS = 0;
+    const HUNTERS = 1;
+    const divergentGrazer = {
+      speed: 4,
+      size: 4,
+      toughness: 1,
+      separationWeight: 10,
+      alignmentWeight: 10,
+      cohesionWeight: 10,
+      playerAttitude: 5,
+    };
+    const { reproductionEnergy } = reproductionAndCapacityOf(divergentGrazer);
+
     function run(randomSeed: number) {
       const world = createWorld({
         randomSeed,
         width: 600,
         height: 400,
         species: [
-          // Wary of carnivores, a little tough and far more numerous than the Hunters, so that
-          // enough Grazers outlive Hunters catching them while they eat to breed and split into new
-          // Species.
           {
             name: "Grazers",
             colour: "#7fd4ff",
@@ -75,7 +94,6 @@ describe("World", () => {
             seed: {
               diet: 1,
               sizeAttitude: -3,
-              // Not so strong that, eating what they kill, they leave too few Grazers to split.
               bite: 2,
               foodAttitude: 0,
               carcassAttitude: 2,
@@ -84,10 +102,24 @@ describe("World", () => {
             boidCount: 20,
           },
         ],
+        boids: [
+          {
+            x: 300,
+            y: 60,
+            headingRadians: 0,
+            speciesId: GRAZERS,
+            genome: divergentGrazer,
+            energy: 2 * reproductionEnergy,
+          },
+          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
+          { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
+          { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS },
+        ],
         obstacles: [{ x: 100, y: 300, radius: 30 }],
         foodPatches: [{ x: 300, y: 200, radius: 150 }],
-        environment: { mutationRate: 0.1 },
+        environment: { mutationRate: 0.1, speciationThreshold: 0.04 },
       });
+      const placedGenome = world.snapshot().boids[0]?.genome;
       world.submit({
         type: "setEnvironment",
         tick: 50,
@@ -103,74 +135,58 @@ describe("World", () => {
         richness: 40,
       });
       world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
-      world.submit({
-        type: "spawn",
-        tick: 90,
-        speciesId: 2,
-        x: 200,
-        y: 200,
-        count: 20,
-        radius: 50,
-      });
-      // After the created Species takes id 2, a threshold low enough for lineages to split.
-      world.submit({
-        type: "setEnvironment",
-        tick: 100,
-        environment: { speciationThreshold: 0.04 },
-      });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
       world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });
       world.submit({ type: "removeBoids", tick: 1000, x: 300, y: 200, radius: 40 });
       world.submit({ type: "removePlayer", tick: 1100 });
 
-      // What the run went through, so the test can show it exercised each mechanic.
-      let mostCarcasses = 0;
-      let deepestLineageDepth = 0;
-      let deepestHunterLineageDepth = 0;
-      let mostFood = 0;
-      for (let tick = 0; tick < 1500; tick += 50) {
-        world.advance(50);
-        const { carcasses, food, species } = world.snapshot();
-        mostCarcasses = Math.max(mostCarcasses, carcasses.length);
-        mostFood = Math.max(mostFood, food.length);
-        for (const entry of species) {
-          deepestLineageDepth = Math.max(deepestLineageDepth, entry.deepestLineageDepth);
-        }
-        deepestHunterLineageDepth = Math.max(
-          deepestHunterLineageDepth,
-          species[1]?.deepestLineageDepth ?? 0,
-        );
-      }
-      return {
-        snapshot: world.snapshot(),
-        mostCarcasses,
-        deepestLineageDepth,
-        deepestHunterLineageDepth,
-        mostFood,
+      // The first tick, when the placed Boids set off each mechanic, and how many Latecomers lived.
+      world.advance(1);
+      const firstTick = world.snapshot();
+      let mostLatecomers = 0;
+      const advance = (ticks: number) => {
+        world.advance(ticks);
+        const latecomers = world.snapshot().species.find(({ name }) => name === "Latecomers");
+        mostLatecomers = Math.max(mostLatecomers, latecomers?.population ?? 0);
       };
+
+      advance(89);
+      // Speciation may have taken any number of ids by now, so the created Species is found by name.
+      const latecomersId = world.snapshot().species.findIndex(({ name }) => name === "Latecomers");
+      world.submit({
+        type: "spawn",
+        tick: 90,
+        speciesId: latecomersId,
+        x: 200,
+        y: 200,
+        count: 20,
+        radius: 50,
+      });
+      // A tick after their Spawn, before the World's balance has had time to starve them.
+      advance(1);
+      advance(9);
+      while (world.snapshot().tick < 1500) advance(50);
+
+      return { snapshot: world.snapshot(), placedGenome, firstTick, mostLatecomers };
     }
 
     const first = run(5);
     const replay = run(5);
     const otherSeed = run(6);
 
-    // Deaths left Carcasses, Reproduction made Children with Mutations, Hunters (who can't eat
-    // Food) fed well enough on their kills to reproduce, Food grew, the created Species lived, and
-    // lineages split off as new Species.
-    expect(first.mostCarcasses).toBeGreaterThan(0);
-    expect(first.deepestLineageDepth).toBeGreaterThan(0);
-    expect(first.deepestHunterLineageDepth).toBeGreaterThan(0);
-    const { boids, species } = first.snapshot;
-    expect(
-      boids.some(({ genome, speciesId }) => genome.speed !== species[speciesId]?.seed.speed),
-    ).toBe(true);
-    expect(first.mostFood).toBeGreaterThan(0);
-    expect(first.snapshot.species[2]?.name).toBe("Latecomers");
-    expect(first.snapshot.species.some((entry) => entry.parentSpeciesId !== null)).toBe(true);
-    expect(first.snapshot.species[2]?.populationHistory.some((population) => population > 0)).toBe(
-      true,
-    );
+    // On the first tick the starved Grazer left a Carcass, the Hunter Bit and there was Food; the
+    // divergent Grazer reproduced, and its Child, a Mutation away from it, founded a Species.
+    const { carcasses, food, tallies, species } = first.firstTick;
+    expect(carcasses.length).toBeGreaterThan(0);
+    expect(tallies.bites).toBeGreaterThan(0);
+    expect(food.length).toBeGreaterThan(0);
+    expect(tallies.reproductions).toBeGreaterThan(0);
+    const founded = species.find(({ parentSpeciesId }) => parentSpeciesId !== null);
+    expect(founded?.parentSpeciesId).toBe(GRAZERS);
+    expect(founded?.seed).not.toEqual(first.placedGenome);
+    // The Species created part-way through lived once Spawned.
+    expect(first.mostLatecomers).toBeGreaterThan(0);
 
     expect(replay).toEqual(first);
     expect(otherSeed.snapshot).not.toEqual(first.snapshot);
