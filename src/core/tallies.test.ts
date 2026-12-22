@@ -89,6 +89,13 @@ describe("Tallies", () => {
     expect(tallies.kills).toBe(1);
   });
 
+  it("count a Boid out of both Health and Energy as one Death, by wounds, leaving one Carcass", () => {
+    const { tallies, carcasses } = after([placed(500, 500, {}, { health: 0, energy: 0 })], 1);
+    expect(tallies.kills).toBe(1);
+    expect(tallies.starvations).toBe(0);
+    expect(carcasses).toHaveLength(1);
+  });
+
   it("count Mouthfuls of Food, Carcasses and kills, and the Energy each took and its eaters kept by their Diet", () => {
     const pile = { x: 300, y: 300, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
     const { tallies } = after(

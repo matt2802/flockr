@@ -1,28 +1,21 @@
-import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, type CarcassSupply } from "./carcasses";
+import { appendBoid, deriveFromGenome, type BoidBuffers } from "./boids";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
-import { reproductionEnergyOf, upkeepEnergyPerTickOf, worthAtDeathOf } from "./mass";
+import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import type { Random } from "./random";
 
 /**
- * Charges every Boid its Upkeep, heals every wounded Boid that can pay for it, then removes each
- * Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids killed by
- * Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds stay separate
- * (ADR 0006). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
- * its Upkeep depends on its Genome and the Environment alone, never on where it went, and a held
- * Boid pays nothing for moving (ADR 0005).
+ * Charges every Boid its Upkeep and heals every wounded Boid that can pay for it. A Boid whose
+ * Energy this runs out has starved, and dies when Deaths by starvation are next settled
+ * (`settleDeaths`). Every Boid moves at its full speed each tick unless its Eating Time held it
+ * still, so its Upkeep depends on its Genome and the Environment alone, never on where it went,
+ * and a held Boid pays nothing for moving (ADR 0005).
  */
-export function spendEnergy(
-  boids: BoidBuffers,
-  environment: Environment,
-  carcasses: CarcassSupply,
-): void {
+export function spendEnergy(boids: BoidBuffers, environment: Environment): void {
   const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
   const { movementCost } = environment;
-  let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
     const speed = stoodStill[i] === 1 ? 0 : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
     const upkeep = upkeepEnergyPerTickOf(
@@ -31,25 +24,8 @@ export function spendEnergy(
       speed,
       movementCost,
     );
-    const left = heal(boids, i, (energy[i] ?? 0) - upkeep);
-    energy[i] = left;
-    if (left <= 0) deaths++;
+    energy[i] = heal(boids, i, (energy[i] ?? 0) - upkeep);
   }
-  // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
-  if (deaths === 0) return;
-  keepBoids(boids, (i) => {
-    const left = energy[i] ?? 0;
-    if (left > 0) return true;
-    leaveCarcass(
-      carcasses,
-      boids.x[i] ?? 0,
-      boids.y[i] ?? 0,
-      boids.species[i] ?? 0,
-      traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
-      worthAtDeathOf(mass[i] ?? 0, left, boids.gut[i] ?? 0),
-    );
-    return false;
-  });
 }
 
 /**

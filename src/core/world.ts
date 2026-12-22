@@ -2,6 +2,7 @@ import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
+import { settleDeaths } from "./death";
 import { CARCASS_SOURCE, createCarcassSupply, fadeCarcasses, indexCarcasses } from "./carcasses";
 import { spendEnergy, reproduceBoids } from "./energy";
 import { changeEnvironment, type Environment } from "./environment";
@@ -19,7 +20,6 @@ import {
 import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { digest } from "./gut";
-import { eatKills } from "./kills";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { eat, isSated } from "./eating";
 import { createNeighbourGrid } from "./neighbourGrid";
@@ -650,15 +650,12 @@ export function createWorld(conditions: InitialConditions): World {
     // victim can flee next tick.
     biteBoids(boids, contactGrid, bites, bounds, tallies.bites);
     // At once, while this tick's Bites are still written down to find the killers by.
-    const beforeKills = boids.count;
-    eatKills(boids, bites, carcasses, tallies.killed);
-    tallies.kills += beforeKills - boids.count;
+    settleDeaths(boids, "wounds", bites, carcasses, tallies);
     // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
     // spending, so that it can save a Boid on its last legs.
     tallies.digestionPaused += digest(boids);
-    const beforeSpending = boids.count;
-    spendEnergy(boids, environment, carcasses);
-    tallies.starvations += beforeSpending - boids.count;
+    spendEnergy(boids, environment);
+    settleDeaths(boids, "starvation", bites, carcasses, tallies);
     // After this tick's Deaths, so that Divergence is measured against the living.
     averageSpeciesTraits(speciesAverages, boids, species.length);
     const beforeReproduction = boids.count;
