@@ -602,15 +602,13 @@ export function createWorld(conditions: InitialConditions): World {
       const health = boids.health[i] ?? 0;
       const gutFill = gut / gutCapacityOf(mass);
       const healthFraction = health / maxHealthOf(mass);
-      gatherAverages(
-        snapshotTraitStatistics,
-        speciesId,
+      gatherAverages(snapshotTraitStatistics, speciesId, {
         mass,
         health,
         healthFraction,
-        energyCapacityOf(mass),
+        energyCapacity: energyCapacityOf(mass),
         gutFill,
-      );
+      });
       const eating = isHeld(boids, i);
       snapshotBoids[i] = {
         speciesId,

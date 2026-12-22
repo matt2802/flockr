@@ -2,21 +2,17 @@ import { growFloat64, growInt32 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
 import { DEFAULT_SEED } from "./tunables";
 
+// The quantities in `SpeciesAverages`, in the order the statistics lay them out.
+const AVERAGE_NAMES = ["mass", "health", "healthFraction", "energyCapacity", "gutFill"] as const;
+const AVERAGE_COUNT = AVERAGE_NAMES.length;
+type AverageName = (typeof AVERAGE_NAMES)[number];
+
 /**
  * What a Species' living Boids average of the quantities Mass sets and of how whole and how full
- * they are. Each is averaged over the Boids, not worked out from the average Traits, since Mass
- * grows faster than size.
+ * they are: Mass, Health, Health fraction, Energy Capacity and Gut fill. Each is averaged over the
+ * Boids, not worked out from the average Traits, since Mass grows faster than size.
  */
-export interface SpeciesAverages {
-  readonly mass: number;
-  readonly health: number;
-  readonly healthFraction: number;
-  readonly energyCapacity: number;
-  readonly gutFill: number;
-}
-
-// The quantities in `SpeciesAverages`, in the order `gatherAverages` lays them out.
-const AVERAGE_COUNT = 5;
+export type SpeciesAverages = { readonly [Name in AverageName]: number };
 
 /**
  * Each Species' average and Spread of every Trait, and its `SpeciesAverages`, gathered one Boid at
@@ -87,25 +83,19 @@ export function gatherTraits(
 }
 
 /**
- * Adds one Boid of `speciesId` to its Species' `SpeciesAverages`. Call it for the same Boids as
- * `gatherTraits`, which counts them.
+ * Adds one Boid of `speciesId`, whose quantities are `boid`, to its Species' `SpeciesAverages`. Call
+ * it for the same Boids as `gatherTraits`, which counts them.
  */
 export function gatherAverages(
   statistics: TraitStatistics,
   speciesId: number,
-  mass: number,
-  health: number,
-  healthFraction: number,
-  energyCapacity: number,
-  gutFill: number,
+  boid: SpeciesAverages,
 ): void {
   const { totals } = statistics;
   const base = speciesId * AVERAGE_COUNT;
-  totals[base] = (totals[base] ?? 0) + mass;
-  totals[base + 1] = (totals[base + 1] ?? 0) + health;
-  totals[base + 2] = (totals[base + 2] ?? 0) + healthFraction;
-  totals[base + 3] = (totals[base + 3] ?? 0) + energyCapacity;
-  totals[base + 4] = (totals[base + 4] ?? 0) + gutFill;
+  AVERAGE_NAMES.forEach((name, q) => {
+    totals[base + q] = (totals[base + q] ?? 0) + boid[name];
+  });
 }
 
 /** The `SpeciesAverages` of the gathered Boids of `speciesId`; null when there were none. */
@@ -117,13 +107,9 @@ export function speciesAveragesOf(
   if (count === 0) return null;
   const { totals } = statistics;
   const base = speciesId * AVERAGE_COUNT;
-  return {
-    mass: (totals[base] ?? 0) / count,
-    health: (totals[base + 1] ?? 0) / count,
-    healthFraction: (totals[base + 2] ?? 0) / count,
-    energyCapacity: (totals[base + 3] ?? 0) / count,
-    gutFill: (totals[base + 4] ?? 0) / count,
-  };
+  return Object.fromEntries(
+    AVERAGE_NAMES.map((name, q) => [name, (totals[base + q] ?? 0) / count]),
+  ) as SpeciesAverages;
 }
 
 /** Each Trait averaged over the gathered Boids of `speciesId`; null when there were none. */
