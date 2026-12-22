@@ -71,9 +71,9 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: at 0.12 it splits
-  // many times as often, at 0.15 hardly ever, and a richer World splits more often.
-  speciationThreshold: 0.14,
+  // About one to three Speciations in ten minutes of the default World. Steep: at 0.13 it splits
+  // a few times as often, at 0.15 hardly ever, and a richer World splits more often.
+  speciationThreshold: 0.145,
 };
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
