@@ -258,8 +258,8 @@ export const HEALTH_PER_MASS = 35;
 
 /**
  * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength
- * Bite takes Bite × this / (this + Toughness). Near the starting Bites (1 for a default Seed, 2 for
- * the default World's carnivores), so that the first unit of Toughness already takes a third off
+ * Bite takes Bite × this / (this + Toughness). Near the starting Bites of the default Seed and the
+ * default World's carnivores, so that the first unit of Toughness already takes a real share off
  * every Bite. Tuned together with the Seeds' starting Toughness.
  */
 export const TOUGHNESS_HALVING_BITES = 2;

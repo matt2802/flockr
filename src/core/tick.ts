@@ -54,18 +54,18 @@ export interface TickWorld {
  * a Tick and allocates nothing beyond what its mechanics do.
  */
 export function runTick(world: TickWorld): void {
-  senseAndMove(world);
-  eatTargets(world);
-  biteAndEatKills(world);
-  digestSpendAndDie(world);
-  reproduceAndRegrow(world);
+  sensingAndMoving(world);
+  eating(world);
+  bitesAndKills(world);
+  digestionSpendingAndStarving(world);
+  reproductionAndRegrowth(world);
 }
 
 /**
  * Every Boid steers by what it senses and moves. Food and Carcasses are indexed first, once a Tick,
  * for steering and eating alike.
  */
-function senseAndMove(world: TickWorld): void {
+function sensingAndMoving(world: TickWorld): void {
   const { boids, food, carcasses, obstacles, bounds, tallies } = world;
   indexFood(food);
   indexCarcasses(carcasses);
@@ -77,10 +77,11 @@ function senseAndMove(world: TickWorld): void {
 /**
  * Boids take Mouthfuls of what they have reached: Food first, then Carcasses, since a Boid takes a
  * Mouthful of only one thing at a time. This comes before spending, so that a Boid that reaches
- * Food on its last legs is saved by it. Carcasses fade last, once eaten and before any of this
- * Tick's Deaths leaves a new one, so that a new Carcass starts out holding all it was left with.
+ * Food on its last legs is saved by it. Carcasses fade last, once eaten, which also clears away
+ * those eaten to nothing, and before any of this Tick's Deaths leaves a new one, so that a new
+ * Carcass starts out holding all it was left with.
  */
-function eatTargets(world: TickWorld): void {
+function eating(world: TickWorld): void {
   const { boids, food, carcasses, bounds, tallies } = world;
   eat(food, FOOD_SOURCE, boids, bounds, tallies.food);
   eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses);
@@ -89,11 +90,13 @@ function eatTargets(world: TickWorld): void {
 
 /**
  * Boids touching Boids they chase Bite them, and those Bitten to no Health die of their wounds.
- * Biting comes after eating, so that a Bite ends the Eating Time of any Mouthful taken this Tick
- * and its victim can flee next Tick. Deaths by wounds are settled at once, while this Tick's Bites
- * are still written down to find the killers by, so that the killers eat their kills now.
+ * Biting comes after moving and eating: it judges contact by where Boids have got to, and a Bite
+ * ends the Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick. The
+ * approach Cue it reads still uses the headings from the start of the Tick, as steering did.
+ * Deaths by wounds are settled at once, while this Tick's Bites are still written down to find the
+ * killers by, so that the killers eat their kills now.
  */
-function biteAndEatKills(world: TickWorld): void {
+function bitesAndKills(world: TickWorld): void {
   const { boids, bites, carcasses, tallies } = world;
   biteBoids(boids, world.contactGrid, bites, world.bounds, tallies.bites);
   settleDeathsByWounds(boids, bites, carcasses, tallies);
@@ -104,7 +107,7 @@ function biteAndEatKills(world: TickWorld): void {
  * comes after every kind of eating, so that what a Boid ate this Tick starts turning into Energy at
  * once, and before spending, so that it can save a Boid on its last legs.
  */
-function digestSpendAndDie(world: TickWorld): void {
+function digestionSpendingAndStarving(world: TickWorld): void {
   const { boids, carcasses, tallies } = world;
   digest(boids, tallies);
   spendEnergy(boids, world.environment);
@@ -116,7 +119,7 @@ function digestSpendAndDie(world: TickWorld): void {
  * Traits are taken first, after this Tick's Deaths, so that Divergence is measured against the
  * living.
  */
-function reproduceAndRegrow(world: TickWorld): void {
+function reproductionAndRegrowth(world: TickWorld): void {
   const { boids, environment, random, species } = world;
   species.averageTraits();
   reproduceBoids(boids, environment, random, species.speciate, world.tallies);

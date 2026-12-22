@@ -101,9 +101,17 @@ _Avoid_: Max energy, reserve, stomach
 How much **Bites** can take from a **Boid** before it dies of its wounds: a pool of its own, separate from **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
 _Avoid_: HP, hit points, life
 
+**Health fraction**:
+How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead of its wounds) to 1 (unwounded), so Boids of different **Mass** compare.
+_Avoid_: Health percent, HP bar
+
 **Gut**:
 Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for what it would keep of a whole **Mouthful** takes none (**Sated**).
 _Avoid_: Stomach, belly, crop
+
+**Gut fill**:
+How full a **Boid's** **Gut** is: what it holds as a part of its capacity, from 0 (empty) to 1 (full), so Boids of different **Mass** compare. A **Sated** Boid's Gut fill is near 1, but not always 1: it is Sated once there is no room for its share of a whole **Mouthful**.
+_Avoid_: Fullness, satiety
 
 **Digestion**:
 The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
