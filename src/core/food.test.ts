@@ -187,7 +187,7 @@ describe("eating Food", () => {
       );
     }
 
-    // A pure herbivore keeps all it takes, whatever the Diet curve: a whole Food of the default richness holds 10.
+    // A pure herbivore keeps all it takes, whatever the Diet curve: a default Food holds 10.
     expect(gains([west]).get(497)).toBeCloseTo(5, 9);
     expect(gains([east]).get(503)).toBeCloseTo(10, 9);
     // Together they ask for 15 of the 10 there is.

@@ -9,6 +9,7 @@ import {
   type FederatedPointerEvent,
 } from "pixi.js";
 import {
+  DEFAULT_FOOD_RICHNESS,
   massAndTurningCircleOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
@@ -22,8 +23,9 @@ const OBSTACLE_COLOUR = 0x3a4458;
 const FOOD_PATCH_COLOUR = 0x4caf50;
 const FOOD_PATCH_ALPHA = 0.08;
 const FOOD_COLOUR = 0x9be564;
-// A whole Food's radius. A partly eaten one shrinks, its area in proportion to the Energy left, down
-// to a speck that stays visible until it is gone.
+// The radius of a whole Food of the default richness. A Food's area is in proportion to the Energy
+// it holds, so rich Food is drawn bigger and a partly eaten one shrinks, down to a speck that stays
+// visible until it is gone.
 const FOOD_RADIUS_PIXELS = 1.6;
 const FOOD_MIN_RADIUS_PIXELS = 0.5;
 // An eating Boid, held still by its Eating Time, wears a ring in the Food colour just outside its
@@ -330,9 +332,11 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
       }
       food.clear();
-      for (const { x, y, energy, energyWhenGrown } of snapshot.food) {
-        const left = energyWhenGrown > 0 ? energy / energyWhenGrown : 1;
-        const radius = Math.max(FOOD_MIN_RADIUS_PIXELS, FOOD_RADIUS_PIXELS * Math.sqrt(left));
+      for (const { x, y, energy } of snapshot.food) {
+        const radius = Math.max(
+          FOOD_MIN_RADIUS_PIXELS,
+          FOOD_RADIUS_PIXELS * Math.sqrt(energy / DEFAULT_FOOD_RICHNESS),
+        );
         food.circle(offsetX + x * scale, offsetY + y * scale, radius);
       }
       if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
