@@ -283,6 +283,9 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 **Runaway Trait**:
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
+**Balance Bar**:
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass** and **Diet** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
+
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
 
