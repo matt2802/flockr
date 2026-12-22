@@ -11,9 +11,11 @@ export type { GutAndDigestion } from "./gut";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export {
+  DEFAULT_FOOD_RICHNESS,
   DEFAULT_WORLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
+  FOOD_RICHNESS_BOUNDS,
   MAX_LIVING_SPECIES,
   TRAIT_BOUNDS,
 } from "./tunables";

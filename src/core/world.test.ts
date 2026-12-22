@@ -91,7 +91,14 @@ describe("World", () => {
         environment: { foodRegrowthRate: 4, movementCost: 0.2 },
       });
       world.submit({ type: "movePlayer", tick: 60, x: 100, y: 100 });
-      world.submit({ type: "paintFoodPatch", tick: 70, x: 500, y: 300, radius: 80 });
+      world.submit({
+        type: "paintFoodPatch",
+        tick: 70,
+        x: 500,
+        y: 300,
+        radius: 80,
+        richness: 40,
+      });
       world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
       world.submit({
         type: "spawn",
@@ -106,7 +113,7 @@ describe("World", () => {
       world.submit({
         type: "setEnvironment",
         tick: 100,
-        environment: { speciationThreshold: 0.06 },
+        environment: { speciationThreshold: 0.05 },
       });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
