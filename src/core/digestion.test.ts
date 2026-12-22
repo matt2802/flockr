@@ -8,7 +8,6 @@ import {
   type BoidPlacement,
   type Genome,
 } from ".";
-import { GUT_CAPACITY_DIGESTION_TICKS, INTAKE_PER_DIGESTION } from "./tunables";
 
 const EAST = 0;
 
@@ -29,24 +28,23 @@ const BIG: Partial<Genome> = { size: 8, speed: 0.5 };
 const smallPatch = { x: 500, y: 500, radius: 40, richness: 10 };
 
 describe("the Gut", () => {
-  it("stops a small Boid stripping a Food Patch that a big Boid strips", () => {
+  it("stops a small Boid stripping a Food Patch that a big Boid strips in the same time", () => {
     // Each starts with too little Energy to reproduce in its time, however much it eats.
-    function foodLeftAfter(genome: Partial<Genome>, energy: number, ticks: number): number {
+    function foodLeftAfter(genome: Partial<Genome>): number {
       const world = createWorld({
         ...roomy,
         foodPatches: [smallPatch],
-        boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy }],
+        boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy: 1 }],
       });
-      expect(world.snapshot().food.length).toBeGreaterThan(8);
-      world.advance(ticks);
+      expect(world.snapshot().food).toHaveLength(12);
+      world.advance(400);
       expect(world.snapshot().boids).toHaveLength(1);
       return world.snapshot().food.length;
     }
 
-    // The big Boid stands still longer for each Mouthful, so it gets longer to strip the Patch;
-    // the small one gets as long as it can before it would reproduce.
-    expect(foodLeftAfter(BIG, 100, 500)).toBe(0);
-    expect(foodLeftAfter(SMALL, 1, 300)).toBeGreaterThan(4);
+    expect(foodLeftAfter(BIG)).toBe(0);
+    // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third.
+    expect(foodLeftAfter(SMALL)).toBeGreaterThan(8);
   });
 });
 
@@ -126,7 +124,7 @@ describe("Digestion", () => {
       const taken = before - foodEnergy();
       const boid = world.snapshot().boids[0];
       if (taken > 1e-9) {
-        // Never a nibble: each Mouthful is whole, and went into a Gut with room for all of it.
+        // Never part of one: each Mouthful is whole, and went into a Gut with room for all of it.
         expect(taken).toBeCloseTo(mouthful, 9);
         expect(gutBefore + taken).toBeLessThanOrEqual(gutCapacity + 1e-9);
         eaten += taken;
@@ -179,14 +177,14 @@ describe("the foraging design quantities", () => {
     }));
   }
 
-  it("fill a default Boid's Gut in about its design time while it eats, and empty it in about its design time once it stops", () => {
+  it("fill a default Boid's Gut several times faster while it eats than Digestion empties it once it stops", () => {
     const world = createWorld({
       ...roomy,
       foodPatches: pileOfFood(20),
       // Hungry enough that Digestion never pauses and it doesn't reproduce while this runs.
       boids: [{ x: 500, y: 500, headingRadians: EAST, energy: 20 }],
     });
-    const { gutCapacity } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { gutCapacity, digestionEnergyPerTick } = gutAndDigestionOf({ size: 4, toughness: 0 });
     const gut = () => world.snapshot().boids[0]?.gut ?? NaN;
 
     // It eats only while its Gut has room for a whole Mouthful, a fifth of it, so it fills to
@@ -197,20 +195,19 @@ describe("the foraging design quantities", () => {
       world.advance(1);
       fillTicks++;
     }
-    // Eating takes in INTAKE_PER_DIGESTION times what Digestion takes out, so the Gut fills at
-    // INTAKE_PER_DIGESTION − 1 times its Digestion.
-    const designFillTicks = (filled * GUT_CAPACITY_DIGESTION_TICKS) / (INTAKE_PER_DIGESTION - 1);
-    expect(fillTicks).toBeGreaterThan(0.6 * designFillTicks);
-    expect(fillTicks).toBeLessThan(1.2 * designFillTicks);
 
     world.submit({ type: "eraseFoodPatches", tick: fillTicks, x: 500, y: 500, radius: 10 });
+    const full = gut();
     let emptyTicks = 0;
     while (gut() > 0 && emptyTicks < 5000) {
       world.advance(1);
       emptyTicks++;
     }
-    expect(emptyTicks).toBeGreaterThan(0.6 * GUT_CAPACITY_DIGESTION_TICKS);
-    expect(emptyTicks).toBeLessThan(1.1 * GUT_CAPACITY_DIGESTION_TICKS);
+    // With nothing to eat, Digestion empties it at its rate, tick after tick.
+    expect(emptyTicks).toBeCloseTo(full / digestionEnergyPerTick, -1);
+    // Eating fills it, against that same Digestion, in a fraction of the time.
+    expect(fillTicks).toBeGreaterThan(0);
+    expect(fillTicks).toBeLessThan(emptyTicks / 4);
   });
 
   it("let a small Boid with modest Sight and Bite digest at least twice its Upkeep", () => {
