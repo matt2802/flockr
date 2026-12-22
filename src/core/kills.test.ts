@@ -131,6 +131,14 @@ describe("Kill, then eat", () => {
     expect(world.snapshot().boids[0]?.x).toBe(heldAt);
   });
 
+  it("a killer eating its kill reports a Carcass, and one that moves on reports nothing", () => {
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
+    const { eating, movingOn } = killBy(prey, [{ genome: HUNTER, x: 490, y: 500 }]);
+
+    expect(eating.boids[0]?.eatingWhat).toEqual({ type: "carcass" });
+    expect(movingOn.boids[0]?.eatingWhat).toBeNull();
+  });
+
   it("a killer's Mouthful of its kill is in proportion to its Mass", () => {
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
     // Mass 1 and Mass 2.

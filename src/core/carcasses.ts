@@ -162,7 +162,7 @@ export function eatCarcasses(
     askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
   }
   // A Carcass eaten to nothing goes when Carcasses next fade, later this tick.
-  settleMouthfuls(mouthfuls, energy, supply.count, boids, tally);
+  settleMouthfuls(mouthfuls, energy, null, supply.count, boids, tally);
 }
 
 // Fading takes the same amount off each tick, which rounding can leave a hair above zero after the

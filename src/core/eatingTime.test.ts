@@ -173,6 +173,34 @@ describe("Eating Time", () => {
   });
 });
 
+describe("what an eating Boid is eating", () => {
+  it("a Boid eating Food reports Food and the Food Richness it grew with, even once it has eaten it all, and nothing once it stops", () => {
+    /** A Boid of `genome` on a lone Food of `richness`, after `ticks` ticks. */
+    function boidAfter(genome: Partial<Genome>, richness: number, ticks: number) {
+      const world = createWorld({
+        ...roomy,
+        foodPatches: [{ ...loneFood, richness }],
+        boids: [onTheFood(genome)],
+      });
+      world.advance(ticks);
+      return { boid: world.snapshot().boids[0], foodLeft: world.snapshot().food.length };
+    }
+
+    // A small Boid takes part of a rich Food.
+    expect(boidAfter(SMALL, 100, 1).boid?.eatingWhat).toEqual({ type: "food", richness: 100 });
+    // A big Boid eats a poor Food whole, and still says what it was while it is held.
+    const big = boidAfter(BIG, 5, 1);
+    expect(big.foodLeft).toBe(0);
+    expect(big.boid?.eatingWhat).toEqual({ type: "food", richness: 5 });
+
+    // Before it touches the Food, and once its Eating Time is over with none left.
+    expect(boidAfter(BIG, 5, 0).boid?.eatingWhat).toBeNull();
+    const done = boidAfter(BIG, 5, 30).boid;
+    expect(done?.eating).toBe(false);
+    expect(done?.eatingWhat).toBeNull();
+  });
+});
+
 describe("a Bite on an eating Boid", () => {
   const GRAZERS = 0;
   const BITERS = 1;
