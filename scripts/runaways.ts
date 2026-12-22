@@ -39,12 +39,8 @@ export interface Runaway {
 const RUNAWAY_MIN_CHANGE = 0.05;
 const RUNAWAY_MARGIN = 0.2;
 
-/**
- * Every Trait running away in a run, for each Species alive at the end. All Traits are checked;
- * `printedFirst` only orders each Species' flags, so that the printed Traits' flags come first.
- */
-export function findRunaways(run: RunTraits, printedFirst: readonly TraitName[]): Runaway[] {
-  const order = [...printedFirst, ...TRAIT_NAMES.filter((name) => !printedFirst.includes(name))];
+/** Every Trait running away in a run, for each Species alive at the end. */
+export function findRunaways(run: RunTraits): Runaway[] {
   const runaways: Runaway[] = [];
   run.speciesNames.forEach((species, s) => {
     const alive = run.traits.flatMap((checkpoint, k) => (checkpoint[s] ? [k] : []));
@@ -52,7 +48,7 @@ export function findRunaways(run: RunTraits, printedFirst: readonly TraitName[])
     const last = alive.at(-1);
     if (first === undefined || last !== run.traits.length - 1) return;
     const middle = alive[Math.floor((alive.length - 1) / 2)] ?? first;
-    for (const trait of order) {
+    for (const trait of TRAIT_NAMES) {
       const average = (k: number): number => run.traits[k]?.[s]?.[trait][0] ?? NaN;
       const { min, max } = TRAIT_BOUNDS[trait];
       const span = max - min;
