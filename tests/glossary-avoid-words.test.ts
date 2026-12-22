@@ -76,7 +76,8 @@ describe("Glossary Avoid words", () => {
   it("match whole words and phrases, in any case", () => {
     const source = [
       "// Armoured Boids sip from Drainage.",
-      'it("a Bite takes HIT', '  POINTS", () => {});',
+      'it("a Bite takes HIT',
+      '  POINTS", () => {});',
       "const drain = 1;",
     ].join("\n");
     expect(findAvoidWords(source, avoidWords(GLOSSARY))).toEqual([
