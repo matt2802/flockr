@@ -10,6 +10,15 @@ import {
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
 
+/** The Landscape picker's choice that has New World pick a Landscape at random. */
+export const RANDOM_LANDSCAPE = "random";
+
+/** What the Landscape picker offers: Random, the default, then every Landscape there is. */
+export const LANDSCAPE_CHOICES: readonly { readonly name: string; readonly label: string }[] = [
+  { name: RANDOM_LANDSCAPE, label: "Random" },
+  ...LANDSCAPES.map(({ name, label }) => ({ name, label })),
+];
+
 /** The World a page opens, and the Landscape and Random Seed that laid it out. */
 export interface WorldFromUrl {
   readonly landscape: Landscape;
@@ -38,6 +47,41 @@ export function worldFromUrl(search: string, random: () => number): WorldFromUrl
         ? conditions
         : { ...conditions, species: scaledTo(conditions.species ?? [], boids) },
   };
+}
+
+/**
+ * A fresh World to replace the one `search` replays: the Landscape named `landscapeName`, or one
+ * picked at random for RANDOM_LANDSCAPE, laid out from a newly drawn Random
+ * Seed, with the running World's ?boids=.
+ */
+export function newWorld(
+  landscapeName: string,
+  search: string,
+  random: () => number,
+): WorldFromUrl {
+  const params = new URLSearchParams(search);
+  params.set("landscape", landscapeName);
+  params.delete("seed");
+  return worldFromUrl(`?${params.toString()}`, random);
+}
+
+/**
+ * The query string that replays `world`: `search` with its Landscape and Random Seed in place of
+ * any it named, and everything else it held, such as ?boids=, kept.
+ */
+export function searchOf(
+  world: Pick<WorldFromUrl, "landscape" | "randomSeed">,
+  search: string,
+): string {
+  const params = new URLSearchParams(search);
+  params.delete("landscape");
+  params.delete("seed");
+  const replay = new URLSearchParams({
+    landscape: world.landscape.name,
+    seed: String(world.randomSeed),
+  });
+  for (const [name, value] of params) replay.append(name, value);
+  return `?${replay.toString()}`;
 }
 
 function randomLandscape(random: () => number): Landscape | undefined {

@@ -16,7 +16,8 @@ export {
   landscapeNamed,
 } from "./landscapes";
 export type { Landscape, LandscapeLayout } from "./landscapes";
-export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
+export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS, foodPatchArea } from "./food";
+export type { Disc } from "./geometry";
 export {
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,

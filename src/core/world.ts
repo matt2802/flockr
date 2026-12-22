@@ -6,6 +6,7 @@ import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
+  discsOf,
   eraseFoodPatches,
   fillFoodPatch,
   FOOD_SOURCE,
@@ -313,8 +314,14 @@ export interface SpeciesSnapshot {
   readonly extinct: boolean;
 }
 
-/** A Food Patch, with its Food richness and the most whole Food it can hold at once. */
+/**
+ * A Food Patch, with its Food richness and the most whole Food it can hold at once. The same array
+ * of them comes back in every snapshot until a Patch is painted or erased, so a renderer can keep
+ * what it worked out from them.
+ */
 export interface FoodPatchSnapshot extends FoodPatch {
+  /** Its discs after the first, at (x, y): none for a Patch of one disc. */
+  readonly moreDiscs: readonly Disc[];
   readonly richness: number;
   readonly foodCap: number;
 }
@@ -430,6 +437,8 @@ export function createWorld(conditions: InitialConditions): World {
   };
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
+  // Food Patches change only when painted or erased, so their snapshots last until then.
+  let foodPatchSnapshots: readonly FoodPatchSnapshot[] | undefined;
   const snapshotTraitStatistics = createTraitStatistics();
 
   if (registry.species.length === 0 && startingBoids > 0) {
@@ -463,7 +472,9 @@ export function createWorld(conditions: InitialConditions): World {
 
   // After the Boids, so that Food draws from the random generator without moving any of them.
   for (const patch of conditions.foodPatches ?? []) {
-    if (!(patch.radius > 0)) throw new RangeError("A Food Patch needs a positive radius");
+    if (!discsOf(patch).every((disc) => disc.radius > 0)) {
+      throw new RangeError("Every disc of a Food Patch needs a positive radius");
+    }
     paintFoodPatch(food, patch);
     fillFoodPatch(food, food.patches.length - 1, foodGround, random);
   }
@@ -532,9 +543,11 @@ export function createWorld(conditions: InitialConditions): World {
         break;
       case "paintFoodPatch":
         paintFoodPatch(food, action);
+        foodPatchSnapshots = undefined;
         break;
       case "eraseFoodPatches":
         eraseFoodPatches(food, action);
+        foodPatchSnapshots = undefined;
         break;
       case "setWraparound":
         tickWorld.bounds = createWorldBounds(width, height, action.wraparound);
@@ -666,13 +679,16 @@ export function createWorld(conditions: InitialConditions): World {
       populationSampleIntervalTicks: registry.populationSampleIntervalTicks,
       boids: snapshotBoids,
       obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-      foodPatches: food.patches.map(({ x, y, radius, richness, foodCap }) => ({
-        x,
-        y,
-        radius,
-        richness,
-        foodCap,
-      })),
+      foodPatches: (foodPatchSnapshots ??= food.patches.map(
+        ({ x, y, radius, moreDiscs, richness, foodCap }) => ({
+          x,
+          y,
+          radius,
+          moreDiscs,
+          richness,
+          foodCap,
+        }),
+      )),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
       tallies: tallySnapshotOf(tallies),

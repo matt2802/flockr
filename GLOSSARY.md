@@ -72,7 +72,7 @@ A stationary, non-**Boid** resource that regrows over time in **Food Patches** a
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. A Patch can be any blob shape: one or more overlapping discs that act as a single Patch, with one Food Richness, whose area counts each overlap once. Food grows anywhere inside it, but never inside an **Obstacle**. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each: the brush paints one disc a dab, and erasing removes every Patch it touches, whole.
 
 **Food Richness**:
 The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
