@@ -298,7 +298,7 @@ describe("Speciation", () => {
 
     /**
      * The watcher one tick after the new Species was founded, the tick a Boid of Species
-     * `speciesId` was Spawned at `x` level with it. Every run Spawns one Boid, so all draw the same
+     * `speciesId` was Spawned at `x` alongside it. Every run Spawns one Boid, so all draw the same
      * random numbers.
      */
     function watcherBeside(speciesId: number, x: number) {

@@ -30,7 +30,7 @@ const FOOD_COLOUR = 0x9be564;
 const FOOD_RADIUS_PIXELS = 1.6;
 const FOOD_MIN_RADIUS_PIXELS = 0.5;
 // An eating Boid, held still by its Eating Time, wears a ring in the Food colour just outside its
-// body, so standing still to eat reads apart from drifting slowly.
+// outline, so standing still to eat reads apart from drifting slowly.
 const EATING_RING_REACH = 1.6;
 const EATING_RING_WIDTH_PIXELS = 1;
 const EATING_RING_ALPHA = 0.7;
@@ -46,7 +46,7 @@ const CARCASS_MIN_FRESHNESS = 0.15;
 const WRAPPING_EDGE_ALPHA = 0.35;
 
 // A Boid's Appearance (GLOSSARY), drawn so every Cue another Boid reacts to shows: its size Trait
-// is its body radius on screen, Diet turns the body from a round oval into a spiky star with a long
+// is its radius on screen, Diet turns its outline from a round oval into a spiky star with a long
 // nose, and the nose points along its heading, so approaching and retreating read at a glance.
 // Group size shows as Boids of one tint drawn close together.
 // The outline has this many vertices; vertex 0 is the nose, and the even ones become Diet spikes.
@@ -57,29 +57,30 @@ const OUTLINE_COS = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vert
 const OUTLINE_SIN = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vertex) =>
   Math.sin((2 * Math.PI * vertex) / OUTLINE_VERTEX_COUNT),
 );
-// A herbivore's body: an oval a little longer than wide, as multiples of its size Trait. Its area
-// is about π × size², the disc the core treats as the Boid's body.
-const BODY_HALF_LENGTH = 1.15;
-const BODY_HALF_WIDTH = 0.85;
+// A herbivore's outline: an oval a little longer than wide, as multiples of its size Trait. Its
+// area is about π × size², the disc the core treats as the Boid.
+const OUTLINE_HALF_LENGTH = 1.15;
+const OUTLINE_HALF_WIDTH = 0.85;
 // How far a full carnivore's spikes reach out, its notches pull in and its nose stretches, as
-// multiples of its body's reach. Diet scales all three, so the shape shifts smoothly between.
+// multiples of its round outline's reach. Diet scales all three, so the shape shifts smoothly
+// between.
 const DIET_SPIKE_REACH = 0.35;
 const DIET_NOTCH_DEPTH = 0.3;
 const DIET_NOSE_REACH = 0.5;
-// Eyes sit this far out from the centre towards the body's edge, at an angle off the heading that
-// follows Sight cone width: forward-facing for the narrowest cone, wide-set for the widest.
+// Eyes sit this far out from the centre towards the outline's edge, at an angle off the heading
+// that follows Sight cone width: forward-facing for the narrowest cone, wide-set for the widest.
 const EYE_REACH = 0.65;
 const EYE_ANGLE_NARROWEST_CONE_RADIANS = 0.35;
 const EYE_ANGLE_WIDEST_CONE_RADIANS = 1.4;
 const EYE_RADIUS_RATIO = 0.22;
 const EYE_COLOUR = 0xf5f7fa;
 const EYE_ALPHA = 0.9;
-// Below this body radius on screen the eyes would cover the body, so they are left out.
-const EYE_MIN_BODY_RADIUS_PIXELS = 3;
-// Eyes smaller than this on screen are drawn as squares, which look the same at that size and
+// Below this radius on screen a Boid's eyes would hide its outline, so they are left out.
+const EYE_MIN_BOID_RADIUS_PIXELS = 3;
+// Eyes smaller than this on screen are drawn as squares, which pass for circles at that size and
 // take PixiJS half the time of circles to build; there are two per Boid every frame.
 const EYE_ROUND_MIN_RADIUS_PIXELS = 1.5;
-// The glow is the Boids' bodies again, blurred and added on top of what lies beneath. It blurs at
+// The glow is the Boids' outlines again, blurred and added on top of what lies beneath. It blurs at
 // half resolution, which looks the same for something this soft and costs a quarter as much.
 const GLOW_ALPHA = 0.55;
 const GLOW_BLUR_STRENGTH = 6;
@@ -96,7 +97,7 @@ const SIGHT_CONE_EDGE_ALPHA = 0.4;
 // The Turning Circle is drawn as the two tightest circles the Boid could fly, turning hard left or
 // right, outlined only so the Sight cone stays readable beneath them.
 const TURNING_CIRCLE_EDGE_ALPHA = 0.6;
-// The hovered Boid's Health shows as a bar centred above its body: the filled part is what Bites
+// The hovered Boid's Health shows as a bar centred above it: the filled part is what Bites
 // have left of its Health when whole. Health is not a Cue, so only the user sees it.
 const HEALTH_BAR_WIDTH_PIXELS = 24;
 const HEALTH_BAR_HEIGHT_PIXELS = 3;
@@ -132,7 +133,7 @@ export interface Renderer {
   destroy(): void;
 }
 
-/** How World units map to screen pixels for the latest frame. */
+/** How World units scale to screen pixels for the latest frame. */
 interface View {
   readonly scale: number;
   readonly offsetX: number;
@@ -161,7 +162,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const hoverOverlay = new Graphics();
   const boids = new Graphics();
   const eyes = new Graphics();
-  // The glow and the trail stamp share the bodies' geometry, so it is built once per frame.
+  // The glow and the trail stamp share the outlines' geometry, so it is built once per frame.
   const glow = new Graphics(boids.context);
   glow.alpha = GLOW_ALPHA;
   glow.filters = [
@@ -246,7 +247,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     emit("leave", event.clientX - bounds.left, event.clientY - bounds.top);
   });
 
-  /** Fades the trail layer a little and stamps this frame's Boid bodies onto it. */
+  /** Fades the trail layer a little and stamps this frame's Boids onto it. */
   function stampTrails(): void {
     const { width, height } = app.screen;
     // A resize also rescales the World on screen, so the old trails would no longer line up.
@@ -460,10 +461,11 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 }
 
 /**
- * Adds a Boid's body, pointing along its heading, to `bodies` for the next fill, and its eyes to
- * `eyes`. Runs for every Boid every frame, so it reads the Genome once and rotates by hand.
+ * Draws a Boid's outline, pointing along its heading, into `outlines` for the next fill, and its
+ * eyes into `eyes`. Runs for every Boid every frame, so it reads the Genome once and rotates the
+ * outline with its own sine and cosine rather than a PixiJS transform.
  */
-function drawBoid(bodies: Graphics, eyes: Graphics, boid: BoidSnapshot, view: View): void {
+function drawBoid(outlines: Graphics, eyes: Graphics, boid: BoidSnapshot, view: View): void {
   const { size, diet, sightConeWidthRadians } = boid.genome;
   const radius = size * view.scale;
   const cos = Math.cos(boid.headingRadians);
@@ -474,17 +476,17 @@ function drawBoid(bodies: Graphics, eyes: Graphics, boid: BoidSnapshot, view: Vi
   const outline = new Array<number>(OUTLINE_VERTEX_COUNT * 2);
   for (let vertex = 0; vertex < OUTLINE_VERTEX_COUNT; vertex++) {
     const reach = radius * outlineReach(vertex, diet);
-    const along = (OUTLINE_COS[vertex] ?? 0) * BODY_HALF_LENGTH * reach;
-    const across = (OUTLINE_SIN[vertex] ?? 0) * BODY_HALF_WIDTH * reach;
+    const along = (OUTLINE_COS[vertex] ?? 0) * OUTLINE_HALF_LENGTH * reach;
+    const across = (OUTLINE_SIN[vertex] ?? 0) * OUTLINE_HALF_WIDTH * reach;
     outline[vertex * 2] = x + along * cos - across * sin;
     outline[vertex * 2 + 1] = y + along * sin + across * cos;
   }
-  bodies.poly(outline);
+  outlines.poly(outline);
 
-  if (radius < EYE_MIN_BODY_RADIUS_PIXELS) return;
+  if (radius < EYE_MIN_BOID_RADIUS_PIXELS) return;
   const eyeAngle = eyeAngleRadians(sightConeWidthRadians);
-  const along = Math.cos(eyeAngle) * BODY_HALF_LENGTH * EYE_REACH * radius;
-  const across = Math.sin(eyeAngle) * BODY_HALF_WIDTH * EYE_REACH * radius;
+  const along = Math.cos(eyeAngle) * OUTLINE_HALF_LENGTH * EYE_REACH * radius;
+  const across = Math.sin(eyeAngle) * OUTLINE_HALF_WIDTH * EYE_REACH * radius;
   const eyeRadius = radius * EYE_RADIUS_RATIO;
   drawEye(eyes, x + along * cos - across * sin, y + along * sin + across * cos, eyeRadius);
   drawEye(eyes, x + along * cos + across * sin, y + along * sin - across * cos, eyeRadius);
@@ -499,7 +501,7 @@ function drawEye(eyes: Graphics, x: number, y: number, radius: number): void {
 }
 
 /**
- * How far an outline vertex reaches, as a multiple of the round body's: Diet pushes the even
+ * How far an outline vertex reaches, as a multiple of the round outline's: Diet pushes the even
  * vertices out into spikes, pulls the odd ones in, and stretches the nose (vertex 0).
  */
 function outlineReach(vertex: number, diet: number): number {
@@ -543,11 +545,11 @@ function drawHoverOverlay(
 
   const { maxHealth } = healthAndHealingOf(boid.genome);
   const whole = maxHealth > 0 ? Math.min(1, Math.max(0, boid.health / maxHealth)) : 0;
-  // Above the body's furthest reach, a carnivore's nose included, whichever way it faces.
+  // Above the outline's furthest reach, a carnivore's nose included, whichever way it faces.
   const barLeft = x - HEALTH_BAR_WIDTH_PIXELS / 2;
   const barTop =
     y -
-    boid.genome.size * scale * BODY_HALF_LENGTH * (1 + DIET_SPIKE_REACH + DIET_NOSE_REACH) -
+    boid.genome.size * scale * OUTLINE_HALF_LENGTH * (1 + DIET_SPIKE_REACH + DIET_NOSE_REACH) -
     HEALTH_BAR_GAP_PIXELS -
     HEALTH_BAR_HEIGHT_PIXELS;
   overlay

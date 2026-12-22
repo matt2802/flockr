@@ -55,7 +55,7 @@ interface GrowingPatch extends Disc {
 
 /**
  * Every Food Patch and every Food in the World. Food lives in parallel typed arrays, like Boids, so
- * that the hot path can look it up without allocating.
+ * that the hot path can find it without allocating.
  */
 export interface FoodSupply {
   readonly patches: GrowingPatch[];
@@ -241,7 +241,7 @@ export interface FoodEaters extends MouthfulEaters {
 
 /**
  * Every Boid whose Attitude towards Food is to chase, and that isn't already eating, takes a
- * Mouthful of the nearest Food its body touches (ADR 0005). Scaled by the herbivore end of its
+ * Mouthful of the nearest Food it touches (ADR 0005). Scaled by the herbivore end of its
  * Diet's curve, the Mouthful goes into its Gut, and it holds the Boid still for its Eating Time. A
  * Boid whose Gut is full leaves the Food for others. Like a Bite, eating needs a chasing Attitude,
  * so a Boid that ignores or flees Food never eats it. A Food lasts until it has all been eaten, and

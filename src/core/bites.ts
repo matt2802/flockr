@@ -128,7 +128,7 @@ export function biteBoids(
 ): void {
   const { species, traits, x: xs, y: ys, eatingTicksLeft } = boids;
   ledger.count = 0;
-  // Every fight has a chaser in it, so only the Boids that may chase need to look for one.
+  // Every fight has a chaser in it, so only the Boids that may chase need to search for one.
   let chasers = 0;
   // The biggest Boid now alive sets how far apart two Boids can be and still touch.
   let largestSize = 0;

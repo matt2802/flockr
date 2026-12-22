@@ -246,7 +246,7 @@ export interface BoidSnapshot {
   readonly y: number;
   readonly headingRadians: number;
   readonly genome: Genome;
-  /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
+  /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
    * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
@@ -459,7 +459,7 @@ export function createWorld(conditions: InitialConditions): World {
 
   samplePopulations();
 
-  /** Adds a Boid of the Species at a random point and heading. */
+  /** Spawns a Boid of the Species at a random point and heading. */
   function scatterBoid(speciesId: number): void {
     addBoidOutsideObstacles(
       speciesId,
@@ -596,7 +596,7 @@ export function createWorld(conditions: InitialConditions): World {
     }
   }
 
-  function step(): void {
+  function runTick(): void {
     latestSnapshot = undefined;
     while (pendingActions[0]?.tick === tick) {
       const action = pendingActions.shift();
@@ -660,8 +660,8 @@ export function createWorld(conditions: InitialConditions): World {
   }
 
   /**
-   * The renderer takes one every frame, so it reuses whatever hasn't changed since the last one:
-   * every Boid's Genome, each Species' population history and Seed, and the Environment.
+   * The renderer takes one every display frame, so it reuses whatever hasn't changed since the
+   * last one: every Boid's Genome, each Species' population history and Seed, and the Environment.
    */
   function takeSnapshot(): WorldSnapshot {
     const populations = countPopulations(boids, species.length);
@@ -763,7 +763,7 @@ export function createWorld(conditions: InitialConditions): World {
     },
 
     advance(ticks) {
-      for (let i = 0; i < ticks; i++) step();
+      for (let i = 0; i < ticks; i++) runTick();
     },
 
     snapshot() {

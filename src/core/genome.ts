@@ -20,7 +20,7 @@ export const TRAIT_NAMES = [
   // Physical Traits.
   /** World units a Boid moves each tick. */
   "speed",
-  /** The Boid's body radius, in World units. */
+  /** The Boid's radius, in World units. */
   "size",
   /** How far the Boid can see, in World units. */
   "sightRange",
@@ -43,7 +43,7 @@ export const TRAIT_NAMES = [
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by
+   * Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by
    * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
@@ -60,7 +60,7 @@ export const TRAIT_NAMES = [
    */
   "approachAttitude",
   /**
-   * Attitude towards other Boids by the Diet signal Cue, the other's Diet from 0 (herbivore) to 1
+   * Attitude towards other Boids by the Diet Cue, the other's Diet from 0 (herbivore) to 1
    * (carnivore). Negative flees carnivores.
    */
   "dietAttitude",

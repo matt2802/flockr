@@ -3,17 +3,17 @@
 // rates, and prints each Species' population over time, the trajectory of its chosen Traits
 // (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
-// World's Tallies and from snapshots sampled every --sample ticks), so that "every mechanism is in
-// play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run
-// it again:
+// World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
+// flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
+// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts and run it again:
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
 //   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speed,bite,toughness
 //
-// --rates are Food regrowth rates; --mutation and --threshold override the default Mutation rate
-// and Speciation threshold; --traits picks the Traits whose trajectories are printed and checked
-// for runaways; --sample sets the ticks between activity samples.
+// --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
+// and Speciation threshold; --traits picks the Traits whose trajectories are printed (every Trait
+// is checked for runaways, whichever are printed); --sample sets the ticks between activity samples.
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
@@ -26,12 +26,13 @@ import {
   gutAndDigestionOf,
   healthAndHealingOf,
   massAndTurningCircleOf,
-  TRAIT_BOUNDS,
   TRAIT_NAMES,
   type Tallies,
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
+import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
+import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
 interface Options {
   readonly seeds: readonly number[];
@@ -42,14 +43,11 @@ interface Options {
   readonly mutation: number | undefined;
   /** The Speciation threshold, or undefined for the default World's. */
   readonly threshold: number | undefined;
-  /** Traits whose trajectories to print and check for runaways. */
+  /** Traits whose trajectories to print. Runaways are checked in every Trait. */
   readonly traits: readonly TraitName[];
   /** Ticks between the activity samples. */
   readonly sample: number;
 }
-
-/** One Trait of one Species at one checkpoint: its average and Spread over the living Boids. */
-type TraitReading = readonly [average: number, spread: number];
 
 /**
  * One run's record: each Species' population and chosen Traits, and the Food left, at every
@@ -69,8 +67,8 @@ interface RunResult {
   readonly carnivores: readonly number[];
   /** Per checkpoint, the Energy all the Food holds. */
   readonly food: readonly number[];
-  /** Per checkpoint, per Species, a reading of each of `Options.traits`, or null with no Boids. */
-  readonly traits: readonly (readonly (readonly TraitReading[] | null)[])[];
+  /** Per checkpoint, per Species, a reading of every Trait, or null with no Boids. */
+  readonly traits: TraitReadings;
   /** How many Species were founded by Speciation during the run. */
   readonly speciations: number;
   /** Each Species founded by Speciation, in the order founded. */
@@ -83,7 +81,7 @@ interface RunResult {
 
 /**
  * Totals over the activity samples of a run, for herbivores and carnivores by their own Diet. A
- * sample is a snapshot; each Boid in it adds to the counts and sums of its class.
+ * sample is a snapshot; each Boid in it adds to the counts and sums of its side.
  */
 interface ActivitySums {
   readonly boids: Pair;
@@ -175,7 +173,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   const herbivores: number[] = [];
   const carnivores: number[] = [];
   const food: number[] = [];
-  const traits: (TraitReading[] | null)[][] = [];
+  const traits: (Record<TraitName, TraitReading> | null)[][] = [];
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
@@ -184,11 +182,12 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
     traits.push(
-      snapshot.species.map(({ averageTraits, traitSpread }) =>
-        averageTraits === null || traitSpread === null
-          ? null
-          : options.traits.map((name): TraitReading => [averageTraits[name], traitSpread[name]]),
-      ),
+      snapshot.species.map(({ averageTraits, traitSpread }) => {
+        if (averageTraits === null || traitSpread === null) return null;
+        const reading = {} as Record<TraitName, TraitReading>;
+        for (const name of TRAIT_NAMES) reading[name] = [averageTraits[name], traitSpread[name]];
+        return reading;
+      }),
     );
   };
   const samples = emptySums();
@@ -196,9 +195,9 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   for (let tick = 0; tick < options.ticks;) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
     while (tick < nextCheckpoint) {
-      const step = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
-      world.advance(step);
-      tick += step;
+      const ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
+      world.advance(ticks);
+      tick += ticks;
       if (tick % options.sample === 0) addSample(samples, world.snapshot());
     }
     record();
@@ -359,7 +358,9 @@ function printReport(results: readonly RunResult[], options: Options): void {
     for (const run of runs) {
       run.speciesNames.forEach((name, s) => {
         const traits = run.traits.at(-1)?.[s];
-        const end = traits ? traits.map(formatReading).join(" / ") : "Extinct";
+        const end = traits
+          ? options.traits.map((trait) => formatReading(traits[trait])).join(" / ")
+          : "Extinct";
         const populations = run.populations.map((p) => p[s] ?? 0);
         console.log(`${row(`seed ${run.seed} ${name}`, populations)}   ${end}`);
       });
@@ -410,9 +411,11 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
-    printActivity(runs, options);
+    const measures = activityMeasures(runs, options);
+    printActivity(measures);
     printTrajectories(runs, ticks, options);
     printRunaways(runs, options);
+    printInertMeasures(measures);
   }
 }
 
@@ -420,14 +423,14 @@ function printReport(results: readonly RunResult[], options: Options): void {
 const TICKS_PER_MINUTE = 3600;
 
 /**
- * One activity measure per mechanism, so that "every mechanism is in play" is measured, not
- * assumed. Each is the mean over the runs, with its range over runs.
+ * One activity measure per mechanism, as each run read it, so that "every mechanism is in play" is
+ * measured, not assumed.
  */
-function printActivity(runs: readonly RunResult[], options: Options): void {
+function activityMeasures(runs: readonly RunResult[], options: Options): ActivityMeasure[] {
   const minutes = options.ticks / TICKS_PER_MINUTE;
-  const rows: [mechanism: string, measure: string, values: number[], unit: string][] = [];
-  const add = (mechanism: string, measure: string, unit: string, of: (run: RunResult) => number) =>
-    rows.push([mechanism, measure, runs.map(of), unit]);
+  const measures: ActivityMeasure[] = [];
+  const add = (mechanism: string, name: string, unit: string, of: (run: RunResult) => number) =>
+    measures.push({ mechanism, name, unit, readings: runs.map(of) });
   const ratio = (a: number, b: number): number => (b > 0 ? a / b : NaN);
   const percent = (a: number, b: number): number => 100 * ratio(a, b);
   const herbivores = (pair: Pair): number => pair[0];
@@ -462,9 +465,13 @@ function printActivity(runs: readonly RunResult[], options: Options): void {
     const taken = t.foodTaken + t.carcassTaken + t.killTaken;
     return 100 - percent(t.foodKept + t.carcassKept + t.killKept, taken);
   });
-  add("Diet curve", "generalist Boids", "% Boids", (r) =>
-    percent(r.samples.generalists, both(r.samples.boids)),
-  );
+  measures.push({
+    mechanism: "Diet curve",
+    name: "generalist Boids",
+    unit: "% Boids",
+    readings: runs.map((r) => percent(r.samples.generalists, both(r.samples.boids))),
+    smallWhenInPlay: true,
+  });
   add("Gut, Digestion", "herbivore Gut fill", "% capacity", (r) =>
     sampled(r, herbivores, "gutFill"),
   );
@@ -509,19 +516,19 @@ function printActivity(runs: readonly RunResult[], options: Options): void {
     percent(r.tallies.killKept, r.tallies.killKept + r.tallies.carcassKept),
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
+  return measures;
+}
 
+/** Each activity measure: the mean over the runs, with its lowest and highest run. */
+function printActivity(measures: readonly ActivityMeasure[]): void {
   console.log("Mechanism activity, mean over seeds [lowest–highest run]");
-  const mechanismWidth = Math.max(...rows.map(([m]) => m.length)) + 2;
-  const measureWidth = Math.max(...rows.map(([, m]) => m.length)) + 2;
-  for (const [mechanism, measure, values, unit] of rows) {
-    const finite = values.filter(Number.isFinite);
-    const mean = finite.length === 0 ? NaN : sum(finite) / finite.length;
-    const range =
-      finite.length === 0
-        ? ""
-        : `[${formatValue(Math.min(...finite))}–${formatValue(Math.max(...finite))}]`;
+  const mechanismWidth = Math.max(...measures.map(({ mechanism }) => mechanism.length)) + 2;
+  const nameWidth = Math.max(...measures.map(({ name }) => name.length)) + 2;
+  for (const { mechanism, name, readings, unit } of measures) {
+    const { mean, lowest, highest } = summarise(readings);
+    const range = Number.isFinite(mean) ? `[${formatValue(lowest)}–${formatValue(highest)}]` : "";
     console.log(
-      `  ${mechanism.padEnd(mechanismWidth)}${measure.padEnd(measureWidth)}` +
+      `  ${mechanism.padEnd(mechanismWidth)}${name.padEnd(nameWidth)}` +
         `${(Number.isFinite(mean) ? formatValue(mean) : "–").padStart(8)} ${range.padEnd(16)}${unit}`,
     );
   }
@@ -561,10 +568,10 @@ function printTrajectories(
     `${"tick".padEnd(width)}${ticks.map((t) => String(t).padStart(READING_COLUMN)).join("")}`,
   );
   for (const name of names) {
-    options.traits.forEach((trait, t) => {
+    for (const trait of options.traits) {
       const cells = ticks.map((_, k) => {
         const readings = runs.flatMap((run) => {
-          const reading = run.traits[k]?.[run.speciesNames.indexOf(name)]?.[t];
+          const reading = run.traits[k]?.[run.speciesNames.indexOf(name)]?.[trait];
           return reading ? [reading] : [];
         });
         if (readings.length === 0) return "–".padStart(READING_COLUMN);
@@ -572,50 +579,46 @@ function printTrajectories(
         return formatReading([mean(0), mean(1)]).padStart(READING_COLUMN);
       });
       console.log(`${`  ${name} ${trait}`.padEnd(width)}${cells.join("")}`);
-    });
+    }
   }
 }
 
-// A Trait is running away when, over the run, its average has drifted towards a bound by at least
-// RUNAWAY_MIN_DRIFT of its range, and either it ends within RUNAWAY_MARGIN of that bound or keeping
-// up its second-half pace for another half-run would bring it there. A Trait that started at a
-// bound and stayed there, such as a herbivore's Diet, isn't flagged.
-const RUNAWAY_MIN_DRIFT = 0.05;
-const RUNAWAY_MARGIN = 0.2;
-
-/** Flags, per run and Species alive at the end, each chosen Trait whose average is running away. */
+/**
+ * Flags, per run and Species alive at the end, every Trait whose average is running away: the
+ * printed Traits' flags first, then those of the Traits left off the printed list.
+ */
 function printRunaways(runs: readonly RunResult[], options: Options): void {
-  const flags: string[] = [];
-  for (const run of runs) {
-    run.speciesNames.forEach((name, s) => {
-      const alive = run.traits.flatMap((checkpoint, k) => (checkpoint[s] ? [k] : []));
-      const first = alive[0];
-      const last = alive.at(-1);
-      if (first === undefined || last !== run.traits.length - 1) return;
-      const middle = alive[Math.floor((alive.length - 1) / 2)] ?? first;
-      options.traits.forEach((trait, t) => {
-        const average = (k: number): number => run.traits[k]?.[s]?.[t]?.[0] ?? NaN;
-        const { min, max } = TRAIT_BOUNDS[trait];
-        const range = max - min;
-        const start = average(first);
-        const mid = average(middle);
-        const end = average(last);
-        const towardsMax = end > start;
-        if (Math.abs(end - start) < RUNAWAY_MIN_DRIFT * range) return;
-        const projected = end + (end - mid);
-        const runaway = towardsMax
-          ? Math.max(end, projected) >= max - RUNAWAY_MARGIN * range
-          : Math.min(end, projected) <= min + RUNAWAY_MARGIN * range;
-        if (!runaway) return;
-        const bound = towardsMax ? `max ${formatValue(max)}` : `min ${formatValue(min)}`;
-        flags.push(
-          `  seed ${run.seed} ${name} ${trait} → ${bound}: ` +
-            `${formatValue(start)} → ${formatValue(mid)} → ${formatValue(end)}`,
-        );
-      });
-    });
-  }
-  console.log(`Runaway Traits (start → mid-run → end):${flags.length === 0 ? " none" : ""}`);
+  const printedFirst = (runaway: Runaway): number => {
+    const printed = options.traits.indexOf(runaway.trait);
+    return printed === -1 ? options.traits.length + TRAIT_NAMES.indexOf(runaway.trait) : printed;
+  };
+  const flags = runs.flatMap((run) =>
+    findRunaways(run)
+      .map((runaway) => ({ runaway, species: run.speciesNames.indexOf(runaway.species) }))
+      .sort((a, b) => a.species - b.species || printedFirst(a.runaway) - printedFirst(b.runaway))
+      .map(
+        ({ runaway: { seed, species, trait, bound, boundValue, start, mid, end } }) =>
+          `  seed ${seed} ${species} ${trait} → ${bound} ${formatValue(boundValue)}: ` +
+          `${formatValue(start)} → ${formatValue(mid)} → ${formatValue(end)}`,
+      ),
+  );
+  printFlags("Runaway Traits (start → mid-run → end)", flags);
+}
+
+/** Flags every activity measure that stayed near zero in every run: its mechanism isn't in play. */
+function printInertMeasures(measures: readonly ActivityMeasure[]): void {
+  const flags = findInertMeasures(measures).map(({ mechanism, name, unit, readings }) => {
+    const { mean, highest } = summarise(readings);
+    return Number.isFinite(mean)
+      ? `  ${mechanism}: ${name} ${formatValue(mean)} ${unit} (highest run ${formatValue(highest)})`
+      : `  ${mechanism}: ${name}, nothing to measure in any run`;
+  });
+  printFlags("Mechanisms not in play (a measure near zero in every run)", flags);
+}
+
+/** A heading, then one line per flag, or "none" beside the heading if there are none. */
+function printFlags(heading: string, flags: readonly string[]): void {
+  console.log(`${heading}:${flags.length === 0 ? " none" : ""}`);
   for (const flag of flags) console.log(flag);
 }
 

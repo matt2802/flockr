@@ -47,7 +47,7 @@ describe("Reproduction threshold", () => {
       expect(ticksToFirstChild(world)).toBeLessThan(Infinity);
       return world.snapshot().boids.at(-1)?.energy ?? NaN;
     };
-    // Mass 0.25 and Mass 4: a size 8 Boid has 16 times the body of a size 2 one.
+    // Mass 0.25 and Mass 4: a size 8 Boid has 16 times the Mass of a size 2 one.
     const small = firstChildEnergy(SMALL);
     const big = firstChildEnergy(BIG);
 

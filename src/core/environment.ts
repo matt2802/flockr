@@ -40,7 +40,7 @@ const ENVIRONMENT_PARTS = Object.keys(DEFAULT_ENVIRONMENT) as (keyof Environment
 /**
  * `current` with the parts `changes` gives, each kept inside its bounds. Parts it leaves out, or
  * gives as something other than a finite number, keep their current value. Frozen, since
- * snapshots hand it out as it is.
+ * snapshots pass it on as it is.
  */
 export function changeEnvironment(
   current: Environment,
