@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  gutAndDigestionOf,
+  type BoidPlacement,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const EAST = 0;
 const PREY = 0;
@@ -189,6 +195,62 @@ describe("Kill, then eat", () => {
     expect(gains[1]).toBeGreaterThan(0);
     expect(eating.carcasses).toHaveLength(1);
     expect(taken + inCarcasses(eating)).toBeCloseTo(worth, 9);
+  });
+
+  it("a killer whose Gut has no room for a whole Mouthful takes nothing, leaving its share in the Carcass", () => {
+    // Prey Spawn small, slow and harmless; one Bite of a killer kills one. Killers chase what is
+    // smaller than themselves.
+    const CARRION = 2;
+    const killer: Partial<Genome> = { ...HUNTER, approachAttitude: 0, sizeAttitude: -4, bite: 3 };
+    const world = (attitude: Partial<Genome>, boids: readonly BoidPlacement[]) =>
+      createWorld({
+        ...roomy,
+        species: [
+          { name: "Prey", colour: "#7fd4ff", seed: { size: 1, bite: 0, speed: 0.2 } },
+          { name: "Killers", colour: "#ff7f7f", seed: { ...killer, ...attitude } },
+          { name: "Carrion", colour: "#ffd27f" },
+        ],
+        boids,
+      });
+    const preyCarcass = (snapshot: WorldSnapshot) =>
+      snapshot.carcasses.find((carcass) => carcass.speciesId === PREY);
+
+    // A killer that moves on leaves all the Prey Boid was worth in its Carcass.
+    const movingOn = world(MOVES_ON, [placed(KILLERS, 490, 500, {})]);
+    movingOn.submit({ type: "spawn", tick: 0, speciesId: PREY, x: 486, y: 500 });
+    movingOn.advance(1);
+    const worth = preyCarcass(movingOn.snapshot())?.energy ?? NaN;
+    expect(worth).toBeGreaterThan(0);
+
+    // A killer that eats a big Carcass until its Gut has no room for a whole Mouthful.
+    const sated = world(EATS_KILLS, [
+      placed(CARRION, 500, 500, { size: 8 }, 0.001),
+      placed(KILLERS, 490, 500, {}),
+    ]);
+    const { gutCapacity, mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const killerNow = () => sated.snapshot().boids.find((boid) => boid.speciesId === KILLERS);
+    const isSated = () => {
+      const boid = killerNow();
+      return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
+    };
+    for (let tick = 0; tick < 200 && !isSated(); tick++) sated.advance(1);
+    expect(isSated()).toBe(true);
+    const before = killerNow();
+    sated.submit({
+      type: "spawn",
+      tick: sated.snapshot().tick,
+      speciesId: PREY,
+      x: (before?.x ?? NaN) - 4,
+      y: before?.y ?? NaN,
+    });
+    sated.advance(1);
+
+    const after = sated.snapshot();
+    expect(after.tallies.kills).toBe(1);
+    expect(killerNow()?.eating).toBe(false);
+    // Its Gut only emptied by Digestion.
+    expect(killerNow()?.gut).toBeLessThan(before?.gut ?? NaN);
+    expect(preyCarcass(after)?.energy).toBeCloseTo(worth, 9);
   });
 
   it("two Boids that kill each other take nothing, and each leaves all it was worth", () => {

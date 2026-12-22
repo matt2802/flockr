@@ -40,6 +40,21 @@ describe("Reproduction threshold", () => {
     expect(small).toBeLessThan(big);
   });
 
+  it("starts a Child with Energy in proportion to its parent's Mass", () => {
+    /** The Energy the first Child of a lone Boid of `genome`, fed on a feast, is born with. */
+    const firstChildEnergy = (genome: Partial<Genome>) => {
+      const world = lone(genome, feast);
+      expect(ticksToFirstChild(world)).toBeLessThan(Infinity);
+      return world.snapshot().boids.at(-1)?.energy ?? NaN;
+    };
+    // Mass 0.25 and Mass 4: a size 8 Boid has 16 times the body of a size 2 one.
+    const small = firstChildEnergy(SMALL);
+    const big = firstChildEnergy(BIG);
+
+    expect(small).toBeGreaterThan(0);
+    expect(big / small).toBeCloseTo(16, 0);
+  });
+
   it("starts a Spawned Boid of any size short of it, with more Energy the bigger it is", () => {
     const world = createWorld({
       ...roomy,

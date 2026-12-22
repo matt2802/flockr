@@ -75,6 +75,18 @@ describe("Energy", () => {
     expect(farSighted).toBeGreaterThan(plain ?? NaN);
   });
 
+  it("charges a Boid for its Bite every tick, in proportion to the Bite, with nothing to Bite", () => {
+    // Bite adds no Mass, so the difference is the Bite's own Energy cost.
+    const [noBite = NaN, bite2 = NaN, bite4 = NaN] = livingDrainOf([
+      { bite: 0 },
+      { bite: 2 },
+      { bite: 4 },
+    ]);
+
+    expect(bite2).toBeGreaterThan(noBite);
+    expect(bite4 - noBite).toBeCloseTo(2 * (bite2 - noBite), 9);
+  });
+
   it("charges nothing for speed when moving is free, however heavy the Boid", () => {
     const [slow = NaN, fast = NaN, bigAndSlow = NaN, bigAndFast = NaN] = livingDrainOf([
       { speed: 0.5 },

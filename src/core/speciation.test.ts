@@ -51,6 +51,25 @@ function divergence(genome: Genome, average: Genome): number {
   return Math.sqrt(total / TRAIT_NAMES.length);
 }
 
+/** The hue, in degrees round the colour wheel, of a "#rrggbb" colour. */
+function hueOf(colour: string): number {
+  const [r = NaN, g = NaN, b = NaN] = [1, 3, 5].map(
+    (start) => parseInt(colour.slice(start, start + 2), 16) / 255,
+  );
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  if (chroma === 0) return NaN;
+  const sector =
+    max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+/** How far apart two colours' hues are round the colour wheel, the shorter way: 0 to 180 degrees. */
+function hueDistanceDegrees(a: string, b: string): number {
+  const apart = Math.abs(hueOf(a) - hueOf(b)) % 360;
+  return Math.min(apart, 360 - apart);
+}
+
 function boidsOf(snapshot: WorldSnapshot, speciesId: number) {
   return snapshot.boids.filter((boid) => boid.speciesId === speciesId);
 }
@@ -133,6 +152,21 @@ describe("Speciation", () => {
     expect(species[1]?.colour).toMatch(/^#[0-9a-f]{6}$/);
     expect(species[1]?.colour).not.toBe(coral.colour);
     expect(species[0]).toMatchObject({ parentSpeciesId: null, foundedTick: 0 });
+  });
+
+  it("gives a founded Species a colour clearly different from its parent Species', but related", () => {
+    // Hex rounding can move a hue by a degree or so.
+    const ROUNDING_DEGREES = 2;
+    for (let randomSeed = 1; randomSeed <= 12; randomSeed++) {
+      const world = splitting({ randomSeed });
+      world.advance(1);
+      const founded = world.snapshot().species[1]?.colour ?? "";
+      const turn = hueDistanceDegrees(founded, coral.colour);
+
+      // Turned far enough round the colour wheel to tell apart, near enough to see they're related.
+      expect(turn).toBeGreaterThan(40 - ROUNDING_DEGREES);
+      expect(turn).toBeLessThan(100 + ROUNDING_DEGREES);
+    }
   });
 
   it("puts a divergent parent's later Children in the Species its first divergent Child founded", () => {
