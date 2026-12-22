@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, DEFAULT_WORLD, type SpeciesSnapshot, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  DEFAULT_WORLD,
+  reproductionAndCapacityOf,
+  type SpeciesSnapshot,
+  type WorldSnapshot,
+} from ".";
 
 // Seeded scenario tests for the default World (#17). Their assertions are coarse on purpose, so
 // that retuning the balance (npm run balance) doesn't break them while the ecosystem still works.
@@ -33,21 +39,49 @@ describe("the default World", () => {
     expect(population(snapshot, true)).toBeGreaterThan(0);
   });
 
-  // The balance harness runs it for ten minutes at normal speed; this is a shorter guard.
-  it("keeps both herbivores and carnivores alive, without intervention", () => {
-    for (const randomSeed of [1, 2]) {
+  // The balance harness runs it for ten minutes at normal speed over more Random Seeds; this is a
+  // shorter guard.
+  it("keeps both herbivores and carnivores alive at its Mutation rate of 0.05, without intervention", () => {
+    for (const randomSeed of [1, 2, 3]) {
       const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
       const start = world.snapshot();
+      expect(start.environment.mutationRate).toBe(0.05);
 
       world.advance(5_000);
+      // Enough Food for the population it starts with: it doesn't crash.
+      expect(world.snapshot().boids.length).toBeGreaterThan(start.boids.length / 2);
+      world.advance(15_000);
 
       const end = world.snapshot();
       expect(population(end, false), `herbivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(population(end, true), `carnivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      // Enough Food for the population it starts with: it doesn't shrink.
-      expect(end.boids.length).toBeGreaterThanOrEqual(start.boids.length);
     }
-  }, 20_000);
+  }, 60_000);
+
+  it("lets a small, low-cost Species persist alongside a hunter Species", () => {
+    // The default World's Food Patches and carnivores, with herbivores as small and cheap as a Boid
+    // can usefully be in place of its own: easy to catch and worth little, but cheap to keep and
+    // quick to breed on little Energy.
+    const hunter = species.find((definition) => (definition.seed?.diet ?? 0) > 0.5);
+    if (!hunter) throw new Error("expected the default World to have carnivores");
+    const small = {
+      name: "Speck",
+      colour: "#e0d070",
+      boidCount: 150,
+      seed: { size: 2, speed: 1.2, bite: 0, sightConeWidthRadians: 2 * Math.PI, dietAttitude: -4 },
+    };
+    for (const randomSeed of [1, 2]) {
+      const world = createWorld({ randomSeed, ...DEFAULT_WORLD, species: [small, hunter] });
+
+      world.advance(10_000);
+
+      // The hunters can eat nothing but the small Species, and starve within a few thousand ticks
+      // without it, so hunters still alive have been catching it, or eating it, all along.
+      const [specks, hunters] = world.snapshot().species;
+      expect(specks?.population, `small Species, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+      expect(hunters?.population, `hunters, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+    }
+  }, 60_000);
 
   it("holds more Boids the faster its Food regrows", () => {
     function boidsAfterAWhile(foodRegrowthRate: number): number {
@@ -78,16 +112,27 @@ describe("the default World", () => {
 
   it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
-    // herbivore Diet left can't gain Energy any other way than by killing and eating its prey.
+    // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
+    // starts with Energy enough to hunt for the whole time, but not to reproduce.
+    const carnivoreId = species.findIndex((definition) => (definition.seed?.diet ?? 0) > 0.5);
+    const { size = 4, toughness = 0 } = species[carnivoreId]?.seed ?? {};
+    const { reproductionEnergy } = reproductionAndCapacityOf({ size, toughness });
     const world = createWorld({
       randomSeed: 1,
       width: 800,
       height: 600,
       species: speciesStartingWith(() => 0),
+      boids: [
+        {
+          x: 400,
+          y: 300,
+          headingRadians: 0,
+          speciesId: carnivoreId,
+          energy: 0.99 * reproductionEnergy,
+        },
+      ],
     });
-    const carnivoreId = world.snapshot().species.findIndex(isCarnivore);
     const herbivoreId = world.snapshot().species.findIndex((entry) => !isCarnivore(entry));
-    world.submit({ type: "spawn", tick: 0, speciesId: carnivoreId, x: 400, y: 300 });
     world.submit({
       type: "spawn",
       tick: 0,

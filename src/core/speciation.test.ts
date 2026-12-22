@@ -28,13 +28,13 @@ function crowd(count = 20, speciesId = 0): BoidPlacement[] {
     y: 100,
     headingRadians: EAST,
     speciesId,
-    energy: 150,
+    energy: 45,
   }));
 }
 
 /** A Boid in the middle of the World, with Energy enough to reproduce more than once. */
 function parent(placement: Partial<BoidPlacement> = {}): BoidPlacement {
-  return { x: 500, y: 500, headingRadians: EAST, energy: 1000, ...placement };
+  return { x: 500, y: 500, headingRadians: EAST, energy: 300, ...placement };
 }
 
 /**
@@ -242,7 +242,7 @@ describe("Speciation", () => {
         y: 900,
         headingRadians: EAST,
         speciesId: i + 1,
-        energy: 150,
+        energy: 45,
       }));
       const world = splitting({
         species,
@@ -259,7 +259,7 @@ describe("Speciation", () => {
 
   describe("a new Species and its parent Species", () => {
     // A Boid of the parent Species' Seed, alone in a corner of the World and heading east.
-    const watcher = { x: 200, y: 800, headingRadians: EAST, energy: 150 };
+    const watcher = { x: 200, y: 800, headingRadians: EAST, energy: 45 };
     const WATCHER = 1 + crowd().length;
 
     /**

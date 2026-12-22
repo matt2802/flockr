@@ -52,6 +52,12 @@ function placed(
   };
 }
 
+/** The most Energy a Boid of `genome` can have without reproducing. */
+function justShortOfReproducing(genome: Partial<Genome>): number {
+  const { size = 4, toughness = 0 } = genome;
+  return 0.99 * reproductionAndCapacityOf({ size, toughness }).reproductionEnergy;
+}
+
 /** The Health `boid` has when whole; NaN if there is no such Boid. */
 function maxHealthOf(boid: BoidSnapshot | undefined): number {
   return boid ? healthAndHealingOf(boid.genome).maxHealth : NaN;
@@ -189,8 +195,8 @@ describe("Bites", () => {
       const world = createWorld({
         ...roomy,
         boids: [
-          // Fed well enough to keep paying for its healing all run.
-          placed(PREY, 500, 500, fortress, 1000),
+          // Fed well enough to keep paying for its healing all run, but not to reproduce.
+          placed(PREY, 500, 500, fortress, justShortOfReproducing(fortress)),
           ...[
             [492, 500],
             [492, 506],
@@ -264,7 +270,7 @@ describe("Death by Bites", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(PREY, 500, 500, HARMLESS, 150, 3),
+        placed(PREY, 500, 500, HARMLESS, justShortOfReproducing(HARMLESS), 3),
         placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 1 }),
       ],
     });

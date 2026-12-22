@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  reproductionAndCapacityOf,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
@@ -61,10 +62,11 @@ describe("Reproduction", () => {
 
   it("goes on tick after tick while Boids have Energy enough, with no generations", () => {
     // No Mutation, so every Child has its parent's Mass and needs the same Energy to reproduce.
+    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
     const world = createWorld({
       ...roomy,
       environment: { mutationRate: 0 },
-      boids: [boidWith(3000)],
+      boids: [boidWith(15 * reproductionEnergy)],
     });
 
     const populations: number[] = [];
@@ -73,7 +75,7 @@ describe("Reproduction", () => {
       populations.push(world.snapshot().boids.length);
     }
 
-    // 3000 halves to 1500, 750, 375 and then 187.5, short of what Reproduction needs.
+    // 15 times what Reproduction needs halves to 7.5, 3.75, 1.875 and then 0.9375 times, short of it.
     expect(populations).toEqual([2, 4, 8, 16, 16]);
   });
 });

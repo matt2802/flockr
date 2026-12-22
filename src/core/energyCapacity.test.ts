@@ -90,10 +90,10 @@ function energyKeptFromFood(genome: Partial<Genome>, energy: number): number {
 describe("Energy Capacity", () => {
   it("is never digested past, and is bigger for a bigger Boid", () => {
     // Plenty of room under a small Boid's capacity: it keeps what it eats.
-    expect(energyKeptFromFood(SMALL, 20)).toBeGreaterThan(0);
+    expect(energyKeptFromFood(SMALL, 10)).toBeGreaterThan(0);
     // Placed beyond a small Boid's capacity, but well within a big one's.
-    expect(energyKeptFromFood(SMALL, 400)).toBeCloseTo(0, 9);
-    expect(energyKeptFromFood(BIG, 400)).toBeGreaterThan(0);
+    expect(energyKeptFromFood(SMALL, 100)).toBeCloseTo(0, 9);
+    expect(energyKeptFromFood(BIG, 100)).toBeGreaterThan(0);
   });
 });
 

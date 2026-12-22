@@ -60,9 +60,10 @@ const QUARRY: Partial<Genome> = {
  * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`, starting right
  * on its tail in an open, wrapping World where nothing else can make either of them turn.
  */
-function ticksCaught(quarry: Partial<Genome>, ticks = 1000): number {
+function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
   const side = 1000;
-  // As much Energy as a Boid can have short of reproducing, so both live the whole chase as they are.
+  // As much Energy as a Boid can have short of reproducing, so both live the whole chase as they are:
+  // a small quarry has little, so the chase is kept short enough for it.
   const fed = (genome: Partial<Genome>): Partial<BoidPlacement> => ({
     genome,
     energy:
@@ -102,7 +103,7 @@ describe("the Turning Circle", () => {
     // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
     expect(ticksCaught({ speed: 1.2, size: 2 })).toBeLessThan(100);
     // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
-    expect(ticksCaught({ speed: CHASER_SPEED, size: CHASER_SIZE })).toBeGreaterThan(500);
+    expect(ticksCaught({ speed: CHASER_SPEED, size: CHASER_SIZE })).toBeGreaterThan(350);
   });
 
   it("is wider for a tougher Boid of the same size", () => {

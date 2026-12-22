@@ -54,10 +54,10 @@ describe("Digestion", () => {
   /**
    * The Energy a Boid of `genome` placed right on a lone Food digests in its first tick: its Energy
    * against the same Boid in a World with no Food. Each one's Mouthful holds more than it digests
-   * in a tick, so the Gut never runs dry.
+   * in a tick, so the Gut never runs dry. Too hungry for even the small Boid to reproduce.
    */
   function digestedInATick(genome: Partial<Genome>): number {
-    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 20 };
+    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 10 };
     const conditions = { ...roomy, boids: [boid] };
     const fed = createWorld({ ...conditions, foodPatches: [{ x: 500, y: 500, radius: 0.01 }] });
     const unfed = createWorld(conditions);
@@ -95,7 +95,8 @@ describe("Digestion", () => {
   it("takes a Mouthful only when its Gut has room for a whole one, so a sated Boid stops eating until it has digested one", () => {
     // A tiny, slow Boid on a pile of the richest Food, where it eats far faster than it digests and
     // no Mouthful ever finds a Food too small for it. It sees all round, so it circles back to the
-    // pile once it has room again. It won't reproduce in this time, so it eats alone.
+    // pile once it has room again. It starts hungry, and is followed only until it reproduces, so it
+    // eats alone.
     const tiny = { size: 1.5, toughness: 0, speed: 0.2, sightConeWidthRadians: 2 * Math.PI };
     const world = createWorld({
       ...roomy,
@@ -105,7 +106,7 @@ describe("Digestion", () => {
         radius: 0.01,
         richness: FOOD_RICHNESS_BOUNDS.max,
       })),
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 5 }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 1 }],
     });
     const { gutCapacity, mouthful } = gutAndDigestionOf(tiny);
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
@@ -121,6 +122,7 @@ describe("Digestion", () => {
     for (let t = 0; t < 600; t++) {
       before = foodEnergy();
       world.advance(1);
+      if (world.snapshot().boids.length > 1) break;
       const taken = before - foodEnergy();
       const boid = world.snapshot().boids[0];
       if (taken > 1e-9) {
@@ -135,7 +137,6 @@ describe("Digestion", () => {
     // It filled its Gut, stopped eating for a while, and ate again once it had digested.
     expect(satedAndNotEating).toBeGreaterThan(10);
     expect(eaten).toBeGreaterThan(gutCapacity + mouthful);
-    expect(world.snapshot().boids).toHaveLength(1);
   });
 
   it("pauses while a Boid is at its Energy Capacity, so its Gut stays full", () => {
@@ -210,6 +211,23 @@ describe("the foraging design quantities", () => {
     }
     expect(emptyTicks).toBeGreaterThan(0.6 * GUT_CAPACITY_DIGESTION_TICKS);
     expect(emptyTicks).toBeLessThan(1.1 * GUT_CAPACITY_DIGESTION_TICKS);
+  });
+
+  it("let a small Boid with modest Sight and Bite digest at least twice its Upkeep", () => {
+    // Size 2, a quarter of a default Boid's Mass, with the default Sight and half its Bite: small
+    // Boids are cheap to keep alive, so being small costs being eaten, not starving.
+    const small = { size: 2, bite: 0.5 };
+    const world = createWorld({
+      ...roomy,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: small, energy: 10 }],
+    });
+    world.advance(1);
+    const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
+
+    expect(upkeep).toBeGreaterThan(0);
+    expect(gutAndDigestionOf({ size: 2, toughness: 0 }).digestionEnergyPerTick).toBeGreaterThan(
+      2 * upkeep,
+    );
   });
 
   it("take in several times what Digestion moves while eating, at every Mass the Traits allow", () => {

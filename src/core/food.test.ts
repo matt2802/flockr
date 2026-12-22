@@ -103,7 +103,7 @@ describe("eating Food", () => {
   // Energy from is one it ate. It starts with little Energy and the run is short, so that eating
   // doesn't take it to the Reproduction threshold.
   function energyGainedFromFood(genome: Partial<Genome>, ticks = 150): number {
-    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 50 };
+    const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 20 };
     // Moving is free, so that standing still to eat saves the eater nothing.
     const conditions = {
       ...empty,
