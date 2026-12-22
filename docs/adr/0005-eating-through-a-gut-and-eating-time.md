@@ -2,13 +2,13 @@
 
 Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivores reached every Food first, stripped the Food Patches bare, and then took the steady trickle of regrowth too, because whoever arrived first got it. Touching Food was all it took to eat it, so the only thing that won this scramble was speed: being big bought nothing while foraging, and a grazer was never easier to catch for being busy eating. So we added two more general laws through Mass, in the spirit of ADR 0003, that give size a foraging advantage and make grazers catchable.
 
-**Digestion.** Everything a Boid eats (Food, Carcasses and Bites) goes into its **Gut** first, not straight into Energy. What goes in is already scaled by the Boid's Diet, so the Gut holds Energy the Boid will get.
+**Digestion.** Everything a Boid eats (Food, Carcasses and the Boids it kills) goes into its **Gut** first, not straight into Energy. What goes in is already scaled by the Boid's Diet, so the Gut holds Energy the Boid will get.
 
 - Gut capacity is in proportion to Mass.
 - **Digestion** moves Energy from the Gut into the Boid's Energy at a rate in proportion to Mass raised to a power below 1 (about 0.75, like living costs). A bigger Boid digests more per tick, but less in proportion to its size.
 - A Boid with a full Gut can't eat: the Food it touches is left for others.
 - Digestion pauses while Energy is at Energy Capacity. The Gut then stays full, so a sated Boid stops grazing and nothing it eats is wasted.
-- A Bite drains its victim exactly as before. Only the biter's gain is limited by the room in its Gut, and the rest is lost.
+- Bites move no Energy (ADR 0006): a biter feeds by eating what it kills, in Mouthfuls that go into its Gut like any other.
 - When a Boid dies, what is in its Gut goes into its Carcass, so a full belly makes a richer meal and nothing eaten vanishes with the Boid.
 
 **Eating Time.** Food and Carcasses are eaten in **Mouthfuls**.
@@ -17,10 +17,10 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 - A Mouthful is in proportion to Mass, and capped by the room in the Gut and by what is left. It goes into the Gut as it is taken.
 - Each Mouthful holds the Boid still for an **Eating Time** that grows with Mass, but more slowly than the Mouthful does. So a big Boid takes in more per tick of eating, but stands still longer each time. A fly nibbles quickly, fills its small Gut, and leaves the rest. A Mouthful cut short by the room in the Gut or by what is left holds the Boid for that part of its Eating Time, so the last scrap of a Food, or a nibble into a nearly full Gut, never holds a Boid as long as a whole Mouthful.
 - A Boid eats one thing at a time. A held Boid pays no moving cost.
-- Any Bite on an eating Boid interrupts it at once, even one its Toughness absorbs, so it can flee. The Mouthful it took is already in its Gut.
+- Any Bite on an eating Boid interrupts it at once, however little Health it takes, so it can flee. The Mouthful it took is already in its Gut.
 - When several Boids take Mouthfuls from the same Food or Carcass in one tick and there is not enough left for all of them, what is left is shared in proportion to their Mouthfuls, so the order Boids are visited in never changes who gets what.
 
-Carcasses follow the same law as Food: Carcass Mouthfuls replace draining a Carcass by Biting it. Otherwise eating a Carcass is unchanged: it needs a chasing Attitude towards Carcasses, its Energy is scaled by the carnivore end of the Diet's curve, and a Boid never eats the Carcass of its own Species. Bites on live Boids are not Mouthfuls: they drain at once and never hold the biter.
+Carcasses follow the same law as Food: Carcass Mouthfuls replace draining a Carcass by Biting it. Otherwise eating a Carcass is unchanged: it needs a chasing Attitude towards Carcasses, its Energy is scaled by the carnivore end of the Diet's curve, and a Boid never eats the Carcass of its own Species. Bites on live Boids are not Mouthfuls and never hold the biter. Only a kill does: ADR 0006 has every Boid that Bit on the killing Tick take a first Mouthful of the dead Boid at once, before what is left becomes its Carcass.
 
 **Food Richness.** The laws above are the body half of the foraging trade-off; the terrain half is that **Food Patches** differ in **Food Richness**, the Energy each of their Food holds. A Patch's regrowth and cap are counted in Energy and set by its area alone, so richness only changes how that Energy is parcelled out: a rich Patch grows a few big Food, a poor one many small ones. In a World of identical Patches, cutting a Patch into fragments only adds travel between them, so speed wins. With richness, a rich Food is a "bush" that a big Boid can stand at, taking in more per tick of eating than a small one, while scattered, poor Patches reward the fast searcher that finds each crumb first. Counting Patches in Energy also means a partly eaten Food holds back only the Energy left in it, so nibbling a bush makes room for regrowth as it is eaten.
 
