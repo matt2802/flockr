@@ -35,7 +35,7 @@ export interface BitingBoids extends CueSource, EatingTimes {
  * The Bites made in one tick, written down as they are found and settled together once all are
  * known, so that who Bit whom on a tick can be read back whatever order Boids are visited in. They
  * stay written down for the rest of the tick, so that the killers of a Boid Bitten to Death can be
- * found (`eatKills`), and are cleared when the next tick's Biting starts. Reused across ticks to
+ * found (`settleDeaths`), and are cleared when the next tick's Biting starts. Reused across ticks to
  * keep the hot path allocation-free.
  */
 export interface BiteLedger {
@@ -92,7 +92,7 @@ function recordBite(
  * Takes every Bite written down off its target's Health. Toughness has
  * already cut each Bite by the same fraction, so Bites from several Boids add up and a pack can
  * kill what no lone biter can. No Energy moves: a biter feeds only by eating what it kills. A Boid
- * whose Health this brings to 0 dies of its wounds, and its killers eat it (`eatKills`).
+ * whose Health this brings to 0 dies of its wounds, and its killers eat it (`settleDeaths`).
  */
 function settleBites(
   ledger: BiteLedger,
