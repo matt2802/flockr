@@ -158,8 +158,8 @@ describe("Attitudes towards other Boids", () => {
     expect(turnFrom(wary, [coralHeading(awayFromWatcher)])).toBeLessThan(0);
   });
 
-  it("respond to another Boid's Diet signal", () => {
-    // Same size as the watcher and crossing its path, so only the Diet signal Cue differs.
+  it("respond to another Boid's Diet Cue", () => {
+    // Same size as the watcher and crossing its path, so only the Diet Cue differs.
     const coralWithDiet = (diet: number): BoidPlacement => ({
       ...aheadNorth,
       headingRadians: EAST,

@@ -278,8 +278,8 @@ describe("World", () => {
       world.submit({ type: "spawn", tick: 40, speciesId: 0, x: 50, y: 60 });
       world.submit({ type: "setWraparound", tick: 90, wraparound: true });
       let remaining = 300;
-      for (let frame = 0; remaining > 0; frame++) {
-        const ticks = Math.min(remaining, ticksPerFrame[frame % ticksPerFrame.length] ?? 0);
+      for (let displayFrame = 0; remaining > 0; displayFrame++) {
+        const ticks = Math.min(remaining, ticksPerFrame[displayFrame % ticksPerFrame.length] ?? 0);
         world.advance(ticks);
         remaining -= ticks;
       }

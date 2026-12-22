@@ -127,7 +127,7 @@ A **Trait** that says how a **Boid** responds to something it can see, on a scal
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** signal (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** Cue (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:

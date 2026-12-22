@@ -18,7 +18,7 @@ function formatDiet(value: number): string {
   return `${(value * 100).toFixed(0)}% carnivore`;
 }
 
-/** A Spread of Diet, in percentage points of Diet. */
+/** A Spread of Diet, in percentage points on the scale from herbivore to carnivore. */
 function formatDietSpread(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
@@ -37,7 +37,7 @@ function formatAttitudeSpread(value: number): string {
   return value.toFixed(2);
 }
 
-type Section = "Body" | "Flocking" | "Diet and Attitudes";
+type Section = "Physical" | "Flocking" | "Diet and Attitudes";
 
 /**
  * How the Species Card names and shows each Trait, converting the core's World units, ticks and
@@ -55,23 +55,27 @@ const TRAIT_DISPLAY: {
   };
 } = {
   speed: {
-    section: "Body",
+    section: "Physical",
     label: "Speed",
     format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} u/s`,
   },
-  size: { section: "Body", label: "Size", format: (value) => `${value.toFixed(1)} u` },
-  sightRange: { section: "Body", label: "Sight range", format: (value) => `${value.toFixed(0)} u` },
+  size: { section: "Physical", label: "Size", format: (value) => `${value.toFixed(1)} u` },
+  sightRange: {
+    section: "Physical",
+    label: "Sight range",
+    format: (value) => `${value.toFixed(0)} u`,
+  },
   sightConeWidthRadians: {
-    section: "Body",
+    section: "Physical",
     label: "Sight cone",
     format: (value) => `${radiansToDegrees(value).toFixed(0)}°`,
   },
   bite: {
-    section: "Body",
+    section: "Physical",
     label: "Bite",
     format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} Health/s`,
   },
-  toughness: { section: "Body", label: "Toughness", format: (value) => value.toFixed(2) },
+  toughness: { section: "Physical", label: "Toughness", format: (value) => value.toFixed(2) },
   separationWeight: {
     section: "Flocking",
     label: "Separation",

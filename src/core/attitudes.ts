@@ -42,7 +42,7 @@ export function attitudeTowardsBoid(
   return (
     (traits[observerBase + TRAIT_INDEX.sizeAttitude] ?? 0) * relativeSize +
     (traits[observerBase + TRAIT_INDEX.approachAttitude] ?? 0) * approach +
-    // The Diet signal is the other's Diet itself, from 0 (herbivore) to 1 (carnivore). Appearance
+    // The Diet Cue is the other's Diet itself, from 0 (herbivore) to 1 (carnivore). Appearance
     // (#16) draws it, so a Boid looks exactly as carnivorous as it is and can't bluff.
     (traits[observerBase + TRAIT_INDEX.dietAttitude] ?? 0) *
       (traits[otherBase + TRAIT_INDEX.diet] ?? 0) +
@@ -53,7 +53,7 @@ export function attitudeTowardsBoid(
 /**
  * Whether Boid `observer`'s Attitude towards some other Boid could be to chase, judged from its
  * Attitudes alone against the range each Cue can take: relative size and approach run both ways,
- * the Diet signal and group size only upwards from 0. Lets a mechanic skip the Boids, most of them
+ * the Diet Cue and group size only upwards from 0. Lets a mechanic skip the Boids, most of them
  * in a peaceful World, that chase nothing whatever they meet.
  */
 export function mayChaseBoids(traits: Float64Array, observer: number): boolean {

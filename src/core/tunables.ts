@@ -32,7 +32,7 @@ export const DEFAULT_SEED: Genome = {
   playerAttitude: -2,
 };
 
-/** The range of every Attitude, from chasing hard to fleeing hard. */
+/** The bounds of every Attitude, from chasing hard to fleeing hard. */
 const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */

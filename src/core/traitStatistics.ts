@@ -4,7 +4,7 @@ import { DEFAULT_SEED } from "./tunables";
 
 /**
  * Each Species' average and Spread of every Trait, gathered one Boid at a time for a snapshot. The
- * buffers are kept from one snapshot to the next, since the renderer takes one every frame.
+ * buffers are kept from one snapshot to the next, since the renderer takes one every display frame.
  *
  * It uses Welford's running method rather than totals and totals of squares: a Species whose Boids
  * all share one Genome then gets a Spread of exactly 0, not rounding noise.

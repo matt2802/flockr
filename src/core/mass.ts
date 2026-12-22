@@ -21,7 +21,7 @@ export function massOf(size: number, toughness: number): number {
 /**
  * The most, in radians, a Boid moving at `speed` with `mass` can turn in one tick. It shrinks as
  * speed × Mass grows, so heavier and faster Boids have a wider Turning Circle. It is the limit
- * every turn obeys, Wall and Obstacle avoidance included.
+ * all steering obeys, Wall and Obstacle avoidance included.
  */
 export function maxTurnRadiansPerTickOf(speed: number, mass: number): number {
   return LIGHTEST_TURN_RADIANS_PER_TICK / (1 + (speed * mass) / SPEED_MASS_HALVING_TURN);
