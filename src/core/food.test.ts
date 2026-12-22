@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  foodBudgetShareOf,
   type BoidPlacement,
   foodPatchArea,
   type FoodPatch,
@@ -371,6 +372,12 @@ describe("Food Patches of several discs", () => {
     const blobCap = foodCapOf(twoDiscs);
     expect(Math.abs(blobCap - foodCapOf(sameArea))).toBeLessThanOrEqual(1);
     expect(blobCap).toBeLessThan(0.9 * foodCapOf(summedAreas));
+  });
+
+  it("counts towards the Food budget by the area of all its discs together", () => {
+    const blobShare = foodBudgetShareOf({ foodPatches: [twoDiscs] });
+    expect(blobShare).toBeCloseTo(foodBudgetShareOf({ foodPatches: [sameArea] }), 4);
+    expect(blobShare).toBeLessThan(0.9 * foodBudgetShareOf({ foodPatches: [summedAreas] }));
   });
 
   it("regrows Food in proportion to the area of all its discs together", () => {

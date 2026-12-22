@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
-  DEFAULT_WORLD,
   type Environment,
   type SpeciesDefinition,
   type World,
@@ -16,16 +15,13 @@ import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel } from "./SpeciesPanel";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
+import { worldFromUrl } from "./worldFromUrl";
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 // Caps catch-up after the tab was hidden, so the sim doesn't stall the page churning ticks.
 const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
-
-const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = DEFAULT_WORLD.species ?? [];
-// Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
-const MAX_BOID_COUNT_FROM_URL = 10_000;
 
 /**
  * A change the UI has submitted to the World, stamped for `tick`, which the World applies when that
@@ -85,11 +81,7 @@ export function App() {
         return;
       }
       created = newRenderer;
-      const newWorld = createWorld({
-        randomSeed: randomSeedFromUrl(),
-        ...DEFAULT_WORLD,
-        species: speciesScaledToBoidCountFromUrl(),
-      });
+      const newWorld = createWorld(worldFromUrl(window.location.search, Math.random).conditions);
       runWorld(
         newWorld,
         newRenderer,
@@ -320,32 +312,4 @@ function runWorld(
     renderer.draw(snapshot);
   });
   renderer.draw(snapshot);
-}
-
-/** `?seed=123` replays a particular World; otherwise each visit gets a fresh one. */
-function randomSeedFromUrl(): number {
-  return integerFromUrl("seed") ?? Math.floor(Math.random() * 2 ** 32);
-}
-
-/**
- * The default World's Species, each starting with its share of `?boids=2000` (about that many
- * Boids in all, in the default World's proportions), e.g. to check the performance target.
- */
-function speciesScaledToBoidCountFromUrl(): readonly SpeciesDefinition[] {
-  const fromUrl = integerFromUrl("boids");
-  if (fromUrl === undefined || fromUrl < 0) return DEFAULT_WORLD_SPECIES;
-  const wanted = Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL);
-  const defaultTotal = DEFAULT_WORLD_SPECIES.reduce((total, s) => total + (s.boidCount ?? 0), 0);
-  if (defaultTotal === 0) return DEFAULT_WORLD_SPECIES;
-  return DEFAULT_WORLD_SPECIES.map((species) => ({
-    ...species,
-    boidCount: Math.round(((species.boidCount ?? 0) * wanted) / defaultTotal),
-  }));
-}
-
-/** The named URL query value as an integer, or undefined when it is missing or not one. */
-function integerFromUrl(name: string): number | undefined {
-  const param = new URLSearchParams(window.location.search).get(name);
-  const fromUrl = param === null || param === "" ? NaN : Number(param);
-  return Number.isInteger(fromUrl) ? fromUrl : undefined;
 }

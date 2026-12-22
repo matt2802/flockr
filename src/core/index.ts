@@ -9,11 +9,14 @@ export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
 export {
-  DEFAULT_FOOD_RICHNESS,
-  FOOD_RICHNESS_BOUNDS,
-  foodPatchArea,
-  foodPatchRegrowthPerTick,
-} from "./food";
+  FOOD_BUDGET_PER_TICK,
+  foodBudgetShareOf,
+  LANDSCAPES,
+  landscapeConditions,
+  landscapeNamed,
+} from "./landscapes";
+export type { Landscape, LandscapeLayout } from "./landscapes";
+export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS, foodPatchArea } from "./food";
 export type { Disc } from "./geometry";
 export {
   ENVIRONMENT_BOUNDS,

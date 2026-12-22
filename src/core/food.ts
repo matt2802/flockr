@@ -121,7 +121,7 @@ export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
   const discs = discsOf(patch);
   if (!discs.every((disc) => disc.radius > 0)) return;
   const energyEachFood = foodRichnessOf(richness);
-  const energyOfArea = foodPatchArea(patch) * FOOD_ENERGY_PER_SQUARE_UNIT;
+  const energyOfArea = energyOfAreaOf(patch);
   const energyCap = Math.max(energyEachFood, energyOfArea);
   let discAreas = 0;
   supply.patches.push({
@@ -139,6 +139,24 @@ export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
   });
 }
 
+/**
+ * The Food Energy that Food Patches regrow per tick between them at a regrowth rate of 1: in
+ * proportion to their area alone, whatever their Food richness. Food that would grow under an
+ * Obstacle or beyond the World's edges is lost (growFood), but still counts here.
+ */
+export function foodRegrowthPerTickOf(patches: readonly FoodPatch[]): number {
+  let energyOfArea = 0;
+  for (const patch of patches) {
+    if (discsOf(patch).every((disc) => disc.radius > 0)) energyOfArea += energyOfAreaOf(patch);
+  }
+  return energyOfArea / FOOD_REGROWTH_TICKS;
+}
+
+/** The Energy a Patch holds when full, in proportion to its area, before its one-Food minimum. */
+function energyOfAreaOf(patch: FoodPatch): number {
+  return foodPatchArea(patch) * FOOD_ENERGY_PER_SQUARE_UNIT;
+}
+
 /** Every disc of a Food Patch, its first one first. */
 export function discsOf(patch: FoodPatch): readonly Disc[] {
   return [patch, ...(patch.moreDiscs ?? [])];
@@ -150,14 +168,6 @@ export function discsOf(patch: FoodPatch): readonly Disc[] {
  */
 export function foodPatchArea(patch: FoodPatch): number {
   return areaOfDiscs(discsOf(patch));
-}
-
-/**
- * The Energy a Food Patch regrows each tick at a regrowth rate of 1, wherever it lies in the
- * World: less in play if part of it lies under an Obstacle or outside the World.
- */
-export function foodPatchRegrowthPerTick(patch: FoodPatch): number {
-  return (foodPatchArea(patch) * FOOD_ENERGY_PER_SQUARE_UNIT) / FOOD_REGROWTH_TICKS;
 }
 
 /**
