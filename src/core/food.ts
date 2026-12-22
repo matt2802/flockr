@@ -105,7 +105,7 @@ export function createFoodSupply(width: number, height: number): FoodSupply {
 export function paintFoodPatch(supply: FoodSupply, { x, y, radius, richness }: FoodPatch): void {
   if (!(radius > 0)) return;
   const energyEachFood = foodRichnessOf(richness);
-  const energyOfArea = Math.PI * radius * radius * FOOD_ENERGY_PER_SQUARE_UNIT;
+  const energyOfArea = energyOfAreaOf({ x, y, radius });
   const energyCap = Math.max(energyEachFood, energyOfArea);
   supply.patches.push({
     x,
@@ -118,6 +118,22 @@ export function paintFoodPatch(supply: FoodSupply, { x, y, radius, richness }: F
     energy: 0,
     regrowth: 0,
   });
+}
+
+/**
+ * The Food Energy that Food Patches regrow per tick between them at a regrowth rate of 1: in
+ * proportion to their area alone, whatever their Food richness. Food that would grow under an
+ * Obstacle or beyond the World's edges is lost (growFood), but still counts here.
+ */
+export function foodRegrowthPerTickOf(patches: readonly FoodPatch[]): number {
+  let energyOfArea = 0;
+  for (const patch of patches) if (patch.radius > 0) energyOfArea += energyOfAreaOf(patch);
+  return energyOfArea / FOOD_REGROWTH_TICKS;
+}
+
+/** The Energy a Patch holds when full, in proportion to its area, before its one-Food minimum. */
+function energyOfAreaOf({ radius }: Disc): number {
+  return Math.PI * radius * radius * FOOD_ENERGY_PER_SQUARE_UNIT;
 }
 
 /** The Food richness a Patch painted with `richness` gets: the default if none, within bounds. */

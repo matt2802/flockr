@@ -8,6 +8,14 @@ export type { Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
+export {
+  FOOD_BUDGET_PER_TICK,
+  foodBudgetShareOf,
+  LANDSCAPES,
+  landscapeConditions,
+  landscapeNamed,
+} from "./landscapes";
+export type { Landscape, LandscapeLayout } from "./landscapes";
 export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
 export {
   ENVIRONMENT_BOUNDS,

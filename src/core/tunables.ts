@@ -1,7 +1,7 @@
 import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
-import type { InitialConditions } from "./world";
+import type { SpeciesDefinition } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -369,24 +369,44 @@ interface FoodPatchInMouthfuls extends Disc {
 }
 
 /**
- * The World that opens with the page, everything but its Random Seed, with its Food richness in a
- * Mass 1 Boid's Mouthfuls; DEFAULT_WORLD is this in Energy. Herbivores graze the default Food
- * Patches, and a few carnivores hunt them. Tuned with `npm run balance` at the default Mutation rate
- * so that both last at least ten minutes at normal speed, and the Food regrowth rate raises or
- * lowers the population. Each Seed starts near where its Traits settle, so the opening minutes
- * aren't a rush away from it. Hunting is the carnivores' Attitudes responding to Cues, never their
- * Species.
+ * The size of every Landscape's World, in World units: Classic's Patches are placed for it. It
+ * stays the same whichever Landscape lays a World out, as does wraparound, so that Landscapes differ
+ * only in what is in the World.
  */
-export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | "foodPatches"> & {
+export const LANDSCAPE_WORLD_SIZE = { width: 1600, height: 900 } as const;
+
+/**
+ * The herbivores a World starts with when its Food Patches regrow the Food budget, shared evenly
+ * between its herbivore Species. A Landscape with more or less Food starts more or fewer in
+ * proportion, so its Food feeds them about as well as Classic's feeds its own.
+ */
+export const STARTING_HERBIVORES_AT_FOOD_BUDGET = 300;
+
+/**
+ * How many herbivores a World starts with for each carnivore, whose share goes evenly between its
+ * carnivore Species: few enough carnivores that the herbivores outbreed them while they learn to
+ * hunt, enough that they find prey before they starve.
+ */
+export const STARTING_HERBIVORES_PER_CARNIVORE = 7.5;
+
+/**
+ * Classic, the fixed Landscape that tests and `npm run balance`'s baseline run on, with its Food
+ * richness in a Mass 1 Boid's Mouthfuls; its Landscape turns that into Energy. Its Food Patches set
+ * the Food budget, and its Species' starting counts follow from that budget. Herbivores graze the
+ * default Food Patches, and a few carnivores hunt them. Tuned with `npm run balance` at the default
+ * Mutation rate so that both last at least ten minutes at normal speed, and the Food regrowth rate
+ * raises or lowers the population. Each Seed starts near where its Traits settle, so the opening
+ * minutes aren't a rush away from it. Hunting is the carnivores' Attitudes responding to Cues, never
+ * their Species.
+ */
+export const CLASSIC_IN_MOUTHFULS: {
+  readonly species: readonly Omit<SpeciesDefinition, "boidCount">[];
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
 } = {
-  width: 1600,
-  height: 900,
   species: [
     {
       name: "Coral",
       colour: "#ff8a7a",
-      boidCount: 300,
       seed: {
         // Some Toughness from the start, so that its first units count against Bites (ADR 0006),
         // and a little Bite to Bite back with: about where both settle under the carnivores.
@@ -402,7 +422,6 @@ export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | 
     {
       name: "Blue",
       colour: "#7fd4ff",
-      boidCount: 40,
       seed: {
         diet: 1,
         // Bigger than a herbivore, so its size Attitude makes it chase them.
