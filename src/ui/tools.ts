@@ -15,6 +15,8 @@ export interface Dab {
   readonly tick: number;
   /** The selected Species, if any. */
   readonly speciesId: number | undefined;
+  /** The Food Richness the Food brush paints with. */
+  readonly foodRichness: number;
 }
 
 interface ToolSpec {
@@ -89,16 +91,17 @@ export const TOOLS = {
   },
   paintFood: {
     label: "Paint Food",
-    title: "Drag to paint Food Patches, where Food regrows",
+    title: "Drag to paint Food Patches, where Food regrows, as rich or poor as the slider sets",
     // Each dab paints one Food Patch, overlapping into a stroke.
     brushRadius: FOOD_PATCH_BRUSH_RADIUS,
     drags: true,
-    act: ({ x, y, tick }) => ({
+    act: ({ x, y, tick, foodRichness }) => ({
       type: "paintFoodPatch",
       tick,
       x,
       y,
       radius: FOOD_PATCH_BRUSH_RADIUS,
+      richness: foodRichness,
     }),
   },
   eraseFood: {

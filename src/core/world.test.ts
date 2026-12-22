@@ -53,28 +53,37 @@ describe("World", () => {
 
   it("replays every mechanic and action identically from the same random seed, and diverges for another", () => {
     // Two Species, one a carnivore that Bites the other and scavenges Carcasses, with Food,
-    // Reproduction and Mutation, and every kind of action stamped part-way through.
+    // Reproduction, Mutation and Speciation, and every kind of action stamped part-way through.
     function run(randomSeed: number) {
       const world = createWorld({
         randomSeed,
         width: 600,
         height: 400,
         species: [
-          { name: "Grazers", colour: "#7fd4ff", seed: { foodAttitude: 2 } },
+          // Wary of carnivores, a little tough and far more numerous than the Hunters, so that
+          // enough Grazers outlive Hunters catching them while they eat to breed and split into new
+          // Species.
+          {
+            name: "Grazers",
+            colour: "#7fd4ff",
+            seed: { foodAttitude: 2, dietAttitude: -3, toughness: 1 },
+            boidCount: 100,
+          },
           {
             name: "Hunters",
             colour: "#ff8a7a",
             seed: {
               diet: 1,
               sizeAttitude: -3,
-              bite: 3,
+              // Not so strong that, eating what they kill, they leave too few Grazers to split.
+              bite: 2,
               foodAttitude: 0,
               carcassAttitude: 2,
               size: 7,
             },
+            boidCount: 20,
           },
         ],
-        boidCount: 120,
         obstacles: [{ x: 100, y: 300, radius: 30 }],
         foodPatches: [{ x: 300, y: 200, radius: 150 }],
         environment: { mutationRate: 0.1 },
@@ -85,7 +94,14 @@ describe("World", () => {
         environment: { foodRegrowthRate: 4, movementCost: 0.2 },
       });
       world.submit({ type: "movePlayer", tick: 60, x: 100, y: 100 });
-      world.submit({ type: "paintFoodPatch", tick: 70, x: 500, y: 300, radius: 80 });
+      world.submit({
+        type: "paintFoodPatch",
+        tick: 70,
+        x: 500,
+        y: 300,
+        radius: 80,
+        richness: 40,
+      });
       world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
       world.submit({
         type: "spawn",
@@ -95,6 +111,12 @@ describe("World", () => {
         y: 200,
         count: 20,
         radius: 50,
+      });
+      // After the created Species takes id 2, a threshold low enough for lineages to split.
+      world.submit({
+        type: "setEnvironment",
+        tick: 100,
+        environment: { speciationThreshold: 0.04 },
       });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
@@ -134,7 +156,8 @@ describe("World", () => {
     const otherSeed = run(6);
 
     // Deaths left Carcasses, Reproduction made Children with Mutations, Hunters (who can't eat
-    // Food) fed well enough by Biting to reproduce, Food grew, and the created Species lived.
+    // Food) fed well enough on their kills to reproduce, Food grew, the created Species lived, and
+    // lineages split off as new Species.
     expect(first.mostCarcasses).toBeGreaterThan(0);
     expect(first.deepestLineageDepth).toBeGreaterThan(0);
     expect(first.deepestHunterLineageDepth).toBeGreaterThan(0);
@@ -143,7 +166,8 @@ describe("World", () => {
       boids.some(({ genome, speciesId }) => genome.speed !== species[speciesId]?.seed.speed),
     ).toBe(true);
     expect(first.mostFood).toBeGreaterThan(0);
-    expect(first.snapshot.species).toHaveLength(3);
+    expect(first.snapshot.species[2]?.name).toBe("Latecomers");
+    expect(first.snapshot.species.some((entry) => entry.parentSpeciesId !== null)).toBe(true);
     expect(first.snapshot.species[2]?.populationHistory.some((population) => population > 0)).toBe(
       true,
     );

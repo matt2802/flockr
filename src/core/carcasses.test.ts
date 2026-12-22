@@ -30,30 +30,37 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome,
+    // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
+    genome: { toughness: 0, ...genome },
     ...(energy !== undefined && { energy }),
   };
 }
 
-// Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run.
-const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, bite: 1 };
+// Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run. Of
+// Mass 1, like a default Seed's Boid.
+const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, size: 4 };
 
 interface Feast {
-  /** Energy the eater gained from the Carcass: its Energy against a run where it ignores Carcasses. */
+  /**
+   * Energy the eater gained from the Carcass, counting what is still in its Gut: its Energy against
+   * a run where it ignores Carcasses.
+   */
   readonly eaterGain: number;
-  /** Energy the Carcass lost to Bites: its Energy against a run with no eater beside it. */
+  /** Energy the Carcass lost to Mouthfuls: its Energy against a run with no eater beside it. */
   readonly carcassLoss: number;
 }
 
 /**
  * A Boid of `eaterSpecies` and `eater` Traits beside a Boid of DEAD that dies on the first tick,
- * run for `ticks` ticks of eating its Carcass. Spending on living and moving never depends on
- * where a Boid goes, so the comparison runs isolate what eating did.
+ * run for `ticks` ticks of eating its Carcass. Moving is free, so that standing still to eat saves
+ * nothing, and spending never depends on where a Boid goes: the comparison runs isolate what eating
+ * did.
  */
 function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Feast {
   function run(eaterGenome: Partial<Genome>, withEater: boolean) {
     const world = createWorld({
       ...roomy,
+      environment: { movementCost: 0 },
       boids: [
         placed(DEAD, 500, 500, {}, LAST_GASP),
         ...(withEater ? [placed(eaterSpecies, 497, 500, eaterGenome)] : []),
@@ -62,7 +69,11 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
     // The first tick kills the Boid and leaves its Carcass; eating starts on the next.
     world.advance(1 + ticks);
     const { boids, carcasses } = world.snapshot();
-    return { eaterEnergy: boids[0]?.energy ?? NaN, carcassEnergy: carcasses[0]?.energy ?? 0 };
+    const eater = boids[0];
+    return {
+      eaterEnergy: (eater?.energy ?? NaN) + (eater?.gut ?? NaN),
+      carcassEnergy: carcasses[0]?.energy ?? 0,
+    };
   }
   const eating = run(eater, true);
   const ignoring = run({ ...eater, carcassAttitude: 0 }, true);
@@ -74,7 +85,7 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
 }
 
 describe("Carcasses", () => {
-  it("every Death leaves a Carcass where the Boid died, holding Energy in proportion to its size", () => {
+  it("every Death leaves a Carcass where the Boid died, holding Energy in proportion to its Mass", () => {
     const world = createWorld({
       ...roomy,
       boids: [
@@ -94,13 +105,14 @@ describe("Carcasses", () => {
     expect(small?.size).toBe(4);
     expect(small?.speciesId).toBe(DEAD);
     expect(small?.energy).toBeGreaterThan(0);
-    expect(big?.energy).toBeCloseTo(2 * (small?.energy ?? NaN), 9);
+    // Twice the size is four times the Mass.
+    expect(big?.energy).toBeCloseTo(4 * (small?.energy ?? NaN), 9);
   });
 
   // A Carcass also holds whatever Energy its Boid had left, but Death comes only once a Boid's
   // Energy has run out, so through the seam that part is always nothing. This pins down that it
   // adds nothing, and that nothing comes off for a Boid that died owing Energy.
-  it("a Boid dies with no Energy left over, so its Carcass holds its size's worth alone", () => {
+  it("a Boid dies with no Energy left over, so its Carcass holds its Mass's worth alone", () => {
     const world = createWorld({
       ...roomy,
       boids: [
@@ -115,6 +127,36 @@ describe("Carcasses", () => {
     expect(barelyAlive?.energy).toBeGreaterThan(0);
     expect(empty?.energy).toBeCloseTo(barelyAlive?.energy ?? NaN, 9);
     expect(owing?.energy).toBeCloseTo(barelyAlive?.energy ?? NaN, 9);
+  });
+
+  it("a Boid that dies with a meal in its Gut leaves that in its Carcass too", () => {
+    /** The Energy of the Carcass a Boid leaves, dying on its first tick, and the Food it ate. */
+    function deathOnFood(withFood: boolean) {
+      const world = createWorld({
+        ...roomy,
+        environment: { foodRegrowthRate: 0 },
+        ...(withFood && { foodPatches: [{ x: 500, y: 500, radius: 0.01 }] }),
+        // Deep enough in debt that a tick of Digestion can't save it.
+        boids: [placed(DEAD, 500, 500, { diet: 0 }, -50)],
+      });
+      const foodAtStart = world.snapshot().food[0]?.energy ?? 0;
+      world.advance(1);
+      const { boids, carcasses, food } = world.snapshot();
+      expect(boids).toHaveLength(0);
+      return {
+        carcassEnergy: carcasses[0]?.energy ?? NaN,
+        eaten: foodAtStart - (food[0]?.energy ?? 0),
+      };
+    }
+
+    const fed = deathOnFood(true);
+    const unfed = deathOnFood(false);
+    expect(fed.eaten).toBeGreaterThan(0);
+    const fromGut = fed.carcassEnergy - unfed.carcassEnergy;
+    // What it ate, less the little it digested before it died.
+    expect(fromGut).toBeGreaterThan(0);
+    expect(fromGut).toBeLessThan(fed.eaten);
+    expect(fromGut).toBeGreaterThan(fed.eaten / 2);
   });
 
   it("a Carcass fades steadily to nothing over the Environment's Carcass fade time", () => {
@@ -163,57 +205,86 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses[0]?.energy).toBeCloseTo(left * 0.8, 9);
   });
 
-  it("a Boid whose Attitude towards Carcasses is to chase Bites one it touches, keeping the Energy drained scaled by its Diet", () => {
+  it("a Boid whose Attitude towards Carcasses is to chase eats one it touches in Mouthfuls, a carnivore keeping all the Energy eaten, a generalist less than half and a herbivore none", () => {
     const carnivore = feast({ ...SCAVENGER, diet: 1 }, 20);
     const generalist = feast({ ...SCAVENGER, diet: 0.5 }, 20);
     const herbivore = feast({ ...SCAVENGER, diet: 0 }, 20);
 
-    // One Bite a tick for 20 ticks, at a Bite of 1 Energy per tick.
-    expect(carnivore.carcassLoss).toBeCloseTo(20, 9);
-    expect(carnivore.eaterGain).toBeCloseTo(20, 9);
-    expect(generalist.carcassLoss).toBeCloseTo(20, 9);
-    expect(generalist.eaterGain).toBeCloseTo(10, 9);
-    expect(herbivore.carcassLoss).toBeCloseTo(20, 9);
+    // Each takes the same Mouthfuls, whatever its Diet.
+    expect(carnivore.carcassLoss).toBeGreaterThan(0);
+    expect(carnivore.eaterGain).toBeCloseTo(carnivore.carcassLoss, 9);
+    expect(generalist.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
+    expect(generalist.eaterGain).toBeGreaterThan(0);
+    expect(generalist.eaterGain).toBeLessThan(generalist.carcassLoss / 2);
+    expect(herbivore.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
     expect(herbivore.eaterGain).toBeCloseTo(0, 9);
   });
 
-  it("a Boid that ignores or flees Carcasses never Bites one", () => {
+  it("sets how fast a Carcass is eaten by the eater's Mass, not its Bite", () => {
+    const plain = feast({ ...SCAVENGER, diet: 1 }, 20);
+    expect(feast({ ...SCAVENGER, diet: 1, bite: 10 }, 20).carcassLoss).toBeCloseTo(
+      plain.carcassLoss,
+      9,
+    );
+    expect(feast({ ...SCAVENGER, diet: 1, size: 8 }, 20).carcassLoss).toBeGreaterThan(
+      plain.carcassLoss,
+    );
+  });
+
+  it("a Boid that ignores or flees Carcasses never eats one", () => {
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: 0 }, 20).carcassLoss).toBe(0);
     expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: -1 }, 20).carcassLoss).toBe(0);
   });
 
-  it("a Boid never Bites the Carcass of its own Species", () => {
+  it("a Boid never eats the Carcass of its own Species", () => {
     const sameSpecies = feast({ ...SCAVENGER, diet: 1 }, 20, DEAD);
     expect(sameSpecies.carcassLoss).toBe(0);
     expect(sameSpecies.eaterGain).toBe(0);
   });
 
-  it("Bites on one Carcass stack, sharing what it holds when they ask for more, and leave nothing behind", () => {
-    const eater = { ...SCAVENGER, diet: 1, bite: 10 };
-    const world = createWorld({
-      ...roomy,
-      boids: [
-        placed(DEAD, 500, 500, { size: 1 }, LAST_GASP),
-        placed(EATERS, 497, 500, eater),
-        placed(EATERS, 503, 500, eater),
-      ],
-    });
-    world.advance(1);
-    const held = world.snapshot().carcasses[0]?.energy ?? NaN;
-    const before = world.snapshot().boids.map((boid) => boid.energy);
-    // Two Bites of 10 ask for more than a size-1 Carcass holds.
-    expect(held).toBeLessThan(20);
-
-    world.advance(1);
-    const { boids, carcasses } = world.snapshot();
-    expect(carcasses).toHaveLength(0);
-    for (const [i, boid] of boids.entries()) {
-      // Each got half of what the Carcass held, less one tick of living and moving, which costs
-      // far less than one Energy.
-      const spent = (before[i] ?? NaN) + held / 2 - boid.energy;
-      expect(spent).toBeGreaterThan(0);
-      expect(spent).toBeLessThan(0.5);
+  it("Boids eating one Carcass share what is left in proportion to their Mouthfuls, and leave nothing behind", () => {
+    // Mass 0.25, whose Mouthful is less than a size-2 Carcass holds, and Mass 4, whose Mouthful is
+    // more, so capped at all there is.
+    const small = placed(EATERS, 499, 500, { ...SCAVENGER, diet: 1, size: 2 });
+    const big = placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 });
+    /**
+     * What the Carcass held once it was left, and what each eater gained in the next tick from
+     * eating it, counting what is in its Gut, where eating puts Energy before Digestion does.
+     */
+    function eatOneCarcass(eaters: BoidPlacement[]) {
+      const world = createWorld({
+        ...roomy,
+        environment: { movementCost: 0 },
+        boids: [placed(DEAD, 500, 500, { size: 2 }, LAST_GASP), ...eaters],
+      });
+      world.advance(1);
+      const held = world.snapshot().carcasses[0]?.energy ?? NaN;
+      const before = world.snapshot().boids.map((boid) => boid.energy + boid.gut);
+      world.advance(1);
+      const { boids, carcasses } = world.snapshot();
+      const gains = boids.map((boid, i) => boid.energy + boid.gut - (before[i] ?? NaN));
+      return { held, gains, carcassesLeft: carcasses.length };
     }
+
+    // Alone, the small Boid takes a whole Mouthful and leaves some behind.
+    const alone = eatOneCarcass([small]);
+    expect(alone.carcassesLeft).toBe(1);
+    const mouthful = alone.gains[0] ?? NaN;
+    expect(mouthful).toBeGreaterThan(0);
+    expect(mouthful).toBeLessThan(alone.held / 2);
+
+    const together = eatOneCarcass([small, big]);
+    expect(together.held).toBeLessThan(25);
+    expect(together.carcassesLeft).toBe(0);
+    const [fromSmall = NaN, fromBig = NaN] = together.gains;
+    // Each gained its share of what the Carcass held, less one tick of living, which costs far less
+    // than one Energy.
+    const { held } = together;
+    const asked = mouthful + held;
+    expect(fromSmall).toBeGreaterThan((held * mouthful) / asked - 0.5);
+    expect(fromSmall).toBeLessThan((held * mouthful) / asked + 0.05);
+    expect(fromBig).toBeGreaterThan((held * held) / asked - 0.5);
+    expect(fromBig).toBeLessThan((held * held) / asked);
   });
 });
 
@@ -268,7 +339,7 @@ describe("Attitude towards Carcasses", () => {
     expect(chasing).toEqual(ignoring);
   });
 
-  it("a Boid doesn't react to a Carcass of its own Species, which it never Bites", () => {
+  it("a Boid doesn't react to a Carcass of its own Species, which it never eats", () => {
     const ignoring = boidNearOneCarcass(530, 470, 0, DEAD);
     const chasing = boidNearOneCarcass(530, 470, 2, DEAD);
     expect(chasing).toEqual(ignoring);

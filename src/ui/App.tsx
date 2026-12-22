@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
+  DEFAULT_FOOD_RICHNESS,
   DEFAULT_WORLD,
   type Environment,
   type SpeciesDefinition,
@@ -59,9 +60,10 @@ export function App() {
   const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
-  // Every createSpecies action comes from here, and the core numbers Species in creation order, so
-  // this predicts the id the next one gets even before its tick has run.
-  const nextSpeciesIdRef = useRef(DEFAULT_WORLD_SPECIES.length);
+  const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
+  // How many createSpecies actions are stamped with the tick that runs next, so the id each will
+  // get can be predicted before that tick has run.
+  const pendingCreationsRef = useRef({ tick: -1, count: 0 });
   // Where the pointer wants the Player, handed to the World once per frame rather than per pointer
   // event; null takes the Player out of the World.
   const playerTargetRef = useRef<PlayerTarget>({ position: null, sent: true });
@@ -118,9 +120,14 @@ export function App() {
     };
   }, [world]);
 
-  // The latest tool and Species, read by the pointer handler that the renderer keeps for good.
+  // The latest tool, Species and Food Richness, read by the pointer handler that the renderer keeps
+  // for good.
   const toolRef = useRef(tool);
   const selectedSpeciesIdRef = useRef(selectedSpeciesId);
+  const foodRichnessRef = useRef(foodRichness);
+  useEffect(() => {
+    foodRichnessRef.current = foodRichness;
+  }, [foodRichness]);
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
@@ -145,6 +152,7 @@ export function App() {
         y,
         tick,
         speciesId: selectedSpeciesIdRef.current,
+        foodRichness: foodRichnessRef.current,
       });
       if (action) world.submit(action);
       lastDab = { x, y };
@@ -206,14 +214,21 @@ export function App() {
   }
 
   function createSpecies(definition: SpeciesDefinition): void {
-    const tick = nextTick();
-    if (!world || tick === undefined) return;
+    const latest = latestSnapshotRef.current;
+    if (!world || !latest) return;
+    const { tick } = latest;
     world.submit({ type: "createSpecies", tick, ...definition });
-    setSelectedSpeciesId(nextSpeciesIdRef.current);
-    nextSpeciesIdRef.current++;
+    // The core numbers Species in the order they are added. Speciation adds them too, but only
+    // after a tick's actions, so this one's id is the count now plus those created before it on
+    // the same tick.
+    const pending = pendingCreationsRef.current;
+    const earlier = pending.tick === tick ? pending.count : 0;
+    pendingCreationsRef.current = { tick, count: earlier + 1 };
+    setSelectedSpeciesId(latest.species.length + earlier);
   }
 
   const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
+  const parentSpecies = species.find((entry) => entry.id === selectedSpecies?.parentSpeciesId);
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -235,6 +250,8 @@ export function App() {
         onCreateSpecies={createSpecies}
         tool={tool}
         onToolChange={setTool}
+        foodRichness={foodRichness}
+        onFoodRichnessChange={setFoodRichness}
       />
       {environment && (
         <EnvironmentPanel environment={environment} onEnvironmentChange={changeEnvironment} />
@@ -242,8 +259,16 @@ export function App() {
       <PopulationGraph
         species={species}
         sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
+        tick={worldTick}
+        selectedSpeciesId={selectedSpeciesId}
       />
-      {selectedSpecies && <SpeciesCard species={selectedSpecies} />}
+      {selectedSpecies && snapshot && (
+        <SpeciesCard
+          species={selectedSpecies}
+          parentSpecies={parentSpecies}
+          boids={snapshot.boids}
+        />
+      )}
     </div>
   );
 }

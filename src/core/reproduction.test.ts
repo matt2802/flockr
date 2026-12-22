@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  reproductionAndCapacityOf,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
@@ -24,10 +25,10 @@ function boidWith(energy: number, placement: Partial<BoidPlacement> = {}): BoidP
 }
 
 /**
- * The Energy a default Boid spends in one tick, learnt from the World itself. The drain depends on
+ * The Energy a default Boid spends in one tick, learnt from the World itself. Its Upkeep depends on
  * the Genome and the Environment alone, so it is the same for a parent about to reproduce.
  */
-function drainPerTick(conditions: Partial<InitialConditions> = {}): number {
+function upkeepPerTick(conditions: Partial<InitialConditions> = {}): number {
   const world = createWorld({ ...roomy, ...conditions, boids: [boidWith(50)] });
   world.advance(1);
   return 50 - (world.snapshot().boids[0]?.energy ?? NaN);
@@ -47,7 +48,7 @@ describe("Reproduction", () => {
     expect(boids).toHaveLength(2);
     for (const boid of boids) expect(boid.speciesId).toBe(1);
     const total = boids.reduce((sum, boid) => sum + boid.energy, 0);
-    expect(total).toBeCloseTo(1000 - drainPerTick({ species }), 9);
+    expect(total).toBeCloseTo(1000 - upkeepPerTick({ species }), 9);
     expect(boids[0]?.energy).toBeCloseTo(boids[1]?.energy ?? NaN, 9);
   });
 
@@ -60,7 +61,13 @@ describe("Reproduction", () => {
   });
 
   it("goes on tick after tick while Boids have Energy enough, with no generations", () => {
-    const world = createWorld({ ...roomy, boids: [boidWith(3000)] });
+    // No Mutation, so every Child has its parent's Mass and needs the same Energy to reproduce.
+    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      boids: [boidWith(15 * reproductionEnergy)],
+    });
 
     const populations: number[] = [];
     for (let t = 0; t < 5; t++) {
@@ -68,7 +75,7 @@ describe("Reproduction", () => {
       populations.push(world.snapshot().boids.length);
     }
 
-    // 3000 halves to 1500, 750, 375 and then 187.5, short of what Reproduction needs.
+    // 15 times what Reproduction needs halves to 7.5, 3.75, 1.875 and then 0.9375 times, short of it.
     expect(populations).toEqual([2, 4, 8, 16, 16]);
   });
 });

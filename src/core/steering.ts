@@ -17,7 +17,6 @@ import {
 } from "./sight";
 import {
   AVOIDANCE_LOOKAHEAD,
-  BOID_MAX_TURN_RADIANS_PER_TICK,
   BOID_WANDER_RADIANS_PER_TICK,
   GROUP_RANGE,
   OBSTACLE_CLEARANCE,
@@ -56,7 +55,8 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
  * overruled by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so
- * the order Boids are visited in never changes the outcome.
+ * the order Boids are visited in never changes the outcome. Returns how many Boids wanted to turn
+ * further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
@@ -66,7 +66,7 @@ export function steerBoids(
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   bounds: WorldBounds,
-): void {
+): number {
   const viewer = createViewer();
   const sighting = createSighting();
   const desire: Desire = { x: 0, y: 0, steered: false };
@@ -80,8 +80,10 @@ export function steerBoids(
     forwardY: forwardYs,
     nextGroupSize,
     traits,
+    maxTurnRadiansPerTick,
   } = boids;
   const { width, height, wraparound } = bounds;
+  let cutShort = 0;
   for (let i = 0; i < boids.count; i++) {
     const heading = headings[i] ?? 0;
     forwardXs[i] = Math.cos(heading);
@@ -195,7 +197,7 @@ export function steerBoids(
       }
       // Of Food and Carcasses, only the nearest in Sight pulls, so a Boid heads for one at a time
       // rather than for the middle of a Patch, and a full Patch pulls no harder than a single Food.
-      // A Boid skips the Carcasses of its own Species, since it never Bites them.
+      // A Boid skips the Carcasses of its own Species, since it never eats them.
       const foodAttitude = traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0;
       if (foodAttitude !== 0 && findNearestInSight(food, viewer, bounds, sighting)) {
         pull(desire, foodAttitude, sighting);
@@ -231,13 +233,19 @@ export function steerBoids(
       desiredHeading = Math.atan2(desire.y, desire.x);
     }
 
+    // However it wants to turn, a Boid turns no more than its Turning Circle allows, even to avoid
+    // a Wall or an Obstacle: moveBoids keeps it out of those when it can't turn in time.
     const turn = wrapAngle(desiredHeading - heading);
-    turns[i] = clamp(turn, -BOID_MAX_TURN_RADIANS_PER_TICK, BOID_MAX_TURN_RADIANS_PER_TICK);
+    const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
+    turns[i] = clamp(turn, -maxTurn, maxTurn);
+    // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
+    if ((turn > maxTurn || turn < -maxTurn) && (boids.eatingTicksLeft[i] ?? 0) <= 0) cutShort++;
   }
 
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
+  return cutShort;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
@@ -285,7 +293,8 @@ function obstacleAvoidanceHeading(
 /**
  * Moves every Boid at its full speed along its heading after this tick's turn and a random
  * wander, then keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
- * of every Obstacle.
+ * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
+ * turning, and has a tick less of it to wait (ADR 0005).
  */
 export function moveBoids(
   boids: BoidBuffers,
@@ -293,9 +302,26 @@ export function moveBoids(
   bounds: WorldBounds,
   random: Random,
 ): void {
-  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
+  const {
+    x: xs,
+    y: ys,
+    heading: headings,
+    turn: turns,
+    traits,
+    eatingTicksLeft,
+    stoodStill,
+  } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
+    const eatingTicks = eatingTicksLeft[i] ?? 0;
+    if (eatingTicks > 0) {
+      // Part of a tick left still holds it for the whole tick, so it may take its next Mouthful
+      // this tick, from where it stands.
+      eatingTicksLeft[i] = Math.max(0, eatingTicks - 1);
+      stoodStill[i] = 1;
+      continue;
+    }
+    stoodStill[i] = 0;
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;

@@ -134,9 +134,10 @@ describe("the Player", () => {
   it("in Scare mode never kills a Boid or costs it Energy, however long it chases a flock", () => {
     const flock = () => createWorld({ randomSeed: 3, width: 400, height: 300, boidCount: 120 });
     const world = flock();
-    // The same flock with no Player, which only living and moving drain.
+    // The same flock with no Player, which spends only on living and moving.
     const alone = flock();
-    for (let tick = 0; tick < 1200; tick++) {
+    // As long as a Spawned Boid lives on the Energy it starts with: the World has no Food.
+    for (let tick = 0; tick < 600; tick++) {
       // Sweep back and forth through the World, so it runs into Boids over and over.
       const sweep = (tick % 200) / 200;
       world.submit({
@@ -148,13 +149,13 @@ describe("the Player", () => {
     }
     const energies = (snapshot: WorldSnapshot) => snapshot.boids.map((boid) => boid.energy);
 
-    for (let checkpoint = 0; checkpoint < 12; checkpoint++) {
+    for (let checkpoint = 0; checkpoint < 6; checkpoint++) {
       world.advance(100);
       alone.advance(100);
       expect(world.snapshot().boids).toHaveLength(120);
       expect(energies(world.snapshot())).toEqual(energies(alone.snapshot()));
     }
-    // Energy really was draining all along, so the Player had every chance to add to it.
+    // Energy really was being spent all along, so the Player had every chance to add to it.
     expect(Math.max(...energies(world.snapshot()))).toBeLessThan(
       Math.min(...energies(flock().snapshot())),
     );

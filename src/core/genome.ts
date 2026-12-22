@@ -1,8 +1,10 @@
 import { clamp } from "./geometry";
 import type { Random } from "./random";
 import {
-  BASE_LIVING_ENERGY_PER_TICK,
   DEFAULT_SEED,
+  DIET_CURVE_EXPONENT,
+  LIVING_ENERGY_PER_MASS,
+  LIVING_MASS_EXPONENT,
   MAX_SIGHT_AREA,
   TRAIT_BOUNDS,
   TRAIT_ENERGY_PER_TICK,
@@ -25,13 +27,14 @@ export const TRAIT_NAMES = [
   /** Full width of the Boid's forward-facing Sight cone. */
   "sightConeWidthRadians",
   /**
-   * Energy per tick the Boid drains from a Boid it Bites, before the target's Toughness reduces
-   * it. Its Diet scales how much of that it keeps.
+   * Health per tick the Boid takes from a Boid it Bites, before the target's Toughness cuts it. A
+   * Bite moves no Energy: a biter feeds only by eating what it kills (ADR 0006).
    */
   "bite",
   /**
-   * How much the Boid takes off the total of the Bites on it each tick: they drain
-   * max(0, total − toughness), so a lone Bite no stronger than it drains nothing.
+   * How much the Boid cuts each Bite on it: a Bite takes bite × K / (K + toughness) of its Health,
+   * K being TOUGHNESS_HALVING_BITES, so more always helps, with diminishing returns, and never makes
+   * it immune (ADR 0006).
    */
   "toughness",
   // Flocking Rule weights, towards the Boid's own Species only.
@@ -40,7 +43,8 @@ export const TRAIT_NAMES = [
   "cohesionWeight",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * signal Cue. Energy from Food is scaled by (1 − diet), and Energy from Bites by diet.
+   * signal Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by
+   * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
@@ -71,7 +75,7 @@ export const TRAIT_NAMES = [
   "foodAttitude",
   /**
    * Attitude towards the nearest Carcass it can see, other than its own Species'. Only a Boid that
-   * chases Carcasses (positive) Bites them.
+   * chases Carcasses (positive) eats them.
    */
   "carcassAttitude",
   /** Attitude towards the Player. */
@@ -158,15 +162,26 @@ export function readGenome(traits: Float64Array, base: number): Genome {
 }
 
 /**
- * The Energy a Boid with the Traits at `base` spends per tick on living and on its physical
- * Traits, before moving.
+ * The Energy a Boid with the Traits at `base` and `mass` spends per tick on living, before moving:
+ * its Mass's upkeep, which grows more slowly than its Mass (ADR 0003), and the costs of its
+ * Sight and Bite.
  */
-export function livingEnergyPerTickOf(traits: Float64Array, base: number): number {
-  let energyPerTick = BASE_LIVING_ENERGY_PER_TICK;
+export function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
+  let energyPerTick = LIVING_ENERGY_PER_MASS * mass ** LIVING_MASS_EXPONENT;
   for (let t = 0; t < TRAIT_COUNT; t++) {
     energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
   }
   return energyPerTick;
+}
+
+/** The share of a Food's Energy a Boid of this Diet keeps: all of it for a pure herbivore. */
+export function foodShareOf(diet: number): number {
+  return (1 - diet) ** DIET_CURVE_EXPONENT;
+}
+
+/** The share of a Carcass's Energy a Boid of this Diet keeps: all of it for a pure carnivore. */
+export function carcassShareOf(diet: number): number {
+  return diet ** DIET_CURVE_EXPONENT;
 }
 
 /**

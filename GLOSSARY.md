@@ -36,7 +36,7 @@ A single autonomous creature in the **World**. It belongs to exactly one **Speci
 _Avoid_: Agent, bird, particle, entity
 
 **Species**:
-A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such: how Species treat each other emerges from **Cues**.
+A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such, not even one they split from: how Species treat each other emerges from **Cues**. A Species is either **Spawned** from a **Seed** or founded by **Speciation**, and a Boid's Species is fixed at birth.
 _Avoid_: Type, team, faction, class
 
 **Predator** / **Prey**:
@@ -58,11 +58,15 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. A Boid eats the Food it touches when its **Attitude** towards Food is to chase, gaining Energy scaled by the herbivore end of its **Diet**. Boids touching the same Food share it equally.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Attitude** towards Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. The user can paint and erase them.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each.
+
+**Food Richness**:
+The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
+_Avoid_: Food value, quality, density
 
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.
@@ -73,21 +77,49 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus whatever Energy it had left, and fades over time. It is eaten by **Biting**, just like a live Boid, so never by the dead Boid's own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
 
 **Energy**:
-A **Boid's** store of life. Living and moving spend it, eating gains it, reaching enough triggers **Reproduction**, and running out causes **Death**.
-_Avoid_: Health, HP, fitness
+The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the two ways to **Death**. **Bites** never take it.
+_Avoid_: HP, fitness
+
+**Upkeep**:
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of **Mass** 1, the default **Seed's** size with no **Toughness**, so they stay in step however living and moving costs are tuned.
+_Avoid_: Drain, metabolism, burn
+
+**Energy Capacity**:
+The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a sated Boid stops eating because its Gut has no room for a whole **Mouthful**.
+_Avoid_: Max energy, reserve, stomach
+
+**Health**:
+How much **Bites** can take from a **Boid** before it dies of its wounds: a pool of its own, separate from **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
+_Avoid_: HP, hit points, life
+
+**Gut**:
+Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for a whole **Mouthful** can't eat.
+_Avoid_: Stomach, belly, crop
+
+**Digestion**:
+The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
+_Avoid_: Metabolism, absorption
+
+**Mouthful**:
+How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for a whole one, so a sated Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+_Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
+
+**Eating Time**:
+How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+_Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:
 The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**), and physical Traits carry an **Energy** cost (speed only through moving, which the **Environment's** movement cost scales).
+One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**). Physical Traits have a downside: size and **Toughness** add **Mass**, speed costs **Energy** through moving, and **Sight** and **Bite** carry Energy costs of their own.
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:
@@ -99,24 +131,32 @@ A visible property of another **Boid** that **Attitudes** respond to. The Cues a
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
-A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**. It happens continuously, with no generations.
+A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it. The Energy needed is in proportion to the Boid's **Mass**, so small Boids breed fast on little Energy. It happens continuously, with no generations.
 _Avoid_: Breeding, spawning
 
 **Child**:
-A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**.
+A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**, unless it founds a new one through **Speciation**.
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids** (the ones it kills, and **Carcasses**). The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from eating Boids by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from meat than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy of the Boids it eats. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
 _Avoid_: Food type, carnivory
 
 **Bite**:
-The act of eating another **Boid**: draining **Energy** from it and keeping what is drained. It is also the physical **Trait** that sets how much one Bite drains. Bites from several **Boids** stack, and any Boid can Bite what attacks it. A Boid never Bites its own **Species**.
+The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also the physical **Trait** that sets how much Health one Bite takes from a Boid with no **Toughness**. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill and whose **Attitude** towards **Carcasses** is to chase takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough; any other killer moves on.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. A **Carcass** has no Toughness.
-_Avoid_: Armour, defence, health
+A physical **Trait** that reduces the **Health** each **Bite** on a **Boid** takes, every Bite by the same fraction: more Toughness always helps, with diminishing returns, and never makes a Boid immune. So a pack can still kill a tough Boid, if it is big enough for its Health. Toughness adds **Mass**, so it is paid for in agility and **Energy**, and it raises the Boid's maximum Health too.
+_Avoid_: Armour, defence
+
+**Mass**:
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy**, how much Energy **Reproduction** needs, its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
+_Avoid_: Weight, bulk
+
+**Turning Circle**:
+How widely a **Boid** has to turn, widening as its speed and **Mass** grow. It is derived, not a **Trait**, so a slow, light Boid can escape a faster, heavier one by turning away.
+_Avoid_: Agility, turn rate, turning radius
 
 **Drive**:
 A transient internal state that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**.
@@ -134,14 +174,30 @@ The **Drive** that rises with the size of a **Boid's** own group and falls with 
 _Avoid_: Courage, morale
 
 **Lineage Depth**:
-The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**. It is a per-Boid count, not a global generation clock.
+The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**, counted across **Speciation**: a new **Species'** founder carries on its parent's count. It is a per-Boid count, not a global generation clock.
 _Avoid_: Generation
 
 **Mutation**:
 A small random change to a **Trait** during **Reproduction**.
 
+**Divergence**:
+How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species whose Boids change together stays one Species.
+_Avoid_: Drift, genetic distance
+
+**Spread**:
+How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**, and grows as **Mutation** and selection pull them apart, so it shows a Species diverging inside itself.
+_Avoid_: Variance, diversity, range
+
+**Speciation**:
+A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
+_Avoid_: Fork, branching, subspecies
+
+**Species Family**:
+A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
+_Avoid_: Clade, lineage (that is **Lineage Depth**), tree
+
 **Death**:
-A **Boid** leaving the **World**, when its **Energy** runs out, whether from starvation or from being **Bitten**.
+A **Boid** leaving the **World**: of its wounds, when **Bites** bring its **Health** to 0, or of starvation, when its **Energy** runs out. The two are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)
 
 **Extinct**:
 The state of a **Species** with no living **Boids**. It stays known, keeping its last **Genome** and its **Seed**, and either can be used to **Spawn** it again.
@@ -180,20 +236,24 @@ A short, copyable text code that carries everything needed to recreate a varied 
 _Avoid_: Export, save file, seed string
 
 **Environment**:
-The **World**-wide conditions that shape selection without touching any **Genome**, such as **Food** regrowth rate, how quickly **Carcasses** fade, the **Energy** cost of moving, and mutation rate. Users can adjust them at any time.
+The **World**-wide conditions that shape selection without touching any **Genome**, such as **Food** regrowth rate, how quickly **Carcasses** fade, the **Energy** cost of moving, mutation rate, and the threshold for **Speciation**. Users can adjust them at any time.
 _Avoid_: Settings, globals
 
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, **Carcasses**, or **Bites** on each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
-A live summary of a **Species**: its population and its average **Traits** and **Attitudes**, with their trends.
+A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
 
 **Population Graph**:
-A chart of each **Species'** population over time.
+A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
+
+**Tallies**:
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+_Avoid_: Stats, metrics, telemetry
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

@@ -1,7 +1,8 @@
+import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { biteCarcasses, createCarcassSupply, fadeCarcasses, indexCarcasses } from "./carcasses";
+import { createCarcassSupply, eatCarcasses, fadeCarcasses, indexCarcasses } from "./carcasses";
 import { spendEnergy, reproduceBoids } from "./energy";
 import { changeEnvironment, type Environment } from "./environment";
 import {
@@ -15,8 +16,10 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, readGenome, TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
+import { constrainGenome, readGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
+import { digest } from "./gut";
+import { eatKills } from "./kills";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -27,8 +30,22 @@ import {
 } from "./obstacles";
 import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
+import {
+  averageSpeciesTraits,
+  createSpeciesAverages,
+  divergenceOf,
+  foundingColour,
+  foundingName,
+} from "./speciation";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, INITIAL_ENERGY } from "./tunables";
+import {
+  averageTraitsOf,
+  createTraitStatistics,
+  gatherTraits,
+  resetTraitStatistics,
+  traitSpreadOf,
+} from "./traitStatistics";
+import { DEFAULT_ENVIRONMENT, DEFAULT_SEED, DEFAULT_SPECIES, MAX_LIVING_SPECIES } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 
@@ -81,9 +98,19 @@ interface Species {
   readonly name: string;
   readonly colour: string;
   readonly seed: Genome;
+  /** The Species it split from by Speciation, or null if it was created. */
+  readonly parentSpeciesId: number | null;
+  /** The tick it was created or founded on. */
+  readonly foundedTick: number;
+  /**
+   * The root Species of its Species Family: the created Species it was founded from by Speciation,
+   * directly or through others, or itself if it was created. Species founded in the family are
+   * named after it.
+   */
+  readonly rootSpeciesId: number;
   /** Whether it has ever had a Boid, which tells an Extinct Species from one not yet Spawned. */
   hasLived: boolean;
-  /** Its population at every population sample so far; see `populationSampleIntervalTicks`. */
+  /** Its population at every sample since it was created or founded; see `populationSampleCount`. */
   readonly populationHistory: number[];
   /** A frozen copy of `populationHistory` for snapshots, made when one asks after a new sample. */
   populationHistoryView: readonly number[] | undefined;
@@ -98,8 +125,17 @@ export interface BoidPlacement {
   readonly speciesId?: number;
   /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
   readonly genome?: Partial<Genome>;
-  /** The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first tick. */
+  /**
+   * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
+   * tick. It may be more than the Boid's Energy Capacity, letting a test give it a long run of
+   * Reproductions, but such a Boid gains nothing until it is back under its capacity.
+   */
   readonly energy?: number;
+  /**
+   * The Health it starts with, as if Bites had already wounded it: whole by default, and never more
+   * than whole. At zero or below it dies of its wounds on its first tick.
+   */
+  readonly health?: number;
 }
 
 /** User input, stamped with the tick it takes effect on (ADR 0002). */
@@ -176,6 +212,8 @@ export type Action =
       readonly x: number;
       readonly y: number;
       readonly radius: number;
+      /** The Patch's Food richness, the Energy each of its Food holds; the default if left out. */
+      readonly richness?: number;
     }
   | {
       /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
@@ -211,6 +249,22 @@ export interface BoidSnapshot {
   /** The Boid's store of life. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
+   * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
+   * the Boid's Gut capacity (`gutAndDigestionOf`), and Digestion turns it into Energy.
+   */
+  readonly gut: number;
+  /**
+   * What Bites have left of the Boid's Health, up to its maximum when whole
+   * (`healthAndHealingOf`). It dies of its wounds when this reaches zero, and heals over time,
+   * paying for it from its Energy.
+   */
+  readonly health: number;
+  /**
+   * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
+   * Carcass. A Bite on it ends this at once.
+   */
+  readonly eating: boolean;
+  /**
    * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
    * placed Boid, its parent's plus one for a Child.
    */
@@ -221,17 +275,32 @@ export interface SpeciesSnapshot {
   readonly id: number;
   readonly name: string;
   readonly colour: string;
-  /** The Genome the Species' Spawned Boids start from. */
+  /**
+   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, its
+   * founder's Genome.
+   */
   readonly seed: Genome;
+  /** The Species it split from by Speciation, or null if it was created. */
+  readonly parentSpeciesId: number | null;
+  /** The tick it was created on, or founded on by Speciation. */
+  readonly foundedTick: number;
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
   readonly averageTraits: Genome | null;
+  /**
+   * Each Trait's Spread over the Species' living Boids, the standard deviation of its values: 0 when
+   * they all share one Genome, growing as Mutation and selection pull them apart. Null when it has
+   * no Boids.
+   */
+  readonly traitSpread: Genome | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
   readonly deepestLineageDepth: number;
   /**
-   * Its population at ticks 0, I, 2I… up to the latest sample, where I is the snapshot's
-   * `populationSampleIntervalTicks`. Zero for samples taken before the Species was created.
+   * Its population at the samples taken since it was created or founded: the samples fall at
+   * ticks 0, I, 2I… where I is the snapshot's `populationSampleIntervalTicks`, and every Species'
+   * history ends at the latest one, at tick ⌊tick / I⌋ × I. So a Species created later has a
+   * shorter history, starting at the first sample after it was created, with nothing before it.
    */
   readonly populationHistory: readonly number[];
   /**
@@ -241,26 +310,31 @@ export interface SpeciesSnapshot {
   readonly extinct: boolean;
 }
 
-/** A Food Patch, with the most Food it can hold at once. */
+/** A Food Patch, with its Food richness and the most whole Food it can hold at once. */
 export interface FoodPatchSnapshot extends FoodPatch {
+  readonly richness: number;
   readonly foodCap: number;
 }
 
-/** One Food, a stationary resource a Boid eats for Energy. */
+/** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
   readonly x: number;
   readonly y: number;
+  /** The Energy it still holds: it lasts until it has all been eaten. */
+  readonly energy: number;
+  /** The Energy it held when it grew, so `energy / energyWhenGrown` is how much of it is left. */
+  readonly energyWhenGrown: number;
 }
 
-/** The remains a Boid leaves on Death, which fade over time and are eaten by Biting. */
+/** The remains a Boid leaves on Death, which fade over time and are eaten in Mouthfuls. */
 export interface CarcassSnapshot {
   readonly x: number;
   readonly y: number;
-  /** The Species of the Boid that died. Its own Species never Bites it. */
+  /** The Species of the Boid that died. Its own Species never eats it. */
   readonly speciesId: number;
   /** The dead Boid's size Trait, the radius its Carcass reaches. */
   readonly size: number;
-  /** The Energy it still holds, which fading and Bites take away. */
+  /** The Energy it still holds, which fading and Mouthfuls take away. */
   readonly energy: number;
   /** The Energy it held when it was left, so `energy / energyAtDeath` is how much of it is left. */
   readonly energyAtDeath: number;
@@ -290,6 +364,11 @@ export interface WorldSnapshot {
   readonly foodPatches: readonly FoodPatchSnapshot[];
   readonly food: readonly FoodSnapshot[];
   readonly carcasses: readonly CarcassSnapshot[];
+  /**
+   * What has happened in the World since it began: Reproductions, Deaths, Mouthfuls, Bites and
+   * more, for measuring balance.
+   */
+  readonly tallies: Tallies;
   /** Absent until the user brings the Player into the World. */
   readonly player?: PlayerSnapshot;
 }
@@ -321,8 +400,11 @@ export function createWorld(conditions: InitialConditions): World {
   const grid = createNeighbourGrid(width, height, SIGHT_CELL_SIZE);
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
-  const carcassBites = createBiteLedger();
-  const species: Species[] = speciesDefinitions.map(createSpecies);
+  const species: Species[] = speciesDefinitions.map((definition, id) =>
+    createSpecies(definition, id, 0),
+  );
+  const speciesAverages = createSpeciesAverages(species.length);
+  const tallies = createTallies();
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
   const carcasses = createCarcassSupply(width, height);
@@ -333,8 +415,11 @@ export function createWorld(conditions: InitialConditions): World {
   const player: PlayerState = { present: false, x: 0, y: 0 };
   let environment = changeEnvironment(DEFAULT_ENVIRONMENT, conditions.environment ?? {});
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
+  // Population samples taken so far, at ticks 0, I, 2I… Every Species' history ends at the latest.
+  let populationSampleCount = 0;
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
+  const snapshotTraitStatistics = createTraitStatistics();
 
   if (species.length === 0 && startingBoids > 0) {
     throw new RangeError("A World with Boids needs at least one Species");
@@ -357,6 +442,7 @@ export function createWorld(conditions: InitialConditions): World {
       placement.y,
       placement.headingRadians,
       placement.energy,
+      placement.health,
     );
   }
   ownBoidCounts.forEach((count, speciesId) => {
@@ -399,25 +485,21 @@ export function createWorld(conditions: InitialConditions): World {
     x: number,
     y: number,
     headingRadians: number,
-    energy = INITIAL_ENERGY,
+    energy?: number,
+    health?: number,
   ): void {
     const point = nearestFreePoint(obstacles, bounds, clamp(x, 0, width), clamp(y, 0, height));
     if (!point) return;
-    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians);
+    addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians, health);
     const added = species[speciesId];
     if (added) added.hasLived = true;
   }
 
   function apply(action: Action): void {
     switch (action.type) {
-      case "createSpecies": {
-        const created = createSpecies(action);
-        // It had no Boids at the samples taken before it existed.
-        const samplesSoFar = species[0]?.populationHistory.length ?? 0;
-        for (let k = 0; k < samplesSoFar; k++) created.populationHistory.push(0);
-        species.push(created);
+      case "createSpecies":
+        species.push(createSpecies(action, species.length, tick));
         break;
-      }
       case "spawn":
         if (hasSpecies(action.speciesId)) spawn(action);
         break;
@@ -456,6 +538,49 @@ export function createWorld(conditions: InitialConditions): World {
     }
   }
 
+  /**
+   * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
+   * past the threshold from their Species' average Traits this tick, unless the World already has
+   * its most living Species. If an earlier Child of the same parent founded a Species that still
+   * lives, the Child joins it instead, so a divergent parent founds one Species, not one per Child.
+   */
+  function speciate(parent: number, child: number): void {
+    const threshold = environment.speciationThreshold;
+    const speciesId = boids.species[parent] ?? 0;
+    const { traits } = boids;
+    if (divergenceOf(traits, child * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
+    if (divergenceOf(traits, parent * TRAIT_COUNT, speciesAverages, speciesId) <= threshold) return;
+    const sibling = boids.foundedSpeciesId[parent] ?? -1;
+    if (sibling >= 0 && isLiving(sibling)) {
+      boids.species[child] = sibling;
+      return;
+    }
+    if (speciesAverages.livingSpecies >= MAX_LIVING_SPECIES) return;
+    const parentSpecies = species[speciesId];
+    if (!parentSpecies) return;
+    const rootName = species[parentSpecies.rootSpeciesId]?.name ?? parentSpecies.name;
+    const id = species.length;
+    species.push({
+      name: foundingName(rootName, (name) => species.some((entry) => entry.name === name)),
+      colour: foundingColour(parentSpecies.colour, random),
+      seed: genomeOf(boids, child),
+      parentSpeciesId: speciesId,
+      foundedTick: tick,
+      rootSpeciesId: parentSpecies.rootSpeciesId,
+      hasLived: true,
+      populationHistory: [],
+      populationHistoryView: undefined,
+    });
+    boids.species[child] = id;
+    boids.foundedSpeciesId[parent] = id;
+    speciesAverages.livingSpecies++;
+  }
+
+  /** Whether Species `id` has living Boids, counting one founded earlier this tick. */
+  function isLiving(id: number): boolean {
+    return (speciesAverages.populations[id] ?? 0) > 0 || species[id]?.foundedTick === tick;
+  }
+
   function spawn({ speciesId, x, y, count = 1, radius = 0 }: SpawnAction): void {
     for (let i = 0; i < count; i++) {
       // Uniform over the brush's disc: the square root stops Boids bunching at its centre.
@@ -479,17 +604,33 @@ export function createWorld(conditions: InitialConditions): World {
     }
     indexFood(food);
     indexCarcasses(carcasses);
-    steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
+    tallies.boidTicks += boids.count;
+    tallies.turnsCutShort += steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
     moveBoids(boids, obstacles, bounds, random);
-    // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
-    eatFood(food, boids, bounds);
-    // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
-    biteBoids(boids, contactGrid, bites, bounds);
-    biteCarcasses(carcasses, boids, carcassBites, bounds);
+    // Before spending, so that a Boid that reaches Food on its last legs is saved by it. Food
+    // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
+    eatFood(food, boids, bounds, tallies.food);
+    eatCarcasses(carcasses, boids, bounds, tallies.carcasses);
     // Before this tick's Deaths, so that a new Carcass starts out holding all it was left with.
     fadeCarcasses(carcasses, environment.carcassFadeTicks);
+    // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
+    // victim can flee next tick.
+    biteBoids(boids, contactGrid, bites, bounds, tallies.bites);
+    // At once, while this tick's Bites are still written down to find the killers by.
+    const beforeKills = boids.count;
+    eatKills(boids, bites, carcasses, tallies.killed);
+    tallies.kills += beforeKills - boids.count;
+    // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
+    // spending, so that it can save a Boid on its last legs.
+    tallies.digestionPaused += digest(boids);
+    const beforeSpending = boids.count;
     spendEnergy(boids, environment, carcasses);
-    reproduceBoids(boids, environment, random);
+    tallies.starvations += beforeSpending - boids.count;
+    // After this tick's Deaths, so that Divergence is measured against the living.
+    averageSpeciesTraits(speciesAverages, boids, species.length);
+    const beforeReproduction = boids.count;
+    reproduceBoids(boids, environment, random, speciate);
+    tallies.reproductions += boids.count - beforeReproduction;
     regrowFood(food, environment.foodRegrowthRate, foodGround, random);
     tick++;
     if (tick % populationSampleIntervalTicks === 0) samplePopulations();
@@ -501,15 +642,20 @@ export function createWorld(conditions: InitialConditions): World {
       entry.populationHistory.push(populations[id] ?? 0);
       entry.populationHistoryView = undefined;
     });
-    if ((species[0]?.populationHistory.length ?? 0) <= MAX_POPULATION_SAMPLES) return;
-    // Keep the samples at even multiples of the interval, then sample half as often.
+    populationSampleCount++;
+    if (populationSampleCount <= MAX_POPULATION_SAMPLES) return;
+    // Keep the samples at even multiples of the interval, then sample half as often. A Species
+    // created after tick 0 starts partway through, so its first sample's place in the run decides
+    // which of its samples are the even ones.
     for (const { populationHistory } of species) {
+      const firstSample = populationSampleCount - populationHistory.length;
       let kept = 0;
-      for (let k = 0; k < populationHistory.length; k += 2) {
+      for (let k = firstSample % 2; k < populationHistory.length; k += 2) {
         populationHistory[kept++] = populationHistory[k] ?? 0;
       }
       populationHistory.length = kept;
     }
+    populationSampleCount = Math.ceil(populationSampleCount / 2);
     populationSampleIntervalTicks *= 2;
   }
 
@@ -520,8 +666,7 @@ export function createWorld(conditions: InitialConditions): World {
   function takeSnapshot(): WorldSnapshot {
     const populations = countPopulations(boids, species.length);
     const deepestLineageDepths = species.map(() => 0);
-    // Running Trait totals per Species, in TRAIT_NAMES order, for the averages.
-    const traitTotals = species.map(() => new Float64Array(TRAIT_COUNT));
+    resetTraitStatistics(snapshotTraitStatistics, species.length);
     const snapshotBoids: BoidSnapshot[] = new Array<BoidSnapshot>(boids.count);
     for (let i = 0; i < boids.count; i++) {
       const speciesId = boids.species[i] ?? 0;
@@ -530,10 +675,7 @@ export function createWorld(conditions: InitialConditions): World {
         deepestLineageDepths[speciesId] ?? 0,
         lineageDepth,
       );
-      const totals = traitTotals[speciesId];
-      for (let t = 0; totals && t < TRAIT_COUNT; t++) {
-        totals[t] = (totals[t] ?? 0) + (boids.traits[i * TRAIT_COUNT + t] ?? 0);
-      }
+      gatherTraits(snapshotTraitStatistics, speciesId, boids.traits, i * TRAIT_COUNT);
       snapshotBoids[i] = {
         speciesId,
         x: boids.x[i] ?? 0,
@@ -541,6 +683,9 @@ export function createWorld(conditions: InitialConditions): World {
         headingRadians: boids.heading[i] ?? 0,
         genome: genomeOf(boids, i),
         energy: boids.energy[i] ?? 0,
+        gut: boids.gut[i] ?? 0,
+        health: boids.health[i] ?? 0,
+        eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };
     }
@@ -552,11 +697,11 @@ export function createWorld(conditions: InitialConditions): World {
         name: entry.name,
         colour: entry.colour,
         seed: entry.seed,
+        parentSpeciesId: entry.parentSpeciesId,
+        foundedTick: entry.foundedTick,
         population,
-        averageTraits:
-          population === 0
-            ? null
-            : averageGenome(traitTotals[id] ?? new Float64Array(), population),
+        averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
+        traitSpread: traitSpreadOf(snapshotTraitStatistics, id),
         deepestLineageDepth: deepestLineageDepths[id] ?? 0,
         extinct: entry.hasLived && population === 0,
         populationHistory: entry.populationHistoryView,
@@ -564,7 +709,12 @@ export function createWorld(conditions: InitialConditions): World {
     });
     const snapshotFood: FoodSnapshot[] = new Array<FoodSnapshot>(food.count);
     for (let k = 0; k < food.count; k++) {
-      snapshotFood[k] = { x: food.x[k] ?? 0, y: food.y[k] ?? 0 };
+      snapshotFood[k] = {
+        x: food.x[k] ?? 0,
+        y: food.y[k] ?? 0,
+        energy: food.energy[k] ?? 0,
+        energyWhenGrown: food.energyWhenGrown[k] ?? 0,
+      };
     }
     const snapshotCarcasses: CarcassSnapshot[] = new Array<CarcassSnapshot>(carcasses.count);
     for (let c = 0; c < carcasses.count; c++) {
@@ -587,9 +737,16 @@ export function createWorld(conditions: InitialConditions): World {
       populationSampleIntervalTicks,
       boids: snapshotBoids,
       obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-      foodPatches: food.patches.map(({ x, y, radius, foodCap }) => ({ x, y, radius, foodCap })),
+      foodPatches: food.patches.map(({ x, y, radius, richness, foodCap }) => ({
+        x,
+        y,
+        radius,
+        richness,
+        foodCap,
+      })),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
+      tallies: tallySnapshotOf(tallies),
       ...(player.present && { player: { x: player.x, y: player.y } }),
     };
   }
@@ -616,11 +773,19 @@ export function createWorld(conditions: InitialConditions): World {
   };
 }
 
-function createSpecies({ name, colour, seed }: SpeciesDefinition): Species {
+/** A Species the user created, or the World started with, as Species `id` from `tick` on. */
+function createSpecies(
+  { name, colour, seed }: SpeciesDefinition,
+  id: number,
+  tick: number,
+): Species {
   return {
     name,
     colour,
     seed: Object.freeze(constrainGenome(seed ?? {})),
+    parentSpeciesId: null,
+    foundedTick: tick,
+    rootSpeciesId: id,
     hasLived: false,
     populationHistory: [],
     populationHistoryView: undefined,
@@ -637,15 +802,6 @@ function genomeOf(boids: BoidBuffers, index: number): Genome {
     genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT));
     boids.genomes[index] = genome;
   }
-  return genome;
-}
-
-/** The Genome whose Traits are `totals`, in TRAIT_NAMES order, divided by `count`. */
-function averageGenome(totals: Float64Array, count: number): Genome {
-  const genome = { ...DEFAULT_SEED };
-  TRAIT_NAMES.forEach((name, t) => {
-    genome[name] = (totals[t] ?? 0) / count;
-  });
   return genome;
 }
 

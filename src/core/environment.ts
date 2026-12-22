@@ -7,8 +7,8 @@ import { DEFAULT_ENVIRONMENT, ENVIRONMENT_BOUNDS } from "./tunables";
  */
 export interface Environment {
   /**
-   * A multiplier on the Energy every Boid spends per World unit it moves: 1 is normal, 0 makes
-   * moving free, and higher values push evolution towards slower, more efficient bodies.
+   * A multiplier on the Energy every Boid spends moving, which grows with its Mass × speed²: 1 is
+   * normal, 0 makes moving free, and higher values push evolution towards slower, lighter bodies.
    */
   readonly movementCost: number;
   /**
@@ -27,6 +27,12 @@ export interface Environment {
    * each tick. Slower fading leaves more for scavengers.
    */
   readonly carcassFadeTicks: number;
+  /**
+   * How far a Child and its parent must both have diverged from their Species' average Traits for
+   * the Child to found a new Species (Speciation). Divergence runs from 0 (the average itself) to
+   * 1, so lower values split Species more often, and 1 never does.
+   */
+  readonly speciationThreshold: number;
 }
 
 const ENVIRONMENT_PARTS = Object.keys(DEFAULT_ENVIRONMENT) as (keyof Environment)[];

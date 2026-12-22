@@ -8,7 +8,14 @@ import {
   Texture,
   type FederatedPointerEvent,
 } from "pixi.js";
-import { TRAIT_BOUNDS, type BoidSnapshot, type WorldSnapshot } from "../core";
+import {
+  DEFAULT_FOOD_RICHNESS,
+  healthAndHealingOf,
+  massAndTurningCircleOf,
+  TRAIT_BOUNDS,
+  type BoidSnapshot,
+  type WorldSnapshot,
+} from "../core";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -17,7 +24,16 @@ const OBSTACLE_COLOUR = 0x3a4458;
 const FOOD_PATCH_COLOUR = 0x4caf50;
 const FOOD_PATCH_ALPHA = 0.08;
 const FOOD_COLOUR = 0x9be564;
+// The radius of a whole Food of the default richness. A Food's area is in proportion to the Energy
+// it holds, so rich Food is drawn bigger and a partly eaten one shrinks, down to a speck that stays
+// visible until it is gone.
 const FOOD_RADIUS_PIXELS = 1.6;
+const FOOD_MIN_RADIUS_PIXELS = 0.5;
+// An eating Boid, held still by its Eating Time, wears a ring in the Food colour just outside its
+// body, so standing still to eat reads apart from drifting slowly.
+const EATING_RING_REACH = 1.6;
+const EATING_RING_WIDTH_PIXELS = 1;
+const EATING_RING_ALPHA = 0.7;
 // A Carcass is a hollow, unlit ring in its dead Boid's Species colour, as wide as that Boid was,
 // so it reads as remains rather than a live Boid. It grows fainter as it fades or is eaten.
 const CARCASS_FILL_ALPHA = 0.15;
@@ -72,10 +88,22 @@ const GLOW_RESOLUTION = 0.5;
 // Trails: each frame the trail layer fades by this much, then the Boids are stamped onto it.
 const TRAIL_FADE_ALPHA = 0.08;
 const TRAIL_STAMP_ALPHA = 0.35;
-// How close, in screen pixels, the pointer must be to a Boid to show its Sight cone.
+// How close, in screen pixels, the pointer must be to a Boid to show its Sight cone and Turning
+// Circle.
 const HOVER_REACH_PIXELS = 12;
 const SIGHT_CONE_FILL_ALPHA = 0.12;
 const SIGHT_CONE_EDGE_ALPHA = 0.4;
+// The Turning Circle is drawn as the two tightest circles the Boid could fly, turning hard left or
+// right, outlined only so the Sight cone stays readable beneath them.
+const TURNING_CIRCLE_EDGE_ALPHA = 0.6;
+// The hovered Boid's Health shows as a bar centred above its body: the filled part is what Bites
+// have left of its Health when whole. Health is not a Cue, so only the user sees it.
+const HEALTH_BAR_WIDTH_PIXELS = 24;
+const HEALTH_BAR_HEIGHT_PIXELS = 3;
+const HEALTH_BAR_GAP_PIXELS = 4;
+const HEALTH_BAR_COLOUR = 0xe5484d;
+const HEALTH_BAR_BACKGROUND_COLOUR = 0x1c2433;
+const HEALTH_BAR_BACKGROUND_ALPHA = 0.8;
 // The Player is drawn as a bright ring with a soft halo, unlike any Boid, so it reads as the user.
 const PLAYER_COLOUR = 0xf5f7fa;
 const PLAYER_RADIUS_PIXELS = 7;
@@ -128,7 +156,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   foodPatches.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
-  const sightCone = new Graphics();
+  const eatingRings = new Graphics();
+  // The hovered Boid's Sight cone and Turning Circle.
+  const hoverOverlay = new Graphics();
   const boids = new Graphics();
   const eyes = new Graphics();
   // The glow and the trail stamp share the bodies' geometry, so it is built once per frame.
@@ -165,7 +195,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     trails,
     obstacleMask,
     obstacles,
-    sightCone,
+    hoverOverlay,
+    eatingRings,
     glow,
     boids,
     eyes,
@@ -310,8 +341,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         foodPatches.fill({ color: FOOD_PATCH_COLOUR, alpha: FOOD_PATCH_ALPHA });
       }
       food.clear();
-      for (const { x, y } of snapshot.food) {
-        food.circle(offsetX + x * scale, offsetY + y * scale, FOOD_RADIUS_PIXELS);
+      for (const { x, y, energy } of snapshot.food) {
+        const radius = Math.max(
+          FOOD_MIN_RADIUS_PIXELS,
+          FOOD_RADIUS_PIXELS * Math.sqrt(energy / DEFAULT_FOOD_RICHNESS),
+        );
+        food.circle(offsetX + x * scale, offsetY + y * scale, radius);
       }
       if (snapshot.food.length > 0) food.fill(FOOD_COLOUR);
 
@@ -364,9 +399,28 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         boids.fill(species.colour);
       }
       if (snapshot.boids.length > 0) eyes.fill({ color: EYE_COLOUR, alpha: EYE_ALPHA });
+      eatingRings.clear();
+      let eating = 0;
+      for (const boid of snapshot.boids) {
+        if (!boid.eating) continue;
+        eatingRings.circle(
+          offsetX + boid.x * scale,
+          offsetY + boid.y * scale,
+          boid.genome.size * scale * EATING_RING_REACH,
+        );
+        eating++;
+      }
+      // One stroke for every eating Boid.
+      if (eating > 0) {
+        eatingRings.stroke({
+          color: FOOD_COLOUR,
+          width: EATING_RING_WIDTH_PIXELS,
+          alpha: EATING_RING_ALPHA,
+        });
+      }
       if (trails.visible) stampTrails();
 
-      sightCone.clear();
+      hoverOverlay.clear();
       const hovered =
         pointer &&
         nearestBoid(
@@ -375,24 +429,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
           (pointer.y - offsetY) / scale,
           HOVER_REACH_PIXELS / scale,
         );
-      if (hovered) {
-        const x = offsetX + hovered.x * scale;
-        const y = offsetY + hovered.y * scale;
-        const halfWidth = hovered.genome.sightConeWidthRadians / 2;
-        const colour = snapshot.species[hovered.speciesId]?.colour ?? BRUSH_COLOUR;
-        sightCone
-          .moveTo(x, y)
-          .arc(
-            x,
-            y,
-            hovered.genome.sightRange * scale,
-            hovered.headingRadians - halfWidth,
-            hovered.headingRadians + halfWidth,
-          )
-          .closePath()
-          .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
-          .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
-      }
+      if (hovered) drawHoverOverlay(hoverOverlay, hovered, snapshot, view);
 
       player.clear();
       if (snapshot.player) {
@@ -469,6 +506,55 @@ function outlineReach(vertex: number, diet: number): number {
   const spike = vertex % 2 === 0 ? DIET_SPIKE_REACH : -DIET_NOTCH_DEPTH;
   const nose = vertex === 0 ? DIET_NOSE_REACH : 0;
   return 1 + diet * (spike + nose);
+}
+
+/**
+ * Draws the hovered Boid's Sight cone, its Turning Circle beside it (the two tightest circles it
+ * can fly, one each side, touching it where it is and running along its heading) and its Health
+ * bar above it.
+ */
+function drawHoverOverlay(
+  overlay: Graphics,
+  boid: BoidSnapshot,
+  snapshot: WorldSnapshot,
+  view: View,
+): void {
+  const { scale } = view;
+  const x = view.offsetX + boid.x * scale;
+  const y = view.offsetY + boid.y * scale;
+  const colour = snapshot.species[boid.speciesId]?.colour ?? BRUSH_COLOUR;
+  const heading = boid.headingRadians;
+  const halfWidth = boid.genome.sightConeWidthRadians / 2;
+  overlay
+    .moveTo(x, y)
+    .arc(x, y, boid.genome.sightRange * scale, heading - halfWidth, heading + halfWidth)
+    .closePath()
+    .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
+    .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
+
+  const radius = massAndTurningCircleOf(boid.genome).turningCircleRadius * scale;
+  // Each circle's centre lies a radius out from the Boid, square to its heading.
+  const acrossX = -Math.sin(heading) * radius;
+  const acrossY = Math.cos(heading) * radius;
+  overlay
+    .circle(x + acrossX, y + acrossY, radius)
+    .circle(x - acrossX, y - acrossY, radius)
+    .stroke({ color: colour, width: 1, alpha: TURNING_CIRCLE_EDGE_ALPHA });
+
+  const { maxHealth } = healthAndHealingOf(boid.genome);
+  const whole = maxHealth > 0 ? Math.min(1, Math.max(0, boid.health / maxHealth)) : 0;
+  // Above the body's furthest reach, a carnivore's nose included, whichever way it faces.
+  const barLeft = x - HEALTH_BAR_WIDTH_PIXELS / 2;
+  const barTop =
+    y -
+    boid.genome.size * scale * BODY_HALF_LENGTH * (1 + DIET_SPIKE_REACH + DIET_NOSE_REACH) -
+    HEALTH_BAR_GAP_PIXELS -
+    HEALTH_BAR_HEIGHT_PIXELS;
+  overlay
+    .rect(barLeft, barTop, HEALTH_BAR_WIDTH_PIXELS, HEALTH_BAR_HEIGHT_PIXELS)
+    .fill({ color: HEALTH_BAR_BACKGROUND_COLOUR, alpha: HEALTH_BAR_BACKGROUND_ALPHA })
+    .rect(barLeft, barTop, HEALTH_BAR_WIDTH_PIXELS * whole, HEALTH_BAR_HEIGHT_PIXELS)
+    .fill(HEALTH_BAR_COLOUR);
 }
 
 /** Each eye's angle off the heading: wider apart the wider the Sight cone. */

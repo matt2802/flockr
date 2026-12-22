@@ -50,6 +50,12 @@ const ENVIRONMENT_DISPLAY: {
     step: TICKS_PER_SECOND,
     format: (value) => `${(value / TICKS_PER_SECOND).toFixed(0)} s`,
   },
+  speciationThreshold: {
+    label: "Speciation threshold",
+    hint: "How far a lineage must diverge from its Species' average Traits, as a share of each Trait's range, before a Child founds a new Species. Lower splits Species more often; 100% never does.",
+    step: 0.01,
+    format: (value) => (value >= 1 ? "never" : `${(value * 100).toFixed(0)}%`),
+  },
 };
 
 const ENVIRONMENT_PARTS = Object.keys(ENVIRONMENT_DISPLAY) as (keyof Environment)[];

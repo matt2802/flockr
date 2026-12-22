@@ -36,7 +36,7 @@ describe("the population history", () => {
     ]);
   });
 
-  it("gives a Species created later zeros for the samples before it existed", () => {
+  it("starts a Species created later at the first sample after it was created", () => {
     const world = createWorld({ ...roomy, species: [blue] });
     const interval = world.snapshot().populationSampleIntervalTicks;
     world.submit({ type: "createSpecies", tick: interval + 1, ...coral });
@@ -44,7 +44,37 @@ describe("the population history", () => {
 
     world.advance(3 * interval);
 
-    expect(world.snapshot().species[1]?.populationHistory).toEqual([0, 0, 1, 1]);
+    // Samples at 2I and 3I; none from before it existed.
+    expect(world.snapshot().species[1]?.populationHistory).toEqual([1, 1]);
+  });
+
+  it("keeps a Species created later in step with the others as the samples thin out", () => {
+    const world = createWorld({ ...roomy, species: [blue] });
+    const interval = world.snapshot().populationSampleIntervalTicks;
+    // One sample in: an odd place in the run, so thinning the samples must keep the right ones.
+    const createdTick = interval + 1;
+    world.submit({ type: "createSpecies", tick: createdTick, ...coral });
+    // Twin Boids of both Species, with no Food, so both populations rise and fall together.
+    for (let tick = createdTick; tick < 45_000; tick += 1_300) {
+      for (const speciesId of [0, 1]) {
+        world.submit({ type: "spawn", tick, speciesId, x: 500, y: 500 });
+      }
+    }
+
+    world.advance(45_000);
+
+    const snapshot = world.snapshot();
+    const now = snapshot.populationSampleIntervalTicks;
+    expect(now).toBeGreaterThan(interval);
+    const [blueHistory = [], coralHistory = []] = snapshot.species.map(
+      (entry) => entry.populationHistory,
+    );
+    expect(coralHistory).toEqual(blueHistory.slice(-coralHistory.length));
+    // Its history starts at the first sample after it was created.
+    const latestSampleTick = Math.floor(snapshot.tick / now) * now;
+    const firstSampleTick = latestSampleTick - (coralHistory.length - 1) * now;
+    expect(firstSampleTick).toBeGreaterThan(createdTick);
+    expect(firstSampleTick - createdTick).toBeLessThanOrEqual(now);
   });
 
   it("keeps covering the whole run in a bounded number of samples", () => {
