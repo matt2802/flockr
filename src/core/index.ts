@@ -8,7 +8,13 @@ export type { Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
-export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
+export {
+  DEFAULT_FOOD_RICHNESS,
+  FOOD_RICHNESS_BOUNDS,
+  foodPatchArea,
+  foodPatchRegrowthPerTick,
+} from "./food";
+export type { Disc } from "./geometry";
 export {
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
