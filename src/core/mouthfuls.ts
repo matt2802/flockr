@@ -148,7 +148,8 @@ export function settleMouthfuls(
 ): void {
   if (ledger.count === 0) return;
   if (ledger.askedByTarget.length < targetCount) {
-    ledger.askedByTarget = new Float64Array(targetCount);
+    // Doubling, like the other ledgers, so a growing Food supply reallocates only now and then.
+    ledger.askedByTarget = new Float64Array(Math.max(targetCount, ledger.askedByTarget.length * 2));
   }
   const { eater, target, asked, share, askedByTarget } = ledger;
   for (let m = 0; m < ledger.count; m++) askedByTarget[target[m] ?? 0] = 0;
