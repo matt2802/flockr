@@ -25,6 +25,9 @@ _Avoid_: Rock, barrier
 One fixed-length step of the **World's** simulation. All time inside the World is counted in Ticks; speeding up or slowing down time changes how many Ticks run per second, never what a Tick does.
 _Avoid_: Frame, turn, step
 
+**Phase**:
+One named part of a **Tick**: sensing and moving; eating; **Bites** and the kills they make; **Digestion**, spending and starving; and **Reproduction** and **Food** regrowth. Every Tick runs its Phases in that order, and each runs its own mechanics in a fixed order and keeps its own **Tallies**, so a new mechanic joins the Phase whose order it must keep.
+
 **Random Seed**:
 The number a **World's** random generator starts from. The same Random Seed and the same user actions replay the same World exactly. It is unrelated to a **Species'** **Seed**.
 _Avoid_: Seed (that means a starting **Genome**)

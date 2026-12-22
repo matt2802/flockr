@@ -1,4 +1,5 @@
 import { energyCapacityOf, gutCapacityOf } from "./mass";
+import type { RunningTallies } from "./tallies";
 
 // Everything a Boid eats goes into its Gut, and Digestion turns it into Energy, both at rates set
 // by laws through Mass (ADR 0005).
@@ -37,9 +38,12 @@ export interface DigestingBoids extends GutStores {
  * Moves Energy from every Boid's Gut into its Energy, at no more than its Digestion rate and never
  * past its Energy Capacity. So Digestion pauses while a Boid is at its capacity, and its Gut stays
  * full and wastes nothing; in play a Boid reproduces before it gets there, so this rarely happens.
- * Returns how many Boids it paused for. Called in the hot path; allocates nothing.
+ * Counts in `tally` the Boids it paused for. Called in the hot path; allocates nothing.
  */
-export function digest(boids: DigestingBoids): number {
+export function digest(
+  boids: DigestingBoids,
+  tally: Pick<RunningTallies, "digestionPaused">,
+): void {
   const { energy, gut, mass, digestionEnergyPerTick } = boids;
   let paused = 0;
   for (let i = 0; i < boids.count; i++) {
@@ -55,5 +59,5 @@ export function digest(boids: DigestingBoids): number {
     gut[i] = held - moved;
     energy[i] = current + moved;
   }
-  return paused;
+  tally.digestionPaused += paused;
 }
