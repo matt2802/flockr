@@ -10,6 +10,7 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
+  healthAndHealingOf,
   massAndTurningCircleOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
@@ -95,6 +96,14 @@ const SIGHT_CONE_EDGE_ALPHA = 0.4;
 // The Turning Circle is drawn as the two tightest circles the Boid could fly, turning hard left or
 // right, outlined only so the Sight cone stays readable beneath them.
 const TURNING_CIRCLE_EDGE_ALPHA = 0.6;
+// The hovered Boid's Health shows as a bar centred above its body: the filled part is what Bites
+// have left of its Health when whole. Health is not a Cue, so only the user sees it.
+const HEALTH_BAR_WIDTH_PIXELS = 24;
+const HEALTH_BAR_HEIGHT_PIXELS = 3;
+const HEALTH_BAR_GAP_PIXELS = 4;
+const HEALTH_BAR_COLOUR = 0xe5484d;
+const HEALTH_BAR_BACKGROUND_COLOUR = 0x1c2433;
+const HEALTH_BAR_BACKGROUND_ALPHA = 0.8;
 // The Player is drawn as a bright ring with a soft halo, unlike any Boid, so it reads as the user.
 const PLAYER_COLOUR = 0xf5f7fa;
 const PLAYER_RADIUS_PIXELS = 7;
@@ -500,8 +509,9 @@ function outlineReach(vertex: number, diet: number): number {
 }
 
 /**
- * Draws the hovered Boid's Sight cone, and its Turning Circle beside it: the two tightest circles
- * it can fly, one each side, touching it where it is and running along its heading.
+ * Draws the hovered Boid's Sight cone, its Turning Circle beside it (the two tightest circles it
+ * can fly, one each side, touching it where it is and running along its heading) and its Health
+ * bar above it.
  */
 function drawHoverOverlay(
   overlay: Graphics,
@@ -530,6 +540,21 @@ function drawHoverOverlay(
     .circle(x + acrossX, y + acrossY, radius)
     .circle(x - acrossX, y - acrossY, radius)
     .stroke({ color: colour, width: 1, alpha: TURNING_CIRCLE_EDGE_ALPHA });
+
+  const { maxHealth } = healthAndHealingOf(boid.genome);
+  const whole = maxHealth > 0 ? Math.min(1, Math.max(0, boid.health / maxHealth)) : 0;
+  // Above the body's furthest reach, a carnivore's nose included, whichever way it faces.
+  const barLeft = x - HEALTH_BAR_WIDTH_PIXELS / 2;
+  const barTop =
+    y -
+    boid.genome.size * scale * BODY_HALF_LENGTH * (1 + DIET_SPIKE_REACH + DIET_NOSE_REACH) -
+    HEALTH_BAR_GAP_PIXELS -
+    HEALTH_BAR_HEIGHT_PIXELS;
+  overlay
+    .rect(barLeft, barTop, HEALTH_BAR_WIDTH_PIXELS, HEALTH_BAR_HEIGHT_PIXELS)
+    .fill({ color: HEALTH_BAR_BACKGROUND_COLOUR, alpha: HEALTH_BAR_BACKGROUND_ALPHA })
+    .rect(barLeft, barTop, HEALTH_BAR_WIDTH_PIXELS * whole, HEALTH_BAR_HEIGHT_PIXELS)
+    .fill(HEALTH_BAR_COLOUR);
 }
 
 /** Each eye's angle off the heading: wider apart the wider the Sight cone. */
