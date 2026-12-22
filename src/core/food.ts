@@ -2,7 +2,7 @@ import { growFloat64, growInt32 } from "./buffers";
 import { foodShareOf, TRAIT_INDEX } from "./genome";
 import { clamp, discsOverlap, TWO_PI, type Disc } from "./geometry";
 import { createMouthfulLedger, type MouthfulLedger, type TargetSource } from "./eating";
-import { MASS_1_MOUTHFUL } from "./mass";
+import { foodRichnessOfMouthfuls } from "./mass";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
@@ -15,12 +15,12 @@ import {
 } from "./tunables";
 
 /** The Energy each Food of a Patch painted without a Food richness holds. */
-export const DEFAULT_FOOD_RICHNESS = DEFAULT_FOOD_RICHNESS_MOUTHFULS * MASS_1_MOUTHFUL;
+export const DEFAULT_FOOD_RICHNESS = foodRichnessOfMouthfuls(DEFAULT_FOOD_RICHNESS_MOUTHFULS);
 
 /** The poorest and richest a Food Patch can be, in Energy per Food. */
 export const FOOD_RICHNESS_BOUNDS = {
-  min: FOOD_RICHNESS_BOUNDS_MOUTHFULS.min * MASS_1_MOUTHFUL,
-  max: FOOD_RICHNESS_BOUNDS_MOUTHFULS.max * MASS_1_MOUTHFUL,
+  min: foodRichnessOfMouthfuls(FOOD_RICHNESS_BOUNDS_MOUTHFULS.min),
+  max: foodRichnessOfMouthfuls(FOOD_RICHNESS_BOUNDS_MOUTHFULS.max),
 } as const;
 
 /**
@@ -235,14 +235,13 @@ export function indexFood(supply: FoodSupply): void {
 
 /**
  * Food as eating sees it (ADR 0005). A Boid whose Attitude towards Food is to chase eats the
- * nearest Food it touches, keeping the herbivore end of its Diet's curve. Food has no Species, so
- * none is excluded. A Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
+ * nearest Food it touches, whatever its Species, keeping the herbivore end of its Diet's curve. A
+ * Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
  */
 export const FOOD_SOURCE: TargetSource<FoodSupply> = {
   attitudeTrait: TRAIT_INDEX.foodAttitude,
   shareOf: foodShareOf,
-  ownSpeciesExcluded: false,
-  nearestReached(supply, x, y, size, _excludedSpecies, bounds) {
+  nearestReached(supply, x, y, size, _species, bounds) {
     const { x: foodXs, y: foodYs, grid } = supply;
     const reach = size + FOOD_RADIUS;
     let nearest = -1;

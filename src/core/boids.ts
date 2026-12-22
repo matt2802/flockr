@@ -217,16 +217,6 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
   boids.genomes.length = kept;
 }
 
-/** How many living Boids each of the first `speciesCount` Species has, by Species id. */
-export function countPopulations(boids: BoidBuffers, speciesCount: number): number[] {
-  const populations = new Array<number>(speciesCount).fill(0);
-  for (let i = 0; i < boids.count; i++) {
-    const speciesId = boids.species[i] ?? 0;
-    populations[speciesId] = (populations[speciesId] ?? 0) + 1;
-  }
-  return populations;
-}
-
 /**
  * Boid `index`'s Genome as the snapshot and Speciation give it out: made the first time it is asked
  * for, then reused for as long as the Boid lives, since its Genome never changes.

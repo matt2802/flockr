@@ -1,5 +1,7 @@
 import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
+import type { Disc } from "./geometry";
+import type { InitialConditions } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -258,8 +260,8 @@ export const HEALTH_PER_MASS = 35;
 
 /**
  * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength
- * Bite takes Bite × this / (this + Toughness). Near the starting Bites (1 for a default Seed, 2 for
- * the default World's carnivores), so that the first unit of Toughness already takes a third off
+ * Bite takes Bite × this / (this + Toughness). Near the starting Bites of the default Seed and the
+ * default World's carnivores, so that the first unit of Toughness already takes a real share off
  * every Bite. Tuned together with the Seeds' starting Toughness.
  */
 export const TOUGHNESS_HALVING_BITES = 2;
@@ -354,3 +356,88 @@ export const SPECIATION_HUE_SHIFT_DEGREES = { min: 40, max: 100 } as const;
 
 /** The Species a World starts with when it is given none. */
 export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;
+
+/** A rich "bush" Patch's Food, in a Mass 1 Boid's Mouthfuls: a meal a big Boid stands at. */
+const BUSH_RICHNESS_MOUTHFULS = 10;
+
+/** A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a Mouthful for a small Boid. */
+const CRUMB_RICHNESS_MOUTHFULS = 0.5;
+
+/** A Food Patch with its Food richness counted in a Mass 1 Boid's Mouthfuls. */
+interface FoodPatchInMouthfuls extends Disc {
+  readonly richnessMouthfuls: number;
+}
+
+/**
+ * The World that opens with the page, everything but its Random Seed, with its Food richness in a
+ * Mass 1 Boid's Mouthfuls; DEFAULT_WORLD is this in Energy. Herbivores graze the default Food
+ * Patches, and a few carnivores hunt them. Tuned with `npm run balance` at the default Mutation rate
+ * so that both last at least ten minutes at normal speed, and the Food regrowth rate raises or
+ * lowers the population. Each Seed starts near where its Traits settle, so the opening minutes
+ * aren't a rush away from it. Hunting is the carnivores' Attitudes responding to Cues, never their
+ * Species.
+ */
+export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | "foodPatches"> & {
+  readonly foodPatches: readonly FoodPatchInMouthfuls[];
+} = {
+  width: 1600,
+  height: 900,
+  species: [
+    {
+      name: "Coral",
+      colour: "#ff8a7a",
+      boidCount: 300,
+      seed: {
+        // Some Toughness from the start, so that its first units count against Bites (ADR 0006),
+        // and a little Bite to Bite back with: about where both settle under the carnivores.
+        toughness: 1,
+        bite: 0.4,
+        // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
+        // The Sight area cap allows it at the default range.
+        sightConeWidthRadians: 2 * Math.PI,
+        // Flees anything that looks carnivorous.
+        dietAttitude: -4,
+      },
+    },
+    {
+      name: "Blue",
+      colour: "#7fd4ff",
+      boidCount: 40,
+      seed: {
+        diet: 1,
+        // Bigger than a herbivore, so its size Attitude makes it chase them.
+        size: 5,
+        toughness: 0.5,
+        // Only a little faster than a herbivore: much faster and it eats them all, slower and it
+        // starves. The most sensitive number in the default World.
+        speed: 1.8,
+        bite: 2,
+        // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
+        sightRange: 100,
+        sightConeWidthRadians: Math.PI / 2,
+        // Chases what is smaller than itself, and what is running away from it.
+        sizeAttitude: -4,
+        approachAttitude: -1,
+        // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
+        foodAttitude: 0,
+        carcassAttitude: 1,
+      },
+    },
+  ],
+  // Full of Food when the World opens, so there is something to graze, in World units of a
+  // 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the middle, which
+  // hold most of the Food's Energy and suit big Boids that stand and eat, and eight small, poor
+  // Patches of crumbs scattered round the edges, which reward fast searchers.
+  foodPatches: [
+    { x: 500, y: 450, radius: 190, richnessMouthfuls: BUSH_RICHNESS_MOUTHFULS },
+    { x: 1100, y: 450, radius: 190, richnessMouthfuls: BUSH_RICHNESS_MOUTHFULS },
+    { x: 150, y: 150, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 800, y: 120, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 1450, y: 150, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 150, y: 750, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 800, y: 780, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 1450, y: 750, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 150, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+    { x: 1450, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+  ],
+};

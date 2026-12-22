@@ -116,10 +116,10 @@ function settleBites(
  * always Bites back with whatever Bite it has, wounding its biter. A Bite takes Health and moves
  * no Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid
  * feels what touches it from behind. Any Bite on an eating Boid ends its Eating Time at once, even
- * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Run after moving and
- * eating, on where Boids have got to; the approach Cue reads headings from the start of the tick,
- * as steering did. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE. Leaves this
- * tick's Bites written down in `ledger`, and counts them in `tally`.
+ * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Contact is judged on
+ * where Boids are now, and the approach Cue on the headings cached at the start of the tick
+ * (`forwardX`, `forwardY`). `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE.
+ * Leaves this tick's Bites written down in `ledger`, and counts them in `tally`.
  */
 export function biteBoids(
   boids: BitingBoids,

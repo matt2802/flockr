@@ -5,8 +5,8 @@
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts (and the default
-// World's own, in src/core/defaultWorld.ts) and run it again:
+// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts, the default World's
+// included, and run it again:
 //
 //   npm run balance
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000

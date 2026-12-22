@@ -112,6 +112,56 @@ describe("Sated", () => {
     expect(satedTicks).toBeGreaterThan(10);
     expect(mouthfulsWithoutRoomForAWholeOne).toBeGreaterThan(3);
   });
+
+  it("a generalist that eats only Carcasses is sated by its share of a Carcass Mouthful, not of a Food one it never eats", () => {
+    // A tiny, slow generalist on the herbivore side of its Diet, but chasing Carcasses and ignoring
+    // Food: it keeps less of a Carcass Mouthful than it would of a Food one. Its meal
+    // is the Carcass of a big Boid of another Species, which dies of its wounds on the first tick
+    // and lasts far longer than the run.
+    const generalist = {
+      size: 1.5,
+      toughness: 0,
+      speed: 0.2,
+      sightConeWidthRadians: 2 * Math.PI,
+      diet: 0.45,
+      foodAttitude: 0,
+      carcassAttitude: 1,
+    };
+    const world = createWorld({
+      ...roomy,
+      environment: { ...roomy.environment, carcassFadeTicks: 18000 },
+      species: [
+        { name: "Prey", colour: "#ff8a7a" },
+        { name: "Scavenger", colour: "#7fd4ff" },
+      ],
+      boids: [
+        { x: 500, y: 500, headingRadians: EAST, genome: { size: 15 }, health: 0 },
+        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: generalist, energy: 1 },
+      ],
+    });
+    world.advance(1);
+    expect(world.snapshot().carcasses).toHaveLength(1);
+    const carcassMouthfuls = () => world.snapshot().tallies.carcassMouthfuls;
+
+    let satedTicks = 0;
+    let mouthfuls = 0;
+    for (let t = 0; t < 1000; t++) {
+      const before = world.snapshot().boids[0];
+      const mouthfulsBefore = carcassMouthfuls();
+      world.advance(1);
+      if (world.snapshot().boids.length > 1 || before === undefined) break;
+      const tookAMouthful = carcassMouthfuls() > mouthfulsBefore;
+      if (tookAMouthful) mouthfuls++;
+      if (before.sated) {
+        satedTicks++;
+        expect(tookAMouthful).toBe(false);
+      }
+      if (tookAMouthful) expect(before.sated).toBe(false);
+    }
+    // It ate, and filled its Gut until even its share of a Carcass Mouthful had no room.
+    expect(mouthfuls).toBeGreaterThan(3);
+    expect(satedTicks).toBeGreaterThan(10);
+  });
 });
 
 describe("Digestion", () => {

@@ -48,9 +48,15 @@ export interface Tallies {
   readonly digestionPaused: number;
   /** Children born. */
   readonly reproductions: number;
-  /** Deaths with Energy run out. */
+  /**
+   * Deaths by starvation: every Boid that died with its Energy run out but Health left, whether
+   * spending used it up or it was placed with none.
+   */
   readonly starvations: number;
-  /** Deaths by wounds: Boids Bitten to no Health. */
+  /**
+   * Deaths by wounds: every Boid that died with no Health left, whether Bites took it or it was
+   * placed with none.
+   */
   readonly kills: number;
   /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept by their Diet. */
   readonly foodMouthfuls: number;
