@@ -27,9 +27,9 @@ import {
 
 // The laws through Mass: every quantity a Boid's Mass sets, each defined here and nowhere else
 // (ADR 0003's Upkeep among them, with ADR 0005's Gut, Digestion, Mouthful and Eating Time, and ADR
-// 0006's Health, healing and the Energy a Boid is worth at Death). None is stored in the Genome. The mechanics
-// read them through the scalar laws, which allocate nothing, or from the per-Boid cache
-// (`MassLawCache`); the renderer and the UI through the Genome views at the end.
+// 0006's Health, healing and the Energy a Boid is worth at Death). None is stored in the Genome.
+// The mechanics read them through the scalar laws, which allocate nothing, or from the per-Boid
+// cache (`MassLawCache`); a Genome not yet in a World through the Genome query at the end.
 
 // Each Trait's Energy cost per tick in TRAIT_NAMES order, so the living cost loops by index.
 const TRAIT_ENERGY = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_ENERGY_PER_TICK[name] ?? 0);
@@ -246,11 +246,12 @@ export function cacheMassLaws(
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
 
-// The Genome views: the laws as the renderer and the UI read them, from a Boid's Genome or a
-// Species' average Traits. They allocate, so they stay out of the hot path.
+// The Genome query: the laws as read for a Genome not yet in a World, such as the renderer's
+// Turning Circle or a test's expected Mouthful. A Boid in a World is read from the snapshot. It
+// allocates, so it stays out of the hot path.
 
-/** A Boid's Mass and Turning Circle, as derived from its Genome. */
-export interface MassAndTurningCircle {
+/** Everything Mass sets for a Genome, by the laws above. */
+export interface MassLaws {
   readonly mass: number;
   /** The most the Boid can turn in one tick, in radians. */
   readonly maxTurnRadiansPerTick: number;
@@ -259,48 +260,10 @@ export interface MassAndTurningCircle {
    * each tick at its speed. Wander can tighten or widen it a little from tick to tick.
    */
   readonly turningCircleRadius: number;
-}
-
-/**
- * The Mass and Turning Circle of a Boid with `genome`. Pure, so the renderer and the UI derive them
- * exactly as the core does, from a Boid's Genome or a Species' average Traits.
- */
-export function massAndTurningCircleOf(
-  genome: Pick<Genome, "speed" | "size" | "toughness">,
-): MassAndTurningCircle {
-  const mass = massOf(genome.size, genome.toughness);
-  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(genome.speed, mass);
-  return {
-    mass,
-    maxTurnRadiansPerTick,
-    // Each tick the Boid turns, then moves `speed` in a straight line: a chord of the circle that
-    // subtends the turn.
-    turningCircleRadius: genome.speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
-  };
-}
-
-/** The Energy a Boid reproduces at, and its Energy Capacity, as derived from its Genome. */
-export interface ReproductionAndCapacity {
+  /** The Energy at which it reproduces. */
   readonly reproductionEnergy: number;
+  /** The most Energy it can hold. */
   readonly energyCapacity: number;
-}
-
-/**
- * The Energy a Boid with `genome` reproduces at, and its Energy Capacity. Pure, so the UI derives
- * them exactly as the core does, from a Boid's Genome.
- */
-export function reproductionAndCapacityOf(
-  genome: Pick<Genome, "size" | "toughness">,
-): ReproductionAndCapacity {
-  const mass = massOf(genome.size, genome.toughness);
-  return {
-    reproductionEnergy: reproductionEnergyOf(mass),
-    energyCapacity: energyCapacityOf(mass),
-  };
-}
-
-/** A Boid's Gut capacity, Digestion rate and Mouthful, as derived from its Genome. */
-export interface GutAndDigestion {
   /** The most Energy its Gut can hold. */
   readonly gutCapacity: number;
   /** The most Energy Digestion moves from its Gut into its Energy each tick. */
@@ -310,23 +273,8 @@ export interface GutAndDigestion {
    * room for what it keeps of it.
    */
   readonly mouthful: number;
-}
-
-/**
- * The Gut capacity, Digestion rate and Mouthful of a Boid with `genome`. Pure, so the UI derives them
- * exactly as the core does, from a Boid's Genome.
- */
-export function gutAndDigestionOf(genome: Pick<Genome, "size" | "toughness">): GutAndDigestion {
-  const mass = massOf(genome.size, genome.toughness);
-  return {
-    gutCapacity: gutCapacityOf(mass),
-    digestionEnergyPerTick: digestionEnergyPerTickOf(mass),
-    mouthful: mouthfulOf(mass),
-  };
-}
-
-/** A Boid's Health when whole and how it heals, as derived from its Genome. */
-export interface HealthAndHealing {
+  /** The ticks a whole Mouthful holds it still. */
+  readonly eatingTicks: number;
   /** The Health it has when whole, and at birth. */
   readonly maxHealth: number;
   /** The most Health it heals in one tick while wounded. */
@@ -336,13 +284,25 @@ export interface HealthAndHealing {
 }
 
 /**
- * The Health a Boid with `genome` has when whole, and how fast it heals and at what cost. Pure, so
- * the renderer and UI derive them exactly as the core does, from a Boid's Genome.
+ * Everything Mass sets for a Boid with `genome`, worked out by the same laws the core runs, so it
+ * can't disagree with a Boid in a World. It needs only the Traits those laws read.
  */
-export function healthAndHealingOf(genome: Pick<Genome, "size" | "toughness">): HealthAndHealing {
+export function massLawsOf(genome: Pick<Genome, "speed" | "size" | "toughness">): MassLaws {
   const mass = massOf(genome.size, genome.toughness);
+  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(genome.speed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
+    mass,
+    maxTurnRadiansPerTick,
+    // Each tick the Boid turns, then moves `speed` in a straight line: a chord of the circle that
+    // subtends the turn.
+    turningCircleRadius: genome.speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
+    reproductionEnergy: reproductionEnergyOf(mass),
+    energyCapacity: energyCapacityOf(mass),
+    gutCapacity: gutCapacityOf(mass),
+    digestionEnergyPerTick: digestionEnergyPerTickOf(mass),
+    mouthful: mouthfulOf(mass),
+    eatingTicks: eatingTicksOf(mass),
     maxHealth: maxHealthOf(mass),
     healthHealedPerTick,
     healingEnergyPerTick: healthHealedPerTick * HEALING_ENERGY_PER_HEALTH,

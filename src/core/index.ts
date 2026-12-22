@@ -2,18 +2,8 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
-export {
-  gutAndDigestionOf,
-  healthAndHealingOf,
-  massAndTurningCircleOf,
-  reproductionAndCapacityOf,
-} from "./mass";
-export type {
-  GutAndDigestion,
-  HealthAndHealing,
-  MassAndTurningCircle,
-  ReproductionAndCapacity,
-} from "./mass";
+export { massLawsOf } from "./mass";
+export type { MassLaws } from "./mass";
 export type { Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";

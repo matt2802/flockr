@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
-  healthAndHealingOf,
-  reproductionAndCapacityOf,
+  massLawsOf,
   type BoidPlacement,
   type BoidSnapshot,
   type Genome,
@@ -56,12 +55,12 @@ function placed(
 /** The most Energy a Boid of `genome` can have without reproducing. */
 function justShortOfReproducing(genome: Partial<Genome>): number {
   const { size = 4, toughness = 0 } = genome;
-  return 0.99 * reproductionAndCapacityOf({ size, toughness }).reproductionEnergy;
+  return 0.99 * massLawsOf({ speed: 0, size, toughness }).reproductionEnergy;
 }
 
 /** The Health `boid` has when whole; NaN if there is no such Boid. */
 function maxHealthOf(boid: BoidSnapshot | undefined): number {
-  return boid ? healthAndHealingOf(boid.genome).maxHealth : NaN;
+  return boid ? massLawsOf(boid.genome).maxHealth : NaN;
 }
 
 /** Each Boid after `ticks` ticks, in placement order while none has died. */
@@ -78,7 +77,7 @@ function boidsAfter(conditions: InitialConditions, ticks: number): readonly Boid
  */
 function woundsOver(boids: readonly BoidPlacement[], ticks = 5): number[] {
   return boidsAfter({ ...roomy, boids }, ticks).map(({ genome, health }) => {
-    const { maxHealth, healthHealedPerTick } = healthAndHealingOf(genome);
+    const { maxHealth, healthHealedPerTick } = massLawsOf(genome);
     return health === maxHealth ? 0 : maxHealth - health + ticks * healthHealedPerTick;
   });
 }
@@ -108,7 +107,7 @@ describe("Bites", () => {
     ];
     const [preyWound, biterWound] = woundsOver(boids);
     const [preyEnergy, biterEnergy] = energyFromBites(boids);
-    const { healingEnergyPerTick } = healthAndHealingOf({ size: 4, toughness: 0 });
+    const { healingEnergyPerTick } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
 
     // One Bite a tick for 5 ticks, at a Bite of 1 Health per tick on a Boid with no Toughness.
     expect(preyWound).toBeCloseTo(5, 9);
@@ -321,7 +320,7 @@ describe("Healing", () => {
 
   it("a Boid's Health fraction says how whole it is, from a wounded Boid's part of its maximum Health to 1 when whole", () => {
     const heavy = { size: 8 };
-    const maxHealth = healthAndHealingOf({ size: 8, toughness: 0 }).maxHealth;
+    const maxHealth = massLawsOf({ speed: 0, size: 8, toughness: 0 }).maxHealth;
     const [whole, wounded] = boidsAfter(
       {
         ...roomy,
@@ -368,7 +367,7 @@ describe("Healing", () => {
   });
 
   it("a Child is born at full Health, and its parent stays as wounded as it was", () => {
-    const { reproductionEnergy } = reproductionAndCapacityOf({ size: 4, toughness: 0 });
+    const { reproductionEnergy } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const world = createWorld({
       ...roomy,
       environment: { mutationRate: 0 },

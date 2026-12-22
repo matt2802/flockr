@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createWorld,
-  gutAndDigestionOf,
-  type BoidPlacement,
-  type Genome,
-  type WorldSnapshot,
-} from ".";
+import { createWorld, massLawsOf, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
 const PREY = 0;
@@ -236,7 +230,7 @@ describe("Kill, then eat", () => {
       placed(CARRION, 500, 500, { size: 8 }, 0.001),
       placed(KILLERS, 490, 500, {}),
     ]);
-    const { gutCapacity, mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const { gutCapacity, mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const killerNow = () => sated.snapshot().boids.find((boid) => boid.speciesId === KILLERS);
     const isSated = () => {
       const boid = killerNow();

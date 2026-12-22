@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createWorld,
-  massAndTurningCircleOf,
-  reproductionAndCapacityOf,
-  type BoidPlacement,
-  type Genome,
-} from ".";
+import { createWorld, massLawsOf, type BoidPlacement, type Genome } from ".";
 
 const EAST = 0;
 
@@ -68,8 +62,7 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
   // a small quarry has little, so the chase is kept short enough for it.
   const fed = (genome: Partial<Genome>): Partial<BoidPlacement> => ({
     genome,
-    energy:
-      0.99 * reproductionAndCapacityOf({ size: 4, toughness: 0, ...genome }).reproductionEnergy,
+    energy: 0.99 * massLawsOf({ speed: 0, size: 4, toughness: 0, ...genome }).reproductionEnergy,
   });
   // The shorter way round along one axis of the wrapping World.
   const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
@@ -122,10 +115,7 @@ describe("the Turning Circle", () => {
       { speed: 1.5, size: 4, toughness: 0 },
       { speed: 3, size: 12, toughness: 6 },
     ]) {
-      expect(hardestTurn(genome)).toBeCloseTo(
-        massAndTurningCircleOf(genome).maxTurnRadiansPerTick,
-        10,
-      );
+      expect(hardestTurn(genome)).toBeCloseTo(massLawsOf(genome).maxTurnRadiansPerTick, 10);
     }
   });
 });
@@ -133,9 +123,9 @@ describe("the Turning Circle", () => {
 describe("Mass", () => {
   // A default Seed's speed, size and Toughness, but for those `genome` changes.
   const physical = (genome: Partial<Genome>) => ({ speed: 1.5, size: 4, toughness: 0, ...genome });
-  const massOf = (genome: Partial<Genome>) => massAndTurningCircleOf(physical(genome)).mass;
+  const massOf = (genome: Partial<Genome>) => massLawsOf(physical(genome)).mass;
   const turningCircleRadiusOf = (genome: Partial<Genome>) =>
-    massAndTurningCircleOf(physical(genome)).turningCircleRadius;
+    massLawsOf(physical(genome)).turningCircleRadius;
 
   it("grows with size, and with Toughness at the same size", () => {
     expect(massOf({ size: 8 })).toBeGreaterThan(massOf({ size: 4 }));
