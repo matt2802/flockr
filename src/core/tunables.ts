@@ -57,7 +57,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
 };
 
 /**
- * The largest area, in square World units, a Boid's Sight can cover (range² × cone width / 2).
+ * The largest area, in square World units, a Boid's Sight can span (range² × cone width / 2).
  * It makes range and cone width trade off: a Boid can see far or see wide, not both. Set at half
  * as much again as the default Seed's Sight, so a Species has some room to grow before trading.
  */
@@ -116,7 +116,7 @@ export const FOOD_REGROWTH_TICKS = 450;
  */
 export const DIET_CURVE_EXPONENT = 2;
 
-/** How far, in World units, a Food reaches from its centre: a Boid whose body touches that eats it. */
+/** How far, in World units, a Food reaches from its centre: a Boid touching that eats it. */
 export const FOOD_RADIUS = 1.5;
 
 /**
@@ -221,7 +221,7 @@ export const DIGESTION_PER_UPKEEP = 3;
 export const INTAKE_PER_DIGESTION = 8;
 
 /**
- * The ticks of Digestion a Mass 1 Boid's full Gut holds (ADR 0005): a real reserve, over
+ * The ticks of Digestion a Mass 1 Boid's full Gut holds (ADR 0005): a real buffer, over
  * 6 seconds at normal speed, that it fills in about a seventh of the time while eating. A bigger
  * Boid's Gut lasts longer, as Mass^0.25.
  */
@@ -415,7 +415,7 @@ export const HEALING_ENERGY_PER_HEALTH = 1;
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 
 /**
- * Mass per square unit of size: a Boid's body is a disc of radius size, so its Mass grows with the
+ * Mass per square unit of size: a Boid is a disc of radius size, so its Mass grows with the
  * disc's area. Set so that a Boid of the default Seed's size with no Toughness has a Mass of 1
  * (ADR 0003).
  */

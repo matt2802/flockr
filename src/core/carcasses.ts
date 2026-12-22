@@ -15,7 +15,7 @@ import { CARCASS_ENERGY_PER_MASS } from "./tunables";
 
 /**
  * Every Carcass in the World. Carcasses live in parallel typed arrays, like Boids and Food, so that
- * the hot path can look them up without allocating.
+ * the hot path can find them without allocating.
  */
 export interface CarcassSupply {
   /** How many Carcasses there are; the arrays below hold them at indices 0 to count − 1. */
@@ -121,7 +121,7 @@ export interface CarcassEaters extends MouthfulEaters {
 
 /**
  * Every Boid whose Attitude towards Carcasses is to chase, and that isn't already eating, takes a
- * Mouthful of the nearest Carcass its body touches, by the same law as Food (ADR 0005): in
+ * Mouthful of the nearest Carcass it touches, by the same law as Food (ADR 0005): in
  * proportion to its Mass, never its Bite, and holding it still for its Eating Time. What it eats
  * goes into its Gut scaled by the carnivore end of its Diet's curve. Boids taking more than is left
  * of one Carcass share it in proportion to their Mouthfuls. A Boid never eats the Carcass of its

@@ -44,7 +44,7 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 ## Tests
 
 - Test through the **seam**, the core's public interface: build a small World, submit actions, advance ticks, assert on the snapshot. Internals stay free to change.
-- Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target drain it faster than one"`.
+- Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target take its Health faster than one"`.
 - Every test is seeded and deterministic. Seeded scenario tests make coarse assertions, so that balance tuning doesn't break them.
 
 ## Comments

@@ -12,7 +12,7 @@ import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
  * Charges every Boid for living and for moving, heals every wounded Boid that can pay for it, then
  * removes each Boid that has starved, its Energy run out, leaving its Carcass where it died. Boids
  * killed by Bites have already gone, eaten by their killers (`eatKills`): starvation and wounds
- * never drain each other (ADR 0006). Moving costs Mass × speed²
+ * stay separate (ADR 0006). Moving costs Mass × speed²
  * (ADR 0003). Every Boid moves at its full speed each tick unless its Eating Time held it still, so
  * its movement charge depends on its Genome and the Environment alone, never on where it went, and
  * a held Boid pays none (ADR 0005).
