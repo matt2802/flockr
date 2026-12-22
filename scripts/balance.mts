@@ -23,8 +23,6 @@ import { fileURLToPath } from "node:url";
 import {
   createWorld,
   DEFAULT_WORLD,
-  gutAndDigestionOf,
-  healthAndHealingOf,
   massAndTurningCircleOf,
   TRAIT_NAMES,
   type Tallies,
@@ -89,7 +87,7 @@ interface ActivitySums {
   readonly massSquared: Pair;
   /** The share of its Gut capacity each Boid had filled. */
   readonly gutFill: Pair;
-  /** Boids whose Gut had no room for a whole Mouthful. */
+  /** Boids that were Sated: no room in the Gut for what they keep of a Mouthful. */
   readonly sated: Pair;
   /** Boids held by their Eating Time. */
   readonly eating: Pair;
@@ -261,14 +259,13 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     const { genome } = boid;
     const c = genome.diet > 0.5 ? 1 : 0;
     const { mass } = massAndTurningCircleOf(genome);
-    const { gutCapacity, mouthful } = gutAndDigestionOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
     sums.massSquared[c] += mass * mass;
-    sums.gutFill[c] += boid.gut / gutCapacity;
-    if (gutCapacity - boid.gut < mouthful) sums.sated[c]++;
+    sums.gutFill[c] += boid.gutFill;
+    if (boid.sated) sums.sated[c]++;
     if (boid.eating) sums.eating[c]++;
-    if (boid.health < healthAndHealingOf(genome).maxHealth - 1e-9) sums.wounded[c]++;
+    if (boid.healthFraction < 1 - 1e-9) sums.wounded[c]++;
     sums.toughness[c] += genome.toughness;
     if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
       mutable.generalists++;

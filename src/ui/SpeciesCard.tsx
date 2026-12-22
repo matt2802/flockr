@@ -1,7 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
 import {
-  gutAndDigestionOf,
-  healthAndHealingOf,
   massAndTurningCircleOf,
   reproductionAndCapacityOf,
   TRAIT_NAMES,
@@ -190,11 +188,6 @@ function averageOverBoids(
 const massOf = ({ genome }: BoidSnapshot) => massAndTurningCircleOf(genome).mass;
 const energyCapacityOf = ({ genome }: BoidSnapshot) =>
   reproductionAndCapacityOf(genome).energyCapacity;
-/** How whole a Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
-const healthFractionOf = ({ genome, health }: BoidSnapshot) =>
-  health / healthAndHealingOf(genome).maxHealth;
-/** How full a Boid's Gut is, from 0 (empty) to 1 (full). */
-const gutFillOf = ({ genome, gut }: BoidSnapshot) => gut / gutAndDigestionOf(genome).gutCapacity;
 
 /**
  * A live summary of one Species: where it split from, its population, its average Traits with
@@ -206,9 +199,13 @@ export function SpeciesCard({ species, parentSpecies, boids }: SpeciesCardProps)
   const spread: Genome | null = species.traitSpread;
   const averageMass = averageOverBoids(species.id, boids, massOf);
   const averageHealth = averageOverBoids(species.id, boids, ({ health }) => health);
-  const averageHealthFraction = averageOverBoids(species.id, boids, healthFractionOf);
+  const averageHealthFraction = averageOverBoids(
+    species.id,
+    boids,
+    ({ healthFraction }) => healthFraction,
+  );
   const averageEnergyCapacity = averageOverBoids(species.id, boids, energyCapacityOf);
-  const averageGutFill = averageOverBoids(species.id, boids, gutFillOf);
+  const averageGutFill = averageOverBoids(species.id, boids, ({ gutFill }) => gutFill);
   return (
     <section style={cardStyle} aria-label={`${species.name} Species Card`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

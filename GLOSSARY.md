@@ -110,6 +110,10 @@ _Avoid_: Metabolism, absorption
 How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for a whole one, so a sated Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
+**Sated**:
+A **Boid** is Sated when its **Gut** has no room for what it would keep, by its **Diet**, of a whole **Mouthful** of what it keeps the most of (**Food** for a Boid on the herbivore side of its Diet, **Carcasses** on the carnivore side), allowing for rounding. A Sated Boid takes no Mouthful of that until **Digestion** has made room. A generalist keeps only part of each Mouthful, so it is Sated only once its Gut has no room for that part.
+_Avoid_: Full (a Gut with no room at all), satiated
+
 **Eating Time**:
 How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
 _Avoid_: Handling time, feeding delay, cooldown

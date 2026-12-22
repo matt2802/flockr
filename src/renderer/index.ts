@@ -10,7 +10,6 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
-  healthAndHealingOf,
   massAndTurningCircleOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
@@ -543,8 +542,7 @@ function drawHoverOverlay(
     .circle(x - acrossX, y - acrossY, radius)
     .stroke({ color: colour, width: 1, alpha: TURNING_CIRCLE_EDGE_ALPHA });
 
-  const { maxHealth } = healthAndHealingOf(boid.genome);
-  const whole = maxHealth > 0 ? Math.min(1, Math.max(0, boid.health / maxHealth)) : 0;
+  const whole = Math.min(1, Math.max(0, boid.healthFraction));
   // Above the outline's furthest reach, a carnivore's nose included, whichever way it faces.
   const barLeft = x - HEALTH_BAR_WIDTH_PIXELS / 2;
   const barTop =
