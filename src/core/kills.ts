@@ -3,7 +3,7 @@ import { keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, type CarcassSupply } from "./carcasses";
 import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { worthAtDeathOf } from "./mass";
-import { mouthfulAskedOf, swallow } from "./mouthfuls";
+import { mouthfulAskedOf, swallow } from "./eating";
 import type { MouthfulTally } from "./tallies";
 
 // Sharing a dead Boid out can leave a hair of it behind through rounding; anything below this

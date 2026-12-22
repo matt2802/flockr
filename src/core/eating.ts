@@ -1,11 +1,13 @@
+import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
-import { carcassShareOf, foodShareOf } from "./genome";
+import { carcassShareOf, foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, roomInGut, type GutStores } from "./gut";
 import { eatingTicksOf, mouthfulOf } from "./mass";
 import type { MouthfulTally } from "./tallies";
 
-// Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still for its Eating
-// Time, both laws through Mass (ADR 0005).
+// The eating module. Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still
+// for its Eating Time, both laws through Mass (ADR 0005). Eating either is one process, `eat`; each
+// supplies only what differs as a `TargetSource`. Every Mouthful is written down in its Tally here.
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
@@ -61,7 +63,7 @@ export function createMouthfulLedger(): MouthfulLedger {
  * Writes down that Boid `i` takes a Mouthful from `target`, which holds `left` Energy, keeping
  * `share` of it by its Diet: as much as `mouthfulAskedOf` allows.
  */
-export function askForMouthful(
+function askForMouthful(
   ledger: MouthfulLedger,
   eaters: MouthfulEaters,
   i: number,
@@ -150,7 +152,7 @@ export function isSated(eaters: GutStores, i: number, diet: number): boolean {
  * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
  * Food (null for Carcasses). Each is written down in `tally`.
  */
-export function settleMouthfuls(
+function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
   targetFoodRichness: Float64Array | null,
@@ -189,4 +191,105 @@ export function settleMouthfuls(
     askedByTarget[t] = 0;
   }
   ledger.count = 0;
+}
+
+/** What eating reads and changes of the Boids: the core's per-Boid buffers. */
+export interface Eaters extends MouthfulEaters {
+  readonly count: number;
+  readonly traits: Float64Array;
+  readonly species: Int32Array;
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+}
+
+/** Things Boids eat in Mouthfuls, held in parallel typed arrays at indices 0 to count − 1. */
+export interface Targets {
+  readonly count: number;
+  /** The Energy each still holds. */
+  readonly energy: Float64Array;
+  /** The Mouthfuls Boids take of them this tick, shared out once all are known. */
+  readonly mouthfuls: MouthfulLedger;
+}
+
+/** No Boid's Species: what a `TargetSource` that excludes no Species is asked to exclude. */
+export const NO_SPECIES = -1;
+
+/**
+ * What one kind of target supplies to eating: only what differs between Food and Carcasses. Each is
+ * a constant beside its supply, so eating allocates nothing to use one.
+ */
+export interface TargetSource<Supply extends Targets> {
+  /** The Trait that sets a Boid's Attitude towards these targets: it eats them only if it chases. */
+  readonly attitudeTrait: number;
+  /** The part of what it takes that a Boid of `diet` keeps: one end of its Diet's curve. */
+  readonly shareOf: (diet: number) => number;
+  /** Whether a Boid never eats a target its own Species left. */
+  readonly ownSpeciesExcluded: boolean;
+  /**
+   * The target that a Boid of `size` at (x, y) can reach and eats, since it eats one thing at a
+   * time: the nearest it touches, the first found if two are as near, never one `excludedSpecies`
+   * left; -1 if none. The targets are indexed this tick.
+   */
+  nearestReached(
+    supply: Supply,
+    x: number,
+    y: number,
+    size: number,
+    excludedSpecies: number,
+    bounds: WorldBounds,
+  ): number;
+  /** Each target's Food Richness, or null when these targets have none. */
+  foodRichnessOf(supply: Supply): Float64Array | null;
+  /** What happens to targets eaten to nothing, once this tick's Mouthfuls are settled. */
+  afterEating(supply: Supply): void;
+}
+
+/**
+ * Whether Boid `i` may start eating a target whose Attitude is set by `attitudeTrait`: like a
+ * Bite, eating needs a chasing Attitude, so a Boid that ignores or flees a kind of target never
+ * eats it, and it isn't already eating, since a Boid eats one thing at a time.
+ */
+function mayEat(eaters: Eaters, i: number, attitudeTrait: number): boolean {
+  if ((eaters.eatingTicksLeft[i] ?? 0) > 0) return false;
+  return (eaters.traits[i * TRAIT_COUNT + attitudeTrait] ?? 0) > 0;
+}
+
+/**
+ * Every Boid that may eat (`mayEat`) takes a Mouthful of the target it reaches (ADR 0005), keeping
+ * its Diet's share of it in its Gut and held still for its Eating Time. A Boid whose Gut has no
+ * room for a whole Mouthful leaves the target for others. A target lasts until it has all been
+ * eaten, and Boids taking more than is left of one share it in proportion to their Mouthfuls, so
+ * the order Boids are visited in never changes who gets what. Called in the hot path, so it
+ * allocates nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`.
+ */
+export function eat<Supply extends Targets>(
+  supply: Supply,
+  source: TargetSource<Supply>,
+  eaters: Eaters,
+  bounds: WorldBounds,
+  tally: MouthfulTally,
+): void {
+  if (supply.count === 0) return;
+  const { traits, species, x: xs, y: ys } = eaters;
+  const { energy, mouthfuls } = supply;
+  for (let i = 0; i < eaters.count; i++) {
+    if (!mayEat(eaters, i, source.attitudeTrait)) continue;
+    const traitBase = i * TRAIT_COUNT;
+    const excludedSpecies = source.ownSpeciesExcluded ? (species[i] ?? NO_SPECIES) : NO_SPECIES;
+    const size = traits[traitBase + TRAIT_INDEX.size] ?? 0;
+    const target = source.nearestReached(
+      supply,
+      xs[i] ?? 0,
+      ys[i] ?? 0,
+      size,
+      excludedSpecies,
+      bounds,
+    );
+    if (target === -1) continue;
+    const share = source.shareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
+    askForMouthful(mouthfuls, eaters, i, target, energy[target] ?? 0, share);
+  }
+  if (mouthfuls.count === 0) return;
+  settleMouthfuls(mouthfuls, energy, source.foodRichnessOf(supply), supply.count, eaters, tally);
+  source.afterEating(supply);
 }
