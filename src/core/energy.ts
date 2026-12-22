@@ -1,5 +1,6 @@
 import { appendBoid, deriveFromGenome, keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, type CarcassSupply } from "./carcasses";
+import { wasHeldThisTick } from "./eating";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { TWO_PI } from "./geometry";
@@ -20,11 +21,13 @@ export function spendEnergy(
   environment: Environment,
   carcasses: CarcassSupply,
 ): void {
-  const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
+  const { energy, livingEnergyPerTick, mass, traits } = boids;
   const { movementCost } = environment;
   let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
-    const speed = stoodStill[i] === 1 ? 0 : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
+    const speed = wasHeldThisTick(boids, i)
+      ? 0
+      : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
     const upkeep = upkeepEnergyPerTickOf(
       livingEnergyPerTick[i] ?? 0,
       mass[i] ?? 0,
