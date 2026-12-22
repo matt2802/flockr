@@ -34,9 +34,9 @@ function shareOf(boids: BoidBuffers, k: number): number {
  * this tick and eats its kill (`eatsKill`) takes a Mouthful of it at once, by the law of any
  * Mouthful, and is held by its Eating Time. If together they ask for more than it is worth, each
  * gets no more than its share by the Health its Bite took, so the Boids that did most of the
- * killing eat most and the order Boids are visited in never changes who gets what; the shares of
- * killers that don't eat stay in the body. Whatever is left becomes its Carcass, and the dead Boid
- * is removed. Run straight after Biting, with its Bites still written down in `bites`, and before
+ * killing eat most and the order Boids are visited in never changes who gets what. Whatever is
+ * left, the shares of killers that don't eat among it, becomes its Carcass, and the dead Boid is
+ * removed. Run straight after Biting, with its Bites still written down in `bites`, and before
  * Digestion, so a killer starts digesting its kill at once. Each Mouthful is written down in
  * `tally`.
  */

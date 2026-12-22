@@ -104,7 +104,7 @@ function killBy(
 
 describe("Kill, then eat", () => {
   it("a killer that chases Carcasses takes a Mouthful of its kill at once, gaining Energy through its Gut, and is held by its Eating Time", () => {
-    // A big body, worth more than one Mouthful.
+    // A big Boid, worth more than one Mouthful.
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
     const { eating, movingOn, gains } = killBy(prey, [{ genome: HUNTER, x: 490, y: 500 }]);
 
@@ -116,7 +116,7 @@ describe("Kill, then eat", () => {
     expect((killer?.energy ?? NaN) - (movedOn?.energy ?? NaN)).toBeGreaterThan(0);
     expect(killer?.eating).toBe(true);
     expect(movedOn?.eating).toBe(false);
-    // The rest of the body is left as the Carcass.
+    // The rest of the dead Boid is left as the Carcass.
     expect(inCarcasses(eating)).toBeGreaterThan(0);
 
     // Held still beside its kill on the next tick, while the one that moved on keeps going.
@@ -159,8 +159,8 @@ describe("Kill, then eat", () => {
     expect(inCarcasses(fleeing)).toBe(inCarcasses(ignoring));
   });
 
-  it("two killers share a body too small for both their Mouthfuls in proportion to their Bites, leaving nothing", () => {
-    // A tiny body, worth less than one Mouthful of either big killer.
+  it("two killers share a dead Boid too small for both their Mouthfuls in proportion to their Bites, leaving nothing", () => {
+    // A tiny Boid, worth less than one Mouthful of either big killer.
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: 1 }, 0.001, LAST_HEALTH);
     const weak = { ...HUNTER, size: 8, bite: 1 };
     const strong = { ...HUNTER, size: 8, bite: 3 };
@@ -278,7 +278,7 @@ describe("What a dead Boid is worth", () => {
     );
   }
 
-  it("a bigger body is worth more, in proportion to its Mass", () => {
+  it("a bigger Boid leaves a Carcass worth more, in proportion to its Mass", () => {
     // Mass 1 and Mass 4, with no Energy to speak of.
     const plain = worthOf({ size: 4 }, 0.001);
     const big = worthOf({ size: 8 }, 0.001);
@@ -288,7 +288,7 @@ describe("What a dead Boid is worth", () => {
     expect(worthOf({ size: 4, toughness: 2 }, 0.001)).toBeGreaterThan(plain);
   });
 
-  it("a better-fed body is worth more, by all the Energy it had left", () => {
+  it("a better-fed Boid leaves a Carcass worth more, by all the Energy it had left", () => {
     const lean = worthOf({}, 10);
     const fed = worthOf({}, 150);
     expect(fed - lean).toBeCloseTo(140, 9);

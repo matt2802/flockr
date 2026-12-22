@@ -65,7 +65,7 @@ _Avoid_: Plants, resources, pellets
 A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each.
 
 **Food Richness**:
-The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can nibble and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
+The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
 _Avoid_: Food value, quality, density
 
 **Hazard**:
@@ -181,7 +181,7 @@ _Avoid_: Generation
 A small random change to a **Trait** during **Reproduction**.
 
 **Divergence**:
-How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species that drifts together stays one Species.
+How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species whose Boids change together stays one Species.
 _Avoid_: Drift, genetic distance
 
 **Spread**:

@@ -199,15 +199,15 @@ describe("Speciation", () => {
     expect(founded?.populationHistory).toHaveLength(2);
   });
 
-  it("never splits a Species whose Boids all drift together", () => {
-    const drifted = Array.from({ length: 8 }, (_, i) =>
+  it("never splits a Species whose Boids all change together", () => {
+    const together = Array.from({ length: 8 }, (_, i) =>
       parent({ x: 100 + 100 * i, genome: DIVERGENT }),
     );
     const world = createWorld({
       ...roomy,
       species: [coral],
       environment: { mutationRate: 0, speciationThreshold: THRESHOLD },
-      boids: drifted,
+      boids: together,
     });
     const { seed } = world.snapshot().species[0] ?? {};
     const genome = world.snapshot().boids[0]?.genome;
@@ -216,7 +216,7 @@ describe("Speciation", () => {
 
     world.advance(3);
 
-    expect(world.snapshot().boids.length).toBeGreaterThan(drifted.length);
+    expect(world.snapshot().boids.length).toBeGreaterThan(together.length);
     expect(world.snapshot().species).toHaveLength(1);
   });
 

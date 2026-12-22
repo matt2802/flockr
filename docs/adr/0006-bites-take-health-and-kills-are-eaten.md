@@ -1,6 +1,6 @@
 # Bites take Health, and a kill is eaten
 
-A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to a nibble, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
+A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to one weak Bite, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
 
 **Bites.** A Bite takes Health from its victim, not Energy, and moves no Energy at all. The rest of Biting is unchanged: fights stay mutual (any Boid can Bite what Bites it), a Boid never Bites its own Species, and any Bite on an eating Boid ends its Eating Time. Bite keeps its own per-tick Energy cost.
 
@@ -30,7 +30,7 @@ A Boid that dies with no killers, of starvation say, leaves all of itself as its
 
 ## Considered Options
 
-- **Bites still moving Energy** (what we had). Dropped: one pool as food store, what Bites wore down, and reward meant a full belly doubled as armour, starving Boids were trivially killed, and carnivores lived by draining without killing, so a kill was rarely what fed them.
+- **Bites still moving Energy** (what we had). Dropped: one pool as food store, what Bites wore down, and reward meant being well fed doubled as Toughness, starving Boids were trivially killed, and carnivores lived by draining without killing, so a kill was rarely what fed them.
 - **Toughness subtracted from each Bite.** Rejected: a Boid would be immune to any lone Bite no bigger than its Toughness, and to a whole pack of such Bites, so Toughness and Bite would race each other past every threshold.
 - **Toughness subtracted from the sum of the Bites** (the old rule). Dropped: a pack or a big Bite always got past it, and its first units bought little, so it never evolved (Coral's Toughness stayed near 1 while Blue's Bite reached about 7.7).
 - **Permanent wounds**, with no healing. Rejected: every Bite a Boid ever survived would shorten its life, so a herbivore that once got away from a hunter would still be doomed, and Biting back would never pay.

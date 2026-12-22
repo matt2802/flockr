@@ -57,7 +57,7 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 
 /**
  * The Energy a Boid of `mass` that dies with `energyLeft` and `gut` in its Gut is worth: its meat,
- * in proportion to its Mass, plus what was in its Gut (a full belly makes a richer meal), plus
+ * in proportion to its Mass, plus what was in its Gut (a full Gut makes a richer meal), plus
  * whatever Energy it had left, which is nothing after starvation but may be plenty after Death by
  * wounds (ADR 0006). The same for every Death.
  */

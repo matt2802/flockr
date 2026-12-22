@@ -127,7 +127,7 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 /**
  * The meat of a dead Boid: the Energy it is worth per unit of its Mass, on top of what was in its
  * Gut and whatever Energy it had left (ADR 0006). A default Seed's Boid, of Mass 1, is worth at
- * least 40, as it was when a body's worth was set by size.
+ * least 40, as it was when a Carcass's worth was set by size.
  */
 export const CARCASS_ENERGY_PER_MASS = 40;
 
@@ -136,7 +136,7 @@ export const CARCASS_ENERGY_PER_MASS = 40;
  * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
  * Boid starts with half of what it needs, as a Child does: 30 for a default Seed's Boid, of Mass 1.
  * Low enough that a well-fed default Boid can breed every 500 ticks or so of Digestion, so a
- * generation in the default World lasts about 2,000 ticks and ten minutes see well over a dozen.
+ * default World's Boid reproduces about every 2,000 ticks, and well over a dozen times in ten minutes.
  */
 export const REPRODUCTION_ENERGY_PER_MASS = 60;
 
