@@ -10,20 +10,21 @@ import { MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED } from "./tunables";
 /**
  * Charges every Boid for living and for moving, then removes each Boid whose Energy has run out
  * (Death), leaving its Carcass where it died. Moving costs Mass × speed² (ADR 0003). Every Boid
- * moves at its full speed each tick, so its movement charge depends on its Genome and the
- * Environment alone, never on where it went.
+ * moves at its full speed each tick unless its Eating Time held it still, so its movement charge
+ * depends on its Genome and the Environment alone, never on where it went, and a held Boid pays
+ * none (ADR 0005).
  */
 export function spendEnergy(
   boids: BoidBuffers,
   environment: Environment,
   carcasses: CarcassSupply,
 ): void {
-  const { energy, livingEnergyPerTick, mass, traits } = boids;
+  const { energy, livingEnergyPerTick, mass, traits, stoodStill } = boids;
   const movingEnergyPerMassSpeedSquared =
     MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED * environment.movementCost;
   let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
-    const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
+    const speed = stoodStill[i] === 1 ? 0 : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
     const moving = (mass[i] ?? 0) * speed * speed * movingEnergyPerMassSpeedSquared;
     const left = (energy[i] ?? 0) - (livingEnergyPerTick[i] ?? 0) - moving;
     energy[i] = left;
@@ -41,6 +42,7 @@ export function spendEnergy(
       boids.species[i] ?? 0,
       traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
       left,
+      boids.gut[i] ?? 0,
     );
     return false;
   });

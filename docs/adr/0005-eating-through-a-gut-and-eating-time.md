@@ -9,12 +9,13 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 - A Boid with a full Gut can't eat: the Food it touches is left for others.
 - Digestion pauses while Energy is at Energy Capacity. The Gut then stays full, so a sated Boid stops grazing and nothing it eats is wasted.
 - A Bite drains its victim exactly as before. Only the biter's gain is limited by the room in its Gut, and the rest is lost.
+- When a Boid dies, what is in its Gut goes into its Carcass, so a full belly makes a richer meal and nothing eaten vanishes with the Boid.
 
 **Eating Time.** Food and Carcasses are eaten in **Mouthfuls**.
 
 - Each Food and Carcass holds its Energy until it has all been eaten, so one can feed several Mouthfuls, and several Boids.
 - A Mouthful is in proportion to Mass, and capped by the room in the Gut and by what is left. It goes into the Gut as it is taken.
-- Each Mouthful holds the Boid still for an **Eating Time** that grows with Mass, but more slowly than the Mouthful does. So a big Boid takes in more per tick of eating, but stands still longer each time. A fly nibbles quickly, fills its small Gut, and leaves the rest.
+- Each Mouthful holds the Boid still for an **Eating Time** that grows with Mass, but more slowly than the Mouthful does. So a big Boid takes in more per tick of eating, but stands still longer each time. A fly nibbles quickly, fills its small Gut, and leaves the rest. A Mouthful cut short by the room in the Gut or by what is left holds the Boid for that part of its Eating Time, so the last scrap of a Food, or a nibble into a nearly full Gut, never holds a Boid as long as a whole Mouthful.
 - A Boid eats one thing at a time. A held Boid pays no moving cost.
 - Any Bite on an eating Boid interrupts it at once, even one its Toughness absorbs, so it can flee. The Mouthful it took is already in its Gut.
 - When several Boids take Mouthfuls from the same Food or Carcass in one tick and there is not enough left for all of them, what is left is shared in proportion to their Mouthfuls, so the order Boids are visited in never changes who gets what.

@@ -12,3 +12,9 @@ export function growInt32(buffer: Int32Array, capacity: number): Int32Array {
   grown.set(buffer);
   return grown;
 }
+
+export function growUint8(buffer: Uint8Array, capacity: number): Uint8Array {
+  const grown = new Uint8Array(capacity);
+  grown.set(buffer);
+  return grown;
+}

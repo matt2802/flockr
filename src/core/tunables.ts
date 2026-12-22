@@ -190,8 +190,8 @@ export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
 export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
 /**
- * Energy a Carcass holds per unit of the dead Boid's size, on top of whatever Energy it had left:
- * a default-sized Boid leaves 40, enough to feed the default World's carnivores for about 600 ticks.
+ * Energy a Carcass holds per unit of the dead Boid's size, on top of what was in its Gut and
+ * whatever Energy it had left: a default-sized Boid leaves at least 40.
  */
 export const CARCASS_ENERGY_PER_SIZE = 10;
 
@@ -212,10 +212,29 @@ export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 
 /**
  * The Energy a Boid's Gut holds per unit of Mass (ADR 0005): five whole Food for a default Seed's
- * Boid (Mass 1), and one for a Boid of size 1.8 or so. Until Mouthfuls, a Boid eats a Food only if
- * its Gut has room for all of it, so a Boid whose Gut holds less than one Food can't eat Food.
+ * Boid (Mass 1), and one for a Boid of size 1.8 or so.
  */
 export const GUT_CAPACITY_PER_MASS = 50;
+
+/**
+ * The Energy of Food or Carcass a Boid takes in one Mouthful, per unit of Mass (ADR 0005): half a
+ * Food for a default Seed's Boid (Mass 1), a whole one for a Boid of Mass 2 or more. Capped by the
+ * room in its Gut and by what is left.
+ */
+export const MOUTHFUL_ENERGY_PER_MASS = 5;
+
+/**
+ * The ticks a whole Mouthful holds a Boid still, per unit of Mass raised to
+ * EATING_TIME_MASS_EXPONENT (ADR 0005): 5 for a default Seed's Boid, so it eats a Food in 10 ticks.
+ * A part Mouthful, cut short by its Gut or by what is left, holds it for that part of the time.
+ */
+export const EATING_TIME_TICKS_PER_MASS = 10;
+
+/**
+ * The power of Mass that Eating Time grows with. Below 1, the power Mouthfuls grow with, so a big
+ * Boid stands still longer for each Mouthful but takes in more per tick of eating.
+ */
+export const EATING_TIME_MASS_EXPONENT = 0.5;
 
 /**
  * The Energy Digestion moves from a Boid's Gut into its Energy each tick, per unit of Mass raised to

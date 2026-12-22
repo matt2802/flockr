@@ -1,7 +1,7 @@
 import { addBoid, countPopulations, createBoidBuffers, keepBoids, type BoidBuffers } from "./boids";
 import { biteBoids, CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { biteCarcasses, createCarcassSupply, fadeCarcasses, indexCarcasses } from "./carcasses";
+import { createCarcassSupply, eatCarcasses, fadeCarcasses, indexCarcasses } from "./carcasses";
 import { spendEnergy, reproduceBoids } from "./energy";
 import { changeEnvironment, type Environment } from "./environment";
 import {
@@ -244,6 +244,11 @@ export interface BoidSnapshot {
    */
   readonly gut: number;
   /**
+   * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
+   * Carcass. A Bite on it ends this at once.
+   */
+  readonly eating: boolean;
+  /**
    * How many Reproductions separate the Boid from the one originally Spawned: 0 for a Spawned or
    * placed Boid, its parent's plus one for a Child.
    */
@@ -294,21 +299,25 @@ export interface FoodPatchSnapshot extends FoodPatch {
   readonly foodCap: number;
 }
 
-/** One Food, a stationary resource a Boid eats for Energy. */
+/** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
   readonly x: number;
   readonly y: number;
+  /** The Energy it still holds: it lasts until it has all been eaten. */
+  readonly energy: number;
+  /** The Energy it held when it grew, so `energy / energyWhenGrown` is how much of it is left. */
+  readonly energyWhenGrown: number;
 }
 
-/** The remains a Boid leaves on Death, which fade over time and are eaten by Biting. */
+/** The remains a Boid leaves on Death, which fade over time and are eaten in Mouthfuls. */
 export interface CarcassSnapshot {
   readonly x: number;
   readonly y: number;
-  /** The Species of the Boid that died. Its own Species never Bites it. */
+  /** The Species of the Boid that died. Its own Species never eats it. */
   readonly speciesId: number;
   /** The dead Boid's size Trait, the radius its Carcass reaches. */
   readonly size: number;
-  /** The Energy it still holds, which fading and Bites take away. */
+  /** The Energy it still holds, which fading and Mouthfuls take away. */
   readonly energy: number;
   /** The Energy it held when it was left, so `energy / energyAtDeath` is how much of it is left. */
   readonly energyAtDeath: number;
@@ -369,7 +378,6 @@ export function createWorld(conditions: InitialConditions): World {
   const grid = createNeighbourGrid(width, height, SIGHT_CELL_SIZE);
   const contactGrid = createNeighbourGrid(width, height, CONTACT_CELL_SIZE);
   const bites = createBiteLedger();
-  const carcassBites = createBiteLedger();
   const species: Species[] = speciesDefinitions.map((definition, id) =>
     createSpecies(definition, id, 0),
   );
@@ -561,11 +569,14 @@ export function createWorld(conditions: InitialConditions): World {
     indexCarcasses(carcasses);
     steerBoids(boids, grid, obstacles, food, carcasses, player, bounds);
     moveBoids(boids, obstacles, bounds, random);
-    // Before spending, so that a Boid that reaches Food on its last legs is saved by it.
+    // Before spending, so that a Boid that reaches Food on its last legs is saved by it. Food
+    // first, then Carcasses: a Boid takes a Mouthful of only one thing at a time.
     eatFood(food, boids, bounds);
-    // Also before spending, so that a Boid drained to nothing by Bites dies this tick.
+    eatCarcasses(carcasses, boids, bounds);
+    // After eating, so that a Bite ends the Eating Time of any Mouthful taken this tick and its
+    // victim can flee next tick, and before spending, so that a Boid drained to nothing by Bites
+    // dies this tick.
     biteBoids(boids, contactGrid, bites, bounds);
-    biteCarcasses(carcasses, boids, carcassBites, bounds);
     // After eating, so that what a Boid ate this tick starts turning into Energy at once, and before
     // spending, so that it can save a Boid on its last legs.
     digest(boids);
@@ -628,6 +639,7 @@ export function createWorld(conditions: InitialConditions): World {
         genome: genomeOf(boids, i),
         energy: boids.energy[i] ?? 0,
         gut: boids.gut[i] ?? 0,
+        eating: (boids.eatingTicksLeft[i] ?? 0) > 0,
         lineageDepth,
       };
     }
@@ -651,7 +663,12 @@ export function createWorld(conditions: InitialConditions): World {
     });
     const snapshotFood: FoodSnapshot[] = new Array<FoodSnapshot>(food.count);
     for (let k = 0; k < food.count; k++) {
-      snapshotFood[k] = { x: food.x[k] ?? 0, y: food.y[k] ?? 0 };
+      snapshotFood[k] = {
+        x: food.x[k] ?? 0,
+        y: food.y[k] ?? 0,
+        energy: food.energy[k] ?? 0,
+        energyWhenGrown: food.energyWhenGrown[k] ?? 0,
+      };
     }
     const snapshotCarcasses: CarcassSnapshot[] = new Array<CarcassSnapshot>(carcasses.count);
     for (let c = 0; c < carcasses.count; c++) {
