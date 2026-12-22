@@ -84,7 +84,7 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
 }
 
 describe("Carcasses", () => {
-  it("every Death leaves a Carcass where the Boid died, holding Energy in proportion to its size", () => {
+  it("every Death leaves a Carcass where the Boid died, holding Energy in proportion to its Mass", () => {
     const world = createWorld({
       ...roomy,
       boids: [
@@ -104,13 +104,14 @@ describe("Carcasses", () => {
     expect(small?.size).toBe(4);
     expect(small?.speciesId).toBe(DEAD);
     expect(small?.energy).toBeGreaterThan(0);
-    expect(big?.energy).toBeCloseTo(2 * (small?.energy ?? NaN), 9);
+    // Twice the size is four times the Mass.
+    expect(big?.energy).toBeCloseTo(4 * (small?.energy ?? NaN), 9);
   });
 
   // A Carcass also holds whatever Energy its Boid had left, but Death comes only once a Boid's
   // Energy has run out, so through the seam that part is always nothing. This pins down that it
   // adds nothing, and that nothing comes off for a Boid that died owing Energy.
-  it("a Boid dies with no Energy left over, so its Carcass holds its size's worth alone", () => {
+  it("a Boid dies with no Energy left over, so its Carcass holds its Mass's worth alone", () => {
     const world = createWorld({
       ...roomy,
       boids: [
@@ -241,7 +242,7 @@ describe("Carcasses", () => {
   });
 
   it("Boids eating one Carcass share what is left in proportion to their Mouthfuls, and leave nothing behind", () => {
-    // Mass 0.25, whose Mouthful is less than a size-1 Carcass holds, and Mass 4, whose Mouthful is
+    // Mass 0.25, whose Mouthful is less than a size-2 Carcass holds, and Mass 4, whose Mouthful is
     // more, so capped at all there is.
     const small = placed(EATERS, 499, 500, { ...SCAVENGER, diet: 1, size: 2 });
     const big = placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 });
@@ -253,7 +254,7 @@ describe("Carcasses", () => {
       const world = createWorld({
         ...roomy,
         environment: { movementCost: 0 },
-        boids: [placed(DEAD, 500, 500, { size: 1 }, LAST_GASP), ...eaters],
+        boids: [placed(DEAD, 500, 500, { size: 2 }, LAST_GASP), ...eaters],
       });
       world.advance(1);
       const held = world.snapshot().carcasses[0]?.energy ?? NaN;

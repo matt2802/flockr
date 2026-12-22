@@ -75,7 +75,8 @@ describe("World", () => {
             seed: {
               diet: 1,
               sizeAttitude: -3,
-              bite: 3,
+              // Not so strong that, eating what they kill, they leave too few Grazers to split.
+              bite: 2,
               foodAttitude: 0,
               carcassAttitude: 2,
               size: 7,

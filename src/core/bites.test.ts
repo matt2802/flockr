@@ -277,9 +277,11 @@ describe("Death by Bites", () => {
     expect(species[PREY]?.extinct).toBe(true);
   });
 
-  it("a Boid killed by Bites leaves a Carcass that a carnivore then eats", () => {
+  it("a Boid killed by Bites is eaten by its killer, which goes on eating the Carcass of the rest", () => {
+    const carcassFadeTicks = 1000;
     const world = createWorld({
       ...roomy,
+      environment: { carcassFadeTicks },
       boids: [
         placed(PREY, 500, 500, HARMLESS, undefined, 1),
         placed(BITER, 494, 500, { ...HUNTER, diet: 1, bite: 2, carcassAttitude: 1 }),
@@ -288,11 +290,15 @@ describe("Death by Bites", () => {
     world.advance(1);
     const killed = world.snapshot();
     expect(killed.boids.map((boid) => boid.speciesId)).toEqual([BITER]);
-    expect(killed.boids[0]?.gut).toBe(0);
+    expect(killed.boids[0]?.gut).toBeGreaterThan(0);
+    expect(killed.boids[0]?.eating).toBe(true);
     expect(killed.carcasses).toHaveLength(1);
+    const { energy: left = NaN, energyAtDeath = NaN } = killed.carcasses[0] ?? {};
 
-    world.advance(1);
-    expect(world.snapshot().boids[0]?.gut).toBeGreaterThan(0);
+    // Once its Eating Time is over, it takes Mouthfuls of the Carcass, which loses more than fading.
+    world.advance(30);
+    const fadedOnly = left - (30 * energyAtDeath) / carcassFadeTicks;
+    expect(world.snapshot().carcasses[0]?.energy ?? 0).toBeLessThan(fadedOnly);
   });
 });
 
