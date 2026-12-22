@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, reproductionAndCapacityOf, type World, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  healthAndHealingOf,
+  reproductionAndCapacityOf,
+  type World,
+  type WorldSnapshot,
+} from ".";
 
 const conditions = { width: 400, height: 300, boidCount: 50 };
 
@@ -140,6 +146,7 @@ describe("World", () => {
       world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });
       world.submit({ type: "removeBoids", tick: 1000, x: 300, y: 200, radius: 40 });
       world.submit({ type: "removePlayer", tick: 1100 });
+      world.submit({ type: "removeObstacles", tick: 1200, x: 100, y: 300, radius: 1 });
 
       // The first tick, when the placed Boids set off each mechanic, and how many Latecomers lived.
       world.advance(1);
@@ -175,11 +182,16 @@ describe("World", () => {
     const replay = run(5);
     const otherSeed = run(6);
 
-    // On the first tick the starved Grazer left a Carcass, the Hunter Bit and there was Food; the
-    // divergent Grazer reproduced, and its Child, a Mutation away from it, founded a Species.
-    const { carcasses, food, tallies, species } = first.firstTick;
+    // On the first tick the starved Grazer left a Carcass, the placed Hunter Bit the Grazer it was
+    // touching and there was Food; the divergent Grazer reproduced, and its Child, a Mutation away
+    // from it, founded a Species.
+    const { boids, carcasses, food, tallies, species } = first.firstTick;
     expect(carcasses.length).toBeGreaterThan(0);
-    expect(tallies.bites).toBeGreaterThan(0);
+    const bitten = boids.find(
+      ({ speciesId, x, y }) => speciesId === GRAZERS && Math.hypot(x - 200, y - 360) < 10,
+    );
+    const wholeHealth = bitten ? healthAndHealingOf(bitten.genome).maxHealth : 0;
+    expect(bitten?.health).toBeLessThan(wholeHealth);
     expect(food.length).toBeGreaterThan(0);
     expect(tallies.reproductions).toBeGreaterThan(0);
     const founded = species.find(({ parentSpeciesId }) => parentSpeciesId !== null);
@@ -187,6 +199,8 @@ describe("World", () => {
     expect(founded?.seed).not.toEqual(first.placedGenome);
     // The Species created part-way through lived once Spawned.
     expect(first.mostLatecomers).toBeGreaterThan(0);
+    // The starting Obstacle was removed and the placed one stayed.
+    expect(first.snapshot.obstacles).toEqual([{ x: 450, y: 100, radius: 25 }]);
 
     expect(replay).toEqual(first);
     expect(otherSeed.snapshot).not.toEqual(first.snapshot);
