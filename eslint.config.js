@@ -28,7 +28,8 @@ const CORE_INTERNAL_IMPORT = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules"] },
+  // .claude holds agent worktrees, each a whole copy of the repository.
+  { ignores: ["dist", "node_modules", ".claude"] },
   js.configs.recommended,
   tseslint.configs.strict,
   prettier,
