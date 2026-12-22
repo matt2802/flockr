@@ -11,16 +11,22 @@ const GRAZER: Partial<Genome> = { speed: 1, size: 6 };
 // The same area of Food Patch in both layouts, so both regrow the same Energy per tick.
 const AREA = Math.PI * 120 * 120;
 
-/** One large, rich Patch in the middle of the World: a few "bushes". */
-const ONE_RICH_PATCH: readonly FoodPatch[] = [{ x: 500, y: 500, radius: 120, richness: 100 }];
+const RICH = 100;
+const POOR = 2;
 
-/** Twenty-five small, poor Patches of the same total area, scattered over the World in a grid. */
-const SCATTERED_POOR_PATCHES: readonly FoodPatch[] = Array.from({ length: 25 }, (_, n) => ({
-  x: 100 + 200 * (n % 5),
-  y: 100 + 200 * Math.floor(n / 5),
-  radius: Math.sqrt(AREA / 25 / Math.PI),
-  richness: 2,
-}));
+/** One large Patch in the middle of the World, of Food of `richness`: a few "bushes" when rich. */
+const onePatch = (richness: number): readonly FoodPatch[] => [
+  { x: 500, y: 500, radius: 120, richness },
+];
+
+/** Twenty-five small Patches of the same total area, scattered over the World in a grid. */
+const scatteredPatches = (richness: number): readonly FoodPatch[] =>
+  Array.from({ length: 25 }, (_, n) => ({
+    x: 100 + 200 * (n % 5),
+    y: 100 + 200 * Math.floor(n / 5),
+    radius: Math.sqrt(AREA / 25 / Math.PI),
+    richness,
+  }));
 
 /**
  * Energy each Species gained, counting Guts, from `foodPatches` over a 600-tick run in which six
@@ -77,11 +83,16 @@ function fliesPerGrazer(foodPatches: readonly FoodPatch[]): number {
 }
 
 describe("Food richness and size", () => {
-  it("on one large, rich Patch, a big Boid gains more Energy than a small, fast one", () => {
-    expect(fliesPerGrazer(ONE_RICH_PATCH)).toBeLessThan(0.8);
+  // Each compares the same layout at two Food richnesses, so it is the richness that tips it.
+  it("on one large Patch, rich Food lets a big Boid gain more Energy than a small, fast one, and far more than poor Food does", () => {
+    const rich = fliesPerGrazer(onePatch(RICH));
+    expect(rich).toBeLessThan(0.8);
+    expect(rich).toBeLessThan(0.5 * fliesPerGrazer(onePatch(POOR)));
   });
 
-  it("across scattered, poor Patches, a small, fast Boid gains more Energy than a big one", () => {
-    expect(fliesPerGrazer(SCATTERED_POOR_PATCHES)).toBeGreaterThan(1.2);
+  it("across scattered Patches, poor Food lets a small, fast Boid gain more Energy than a big one, and far more than rich Food does", () => {
+    const poor = fliesPerGrazer(scatteredPatches(POOR));
+    expect(poor).toBeGreaterThan(1.2);
+    expect(poor).toBeGreaterThan(1.5 * fliesPerGrazer(scatteredPatches(RICH)));
   });
 });
