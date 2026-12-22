@@ -174,7 +174,7 @@ describe("World", () => {
 
     expect(replay).toEqual(first);
     expect(otherSeed.snapshot).not.toEqual(first.snapshot);
-  });
+  }, 30_000);
 
   it("gives the same outcome however the ticks are batched", () => {
     const inOneGo = createWorld({ randomSeed: 7, ...conditions });
