@@ -77,21 +77,25 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. It holds **Energy** in proportion to the dead Boid's size, plus what was in its **Gut** and whatever Energy it had left, and fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 ### Evolution
 
 **Energy**:
-A **Boid's** store of life, held up to its **Energy Capacity**. Living and moving spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out causes **Death**.
-_Avoid_: Health, HP, fitness
+The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the two ways to **Death**. **Bites** never take it.
+_Avoid_: HP, fitness
 
 **Energy Capacity**:
 The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, so a bigger Boid stores more and rides out famine longer, and a sated one stops eating.
 _Avoid_: Max energy, reserve, stomach
 
+**Health**:
+How much **Bites** can take from a **Boid** before it dies of its wounds: a pool of its own, separate from **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
+_Avoid_: HP, hit points, life
+
 **Gut**:
-Where everything a **Boid** eats (**Food**, **Carcasses** and **Bites**) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid with a full Gut can't eat.
+Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid with a full Gut can't eat.
 _Avoid_: Stomach, belly, crop
 
 **Digestion**:
@@ -99,8 +103,8 @@ The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much of a **Food** or **Carcass** a **Boid** takes in one go: in proportion to its **Mass**, and no more than the room in its **Gut** or what is left. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
-_Avoid_: Bite (that is eating a live **Boid**), nibble, portion, chunk
+How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than the room in its **Gut** or what is left. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+_Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Eating Time**:
 How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mouthful cut short by the room in the **Gut** or by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
@@ -131,19 +135,19 @@ A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**,
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids**. The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from **Bites** by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from Bites than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy its Bites drain. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids** (the ones it kills, and **Carcasses**). The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from eating Boids by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from meat than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy of the Boids it eats. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
 _Avoid_: Food type, carnivory
 
 **Bite**:
-The act of eating another **Boid**: draining **Energy** from it into the biter's **Gut**, where whatever there is no room for is lost. It is also the physical **Trait** that sets how much one Bite drains. Bites from several **Boids** stack, any Boid can Bite what attacks it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**.
+The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also the physical **Trait** that sets how much Health one Bite takes from a Boid with no **Toughness**. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces how much **Energy** the **Bites** on a **Boid** drain. It comes off the total of all the Bites on the Boid in one tick, not off each Bite: they drain the total less its Toughness, or nothing if the total is no more than its Toughness, and each biter drains a share in proportion to its Bite. So a Boid is safe from any lone biter whose Bite is no more than its Toughness, while a pack of weak Bites can still drain it once together they get past its Toughness. Toughness adds **Mass**, so it is paid for in agility and Energy. A **Carcass** has no Toughness.
-_Avoid_: Armour, defence, health
+A physical **Trait** that reduces the **Health** each **Bite** on a **Boid** takes, every Bite by the same fraction: more Toughness always helps, with diminishing returns, and never makes a Boid immune. So a pack can still kill a tough Boid, if it is big enough for its Health. Toughness adds **Mass**, so it is paid for in agility and **Energy**, and it raises the Boid's maximum Health too.
+_Avoid_: Armour, defence
 
 **Mass**:
-How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy**, how much Energy **Reproduction** needs, its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, and its **Mouthful** and **Eating Time**.
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy**, how much Energy **Reproduction** needs, its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
 _Avoid_: Weight, bulk
 
 **Turning Circle**:
@@ -185,7 +189,7 @@ A **Child** founding a new **Species** because both it and its parent have a **D
 _Avoid_: Fork, branching, subspecies
 
 **Death**:
-A **Boid** leaving the **World**, when its **Energy** runs out, whether from starvation or from being **Bitten**.
+A **Boid** leaving the **World**: of its wounds, when **Bites** bring its **Health** to 0, or of starvation, when its **Energy** runs out. The two are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)
 
 **Extinct**:
 The state of a **Species** with no living **Boids**. It stays known, keeping its last **Genome** and its **Seed**, and either can be used to **Spawn** it again.
@@ -230,7 +234,7 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, **Carcasses**, or **Bites** on each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:

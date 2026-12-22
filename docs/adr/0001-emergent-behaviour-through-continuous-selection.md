@@ -1,6 +1,6 @@
 # Emergent behaviour through continuous, energy-based selection
 
-Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Bite and Toughness are evolved Traits. Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out. There are no generations, no fitness function and no resets.
+Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Bite and Toughness are evolved Traits. Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out, or when Bites wear their Health away (ADR 0006). There are no generations, no fitness function and no resets.
 
 A Boid recognises its own Species and nothing else. Its Attitudes towards other Boids respond to visible Cues (relative size, whether the other is approaching, and so on), never to Species identity. So "red hunts blue" is never stored anywhere: it is observed behaviour, measured and shown to the user. Predator, Prey, pack hunter and solo hunter are labels for what we observe, not types in the model.
 
@@ -9,7 +9,7 @@ A Boid recognises its own Species and nothing else. Its Attitudes towards other 
 - **Fixed roles** (Predator and Prey as distinct kinds of Boid, or user-declared relationships between Species). Rejected: simpler, but nothing could emerge.
 - **Attitudes keyed by Species** ("red → blue: chase 0.7" stored as a Trait). Rejected despite being the most directly readable option. A newly Spawned Species would start out neutral to everyone, and a Species Code pasted into another World would lose every Attitude that referred to a Species absent there. Cue-based Attitudes generalise: a red that learned to hunt smaller plant-eaters hunts any new one on sight, and Species Codes stay fully portable. The cost is that "who hunts whom" has to be measured rather than read off, and that seeding "hunts blue" becomes seeding "hunts smaller herbivores".
 - **Generational evolution** (run for a fixed period, score, breed the best, restart). Rejected: the visible resets make it feel like a training run instead of a living world.
-- **Size decides predation** (big eats small). Rejected: many real herbivores are larger than their predators, and it rules out pack hunting. Instead, Diet decides what a Boid gains from eating, and stacked Bites against Toughness decide whether a kill succeeds.
+- **Size decides predation** (big eats small). Rejected: many real herbivores are larger than their predators, and it rules out pack hunting. Instead, Diet decides what a Boid gains from eating, and whether a kill succeeds depends on enough Bites, each reduced by the target's Toughness, wearing its Health down to 0 (ADR 0006).
 - **Within-lifetime learning** (reinforcement-style). Rejected: too hard to make readable on screen.
 
 ## Consequences
