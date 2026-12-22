@@ -189,8 +189,12 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from it (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
+A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
 _Avoid_: Fork, branching, subspecies
+
+**Species Family**:
+A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
+_Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:
 A **Boid** leaving the **World**: of its wounds, when **Bites** bring its **Health** to 0, or of starvation, when its **Energy** runs out. The two are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)
