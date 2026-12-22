@@ -48,7 +48,7 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 - Each mechanic gets a test named for its behaviour in glossary terms, e.g. `"two Boids Biting one target take its Health faster than one"`.
 - An acceptance test fails when the mechanic it names is removed. The reviewer checks this by mutation: switch the mechanic off and see the test go red.
 - Every test is seeded and deterministic. Seeded scenario tests make coarse assertions, so that balance tuning doesn't break them.
-- In the TDD loop, run `npm run test:fast`: every test but the default-World scenarios. Before a merge, run the full suite with `npm test`, as CI does.
+- In the TDD loop, run `npm run test:fast`: every test but the slow seeded scenario tests, the default World's and each Landscape's. Name a slow scenario test file `*.scenario.test.ts` so that it leaves it out. Before a merge, run the full suite with `npm test`, as CI does.
 
 ## Comments
 
