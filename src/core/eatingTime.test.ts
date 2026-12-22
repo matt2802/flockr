@@ -18,9 +18,9 @@ const BIG: Partial<Genome> = { size: 8 };
 /** A Food Patch so small that it holds a single Food, right at (500, 500). */
 const loneFood = { x: 500, y: 500, radius: 0.01 };
 
-/** A hungry Boid of `genome` placed right on the lone Food. */
+/** A Boid of `genome` placed right on the lone Food, too hungry for even a small one to reproduce. */
 function onTheFood(genome: Partial<Genome>): BoidPlacement {
-  return { x: 500, y: 500, headingRadians: EAST, genome, energy: 20 };
+  return { x: 500, y: 500, headingRadians: EAST, genome, energy: 10 };
 }
 
 describe("Mouthfuls", () => {

@@ -1,5 +1,6 @@
 import { growFloat64, growInt32 } from "./buffers";
 import { fillGut, roomInGut, type GutStores } from "./gut";
+import type { MouthfulTally } from "./tallies";
 import {
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
@@ -12,6 +13,9 @@ import {
 
 // Room for a few Mouthfuls a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
+// Digestion can leave a Gut's room a hair short of a whole Mouthful through rounding; that much
+// short still counts as room for it.
+const ROOM_ROUNDING = 1e-9;
 
 /** The Energy of Food or Carcass a Boid of `mass` takes in a whole Mouthful. */
 export function mouthfulOf(mass: number): number {
@@ -94,17 +98,26 @@ export function askForMouthful(
  * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
  * Mouthful is of a whole one (ADR 0005).
  */
-export function swallow(eaters: MouthfulEaters, i: number, taken: number, share: number): void {
-  fillGut(eaters, i, taken * share);
+export function swallow(
+  eaters: MouthfulEaters,
+  i: number,
+  taken: number,
+  share: number,
+  tally: MouthfulTally,
+): void {
+  tally.mouthfuls++;
+  tally.taken += taken;
+  tally.kept += fillGut(eaters, i, taken * share);
   const mass = eaters.mass[i] ?? 0;
   eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
 }
 
 /**
  * The most Energy of a target holding `left` that Boid `i` takes in a Mouthful, keeping `share` of
- * it by its Diet: in proportion to its Mass, and no more than what is left or what its Gut has room
- * for once its Diet has scaled it. Nothing when its Gut is full. A Boid that keeps none of it
- * (share 0) is limited by Mass and what is left alone.
+ * it by its Diet: a whole Mouthful, in proportion to its Mass, or what is left if that is less.
+ * Nothing unless its Gut has room for all it would keep of a whole Mouthful, so a sated Boid stops
+ * eating, free to flock or flee, until Digestion has made that room (ADR 0005). A Boid that keeps
+ * none of it (share 0) needs only some room.
  */
 export function mouthfulAskedOf(
   eaters: MouthfulEaters,
@@ -114,8 +127,9 @@ export function mouthfulAskedOf(
 ): number {
   const room = roomInGut(eaters, i);
   if (room <= 0) return 0;
-  const asked = Math.min(mouthfulOf(eaters.mass[i] ?? 0), left);
-  return share > 0 ? Math.min(asked, room / share) : asked;
+  const whole = mouthfulOf(eaters.mass[i] ?? 0);
+  if (whole * share > room * (1 + ROOM_ROUNDING)) return 0;
+  return Math.min(whole, left);
 }
 
 /**
@@ -123,13 +137,14 @@ export function mouthfulAskedOf(
  * than it holds, what it holds is shared in proportion to what they asked. Each eater's Mouthful
  * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
- * `targetCount` of which can be eaten.
+ * `targetCount` of which can be eaten. Each is written down in `tally`.
  */
 export function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
   targetCount: number,
   eaters: MouthfulEaters,
+  tally: MouthfulTally,
 ): void {
   if (ledger.count === 0) return;
   if (ledger.askedByTarget.length < targetCount) {
@@ -149,7 +164,7 @@ export function settleMouthfuls(
     const held = targetEnergy[t] ?? 0;
     const granted = total > held ? held / total : 1;
     const taken = (asked[m] ?? 0) * granted;
-    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0);
+    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, tally);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {

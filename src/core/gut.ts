@@ -1,6 +1,7 @@
 import { energyCapacityOf } from "./energyCapacity";
 import type { Genome } from "./genome";
 import { massOf } from "./mass";
+import { mouthfulOf } from "./mouthfuls";
 import {
   DIGESTION_ENERGY_PER_MASS,
   DIGESTION_MASS_EXPONENT,
@@ -54,32 +55,43 @@ export interface DigestingBoids extends GutStores {
 /**
  * Moves Energy from every Boid's Gut into its Energy, at no more than its Digestion rate and never
  * past its Energy Capacity. So Digestion pauses while a Boid is at its capacity, and its Gut stays
- * full: a sated Boid stops eating and wastes nothing. Called in the hot path; allocates nothing.
+ * full: a sated Boid stops eating and wastes nothing. Returns how many Boids it paused for.
+ * Called in the hot path; allocates nothing.
  */
-export function digest(boids: DigestingBoids): void {
+export function digest(boids: DigestingBoids): number {
   const { energy, gut, mass, digestionEnergyPerTick } = boids;
+  let paused = 0;
   for (let i = 0; i < boids.count; i++) {
     const held = gut[i] ?? 0;
     if (held <= 0) continue;
     const current = energy[i] ?? 0;
     const room = energyCapacityOf(mass[i] ?? 0) - current;
-    if (room <= 0) continue;
+    if (room <= 0) {
+      paused++;
+      continue;
+    }
     const moved = Math.min(held, digestionEnergyPerTick[i] ?? 0, room);
     gut[i] = held - moved;
     energy[i] = current + moved;
   }
+  return paused;
 }
 
-/** A Boid's Gut capacity and Digestion rate, as derived from its Genome. */
+/** A Boid's Gut capacity, Digestion rate and Mouthful, as derived from its Genome. */
 export interface GutAndDigestion {
   /** The most Energy its Gut can hold. */
   readonly gutCapacity: number;
   /** The most Energy Digestion moves from its Gut into its Energy each tick. */
   readonly digestionEnergyPerTick: number;
+  /**
+   * The Energy of Food or Carcass it takes in a whole Mouthful. It starts one only when its Gut has
+   * room for what it keeps of it.
+   */
+  readonly mouthful: number;
 }
 
 /**
- * The Gut capacity and Digestion rate of a Boid with `genome`. Pure, so the UI derives them
+ * The Gut capacity, Digestion rate and Mouthful of a Boid with `genome`. Pure, so the UI derives them
  * exactly as the core does, from a Boid's Genome.
  */
 export function gutAndDigestionOf(genome: Pick<Genome, "size" | "toughness">): GutAndDigestion {
@@ -87,5 +99,6 @@ export function gutAndDigestionOf(genome: Pick<Genome, "size" | "toughness">): G
   return {
     gutCapacity: gutCapacityOf(mass),
     digestionEnergyPerTick: digestionEnergyPerTickOf(mass),
+    mouthful: mouthfulOf(mass),
   };
 }

@@ -6,7 +6,7 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 
 - Gut capacity is in proportion to Mass.
 - **Digestion** moves Energy from the Gut into the Boid's Energy at a rate in proportion to Mass raised to a power below 1 (about 0.75, like living costs). A bigger Boid digests more per tick, but less in proportion to its size.
-- A Boid with a full Gut can't eat: the Food it touches is left for others.
+- A Boid starts a Mouthful only when its Gut has room for a whole one (added in #33). A sated Boid stops eating and is free to flock or flee until Digestion has made room for a whole Mouthful again, and the Food it touches meanwhile is left for others.
 - Digestion pauses while Energy is at Energy Capacity. The Gut then stays full, so a sated Boid stops grazing and nothing it eats is wasted.
 - Bites move no Energy (ADR 0006): a biter feeds by eating what it kills, in Mouthfuls that go into its Gut like any other.
 - When a Boid dies, what is in its Gut goes into its Carcass, so a full belly makes a richer meal and nothing eaten vanishes with the Boid.
@@ -14,8 +14,8 @@ Long runs after ADR 0003 showed a "fly" niche taking over. Small, fast herbivore
 **Eating Time.** Food and Carcasses are eaten in **Mouthfuls**.
 
 - Each Food and Carcass holds its Energy until it has all been eaten, so one can feed several Mouthfuls, and several Boids.
-- A Mouthful is in proportion to Mass, and capped by the room in the Gut and by what is left. It goes into the Gut as it is taken.
-- Each Mouthful holds the Boid still for an **Eating Time** that grows with Mass, but more slowly than the Mouthful does. So a big Boid takes in more per tick of eating, but stands still longer each time. A fly nibbles quickly, fills its small Gut, and leaves the rest. A Mouthful cut short by the room in the Gut or by what is left holds the Boid for that part of its Eating Time, so the last scrap of a Food, or a nibble into a nearly full Gut, never holds a Boid as long as a whole Mouthful.
+- A Mouthful is in proportion to Mass, and capped by what is left. It goes into the Gut as it is taken.
+- Each Mouthful holds the Boid still for an **Eating Time** that grows with Mass, but more slowly than the Mouthful does. So a big Boid takes in more per tick of eating, but stands still longer each time. A fly nibbles quickly, fills its small Gut, and leaves the rest. A Mouthful cut short by what is left holds the Boid for that part of its Eating Time, so the last scrap of a Food never holds a Boid as long as a whole Mouthful.
 - A Boid eats one thing at a time. A held Boid pays no moving cost.
 - Any Bite on an eating Boid interrupts it at once, however little Health it takes, so it can flee. The Mouthful it took is already in its Gut.
 - When several Boids take Mouthfuls from the same Food or Carcass in one tick and there is not enough left for all of them, what is left is shared in proportion to their Mouthfuls, so the order Boids are visited in never changes who gets what.
@@ -44,6 +44,7 @@ Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to 
 - **A flat cap on intake**, the same most-Energy-per-tick for every Boid. Rejected: one number for everyone, priced on its own, is the flat-cost problem ADR 0003 set out to remove. It gives size no advantage and makes no grazer catchable.
 - **A steeper moving cost**, to price the fly out. Rejected: moving already costs Mass × speed². Making speed dearer everywhere punishes hunters and fleeing Prey as much as flies, and does nothing about who reaches Food first.
 - **Regrowing a partly eaten Food in place**, so a nibbled bush grows back rather than a new Food growing elsewhere in its Patch. Rejected for now: counting the Patch's Energy gets the same Energy back as fast, keeps Food fixed once grown, and needs no per-Food regrowth.
+- **Topping up a nearly full Gut with part Mouthfuls** (as first built). Dropped in #33: a sated Boid on Food took a Digestion-sized nibble every tick, so it stayed held at the Food, as catchable as a grazer, for as long as the Food lasted, and never left to flock or flee.
 - **Taking a Mouthful at the end of its Eating Time.** Rejected: a Bite would then cost the eater a Mouthful it had half eaten, and the Food would need to hold Energy reserved for a Boid that might leave. Taking it at the start keeps the Food and Gut simple, and the hold still makes the grazer catchable.
 
 ## Consequences
@@ -51,5 +52,5 @@ Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to 
 - Size now pays while foraging: a big Boid empties a Food Patch's regrowth faster once it is there, and a sated one stops grazing and leaves Food for others. Speed still decides who gets there first.
 - Hunters gain a new tactic: catching grazers while they are held, so a slow hunter can live off a faster grazer.
 - The Bite Trait no longer sets how fast a Carcass is eaten; Mass does. Scavengers no longer need a big Bite.
-- Digestion and living costs scale alike with Mass, so how much faster Digestion runs than living costs sets how quickly any Boid can gain Energy at all. Balance is tuned through the design quantities above, with the balance harness, as for ADR 0003. Because Digestion is pinned to a default Boid's Upkeep while living costs have a part that doesn't scale with Mass (the base and the costs of Sight and Bite), a very small Boid can digest less than its Upkeep and starve however much it eats.
+- Digestion and living costs scale alike with Mass, so how much faster Digestion runs than living costs sets how quickly any Boid can gain Energy at all. Balance is tuned through the design quantities above, with the balance harness, as for ADR 0003. Because Digestion is pinned to a default Boid's Upkeep while living costs have a part that doesn't scale with Mass (the costs of Sight and Bite), a very small Boid digests less for its Upkeep than a default one. Living's flat base cost was cut in #33 (ADR 0003) for this reason, so that a size-2 Boid with modest Sight and Bite digests over twice its Upkeep; only the smallest, most far-sighted Boids starve however much they eat.
 - A Boid's Energy now lags behind what it eats, so Hunger and Reproduction respond to eating only as fast as Digestion allows.

@@ -10,6 +10,7 @@ import {
 } from "./mouthfuls";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
+import type { MouthfulTally } from "./tallies";
 import { CARCASS_ENERGY_PER_MASS } from "./tunables";
 
 /**
@@ -130,6 +131,7 @@ export function eatCarcasses(
   supply: CarcassSupply,
   boids: CarcassEaters,
   bounds: WorldBounds,
+  tally: MouthfulTally,
 ): void {
   if (supply.count === 0) return;
   const { traits, species, x: xs, y: ys, eatingTicksLeft } = boids;
@@ -171,7 +173,7 @@ export function eatCarcasses(
     askForMouthful(mouthfuls, boids, i, nearest, energy[nearest] ?? 0, share);
   }
   // A Carcass eaten to nothing goes when Carcasses next fade, later this tick.
-  settleMouthfuls(mouthfuls, energy, supply.count, boids);
+  settleMouthfuls(mouthfuls, energy, supply.count, boids, tally);
 }
 
 // Fading takes the same amount off each tick, which rounding can leave a hair above zero after the

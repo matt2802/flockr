@@ -55,7 +55,8 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
  * overruled by an Obstacle in its path. Every Boid steers from the same start-of-tick state, so
- * the order Boids are visited in never changes the outcome.
+ * the order Boids are visited in never changes the outcome. Returns how many Boids wanted to turn
+ * further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
@@ -65,7 +66,7 @@ export function steerBoids(
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   bounds: WorldBounds,
-): void {
+): number {
   const viewer = createViewer();
   const sighting = createSighting();
   const desire: Desire = { x: 0, y: 0, steered: false };
@@ -82,6 +83,7 @@ export function steerBoids(
     maxTurnRadiansPerTick,
   } = boids;
   const { width, height, wraparound } = bounds;
+  let cutShort = 0;
   for (let i = 0; i < boids.count; i++) {
     const heading = headings[i] ?? 0;
     forwardXs[i] = Math.cos(heading);
@@ -236,11 +238,14 @@ export function steerBoids(
     const turn = wrapAngle(desiredHeading - heading);
     const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
     turns[i] = clamp(turn, -maxTurn, maxTurn);
+    // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
+    if ((turn > maxTurn || turn < -maxTurn) && (boids.eatingTicksLeft[i] ?? 0) <= 0) cutShort++;
   }
 
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
+  return cutShort;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */

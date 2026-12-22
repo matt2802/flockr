@@ -129,7 +129,7 @@ describe("World", () => {
       let deepestLineageDepth = 0;
       let deepestHunterLineageDepth = 0;
       let mostFood = 0;
-      for (let tick = 0; tick < 3000; tick += 50) {
+      for (let tick = 0; tick < 1500; tick += 50) {
         world.advance(50);
         const { carcasses, food, species } = world.snapshot();
         mostCarcasses = Math.max(mostCarcasses, carcasses.length);

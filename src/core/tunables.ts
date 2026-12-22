@@ -66,13 +66,14 @@ export const MAX_SIGHT_AREA =
 export const DEFAULT_ENVIRONMENT: Environment = {
   movementCost: 1,
   foodRegrowthRate: 1,
-  // Low enough that the default World's herbivores and carnivores both last well past ten minutes
-  // (npm run balance). At 0.05 the carnivores out-evolve the herbivores within about ten minutes.
-  mutationRate: 0.01,
+  // Lively enough that Traits visibly evolve and Species split within ten minutes, with the
+  // default World's herbivores and carnivores both still alive at the end (npm run balance).
+  mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // A first guess, to be tuned with the default World at its livelier Mutation rate (#33).
-  speciationThreshold: 0.15,
+  // About one to three Speciations in ten minutes of the default World. Steep: at 0.13 it splits
+  // a few times as often, at 0.15 hardly ever, and a richer World splits more often.
+  speciationThreshold: 0.145,
 };
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
@@ -117,68 +118,6 @@ export const DIET_CURVE_EXPONENT = 2;
 export const FOOD_RADIUS = 1.5;
 
 /**
- * The Food Patches the default World opens with, full of Food so there is something to graze, in
- * World units of a 1600 × 900 World. Spread over the World so that no herbivore is far from Food.
- */
-const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
-  { x: 300, y: 250, radius: 140 },
-  { x: 800, y: 250, radius: 140 },
-  { x: 1300, y: 250, radius: 140 },
-  { x: 300, y: 650, radius: 140 },
-  { x: 800, y: 650, radius: 140 },
-  { x: 1300, y: 650, radius: 140 },
-];
-
-/**
- * The World that opens with the page, everything but its Random Seed: herbivores grazing the
- * default Food Patches, and a few carnivores that hunt them. Tuned with `npm run balance` so that
- * both last at least ten minutes at normal speed, and the Food regrowth rate raises or lowers the
- * population. Hunting is the carnivores' Attitudes responding to Cues, never their Species.
- */
-export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
-  width: 1600,
-  height: 900,
-  species: [
-    {
-      name: "Coral",
-      colour: "#ff8a7a",
-      boidCount: 300,
-      seed: {
-        // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
-        // The Sight area cap allows it at the default range.
-        sightConeWidthRadians: 2 * Math.PI,
-        // Flees anything that looks carnivorous.
-        dietAttitude: -4,
-      },
-    },
-    {
-      name: "Blue",
-      colour: "#7fd4ff",
-      boidCount: 25,
-      seed: {
-        diet: 1,
-        // Bigger than a herbivore, so its size Attitude makes it chase them.
-        size: 6,
-        // Only a little faster than a herbivore: much faster and it eats them all, slower and it
-        // starves. The most sensitive number in the default World.
-        speed: 1.8,
-        bite: 2,
-        // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
-        sightRange: 100,
-        sightConeWidthRadians: Math.PI / 2,
-        // Chases what is smaller than itself, and what is running away from it.
-        sizeAttitude: -4,
-        approachAttitude: -1,
-        // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
-        foodAttitude: 0,
-        carcassAttitude: 1,
-      },
-    },
-  ],
-  foodPatches: DEFAULT_FOOD_PATCHES,
-};
-
-/**
  * The radius, in World units, of each Food Patch the user paints with one dab of the Food brush.
  * With FOOD_ENERGY_PER_SQUARE_UNIT it sets how much Energy each dab adds: about 70, or 3 or 4 Food
  * of the default richness.
@@ -195,10 +134,11 @@ export const CARCASS_ENERGY_PER_MASS = 40;
 /**
  * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
  * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
- * Boid starts with half of what it needs, as a Child does: 100 for a default Seed's Boid, of Mass 1,
- * as every Spawned Boid did before Mass.
+ * Boid starts with half of what it needs, as a Child does: 30 for a default Seed's Boid, of Mass 1.
+ * Low enough that a well-fed default Boid can breed every 500 ticks or so of Digestion, so a
+ * generation in the default World lasts about 2,000 ticks and ten minutes see well over a dozen.
  */
-export const REPRODUCTION_ENERGY_PER_MASS = 200;
+export const REPRODUCTION_ENERGY_PER_MASS = 60;
 
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
@@ -209,15 +149,14 @@ export const REPRODUCTION_ENERGY_PER_MASS = 200;
  */
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 
-/** Energy every Boid spends each tick just by being alive, whatever its Genome. */
-export const BASE_LIVING_ENERGY_PER_TICK = 0.01;
-
 /**
  * Energy a Boid spends each tick to keep its Mass alive, per unit of Mass raised to
- * LIVING_MASS_EXPONENT (ADR 0003). Set so that a default Seed's Boid (Mass 1) pays what its size
- * cost it before Mass.
+ * LIVING_MASS_EXPONENT (ADR 0003). There is no flat living cost on top: a small Boid is cheap to keep
+ * alive, so it digests about twice its Upkeep, and the trade-off for being small is being eaten,
+ * not starving (#33). A default Seed's Boid (Mass 1) pays what it paid before, when a flat base
+ * was part of this.
  */
-export const LIVING_ENERGY_PER_MASS = 0.008;
+export const LIVING_ENERGY_PER_MASS = 0.018;
 
 /**
  * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
@@ -234,27 +173,26 @@ export const LIVING_MASS_EXPONENT = 0.75;
 export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
   sightRange: 0.0001,
   sightConeWidthRadians: 0.001,
-  // Dear: a cheap Bite lets carnivores out-evolve their prey too quickly.
-  bite: 0.01,
+  // Dear enough that a herbivore keeps only a little Bite to Bite back with. Dearer, and the default
+  // World's carnivores gave up their Bite to live as Scavengers on the herbivores that starve.
+  bite: 0.005,
 };
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
  * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear.
- * Set so that the default World's carnivores (Mass 2.25, speed 1.8) pay about what they paid before
- * Mass, 0.018 a tick. A default Seed's Boid pays about 0.0056, a little over a third of before:
- * anchored on it instead, the carnivores paid nearly three times as much and died out.
+ * A default Seed's Boid pays about 0.0135 a tick, under a third of its Upkeep. At 0.0025 moving was
+ * so cheap that herbivores shrank and then sped up; dearer, and speed falls towards its minimum.
  */
-export const MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED = 0.0025;
+export const MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED = 0.006;
 
 /**
  * What a default Seed's Boid (Mass 1) spends each tick living and moving at the default movement
- * cost: its Upkeep, about 0.043. The foraging design quantities below are measured against it, so
+ * cost: its Upkeep, about 0.046. The foraging design quantities below are measured against it, so
  * Digestion, Mouthfuls, the Gut and Food richness stay in step however living and moving costs are
  * tuned (ADR 0005).
  */
 export const DEFAULT_SEED_UPKEEP_ENERGY_PER_TICK =
-  BASE_LIVING_ENERGY_PER_TICK +
   LIVING_ENERGY_PER_MASS +
   (Object.keys(TRAIT_ENERGY_PER_TICK) as TraitName[]).reduce(
     (total, name) => total + DEFAULT_SEED[name] * (TRAIT_ENERGY_PER_TICK[name] ?? 0),
@@ -265,7 +203,7 @@ export const DEFAULT_SEED_UPKEEP_ENERGY_PER_TICK =
 /**
  * A default Seed's Boid's Digestion as a multiple of its Upkeep (ADR 0005). It caps how fast any
  * Boid can gain Energy at all: at 3, a well-fed default Boid nets twice its Upkeep, so it takes
- * about 1,200 ticks of Digestion to go from a Spawned Boid's Energy to Reproduction.
+ * about 330 ticks of Digestion to go from a Spawned Boid's Energy to Reproduction.
  */
 export const DIGESTION_PER_UPKEEP = 3;
 
@@ -300,7 +238,8 @@ export const EATING_TIME_MASS_EXPONENT = 0.5;
 
 /**
  * The power of Mass that Digestion grows with. Below 1, like living costs, so a bigger Boid digests
- * more per tick but less for its size, and takes longer to empty its bigger Gut.
+ * more per tick but less for its size, and takes longer to empty its bigger Gut. The same as living
+ * costs' power, so with no flat living cost a well-fed small Boid still breeds sooner than a big one.
  */
 export const DIGESTION_MASS_EXPONENT = 0.75;
 
@@ -313,7 +252,7 @@ export const DIGESTION_ENERGY_PER_MASS = DIGESTION_PER_UPKEEP * DEFAULT_SEED_UPK
 /**
  * The Energy of Food or Carcass a Boid takes in one Mouthful, per unit of Mass (ADR 0005). Derived:
  * what a default Boid takes in over one Eating Time at INTAKE_PER_DIGESTION times its Digestion,
- * about 10. Capped by the room in its Gut and by what is left.
+ * about 10. Capped by what is left, and taken only when the Gut has room for it whole.
  */
 export const MOUTHFUL_ENERGY_PER_MASS =
   INTAKE_PER_DIGESTION * DIGESTION_ENERGY_PER_MASS * EATING_TIME_TICKS_PER_MASS;
@@ -348,13 +287,94 @@ export const FOOD_RICHNESS_BOUNDS = {
   max: FOOD_RICHNESS_BOUNDS_MOUTHFULS.max * MOUTHFUL_ENERGY_PER_MASS,
 } as const;
 
+/** A rich "bush" Patch's Food, in a default Seed's Boid's Mouthfuls: a meal a big Boid stands at. */
+const BUSH_RICHNESS = 10 * MOUTHFUL_ENERGY_PER_MASS;
+
+/** A poor Patch's Food, in a default Seed's Boid's Mouthfuls: a crumb, a Mouthful for a small Boid. */
+const CRUMB_RICHNESS = 0.5 * MOUTHFUL_ENERGY_PER_MASS;
+
 /**
- * The Health a Boid has when whole, per unit of Mass (ADR 0006): 45 for a default Seed's Boid
- * (Mass 1), so the default World's carnivores, Biting 2 a tick, need 23 ticks of contact to kill
- * one. A rough first setting (#33 tunes it): at 20 the carnivores ate the herbivores out within
- * 5,000 ticks, and at 50 or more they slowly starved.
+ * The Food Patches the default World opens with, full of Food so there is something to graze, in
+ * World units of a 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the
+ * middle, which hold about four fifths of the Food's Energy and suit big Boids that stand and eat,
+ * and eight small, poor Patches of crumbs scattered round the edges, which reward fast searchers.
  */
-export const HEALTH_PER_MASS = 45;
+const DEFAULT_FOOD_PATCHES: readonly FoodPatch[] = [
+  { x: 500, y: 450, radius: 190, richness: BUSH_RICHNESS },
+  { x: 1100, y: 450, radius: 190, richness: BUSH_RICHNESS },
+  { x: 150, y: 150, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 800, y: 120, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 1450, y: 150, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 150, y: 750, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 800, y: 780, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 1450, y: 750, radius: 60, richness: CRUMB_RICHNESS },
+  { x: 150, y: 450, radius: 50, richness: CRUMB_RICHNESS },
+  { x: 1450, y: 450, radius: 50, richness: CRUMB_RICHNESS },
+];
+
+/**
+ * The World that opens with the page, everything but its Random Seed: herbivores grazing the
+ * default Food Patches, and a few carnivores that hunt them. Tuned with `npm run balance` at the
+ * default Mutation rate so that both last at least ten minutes at normal speed, and the Food
+ * regrowth rate raises or lowers the population. Each Seed starts near where its Traits settle, so
+ * the opening minutes aren't a rush away from it. Hunting is the carnivores' Attitudes responding to
+ * Cues, never their Species.
+ */
+export const DEFAULT_WORLD: Omit<InitialConditions, "randomSeed"> = {
+  width: 1600,
+  height: 900,
+  species: [
+    {
+      name: "Coral",
+      colour: "#ff8a7a",
+      boidCount: 300,
+      seed: {
+        // Some Toughness from the start, so that its first units count against Bites (ADR 0006),
+        // and a little Bite to Bite back with: about where both settle under the carnivores.
+        toughness: 1,
+        bite: 0.4,
+        // Sight all the way round, as prey animals have, so a hunter can't creep up from behind.
+        // The Sight area cap allows it at the default range.
+        sightConeWidthRadians: 2 * Math.PI,
+        // Flees anything that looks carnivorous.
+        dietAttitude: -4,
+      },
+    },
+    {
+      name: "Blue",
+      colour: "#7fd4ff",
+      boidCount: 40,
+      seed: {
+        diet: 1,
+        // Bigger than a herbivore, so its size Attitude makes it chase them.
+        size: 5,
+        toughness: 0.5,
+        // Only a little faster than a herbivore: much faster and it eats them all, slower and it
+        // starves. The most sensitive number in the default World.
+        speed: 1.8,
+        bite: 2,
+        // Sees far in a narrow cone, as hunters do, within the same Sight area cap.
+        sightRange: 100,
+        sightConeWidthRadians: Math.PI / 2,
+        // Chases what is smaller than itself, and what is running away from it.
+        sizeAttitude: -4,
+        approachAttitude: -1,
+        // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
+        foodAttitude: 0,
+        carcassAttitude: 1,
+      },
+    },
+  ],
+  foodPatches: DEFAULT_FOOD_PATCHES,
+};
+
+/**
+ * The Health a Boid has when whole, per unit of Mass (ADR 0006): 35 for a default Seed's Boid
+ * (Mass 1), so the default World's carnivores, Biting 2 a tick, need about 26 ticks of contact to
+ * kill a herbivore of its Seed (Mass 1.25, Toughness 1). At 45 the carnivores starved in the
+ * opening minutes in some Random Seeds; at 30 hunting pushed herbivores small and fast.
+ */
+export const HEALTH_PER_MASS = 35;
 
 /**
  * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength

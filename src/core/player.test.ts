@@ -136,7 +136,8 @@ describe("the Player", () => {
     const world = flock();
     // The same flock with no Player, which only living and moving drain.
     const alone = flock();
-    for (let tick = 0; tick < 1200; tick++) {
+    // As long as a Spawned Boid lives on the Energy it starts with: the World has no Food.
+    for (let tick = 0; tick < 600; tick++) {
       // Sweep back and forth through the World, so it runs into Boids over and over.
       const sweep = (tick % 200) / 200;
       world.submit({
@@ -148,7 +149,7 @@ describe("the Player", () => {
     }
     const energies = (snapshot: WorldSnapshot) => snapshot.boids.map((boid) => boid.energy);
 
-    for (let checkpoint = 0; checkpoint < 12; checkpoint++) {
+    for (let checkpoint = 0; checkpoint < 6; checkpoint++) {
       world.advance(100);
       alone.advance(100);
       expect(world.snapshot().boids).toHaveLength(120);
