@@ -3,6 +3,7 @@ import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
   type Environment,
+  type Landscape,
   type SpeciesDefinition,
   type World,
   type WorldSnapshot,
@@ -15,7 +16,13 @@ import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel } from "./SpeciesPanel";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
-import { worldFromUrl } from "./worldFromUrl";
+import {
+  newWorld,
+  RANDOM_LANDSCAPE,
+  searchOf,
+  worldFromUrl,
+  type WorldFromUrl,
+} from "./worldFromUrl";
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 // Caps catch-up after the tab was hidden, so the sim doesn't stall the page churning ticks.
@@ -46,6 +53,10 @@ export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<TimeSpeed>(1);
   const [world, setWorld] = useState<World>();
+  // The World the frame loop runs, swapped by New World without restarting the loop.
+  const worldRef = useRef<World>(undefined);
+  const [landscape, setLandscape] = useState<Landscape>();
+  const [landscapeChoice, setLandscapeChoice] = useState(RANDOM_LANDSCAPE);
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   // Trails are a way of viewing the World, so they live here and in the renderer, never in it.
@@ -81,15 +92,14 @@ export function App() {
         return;
       }
       created = newRenderer;
-      const newWorld = createWorld(worldFromUrl(window.location.search, Math.random).conditions);
+      openWorld(worldFromUrl(window.location.search, Math.random));
       runWorld(
-        newWorld,
+        worldRef,
         newRenderer,
         () => speedRef.current,
         playerTargetRef.current,
         latestSnapshotRef,
       );
-      setWorld(newWorld);
       setRenderer(newRenderer);
     });
 
@@ -173,6 +183,38 @@ export function App() {
     });
   }, [world, renderer]);
 
+  /**
+   * Runs `opened` in place of the World running now, if any, and points the page's URL at it, so
+   * that reloading or sharing the URL replays it. Everything the UI held about the old World goes
+   * with it; the time speed, tool and trails setting are the user's and stay.
+   */
+  function openWorld(opened: WorldFromUrl): void {
+    const created = createWorld(opened.conditions);
+    worldRef.current = created;
+    latestSnapshotRef.current = created.snapshot();
+    pendingCreationsRef.current = { tick: -1, count: 0 };
+    // The Player, if the pointer is steering one, joins the new World at its next frame.
+    if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
+    setWorld(created);
+    setLandscape(opened.landscape);
+    setSnapshot(latestSnapshotRef.current);
+    // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
+    setPendingWraparound(undefined);
+    setPendingEnvironment(undefined);
+    setSelectedSpeciesId(0);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(null, "", `${pathname}${searchOf(opened, search)}${hash}`);
+  }
+
+  function startNewWorld(): void {
+    openWorld(newWorld(landscapeChoice, window.location.search, Math.random));
+    // The old World's trails would linger over the new one.
+    if (renderer && trails) {
+      renderer.setTrails(false);
+      renderer.setTrails(true);
+    }
+  }
+
   function changeSpeed(next: TimeSpeed): void {
     speedRef.current = next;
     setSpeed(next);
@@ -234,6 +276,10 @@ export function App() {
         onTrailsToggle={() => {
           setTrails(!trails);
         }}
+        landscapeLabel={landscape?.label}
+        landscapeChoice={landscapeChoice}
+        onLandscapeChoiceChange={setLandscapeChoice}
+        onNewWorld={startNewWorld}
       />
       <SpeciesPanel
         species={species}
@@ -276,16 +322,18 @@ function aimPlayer(target: PlayerTarget, position: PlayerTarget["position"]): vo
  * refreshes. Speed only changes how many ticks run per frame, never what a tick does (ADR 0002).
  */
 function runWorld(
-  world: World,
+  running: { readonly current: World | undefined },
   renderer: Renderer,
   currentSpeed: () => TimeSpeed,
   playerTarget: PlayerTarget,
   latestSnapshot: { current: WorldSnapshot | undefined },
 ): void {
   let pendingMs = 0;
-  let snapshot = world.snapshot();
-  latestSnapshot.current = snapshot;
   renderer.onFrame((elapsedMs) => {
+    // Read each frame, so that New World swaps in a World (and its first snapshot) between frames.
+    const world = running.current;
+    let snapshot = latestSnapshot.current;
+    if (!world || !snapshot) return;
     const speed = currentSpeed();
     const maxPendingMs = MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED * MS_PER_TICK * speed;
     pendingMs = Math.min(pendingMs + elapsedMs * speed, maxPendingMs);
@@ -311,5 +359,5 @@ function runWorld(
     }
     renderer.draw(snapshot);
   });
-  renderer.draw(snapshot);
+  if (latestSnapshot.current) renderer.draw(latestSnapshot.current);
 }
