@@ -19,10 +19,12 @@ A Bite used to drain Energy straight from its victim, so one pool did three jobs
 
 **Kill, then eat.** A dead Boid is worth Energy in proportion to its Mass (its meat), plus the Energy it had left and what was in its Gut. This holds for every Death, wounds or starvation, and replaces a value set by size. When Bites kill a Boid:
 
-- every Boid that Bit it on that Tick, and is still alive, takes one Mouthful of it at once, by the law of ADR 0005: in proportion to its own Mass, capped by the room in its Gut, and scaled into the Gut by the carnivore end of its Diet. It needs no Attitude towards Carcasses to do so: the kill is enough.
-- if together they ask for more than the dead Boid holds, it is shared in proportion to their Bites on that Tick, so the Boids that did most of the killing eat most, and the order Boids are visited in never changes who gets what.
-- each killer is then held for its Eating Time, as for any Mouthful.
+- every Boid that Bit it on that Tick, is still alive and eats kills takes one Mouthful of it at once, by the law of ADR 0005: in proportion to its own Mass, capped by the room in its Gut, and scaled into the Gut by the carnivore end of its Diet. A killer eats its kill when its Attitude towards Carcasses is to chase, the same gate as for eating any Carcass, and it isn't already in the Eating Time of another Mouthful (a Boid eats one thing at a time). Any other killer, such as a herbivore that kills in self-defence, moves on.
+- if together they ask for more than the dead Boid holds, each takes no more than its share by its Bite on that Tick (the Health it took), so the Boids that did most of the killing eat most, and the order Boids are visited in never changes who gets what. The shares of killers that don't eat, or that can't take all of theirs, stay in the dead Boid.
+- each killer that eats is then held for its Eating Time, as for any Mouthful.
 - whatever the killers don't take becomes the Carcass, which anyone, the killers included, goes on eating in Mouthfuls under the Carcass rules of ADR 0005. What the killers take and what the Carcass holds add up to exactly what the dead Boid was worth.
+
+(Amended in #43: at first every killer took its Mouthful with no Attitude towards Carcasses needed, so a herbivore that killed by Biting back was held for a Mouthful it kept little of. That left the grazer standing beside a hunter's pack for nothing, so only killers that chase Carcasses eat their kills.)
 
 A Boid that dies with no killers, of starvation say, leaves all of itself as its Carcass.
 
@@ -34,12 +36,13 @@ A Boid that dies with no killers, of starvation say, leaves all of itself as its
 - **Permanent wounds**, with no healing. Rejected: every Bite a Boid ever survived would shorten its life, so a herbivore that once got away from a hunter would still be doomed, and Biting back would never pay.
 - **Free healing.** Rejected: a Boid that slipped away from a hunter would be whole again at no cost, and nothing would trade healing off against growth or Reproduction. Paying from Energy ties wounds to food.
 - **Energy at 0 draining Health** rather than killing. Rejected: it blurs the two ways to die into one again, and a starving Boid would linger instead of dying. Kept separate, starvation and wounds are each readable on their own.
+- **Every killer eating its kill**, whatever its Attitude towards Carcasses (this ADR as first written). Dropped in #43: a herbivore that killed in self-defence was held beside the hunters for a Mouthful it kept little of, so Biting back was punished twice.
 - **Bite adding Mass.** Rejected: Bite already pays its own per-tick Energy cost, and Mass would also widen a hunter's Turning Circle, so a stronger Bite would make it worse at catching anything. Mass stays what a Boid is made of: size and Toughness.
 
 ## Consequences
 
 - A carnivore now has to kill, or find a Carcass, to eat. A kill feeds the killers at once and leaves a Carcass for anyone, so packs, lone hunters and Scavengers all live off the same Deaths.
 - Killers are held by their Eating Time beside the kill, so a hunter that has just eaten is catchable, as a grazer is (ADR 0005).
-- Every Boid that Bit on the killing Tick takes its Mouthful, so a herbivore that kills by Biting back is held for a Mouthful it keeps little of. Biting back still costs it something.
+- Only killers that chase Carcasses eat their kills, so a herbivore that kills by Biting back moves on at once, and its share stays in the Carcass for whoever scavenges it.
 - A bigger or better-fed Boid makes a richer meal, and its Gut contents are never lost.
 - Balance (K, Health per Mass, the healing rate, its exponent and its Energy cost, and meat per Mass) is tuned with the balance harness, as for ADR 0003. The Seeds' starting Toughness and K have to be tuned together.
