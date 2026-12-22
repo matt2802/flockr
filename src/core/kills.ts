@@ -74,6 +74,8 @@ export function eatKills(
         const share = shareOf(boids, k);
         const wanted = mouthfulAskedOf(boids, k, worth, share);
         const taken = scarce ? Math.min(wanted, (worth * (wound[b] ?? 0)) / wounds) : wanted;
+        // A killer with no room for a whole Mouthful takes nothing, so it isn't counted as eating.
+        if (!(taken > 0)) continue;
         swallow(boids, k, taken, share, tally);
         left -= taken;
       }

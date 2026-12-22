@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
+  gutAndDigestionOf,
   reproductionAndCapacityOf,
   type BoidPlacement,
   type FoodPatch,
@@ -111,6 +112,45 @@ describe("Tallies", () => {
     expect(tallies.carcassKept).toBeCloseTo(tallies.carcassTaken, 9);
     expect(tallies.killMouthfuls).toBe(1);
     expect(tallies.killKept).toBeGreaterThan(0);
+  });
+
+  it("count a kill Mouthful only for each killer that took one, not for a sated killer in the pack", () => {
+    // Prey Spawn small, slow and harmless, with so little Health that one hunter's Bite can't kill
+    // one in a tick but two hunters' can. Hunters chase what is smaller than themselves and eat
+    // what they kill.
+    const hunter: Partial<Genome> = { ...HUNTER, approachAttitude: 0, sizeAttitude: -4 };
+    const world = createWorld({
+      ...roomy,
+      species: [
+        { name: "Prey", colour: "#7fd4ff", seed: { size: 1, bite: 0, speed: 0.2 } },
+        { name: "Hunters", colour: "#ff7f7f", seed: hunter },
+      ],
+      boids: [
+        // A big Boid that starves on its first tick, leaving a Carcass the sated hunter eats from.
+        placed(500, 500, { size: 8 }, { energy: 0.001 }),
+        placed(490, 500, {}, { speciesId: HUNTERS }),
+      ],
+    });
+    const { gutCapacity, mouthful } = gutAndDigestionOf({ size: 4, toughness: 0 });
+    const sated = () => {
+      const boid = world.snapshot().boids[0];
+      return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
+    };
+    for (let tick = 0; tick < 200 && !sated(); tick++) world.advance(1);
+    expect(sated()).toBe(true);
+    expect(world.snapshot().tallies.killMouthfuls).toBe(0);
+
+    // A Prey Boid Spawns between the sated hunter and a hungry one, away from the Carcass.
+    const { tick, boids } = world.snapshot();
+    const x = (boids[0]?.x ?? NaN) - 4;
+    const y = boids[0]?.y ?? NaN;
+    world.submit({ type: "spawn", tick, speciesId: PREY, x, y });
+    world.submit({ type: "spawn", tick, speciesId: HUNTERS, x: x - 4, y });
+    world.advance(1);
+
+    const { tallies } = world.snapshot();
+    expect(tallies.kills).toBe(1);
+    expect(tallies.killMouthfuls).toBe(1);
   });
 
   it("count Bites, the Health they would take with no Toughness and what they took, and the meals they ended", () => {
