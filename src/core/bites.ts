@@ -1,6 +1,7 @@
 import { attitudeTowardsBoid, mayChaseBoids, type CueSource } from "./attitudes";
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
+import { endEatingTime, type EatingTimes } from "./eating";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { woundOf } from "./health";
 import type { NeighbourGrid } from "./neighbourGrid";
@@ -16,14 +17,15 @@ export const CONTACT_CELL_SIZE = 2 * DEFAULT_SEED.size;
 // Room for a few Bites a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
 
-/** What Biting other Boids reads and changes of them: the core's per-Boid buffers. */
-export interface BitingBoids extends CueSource {
+/**
+ * What Biting other Boids reads and changes of them: the core's per-Boid buffers, with each Boid's
+ * Eating Time, which any Bite on it ends (ADR 0005).
+ */
+export interface BitingBoids extends CueSource, EatingTimes {
   readonly count: number;
   readonly traits: Float64Array;
   /** What a Bite takes: Health, never Energy (ADR 0006). */
   readonly health: Float64Array;
-  /** Each Boid's Eating Time left, which any Bite on it ends (ADR 0005). */
-  readonly eatingTicksLeft: Float64Array;
   readonly species: Int32Array;
   readonly x: Float64Array;
   readonly y: Float64Array;
@@ -126,7 +128,7 @@ export function biteBoids(
   bounds: WorldBounds,
   tally: BiteTally,
 ): void {
-  const { species, traits, x: xs, y: ys, eatingTicksLeft } = boids;
+  const { species, traits, x: xs, y: ys } = boids;
   ledger.count = 0;
   // Every fight has a chaser in it, so only the Boids that may chase need to search for one.
   let chasers = 0;
@@ -169,15 +171,9 @@ export function biteBoids(
       const biteOfJ = biteOf(traits, j);
       recordBite(ledger, traits, i, j, biteOfI);
       recordBite(ledger, traits, j, i, biteOfJ);
-      // Setting it to 0 twice is the same as once, so the order Boids are visited in can't matter.
-      if (biteOfI > 0 && (eatingTicksLeft[j] ?? 0) > 0) {
-        eatingTicksLeft[j] = 0;
-        tally.mealsInterrupted++;
-      }
-      if (biteOfJ > 0 && (eatingTicksLeft[i] ?? 0) > 0) {
-        eatingTicksLeft[i] = 0;
-        tally.mealsInterrupted++;
-      }
+      // Ending it twice is the same as once, so the order Boids are visited in can't matter.
+      if (biteOfI > 0 && endEatingTime(boids, j)) tally.mealsInterrupted++;
+      if (biteOfJ > 0 && endEatingTime(boids, i)) tally.mealsInterrupted++;
     }
   }
   settleBites(ledger, traits, boids.health, tally);
