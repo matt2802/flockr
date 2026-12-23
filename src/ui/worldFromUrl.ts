@@ -36,6 +36,14 @@ export function landscapeChoiceIndex(landscape: LandscapeChoice): number {
   );
 }
 
+/**
+ * What the Landscape picker starts on when a page opens: the Landscape its URL's query string
+ * names, or Random when it names none there is. From then on only the user changes it.
+ */
+export function landscapeChoiceOf(search: string): LandscapeChoice {
+  return landscapeNamed(new URLSearchParams(search).get("landscape") ?? "");
+}
+
 /** The World a page opens, and the Landscape and Random Seed that laid it out. */
 export interface WorldFromUrl {
   readonly landscape: Landscape;
@@ -51,8 +59,7 @@ export interface WorldFromUrl {
  */
 export function worldFromUrl(search: string, random: () => number): WorldFromUrl {
   const params = new URLSearchParams(search);
-  const landscape =
-    landscapeNamed(params.get("landscape") ?? "") ?? randomLandscape(random) ?? noLandscapes();
+  const landscape = landscapeChoiceOf(search) ?? randomLandscape(random) ?? noLandscapes();
   const randomSeed = integerParam(params, "seed") ?? Math.floor(random() * 2 ** 32);
   const conditions = landscapeConditions(landscape, randomSeed);
   const boids = integerParam(params, "boids");

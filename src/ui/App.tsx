@@ -20,6 +20,7 @@ import { ToolsPanel } from "./ToolsPanel";
 import { TICKS_PER_SECOND } from "./units";
 import { useLayout } from "./useLayout";
 import {
+  landscapeChoiceOf,
   newWorld,
   replaySearchOf,
   worldFromUrl,
@@ -77,9 +78,11 @@ export function App() {
   const [world, setWorld] = useState<World>();
   // The World the frame loop runs, swapped by New World without restarting the loop.
   const worldRef = useRef<World>(undefined);
-  // What New World lays out next, which the Landscape picker shows: the running World's Landscape
-  // until the user picks another.
-  const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>();
+  // What New World lays out next, which the Landscape picker shows: the URL's Landscape, or Random,
+  // until the user picks another. New World never changes it, so Random stays Random.
+  const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>(() =>
+    landscapeChoiceOf(window.location.search),
+  );
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   // Trails are a way of viewing the World, so they live here and in the renderer, never in it.
@@ -230,7 +233,6 @@ export function App() {
     // The Player, if the pointer is steering one, joins the new World at its next frame.
     if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
     setWorld(created);
-    setLandscapeChoice(opened.landscape);
     setSnapshot(latestSnapshotRef.current);
     // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
     setPendingWraparound(undefined);
