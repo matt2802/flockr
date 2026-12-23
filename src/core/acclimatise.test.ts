@@ -81,8 +81,7 @@ function withinTemplateJitter(seed: Genome, name: TemplateChoice): boolean {
   const centres = Object.entries(template.centre).filter(([trait]) => !capped.has(trait));
   return centres.every(([trait, centre]) => {
     const { min, max } = TRAIT_BOUNDS[trait as keyof Genome];
-    const jitter = typeof template.jitter === "number" ? template.jitter : 0;
-    return Math.abs(seed[trait as keyof Genome] - centre) <= jitter * (max - min) + 1e-9;
+    return Math.abs(seed[trait as keyof Genome] - centre) <= template.jitter * (max - min) + 1e-9;
   });
 }
 

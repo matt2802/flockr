@@ -1,4 +1,4 @@
-import { constrainGenome, jitterGenome, type Genome, type TraitShares } from "./genome";
+import { constrainGenome, jitterGenome, type Genome } from "./genome";
 import type { Random } from "./random";
 import { CARNIVORE_DIET_THRESHOLD, TEMPLATES } from "./tunables";
 
@@ -13,8 +13,8 @@ export interface Template {
   readonly name: TemplateName;
   /** The Seed draws vary around; the Traits it leaves out come from the default Seed. */
   readonly centre: Partial<Genome>;
-  /** How far a draw varies each Trait from the centre, as a share of the Trait's range. */
-  readonly jitter: TraitShares;
+  /** How far a draw varies every Trait from the centre, as a share of the Trait's range. */
+  readonly jitter: number;
 }
 
 /** A fresh Seed drawn from `template`, within Trait bounds. */
