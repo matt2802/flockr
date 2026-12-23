@@ -1,6 +1,7 @@
 import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
+import type { Range } from "./random";
 import type { SpeciesDefinition } from "./world";
 
 /**
@@ -472,29 +473,29 @@ const BIGGEST_BOID_PASSAGE = 2 * (TRAIT_BOUNDS.size.max + OBSTACLE_CLEARANCE);
  */
 export const CANYONS_LAYOUT = {
   /** How many ridges cross the World, evenly spaced across it before they are shifted. */
-  ridges: { min: 2, max: 3 },
+  ridges: { min: 2, max: 3 } satisfies Range,
   /** How far a ridge may be shifted either way from evenly spaced, as a share of the spacing. */
   ridgeShiftShare: 0.1,
   /** The radius of the Obstacle discs a ridge is made of: half its thickness. */
-  ridgeDiscRadius: { min: 30, max: 42 },
+  ridgeDiscRadius: { min: 30, max: 42 } satisfies Range,
   /**
    * How far apart a ridge's discs sit along it, in their radii: close enough that each overlaps the
    * next well, so that the ridge is solid, with only a shallow scallop between them.
    */
   ridgeDiscSpacingRadii: 1.25,
   /** How far a ridge winds either way of a straight line, and the length of each winding. */
-  ridgeWindingAmplitude: { min: 20, max: 60 },
-  ridgeWindingLength: { min: 500, max: 1000 },
+  ridgeWindingAmplitude: { min: 20, max: 60 } satisfies Range,
+  ridgeWindingLength: { min: 500, max: 1000 } satisfies Range,
   /**
    * How many gaps each ridge has, so that it never seals one valley off from the next. With
    * ridges that cross the World without meeting, every valley is then reachable.
    */
-  gapsPerRidge: { min: 1, max: 2 },
+  gapsPerRidge: { min: 1, max: 2 } satisfies Range,
   /**
    * How wide a gap is, between the discs either side of it: from a choke point that only a few of
    * the biggest Boids pass at once to a wider corridor.
    */
-  gapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE },
+  gapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE } satisfies Range,
   /**
    * How near a gap's middle may come to the top or bottom Wall, as a share of the World's height:
    * far enough that the widest gap leaves its ridge meeting the Wall.
@@ -507,7 +508,7 @@ export const CANYONS_LAYOUT = {
    */
   foodDiscsPerValley: 5,
   foodDiscSpacing: 90,
-  foodHeightShare: { min: 0.4, max: 0.6 },
+  foodHeightShare: { min: 0.4, max: 0.6 } satisfies Range,
   /**
    * The gap a Food disc keeps from every Obstacle and Wall: the clearance Boids leave an Obstacle,
    * and room for the biggest Boid besides, so that Food at a blob's edge can be reached.
@@ -533,18 +534,18 @@ export const ARCHIPELAGO_LAYOUT = {
   /** Crumbs, as Classic's poor Patches grow: a Mouthful for a small Boid. */
   richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
   /** How many blobs share the Food budget: many, each a small part of it. */
-  blobs: { min: 16, max: 22 },
+  blobs: { min: 16, max: 22 } satisfies Range,
   /**
    * How much bigger or smaller a blob is than an even share of the budget: enough to tell islands
    * apart, never so much that one becomes a bush.
    */
-  blobShareOfEvenShare: { min: 0.6, max: 1.4 },
+  blobShareOfEvenShare: { min: 0.6, max: 1.4 } satisfies Range,
   /** How many overlapping discs make each blob's shape: few, so the renderer traces it cheaply. */
-  discsPerBlob: { min: 2, max: 5 },
+  discsPerBlob: { min: 2, max: 5 } satisfies Range,
   /** Each further disc's radius, as a share of the disc it grows from. */
-  discRadiusOfParent: { min: 0.6, max: 1 },
+  discRadiusOfParent: { min: 0.6, max: 1 } satisfies Range,
   /** How far each further disc's centre sits from the disc it grows from, as a share of its radius. */
-  discOffsetOfParentRadius: { min: 0.5, max: 1 },
+  discOffsetOfParentRadius: { min: 0.5, max: 1 } satisfies Range,
   /**
    * The open water between two blobs: half a default Boid's Sight range across, so a Boid at the
    * edge of one island sees little of the next.

@@ -3,7 +3,7 @@ import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
 import type { Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
 import { foodRichnessOfMouthfuls } from "./mass";
-import type { Random } from "./random";
+import { between, wholeBetween, type Random } from "./random";
 import { ARCHIPELAGO_LAYOUT, LANDSCAPE_WORLD_SIZE } from "./tunables";
 
 const {
@@ -38,10 +38,10 @@ export const ARCHIPELAGO: Landscape = {
  * share it out, so the blobs together stay on the budget.
  */
 function blobsOf(random: Random): FoodPatch[] {
-  const count = Math.floor(between(random, blobs.min, blobs.max + 1));
-  const sizes = Array.from({ length: count }, () =>
-    between(random, blobShareOfEvenShare.min, blobShareOfEvenShare.max),
-  ).sort((a, b) => b - a);
+  const count = wholeBetween(random, blobs);
+  const sizes = Array.from({ length: count }, () => between(random, blobShareOfEvenShare)).sort(
+    (a, b) => b - a,
+  );
   const totalSize = sizes.reduce((total, size) => total + size, 0);
   const budget = FOOD_BUDGET_PER_TICK;
   const richness = foodRichnessOfMouthfuls(richnessMouthfuls);
@@ -77,16 +77,15 @@ function scaledAbout(blob: FoodPatch, scale: number): FoodPatch {
  */
 function blobShapeOf(random: Random, regrowthPerTick: number): Disc[] {
   const discs: Disc[] = [{ x: 0, y: 0, radius: 1 }];
-  const discCount = Math.floor(between(random, discsPerBlob.min, discsPerBlob.max + 1));
+  const discCount = wholeBetween(random, discsPerBlob);
   while (discs.length < discCount) {
     const parent = discs[Math.floor(random() * discs.length)] ?? { x: 0, y: 0, radius: 1 };
     const angle = random() * 2 * Math.PI;
-    const offset =
-      parent.radius * between(random, discOffsetOfParentRadius.min, discOffsetOfParentRadius.max);
+    const offset = parent.radius * between(random, discOffsetOfParentRadius);
     discs.push({
       x: parent.x + offset * Math.cos(angle),
       y: parent.y + offset * Math.sin(angle),
-      radius: parent.radius * between(random, discRadiusOfParent.min, discRadiusOfParent.max),
+      radius: parent.radius * between(random, discRadiusOfParent),
     });
   }
   // Regrowth is in proportion to area, so scaling every length by s scales it by s².
@@ -111,16 +110,14 @@ function placeBlob(
     const right = Math.max(...discs.map(({ x, radius }) => x + radius));
     const top = Math.min(...discs.map(({ y, radius }) => y - radius));
     const bottom = Math.max(...discs.map(({ y, radius }) => y + radius));
-    const dx = between(
-      random,
-      edgeClearance - left,
-      LANDSCAPE_WORLD_SIZE.width - edgeClearance - right,
-    );
-    const dy = between(
-      random,
-      edgeClearance - top,
-      LANDSCAPE_WORLD_SIZE.height - edgeClearance - bottom,
-    );
+    const dx = between(random, {
+      min: edgeClearance - left,
+      max: LANDSCAPE_WORLD_SIZE.width - edgeClearance - right,
+    });
+    const dy = between(random, {
+      min: edgeClearance - top,
+      max: LANDSCAPE_WORLD_SIZE.height - edgeClearance - bottom,
+    });
     const moved = discs.map(({ x, y, radius }) => ({ x: x + dx, y: y + dy, radius }));
     const clear = moved.every((disc) =>
       placedDiscs.every(
@@ -132,8 +129,4 @@ function placeBlob(
     if (clear) return foodPatchOf(moved);
   }
   return undefined;
-}
-
-function between(random: Random, min: number, max: number): number {
-  return min + random() * (max - min);
 }

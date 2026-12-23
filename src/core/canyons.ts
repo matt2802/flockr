@@ -3,7 +3,7 @@ import type { Disc } from "./geometry";
 import { foodBudgetShareOf } from "./foodBudget";
 import type { Landscape } from "./landscapes";
 import { foodRichnessOfMouthfuls } from "./mass";
-import type { Random } from "./random";
+import { between, wholeBetween, type Random } from "./random";
 import { CANYONS_LAYOUT, CLASSIC_IN_MOUTHFULS, LANDSCAPE_WORLD_SIZE } from "./tunables";
 import type { Obstacle } from "./world";
 
@@ -168,12 +168,4 @@ function drawWithout(random: Random, below: number, count: number): number[] {
     drawn.push(...left.splice(Math.floor(random() * left.length), 1));
   }
   return drawn;
-}
-
-function between(random: Random, { min, max }: { min: number; max: number }): number {
-  return min + random() * (max - min);
-}
-
-function wholeBetween(random: Random, { min, max }: { min: number; max: number }): number {
-  return min + Math.floor(random() * (max - min + 1));
 }
