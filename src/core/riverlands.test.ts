@@ -50,7 +50,7 @@ describe("Riverlands", () => {
       const patches = foodPatchesOf(randomSeed);
       const discs = patches.flatMap(discsOf);
 
-      expect(patches.length, `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(3);
+      expect(patches.length, `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
       expect(Math.min(...discs.map(({ x, radius }) => x - radius))).toBeLessThan(width * 0.15);
       expect(Math.max(...discs.map(({ x, radius }) => x + radius))).toBeGreaterThan(width * 0.85);
       patches.forEach((patch, i) => {

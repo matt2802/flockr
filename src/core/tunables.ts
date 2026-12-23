@@ -632,7 +632,11 @@ export const ARCHIPELAGO_LAYOUT = {
   placementTries: 200,
 } as const;
 
-/** Riverlands' layout, in World units of a LANDSCAPE_WORLD_SIZE World. */
+/**
+ * Riverlands' layout, in World units of a LANDSCAPE_WORLD_SIZE World: a River of Food Patches winding
+ * across the World from the left Wall to the right, lined with Thicket Banks, which herds can follow
+ * from stretch to stretch and hunters can work from the Banks.
+ */
 export const RIVERLANDS_LAYOUT = {
   /** The line-up: grazers and darters, to follow the river's Food, and a hunter. */
   lineUp: {
@@ -644,13 +648,15 @@ export const RIVERLANDS_LAYOUT = {
   /** The height the river winds about, as a share of the World's height: near its middle. */
   middleHeightShare: { min: 0.42, max: 0.58 } satisfies Range,
   /**
-   * The windings laid over each other to make the river's course: a long, wide sweep and a shorter,
-   * gentler wiggle, each with an amplitude either way and a length across the World. Gentle enough
-   * that a bend is wider than the river, so its banks don't fold over it.
+   * The windings laid over each other to make the river's course: a wide meander, and a shorter,
+   * gentler wiggle on it, each with an amplitude either way and a length across the World. The
+   * Food Budget fixes the river's area, so the more it meanders the longer and narrower it is: this
+   * much makes it a strip rather than a few lakes, though its tightest bends are then narrower than
+   * it is wide, and a Bank leaves out its discs there that would reach over the river's middle.
    */
   windings: [
-    { amplitude: { min: 50, max: 120 }, length: { min: 1100, max: 1900 } },
-    { amplitude: { min: 0, max: 25 }, length: { min: 500, max: 800 } },
+    { amplitude: { min: 110, max: 160 }, length: { min: 650, max: 950 } },
+    { amplitude: { min: 0, max: 20 }, length: { min: 400, max: 700 } },
   ] satisfies readonly { amplitude: Range; length: Range }[],
   /** How far the river swells and narrows either way of its usual width, as a share of it. */
   widthSwingShare: { min: 0.15, max: 0.35 } satisfies Range,
@@ -675,8 +681,13 @@ export const RIVERLANDS_LAYOUT = {
    * How many stretches the river is cut into, each its own Food Patch, and how much longer or
    * shorter each is than an even share of the river.
    */
-  stretches: { min: 3, max: 4 } satisfies Range,
-  stretchShareOfEvenShare: { min: 0.7, max: 1.3 } satisfies Range,
+  stretches: { min: 2, max: 3 } satisfies Range,
+  stretchShareOfEvenShare: { min: 0.8, max: 1.25 } satisfies Range,
+  /**
+   * How long the stretch that grows crumbs is beside an even share of the river: shorter than the
+   * rest, so that, like Classic, about a quarter of the Food's Energy is in crumbs.
+   */
+  poorStretchShareOfEvenShare: { min: 0.35, max: 0.55 } satisfies Range,
   /**
    * The open ground between one stretch and the next: room for the biggest Boid to stand between
    * them, so that the stretches read as a chain of separate Patches.

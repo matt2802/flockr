@@ -8,14 +8,31 @@ import { between, wholeBetween, type Random } from "./random";
 import { LANDSCAPE_WORLD_SIZE, RIVERLANDS_LAYOUT } from "./tunables";
 import type { Thicket } from "./world";
 
-/** The Landscape of a winding river of Food across the World, lined with Thicket banks. */
+/**
+ * The Landscape of a River: a long, winding chain of Food Patches across the World from the left
+ * Wall to the right, lined with Thicket Banks. Herds follow it from stretch to stretch, and hunters
+ * work its Banks, where small Boids can slip into Thicket that slows a big hunter. Its course, its
+ * width and richness along its length, and its Banks are drawn from the Random Seed, and it is
+ * held to the Food Budget by its width, so it is balanced by construction (ADR 0007).
+ */
 export const RIVERLANDS: Landscape = {
   name: "riverlands",
   label: "Riverlands",
   layOut: (random) => {
-    const stretches = stretchesOf(random, courseOf(random));
+    const course = courseOf(random);
+    const count = wholeBetween(random, RIVERLANDS_LAYOUT.stretches);
+    const poorStretch = Math.floor(random() * count);
+    // The stretch that grows crumbs is drawn shorter than the rest, so most of the Food is bushes.
+    const sizes = Array.from({ length: count }, (_, s) =>
+      between(
+        random,
+        s === poorStretch
+          ? RIVERLANDS_LAYOUT.poorStretchShareOfEvenShare
+          : RIVERLANDS_LAYOUT.stretchShareOfEvenShare,
+      ),
+    );
+    const stretches = stretchesOf(course, sizes);
     const halfWidth = halfWidthForFoodBudget(stretches);
-    const poorStretch = Math.floor(random() * stretches.length);
     const foodPatches = stretches.map((stretch, s) =>
       foodPatchOf(
         stretchDiscsOf(stretch, halfWidth),
@@ -87,18 +104,16 @@ interface Stretch {
 }
 
 /**
- * The river cut into stretches along its course, each of a drawn length, with points left out
+ * The river cut into stretches along its course, their lengths in proportion to `sizes`, with
+ * points left out
  * between each and the next so that they are separate Food Patches. Enough are left out that a
  * stretch's end discs, at the width the whole river would have uncut, leave the gap between them,
  * so the river keeps its width up to each gap; the points left over are shared out by the drawn
  * lengths. Each point's room then keeps its disc clear of every Wall and of the other stretches'
  * discs, whatever width the river takes.
  */
-function stretchesOf(random: Random, course: readonly CoursePoint[]): Stretch[] {
-  const count = wholeBetween(random, RIVERLANDS_LAYOUT.stretches);
-  const sizes = Array.from({ length: count }, () =>
-    between(random, RIVERLANDS_LAYOUT.stretchShareOfEvenShare),
-  );
+function stretchesOf(course: readonly CoursePoint[], sizes: readonly number[]): Stretch[] {
+  const count = sizes.length;
   const uncut = halfWidthForFoodBudget([
     { points: course, room: course.map((point) => roomAt(point, [])) },
   ]);

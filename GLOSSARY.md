@@ -28,7 +28,7 @@ A winding chain of overlapping **Obstacles** that a **Landscape** raises from on
 The open ground between two neighbouring **Ridges**, or between a Ridge and the **Wall** beyond it. In Canyons each Valley grows one **Food Patch** down its middle, so herbivores grazing from one Valley to the next must pass through a Ridge's gaps.
 
 **River**:
-A long, winding chain of **Food Patches** that a **Landscape** lays across the **World**, from near one **Wall** to near the opposite one. Each Patch is a stretch of the River, with open ground between it and the next. Riverlands' River swells and narrows along its length. Most of its stretches grow bushes and one grows crumbs, so herds move along it from stretch to stretch. **Banks** line it.
+A long, winding chain of **Food Patches** that a **Landscape** lays across the **World**, from near one **Wall** to near the opposite one. Each Patch is a stretch of the River, with open ground between it and the next. Riverlands' River swells and narrows along its length. One stretch, shorter than the rest, grows crumbs and the others grow bushes, so herds move along it from stretch to stretch. **Banks** line it.
 
 **Bank**:
 A strip of **Thicket** that lines a **River**, reaching over its edge so that **Food** grows in it. Open ground between Banks lets Boids reach the River without entering Thicket. A Bank never reaches over the River's middle, and it stops at the open ground between stretches.
