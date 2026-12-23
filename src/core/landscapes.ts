@@ -1,3 +1,4 @@
+import { ARCHIPELAGO } from "./archipelago";
 import { CANYONS } from "./canyons";
 import { CLASSIC } from "./classic";
 import { foodRegrowthPerTickOf } from "./food";
@@ -42,7 +43,7 @@ export interface LandscapeLayout {
 }
 
 /** Every Landscape the page can open on. */
-export const LANDSCAPES: readonly Landscape[] = [CLASSIC, CANYONS];
+export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS];
 
 /**
  * The Food budget: the Food Energy every Landscape's Patches regrow per tick between them at a

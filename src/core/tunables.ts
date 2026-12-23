@@ -521,3 +521,40 @@ export const CANYONS_LAYOUT = {
   richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
   poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
 } as const;
+
+/**
+ * Archipelago, the Landscape of many small, poor blob Food Patches scattered widely over the World
+ * with open gaps between them, so Food is found by searching from blob to blob rather than by
+ * standing at a bush. Its blobs share the Food budget between them, so how many there are and how
+ * big each is varies with the Random Seed but their Food together doesn't. Sizes are in World units.
+ */
+export const ARCHIPELAGO_LAYOUT = {
+  species: CLASSIC_IN_MOUTHFULS.species,
+  /** Crumbs, as Classic's poor Patches grow: a Mouthful for a small Boid. */
+  richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /** How many blobs share the Food budget: many, each a small part of it. */
+  blobs: { min: 16, max: 22 },
+  /**
+   * How much bigger or smaller a blob is than an even share of the budget: enough to tell islands
+   * apart, never so much that one becomes a bush.
+   */
+  blobShareOfEvenShare: { min: 0.6, max: 1.4 },
+  /** How many overlapping discs make each blob's shape: few, so the renderer traces it cheaply. */
+  discsPerBlob: { min: 2, max: 5 },
+  /** Each further disc's radius, as a share of the disc it grows from. */
+  discRadiusOfParent: { min: 0.6, max: 1 },
+  /** How far each further disc's centre sits from the disc it grows from, as a share of its radius. */
+  discOffsetOfParentRadius: { min: 0.5, max: 1 },
+  /**
+   * The open water between two blobs: half a default Boid's Sight range across, so a Boid at the
+   * edge of one island sees little of the next.
+   */
+  gapBetweenBlobs: DEFAULT_SEED.sightRange / 2,
+  /**
+   * How far every blob stays from the World's edges: a Boid's lookahead for Walls, so the Wall
+   * doesn't steer Boids off the Food it grows.
+   */
+  edgeClearance: AVOIDANCE_LOOKAHEAD,
+  /** How many places a blob tries before its share of the budget passes to the next blob. */
+  placementTries: 200,
+} as const;
