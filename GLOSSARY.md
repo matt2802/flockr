@@ -39,7 +39,7 @@ The number a **World's** random generator starts from. The same Random Seed and 
 _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
-A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
+A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles**, **Thicket** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
 _Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
 
 **Line-up**:
