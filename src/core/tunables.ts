@@ -632,6 +632,85 @@ export const ARCHIPELAGO_LAYOUT = {
   placementTries: 200,
 } as const;
 
+/** Riverlands' layout, in World units of a LANDSCAPE_WORLD_SIZE World. */
+export const RIVERLANDS_LAYOUT = {
+  /** The line-up: grazers and darters, to follow the river's Food, and a hunter. */
+  lineUp: {
+    herbivoreSpecies: { min: 1, max: 2 },
+    herbivoreTemplates: { grazer: 1, darter: 1 },
+    carnivoreTemplates: { hunter: 1 },
+    scavengerChance: 0.25,
+  } satisfies LineUpRecipe,
+  /** The height the river winds about, as a share of the World's height: near its middle. */
+  middleHeightShare: { min: 0.42, max: 0.58 } satisfies Range,
+  /**
+   * The windings laid over each other to make the river's course: a long, wide sweep and a shorter,
+   * gentler wiggle, each with an amplitude either way and a length across the World. Gentle enough
+   * that a bend is wider than the river, so its banks don't fold over it.
+   */
+  windings: [
+    { amplitude: { min: 50, max: 120 }, length: { min: 1100, max: 1900 } },
+    { amplitude: { min: 0, max: 25 }, length: { min: 500, max: 800 } },
+  ] satisfies readonly { amplitude: Range; length: Range }[],
+  /** How far the river swells and narrows either way of its usual width, as a share of it. */
+  widthSwingShare: { min: 0.15, max: 0.35 } satisfies Range,
+  /** The length along the river of one swell and narrowing. */
+  widthWindingLength: { min: 400, max: 900 } satisfies Range,
+  /**
+   * How far from the left and right Walls the river's middle line starts and ends: a Boid's
+   * lookahead for Walls and more, so the river reaches across the World without running into them.
+   */
+  endInset: 2 * AVOIDANCE_LOOKAHEAD,
+  /**
+   * How far apart the river's Food discs sit along it: well under its width, so that each overlaps
+   * the next into a smooth strip.
+   */
+  foodDiscSpacing: 50,
+  /**
+   * How far every Food disc stays from the World's edges: a Boid's lookahead for Walls, so the
+   * Wall doesn't steer Boids off the Food it grows.
+   */
+  edgeClearance: AVOIDANCE_LOOKAHEAD,
+  /**
+   * How many stretches the river is cut into, each its own Food Patch, and how much longer or
+   * shorter each is than an even share of the river.
+   */
+  stretches: { min: 3, max: 4 } satisfies Range,
+  stretchShareOfEvenShare: { min: 0.7, max: 1.3 } satisfies Range,
+  /**
+   * The open ground between one stretch and the next: room for the biggest Boid to stand between
+   * them, so that the stretches read as a chain of separate Patches.
+   */
+  gapBetweenStretches: 2 * TRAIT_BOUNDS.size.max,
+  /**
+   * One stretch, drawn from the Random Seed, grows crumbs and the rest grow bushes: like Classic,
+   * most of the Food's Energy is in rich bushes for big Boids that stand and eat, and some is in
+   * crumbs for fast searchers.
+   */
+  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /**
+   * How many Thicket banks line each side of the river, each somewhere along its own equal length
+   * of river and lining this share of it: open ground between them lets Boids that keep out of
+   * Thicket reach the water, while banks give small Boids somewhere to slip into beside it.
+   */
+  banksPerSide: { min: 2, max: 3 } satisfies Range,
+  bankLengthShare: { min: 0.4, max: 0.8 } satisfies Range,
+  /**
+   * The radius of a bank's Thicket discs, half its width: a few times the biggest Boid, so that a
+   * big hunter bogs down crossing it.
+   */
+  bankDiscRadius: {
+    min: 2 * TRAIT_BOUNDS.size.max,
+    max: 3 * TRAIT_BOUNDS.size.max,
+  } satisfies Range,
+  /**
+   * How far a bank reaches over the river's edge, as a share of its width: Food grows in Thicket
+   * there, which small Boids can graze out of a big hunter's reach.
+   */
+  bankReachShare: 0.3,
+} as const;
+
 /**
  * How far a Template's draws vary each Trait around its centre, as a share of the Trait's range:
  * as far as a Spawned Boid's starting jitter at the default Mutation rate. Wide enough that two draws
