@@ -25,7 +25,8 @@ export interface BiteTally {
 
 /** Where fading writes down the Fertile Ground each Carcass that faded away left. */
 export interface FertileGroundTally {
-  left: number;
+  /** How many Fertile Grounds the Carcasses that faded away have left. */
+  count: number;
   /** The Energy the Carcasses faded away, which their Fertile Ground grows as Food. */
   energy: number;
 }
@@ -101,7 +102,7 @@ export function createTallies(): RunningTallies {
     carcasses: createMouthfulTally(),
     killed: createMouthfulTally(),
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
-    fertileGround: { left: 0, energy: 0 },
+    fertileGround: { count: 0, energy: 0 },
   };
 }
 
@@ -127,7 +128,7 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     biteStrength: bites.strength,
     wounds: bites.wounds,
     mealsInterrupted: bites.mealsInterrupted,
-    fertileGrounds: fertileGround.left,
+    fertileGrounds: fertileGround.count,
     fertileGroundEnergy: fertileGround.energy,
   };
 }

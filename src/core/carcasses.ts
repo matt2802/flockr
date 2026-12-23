@@ -27,7 +27,7 @@ export interface CarcassSupply {
   /** The Energy each Carcass held when it was left, which sets how fast it fades. */
   energyAtDeath: Float64Array;
   /** The Energy each Carcass has lost by fading so far, as against what was eaten from it. */
-  faded: Float64Array;
+  energyFaded: Float64Array;
   /** Finds the Carcasses near a point. Indexed once a tick, before any Boid looks for one. */
   readonly grid: NeighbourGrid;
   /** The largest `size` among the Carcasses as last indexed: how far a Carcass can reach. */
@@ -48,7 +48,7 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
     size: new Float64Array(MIN_CARCASS_CAPACITY),
     energy: new Float64Array(MIN_CARCASS_CAPACITY),
     energyAtDeath: new Float64Array(MIN_CARCASS_CAPACITY),
-    faded: new Float64Array(MIN_CARCASS_CAPACITY),
+    energyFaded: new Float64Array(MIN_CARCASS_CAPACITY),
     grid: createNeighbourGrid(width, height, SIGHT_CELL_SIZE),
     largestSize: 0,
     mouthfuls: createMouthfulLedger(),
@@ -75,7 +75,7 @@ export function leaveCarcass(
     supply.size = growFloat64(supply.size, capacity);
     supply.energy = growFloat64(supply.energy, capacity);
     supply.energyAtDeath = growFloat64(supply.energyAtDeath, capacity);
-    supply.faded = growFloat64(supply.faded, capacity);
+    supply.energyFaded = growFloat64(supply.energyFaded, capacity);
   }
   const c = supply.count;
   supply.x[c] = x;
@@ -84,7 +84,7 @@ export function leaveCarcass(
   supply.size[c] = size;
   supply.energy[c] = energy;
   supply.energyAtDeath[c] = energy;
-  supply.faded[c] = 0;
+  supply.energyFaded[c] = 0;
   supply.count++;
 }
 
@@ -150,17 +150,17 @@ export function fadeCarcasses(
   food: FoodSupply,
   tally: FertileGroundTally,
 ): void {
-  const { energy, energyAtDeath, faded } = supply;
+  const { energy, energyAtDeath, energyFaded } = supply;
   let kept = 0;
   for (let c = 0; c < supply.count; c++) {
     const fading = (energyAtDeath[c] ?? 0) / carcassFadeTicks;
     const left = (energy[c] ?? 0) - fading;
     if (left <= fading * FADE_ROUNDING) {
       // Whatever it still holds fades with it, so that none of its Energy is lost.
-      const fadedAway = (faded[c] ?? 0) + (energy[c] ?? 0);
+      const fadedAway = (energyFaded[c] ?? 0) + (energy[c] ?? 0);
       if (fadedAway > (energyAtDeath[c] ?? 0) * EATEN_ROUNDING) {
         leaveFertileGround(food, supply.x[c] ?? 0, supply.y[c] ?? 0, fadedAway);
-        tally.left++;
+        tally.count++;
         tally.energy += fadedAway;
       }
       continue;
@@ -171,7 +171,7 @@ export function fadeCarcasses(
     supply.size[kept] = supply.size[c] ?? 0;
     energy[kept] = left;
     energyAtDeath[kept] = energyAtDeath[c] ?? 0;
-    faded[kept] = (faded[c] ?? 0) + fading;
+    energyFaded[kept] = (energyFaded[c] ?? 0) + fading;
     kept++;
   }
   supply.count = kept;
