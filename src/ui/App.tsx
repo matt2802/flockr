@@ -1,12 +1,4 @@
-import {
-  Fragment,
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
@@ -19,8 +11,7 @@ import {
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
 import { Dock } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
-import { DEFAULT_LAYOUT, DOCK_SIDES, isCollapsed, layoutReducer, type PanelId } from "./layout";
-import type { PanelLayout } from "./Panel";
+import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel } from "./SpeciesPanel";
@@ -28,6 +19,7 @@ import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
+import { useLayout } from "./useLayout";
 import {
   newWorld,
   replaySearchOf,
@@ -42,8 +34,9 @@ const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
 
-// Holds the Toolbar and, below it however many lines it wraps onto, the Docks. It lets the
-// pointer through to the World everywhere outside the Toolbar and Panels.
+// Holds the Toolbar and, below it however many lines it wraps onto, the Docks, with the Floating
+// Panels over them all, placed from the page's corner. It lets the pointer through to the World
+// everywhere outside the Toolbar and Panels.
 const overlayStyle: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -78,6 +71,8 @@ function shown<Value>(
 }
 
 export function App() {
+  // The whole page, over which Floating Panels are placed.
+  const pageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<TimeSpeed>(1);
   const [world, setWorld] = useState<World>();
@@ -97,7 +92,7 @@ export function App() {
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
-  const [layout, changeLayout] = useReducer(layoutReducer, DEFAULT_LAYOUT);
+  const { layout, panelLayout } = useLayout(pageRef);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -294,15 +289,6 @@ export function App() {
   const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
   const parentSpecies = species.find((entry) => entry.id === selectedSpecies?.parentSpeciesId);
 
-  function panelLayout(panel: PanelId): PanelLayout {
-    return {
-      collapsed: isCollapsed(layout, panel),
-      onCollapsedToggle: () => {
-        changeLayout({ type: "toggleCollapsed", panel });
-      },
-    };
-  }
-
   /** The Panel `panel` names, or nothing while it has nothing to show. */
   function renderPanel(panel: PanelId): ReactNode {
     switch (panel) {
@@ -347,6 +333,10 @@ export function App() {
               species={selectedSpecies}
               parentSpecies={parentSpecies}
               layout={panelLayout(panel)}
+              onClose={() => {
+                // Hides the card, which comes back where it was when a Species is next selected.
+                setSelectedSpeciesId(undefined);
+              }}
             />
           )
         );
@@ -354,7 +344,7 @@ export function App() {
   }
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div ref={pageRef} style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
       <div style={overlayStyle}>
         <Toolbar
@@ -380,6 +370,9 @@ export function App() {
             </Dock>
           ))}
         </div>
+        {layout.floating.map(({ panel }) => (
+          <Fragment key={panel}>{renderPanel(panel)}</Fragment>
+        ))}
       </div>
     </div>
   );

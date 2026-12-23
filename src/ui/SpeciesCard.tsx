@@ -135,6 +135,8 @@ interface SpeciesCardProps {
   /** The Species it split from by Speciation, if it did. */
   readonly parentSpecies?: SpeciesSnapshot | undefined;
   readonly layout: PanelLayout;
+  /** Clears the selected Species, which hides the card. */
+  readonly onClose: () => void;
 }
 
 /** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
@@ -149,7 +151,7 @@ function formatTicks(ticks: number): string {
  * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
  * deepest line has evolved.
  */
-export function SpeciesCard({ species, parentSpecies, layout }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies, layout, onClose }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   const { averages } = species;
@@ -157,6 +159,7 @@ export function SpeciesCard({ species, parentSpecies, layout }: SpeciesCardProps
     <Panel
       layout={layout}
       label={`${species.name} Species Card`}
+      onClose={onClose}
       title={
         <>
           <span

@@ -55,7 +55,11 @@ const ALLOWLIST: readonly Allowance[] = [
   { text: /\bquality(?=:)/g, files: [RENDERER], reason: "an option of PixiJS's BlurFilter" },
   { text: /(?<=\.)create\b/g, files: [RENDERER], reason: "PixiJS's create()" },
   { text: /(?<=\.)add\b|"add"/g, files: [RENDERER], reason: "PixiJS's add() and add blend mode" },
-  { text: /\bcursor(?=:)/g, files: ["src/ui/styles.ts"], reason: "CSS's cursor property" },
+  {
+    text: /\bcursor(?=:)/g,
+    files: ["src/ui/styles.ts", "src/ui/Panel.tsx"],
+    reason: "CSS's cursor property",
+  },
   {
     text: /\bstep\b/g,
     files: ["src/ui/EnvironmentPanel.tsx", "src/ui/SpeciesPanel.tsx"],
