@@ -260,8 +260,12 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Template**:
-A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**).
+A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
 _Avoid_: Preset, archetype
+
+**Acclimatisation**:
+What a new **Species'** **Seed** goes through after it is drawn from a **Template**: its speed, **Toughness**, **Sight** range and cone and **Diet** **Attitude** are drawn afresh near the averages of the **World's** living herbivores, or of its living carnivores for a carnivore Seed, each **Boid** counted by its own Diet. A newcomer starts where evolution has taken the Boids it joins, while its other **Traits** stay the Template's. With no living Boid of its kind the Seed stays the Template's draw, as at a **Landscape's** first **Tick**, where every **Line-up** is drawn the same way. It is the only help a newcomer gets: no Boid is ever protected (ADR 0008).
+_Avoid_: Protection, grace period, head start
 
 **Species Edit**:
 A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.
