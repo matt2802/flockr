@@ -37,6 +37,21 @@ export interface PlayerState {
 
 const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
 
+/** What steering and moving read of the World, and the Tallies they keep, as a Tick holds them. */
+export interface SteeringWorld {
+  readonly boids: BoidBuffers;
+  /** The World's grid for Sight. */
+  readonly sightGrid: NeighbourGrid;
+  readonly obstacles: readonly Obstacle[];
+  readonly thickets: Thickets;
+  readonly food: FoodSupply;
+  readonly carcasses: CarcassSupply;
+  readonly player: Readonly<PlayerState>;
+  readonly bounds: WorldBounds;
+  readonly random: Random;
+  readonly tallies: Pick<RunningTallies, "turnsCutShort" | "boidTicksInThicket">;
+}
+
 /**
  * The heading a Boid wants, built up from everything it steers by, and whether anything did.
  * Steering reuses one for every Boid, so it allocates nothing.
@@ -59,21 +74,12 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass, the Player and the Thicket it sees, pushed away from nearby
  * Walls, and overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at
- * the start of the tick, so the order Boids are visited in never changes the outcome. Counts in
- * `tally` the Boids that wanted to turn further than their Turning Circle let them, and those that
- * started the tick in Thicket.
+ * the start of the tick, so the order Boids are visited in never changes the outcome. Notes which
+ * Boids start the tick in Thicket, for moveBoids, and counts them in the Tallies, with the Boids
+ * that wanted to turn further than their Turning Circle let them.
  */
-export function steerBoids(
-  boids: BoidBuffers,
-  grid: NeighbourGrid,
-  obstacles: readonly Obstacle[],
-  thickets: Thickets,
-  food: FoodSupply,
-  carcasses: CarcassSupply,
-  player: Readonly<PlayerState>,
-  bounds: WorldBounds,
-  tally: Pick<RunningTallies, "turnsCutShort" | "boidTicksInThicket">,
-): void {
+export function steerBoids(world: SteeringWorld): void {
+  const { boids, sightGrid: grid, obstacles, thickets, food, carcasses, player, bounds } = world;
   const viewer = createViewer();
   const sighting = createSighting();
   const desire: Desire = { x: 0, y: 0, steered: false };
@@ -83,6 +89,7 @@ export function steerBoids(
     y: ys,
     heading: headings,
     turn: turns,
+    inThicket: inThickets,
     forwardX: forwardXs,
     forwardY: forwardYs,
     nextGroupSize,
@@ -113,6 +120,7 @@ export function steerBoids(
     // responds to what it still sees: cohesion below is scaled by its whole Sight range.
     const wholeSightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
     const inThicket = isInThicket(thickets, x, y);
+    inThickets[i] = inThicket ? 1 : 0;
     if (inThicket) inThicketCount++;
     const sightRange = sightRangeWhere(inThicket, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
@@ -266,8 +274,8 @@ export function steerBoids(
   // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
-  tally.turnsCutShort += cutShort;
-  tally.boidTicksInThicket += inThicketCount;
+  world.tallies.turnsCutShort += cutShort;
+  world.tallies.boidTicksInThicket += inThicketCount;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
@@ -314,18 +322,14 @@ function obstacleAvoidanceHeading(
 
 /**
  * Moves every Boid along its heading after this tick's turn and a random wander: at its full
- * speed, or, if it starts the tick in Thicket, at the part of it its Mass keeps there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
+ * speed, or, if steerBoids found it starting the tick in Thicket, at the part of it its Mass keeps
+ * there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
  * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
  * turning, and has a tick less of it to wait (ADR 0005).
  */
-export function moveBoids(
-  boids: BoidBuffers,
-  obstacles: readonly Obstacle[],
-  thickets: Thickets,
-  bounds: WorldBounds,
-  random: Random,
-): void {
-  const { x: xs, y: ys, heading: headings, turn: turns, traits, mass } = boids;
+export function moveBoids(world: SteeringWorld): void {
+  const { boids, obstacles, bounds, random } = world;
+  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, traits, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
@@ -334,7 +338,7 @@ export function moveBoids(
     const startX = xs[i] ?? 0;
     const startY = ys[i] ?? 0;
     let speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
-    if (isInThicket(thickets, startX, startY)) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
+    if (inThicket[i] === 1) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
     let x = startX + Math.cos(heading) * speed;
     let y = startY + Math.sin(heading) * speed;
 

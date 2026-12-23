@@ -70,22 +70,11 @@ export function runTick(world: TickWorld): void {
  * for steering and eating alike.
  */
 function sensingAndMoving(world: TickWorld): void {
-  const { boids, food, carcasses, obstacles, bounds, tallies } = world;
-  indexFood(food);
-  indexCarcasses(carcasses);
-  tallies.boidTicks += boids.count;
-  steerBoids(
-    boids,
-    world.sightGrid,
-    obstacles,
-    world.thickets,
-    food,
-    carcasses,
-    world.player,
-    bounds,
-    tallies,
-  );
-  moveBoids(boids, obstacles, world.thickets, bounds, world.random);
+  indexFood(world.food);
+  indexCarcasses(world.carcasses);
+  world.tallies.boidTicks += world.boids.count;
+  steerBoids(world);
+  moveBoids(world);
 }
 
 /**
