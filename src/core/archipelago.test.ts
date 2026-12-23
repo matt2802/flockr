@@ -43,6 +43,14 @@ describe("Archipelago", () => {
     }
   });
 
+  it("keeps the whole Food budget when a blob finds no place clear of the others", () => {
+    // Drawing the same number every time shapes every blob alike and tries each where the first
+    // went, so only the first finds a place.
+    const crowded = archipelago.layOut(() => 0.5);
+
+    expect(foodBudgetShareOf(crowded)).toBeCloseTo(1, 9);
+  });
+
   it("scatters many small blobs, each a small part of the Food budget", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const blobs = blobsOf(randomSeed);

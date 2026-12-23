@@ -41,7 +41,8 @@ function foodBudgetPerTick(): number {
 /**
  * The blobs: how big each is beside the others is drawn first, then each is shaped and placed in
  * turn, biggest first while there is most room. A blob that finds no place clear of the others
- * passes its share of the budget on to the next, so the blobs together stay on the budget.
+ * passes its share of the budget on to the next, and if the last finds none, the blobs placed
+ * share it out, so the blobs together stay on the budget.
  */
 function blobsOf(random: Random): FoodPatch[] {
   const count = Math.floor(between(random, blobs.min, blobs.max + 1));
@@ -60,7 +61,21 @@ function blobsOf(random: Random): FoodPatch[] {
     unplacedRegrowthPerTick = blob ? 0 : regrowthPerTick;
     if (blob) placed.push({ ...blob, richness });
   }
-  return placed;
+  if (unplacedRegrowthPerTick === 0) return placed;
+  // Regrowth is in proportion to area, so growing every length by s grows it by s². Each blob grows
+  // about its own first disc, so it may come a little nearer its neighbours than the gap asks.
+  const scale = Math.sqrt(budget / (budget - unplacedRegrowthPerTick));
+  return placed.map((blob) => scaledAbout(blob, scale));
+}
+
+/** `blob` with every length from its first disc's centre, and every radius, grown by `scale`. */
+function scaledAbout(blob: FoodPatch, scale: number): FoodPatch {
+  const grow = (disc: Disc): Disc => ({
+    x: blob.x + (disc.x - blob.x) * scale,
+    y: blob.y + (disc.y - blob.y) * scale,
+    radius: disc.radius * scale,
+  });
+  return { ...blob, ...grow(blob), moreDiscs: (blob.moreDiscs ?? []).map(grow) };
 }
 
 /**
