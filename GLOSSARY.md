@@ -100,8 +100,12 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
+
+**Fertile Ground**:
+A small, temporary **Food Patch** of crumbs that a **Carcass** leaves where it lay once it has faded away, growing **Food** that holds exactly the **Energy** the Carcass lost by fading. What was eaten of the Carcass doesn't come back, so a Carcass eaten before it faded leaves none. It grows that Energy as any emptied Patch regrows, its area being what holds it when full, so a bigger Carcass leaves wider ground, and it goes once all of it has been grown and eaten. Food that can't grow at a point under an **Obstacle** is tried again elsewhere in it, so no Energy is lost or made. It is a Patch of its own: it never changes or joins a painted Patch, and since it recycles Energy rather than adding any, it sits outside the **Food Budget**. How fast Carcasses fade is its only dial.
+_Avoid_: Compost, decay
 
 ### Evolution
 

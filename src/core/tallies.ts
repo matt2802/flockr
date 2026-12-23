@@ -23,6 +23,13 @@ export interface BiteTally {
   mealsInterrupted: number;
 }
 
+/** Where fading writes down the Fertile Ground each Carcass that faded away left. */
+export interface FertileGroundTally {
+  left: number;
+  /** The Energy the Carcasses faded away, which their Fertile Ground grows as Food. */
+  energy: number;
+}
+
 /** The World's running counts, as the core keeps them. */
 export interface RunningTallies {
   boidTicks: number;
@@ -36,6 +43,7 @@ export interface RunningTallies {
   /** Mouthfuls killers take of their kills. */
   readonly killed: MouthfulTally;
   readonly bites: BiteTally;
+  readonly fertileGround: FertileGroundTally;
 }
 
 /** What a World has counted since it began, as `WorldSnapshot.tallies` shows it. */
@@ -75,6 +83,9 @@ export interface Tallies {
   readonly biteStrength: number;
   readonly wounds: number;
   readonly mealsInterrupted: number;
+  /** Fertile Ground left by Carcasses that faded away, and the Energy they faded into it. */
+  readonly fertileGrounds: number;
+  readonly fertileGroundEnergy: number;
 }
 
 const createMouthfulTally = (): MouthfulTally => ({ mouthfuls: 0, taken: 0, kept: 0 });
@@ -90,11 +101,12 @@ export function createTallies(): RunningTallies {
     carcasses: createMouthfulTally(),
     killed: createMouthfulTally(),
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
+    fertileGround: { left: 0, energy: 0 },
   };
 }
 
 export function tallySnapshotOf(tallies: RunningTallies): Tallies {
-  const { deaths, food, carcasses, killed, bites } = tallies;
+  const { deaths, food, carcasses, killed, bites, fertileGround } = tallies;
   return {
     boidTicks: tallies.boidTicks,
     turnsCutShort: tallies.turnsCutShort,
@@ -115,5 +127,7 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     biteStrength: bites.strength,
     wounds: bites.wounds,
     mealsInterrupted: bites.mealsInterrupted,
+    fertileGrounds: fertileGround.left,
+    fertileGroundEnergy: fertileGround.energy,
   };
 }
