@@ -177,7 +177,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("starts no Food and no Boid inside an Obstacle", () => {
+  it("starts no Food inside an Obstacle, and no Boid overlapping one", () => {
     for (const randomSeed of RANDOM_SEEDS.slice(0, 10)) {
       const { food, boids, obstacles } = createWorld(
         landscapeConditions(canyons, randomSeed),
@@ -185,8 +185,14 @@ describe("Canyons", () => {
 
       expect(food.length, `Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(boids.length, `Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      for (const { x, y } of [...food, ...boids]) {
+      for (const { x, y } of food) {
         expect(isClearOf(obstacles, { x, y, radius: 0 }), `Random Seed ${randomSeed}`).toBe(true);
+      }
+      for (const { x, y, genome } of boids) {
+        expect(
+          isClearOf(obstacles, { x, y, radius: genome.size }),
+          `Random Seed ${randomSeed}`,
+        ).toBe(true);
       }
     }
   });
