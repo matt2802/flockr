@@ -36,6 +36,7 @@ import {
   eraseThickets,
   hasPositiveThicketDiscs,
   paintThicket,
+  sightRangeAt,
   type Thicket,
   type ThicketShape,
 } from "./thicket";
@@ -261,6 +262,11 @@ export interface BoidSnapshot {
   readonly y: number;
   readonly headingRadians: number;
   readonly genome: Genome;
+  /**
+   * How far the Boid sees from where it is: its Sight range Trait, cut while it is in Thicket. Its
+   * Sight cone's width is the Trait's whatever the ground.
+   */
+  readonly sightRange: number;
   /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
@@ -739,6 +745,7 @@ export function createWorld(conditions: InitialConditions): World {
         y: boids.y[i] ?? 0,
         headingRadians: boids.heading[i] ?? 0,
         genome,
+        sightRange: sightRangeAt(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0, genome.sightRange),
         energy: boids.energy[i] ?? 0,
         gut,
         gutFill,

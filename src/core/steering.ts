@@ -18,7 +18,7 @@ import {
   type Sighting,
 } from "./sight";
 import type { RunningTallies } from "./tallies";
-import { findThicketEdgeInSight, isInThicket, type Thickets } from "./thicket";
+import { findThicketEdgeInSight, isInThicket, sightRangeAt, type Thickets } from "./thicket";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -107,7 +107,10 @@ export function steerBoids(
     const forwardY = forwardYs[i] ?? 0;
     const speciesId = speciesIds[i] ?? 0;
     const traitBase = i * TRAIT_COUNT;
-    const sightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
+    // Thicket cuts how far a Boid inside it sees, and so everything it sees, but not how it
+    // responds to what it still sees: cohesion below is scaled by its whole Sight range.
+    const wholeSightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
+    const sightRange = sightRangeAt(thickets, x, y, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
     // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
     const sightConeMinCosine = Math.cos(
@@ -189,11 +192,11 @@ export function steerBoids(
         desire.x +=
           separationWeight * separationX +
           alignmentWeight * (headingSumX / seen - forwardX) +
-          (cohesionWeight * offsetSumX) / seen / sightRange;
+          (cohesionWeight * offsetSumX) / seen / wholeSightRange;
         desire.y +=
           separationWeight * separationY +
           alignmentWeight * (headingSumY / seen - forwardY) +
-          (cohesionWeight * offsetSumY) / seen / sightRange;
+          (cohesionWeight * offsetSumY) / seen / wholeSightRange;
         desire.steered = true;
       }
       if (attitudeX !== 0 || attitudeY !== 0) {

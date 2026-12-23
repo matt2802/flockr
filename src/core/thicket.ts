@@ -1,6 +1,7 @@
 import type { WorldBounds } from "./bounds";
 import { discsOverlap, type Disc } from "./geometry";
 import type { Sighting, Viewer } from "./sight";
+import { THICKET_SIGHT_RANGE_FRACTION } from "./tunables";
 
 /**
  * A Thicket: dense ground of the same blob shapes as a Food Patch, a disc or several overlapping
@@ -172,6 +173,14 @@ export function findThicketEdgeInSight(
     }
   }
   return false;
+}
+
+/**
+ * How far a Boid whose Sight range is `sightRange` sees from (x, y): all of it in open ground, cut
+ * to THICKET_SIGHT_RANGE_FRACTION of it in Thicket. Allocates nothing.
+ */
+export function sightRangeAt(thickets: Thickets, x: number, y: number, sightRange: number): number {
+  return isInThicket(thickets, x, y) ? sightRange * THICKET_SIGHT_RANGE_FRACTION : sightRange;
 }
 
 /** Marks every cell whose centre lies in one of `shape`'s discs. */
