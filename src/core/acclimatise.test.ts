@@ -32,7 +32,7 @@ function createdSeed(conditions: InitialConditions, template: TemplateChoice): G
   return seed;
 }
 
-// The Traits a newcomer's Seed takes from the living Boids of its kind.
+// The Traits a Newcomer's Seed takes from the living Boids of its kind.
 const ACCLIMATISED_TRAITS = [
   "speed",
   "toughness",
@@ -154,7 +154,7 @@ describe("an acclimatised carnivore Seed", () => {
   );
 });
 
-describe("a newcomer's acclimatised Seed", () => {
+describe("a Newcomer's acclimatised Seed", () => {
   it("is drawn from the Boids living when it is created, not those just removed", () => {
     const run = (removeFirst: boolean) => {
       const world = createWorld({
