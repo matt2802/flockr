@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { landscape } from "../../tests/seamHelpers";
 import {
   discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
   landscapeConditions,
-  landscapeNamed,
   type FoodPatch,
-  type Landscape,
   type Thicket,
 } from ".";
-
-function landscape(name: string): Landscape {
-  const found = landscapeNamed(name);
-  if (!found) throw new Error(`${name} is missing from the Landscapes`);
-  return found;
-}
 
 const riverlands = landscape("riverlands");
 const classic = landscape("classic");
