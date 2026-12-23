@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DEFAULT_LAYOUT, type DockSide, type DropTarget } from "./layout";
+import { DOCK_PAGE_EDGE, FRONT_STACKING_INDEX, type DockSide, type DropTarget } from "./layout";
 import { PANEL_MARGIN } from "./styles";
 
 const DOCK_LABELS: { readonly [Side in DockSide]: string } = {
@@ -22,7 +22,7 @@ function dockStyle(side: DockSide): CSSProperties {
     display: "flex",
     flexDirection: "column",
     // Panels keep their own widths, lined up along the page's edge.
-    alignItems: side === "left" ? "flex-start" : "flex-end",
+    alignItems: `flex-${DOCK_PAGE_EDGE[side]}`,
     gap: PANEL_MARGIN,
     pointerEvents: "auto",
   };
@@ -62,8 +62,7 @@ export function DropLine({ line }: { readonly line: DropTarget["line"] }) {
         height: DROP_LINE_THICKNESS_PX,
         borderRadius: DROP_LINE_THICKNESS_PX,
         background: "#7fd4ff",
-        // In front of every Panel: past the highest stackingIndex, which counts from 0.
-        zIndex: DEFAULT_LAYOUT.stackingOrder.length,
+        zIndex: FRONT_STACKING_INDEX,
         pointerEvents: "none",
       }}
     />

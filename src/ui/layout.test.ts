@@ -3,6 +3,7 @@ import {
   DEFAULT_LAYOUT,
   dropTarget,
   floatingPosition,
+  FRONT_STACKING_INDEX,
   isCollapsed,
   layoutReducer,
   parseLayout,
@@ -52,8 +53,7 @@ describe("floating a Panel", () => {
     const floated = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
       panel: "speciesList",
-      position: { xPx: 300, yPx: 120 },
-      sizePx: SIZE,
+      panelPx: { xPx: 300, yPx: 120, ...SIZE },
       pagePx: PAGE,
     });
     expect(floated.docks.left).toEqual(["population"]);
@@ -80,8 +80,7 @@ describe("floating a Panel", () => {
     const floated = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
       panel: "speciesCard",
-      position: { xPx: 50, yPx: 50 },
-      sizePx: { widthPx: 1200, heightPx: 900 },
+      panelPx: rect(50, 50, 1200, 900),
       pagePx: PAGE,
     });
     expect(floatingPosition(floated, "speciesCard")).toEqual({ xPx: 0, yPx: 0 });
@@ -290,6 +289,13 @@ describe("bringing a Panel to the front", () => {
   it("happens to a Panel as it floats", () => {
     const floated = floatAt(DEFAULT_LAYOUT, "population", { xPx: 0, yPx: 0 });
     expect(isInFrontOfAllOthers(floated, "population")).toBe(true);
+  });
+
+  it("leaves a stacking index in front of every Panel, for the Drop line", () => {
+    const floated = floatAt(DEFAULT_LAYOUT, "speciesCard", { xPx: 0, yPx: 0 });
+    for (const panel of ALL_PANELS) {
+      expect(stackingIndex(floated, panel)).toBeLessThan(FRONT_STACKING_INDEX);
+    }
   });
 
   it("leaves the Layout as it is when the Panel is already in front", () => {
@@ -510,8 +516,7 @@ describe("saving the Layout", () => {
     const savedOnLargePage = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
       panel: "speciesCard",
-      position: { xPx: 1700, yPx: 900 },
-      sizePx: SIZE,
+      panelPx: { xPx: 1700, yPx: 900, ...SIZE },
       pagePx: { widthPx: 1920, heightPx: 1080 },
     });
     const fitted = layoutReducer(parseLayout(serialiseLayout(savedOnLargePage)), {
@@ -545,7 +550,12 @@ function savedLayout(parts: Record<string, unknown>): string {
 }
 
 function floatAt(layout: Layout, panel: PanelId, position: PagePoint): Layout {
-  return layoutReducer(layout, { type: "float", panel, position, sizePx: SIZE, pagePx: PAGE });
+  return layoutReducer(layout, {
+    type: "float",
+    panel,
+    panelPx: { ...position, ...SIZE },
+    pagePx: PAGE,
+  });
 }
 
 function rect(xPx: number, yPx: number, widthPx: number, heightPx: number): PageRect {

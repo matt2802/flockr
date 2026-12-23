@@ -12,7 +12,6 @@ import {
   type DockSide,
   type DropTarget,
   type Layout,
-  type PagePoint,
   type PageRect,
   type PageSize,
   type PanelId,
@@ -146,17 +145,19 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
   }
 
   /** Where the Panel sits on the page and how big it is, or undefined if it isn't showing. */
-  function measure(
-    panel: PanelId,
-  ): { position: PagePoint; sizePx: PageSize; pagePx: PageSize } | undefined {
+  function measure(panel: PanelId): { panelPx: PageRect; pagePx: PageSize } | undefined {
     const element = elementsRef.current.get(panel);
     const page = pageRef.current;
     if (!element || !page) return undefined;
     const pageRect = page.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
     return {
-      position: { xPx: rect.left - pageRect.left, yPx: rect.top - pageRect.top },
-      sizePx: { widthPx: rect.width, heightPx: rect.height },
+      panelPx: {
+        xPx: rect.left - pageRect.left,
+        yPx: rect.top - pageRect.top,
+        widthPx: rect.width,
+        heightPx: rect.height,
+      },
       pagePx: pageSize(page),
     };
   }
@@ -182,8 +183,7 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
       changeLayout({
         type: "float",
         panel,
-        position: { xPx: start.position.xPx + dxPx, yPx: start.position.yPx + dyPx },
-        sizePx: start.sizePx,
+        panelPx: { ...start.panelPx, xPx: start.panelPx.xPx + dxPx, yPx: start.panelPx.yPx + dyPx },
         pagePx: start.pagePx,
       });
       target = dropTargetAt(panel, move.clientX, move.clientY);
