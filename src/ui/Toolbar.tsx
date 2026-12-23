@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { buttonStyle, panelStyle } from "./styles";
 import { LANDSCAPE_CHOICES, type LandscapeChoice } from "./worldFromUrl";
 
@@ -11,7 +12,16 @@ const SPEEDS: readonly { readonly speed: TimeSpeed; readonly label: string }[] =
   { speed: 4, label: "Fast" },
 ];
 
-interface ControlPanelProps {
+const toolbarStyle: CSSProperties = {
+  ...panelStyle,
+  // On a narrow page the Toolbar wraps onto more lines, and the Docks start below however many.
+  flexWrap: "wrap",
+  rowGap: 8,
+  alignSelf: "flex-start",
+  pointerEvents: "auto",
+};
+
+interface ToolbarProps {
   readonly speed: TimeSpeed;
   readonly onSpeedChange: (speed: TimeSpeed) => void;
   readonly wraparound: boolean;
@@ -26,7 +36,8 @@ interface ControlPanelProps {
   readonly onNewWorld: () => void;
 }
 
-export function ControlPanel({
+/** The strip of buttons at the top left. It is not a Panel, so it never collapses. */
+export function Toolbar({
   speed,
   onSpeedChange,
   wraparound,
@@ -37,9 +48,9 @@ export function ControlPanel({
   landscapeChoice,
   onLandscapeChoiceChange,
   onNewWorld,
-}: ControlPanelProps) {
+}: ToolbarProps) {
   return (
-    <div style={panelStyle}>
+    <div style={toolbarStyle}>
       <div role="group" aria-label="Time speed" style={{ display: "flex", gap: 4 }}>
         {SPEEDS.map((option) => (
           <button

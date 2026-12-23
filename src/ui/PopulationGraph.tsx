@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import type { SpeciesSnapshot } from "../core";
-import { SPECIES_CARD_WIDTH } from "./SpeciesCard";
-import { PANEL_MARGIN, panelOuterWidth, panelStyle } from "./styles";
+import { Panel, type PanelLayout } from "./Panel";
 import { TICKS_PER_SECOND } from "./units";
 
 const GRAPH_WIDTH = 300;
@@ -15,17 +14,8 @@ const EXTINCT_LINE_OPACITY = 0.3;
 const FOUNDING_DOT_RADIUS = 2.5;
 const SECONDS_PER_MINUTE = 60;
 
-const graphPanelStyle: CSSProperties = {
-  ...panelStyle,
-  // Along the bottom, just left of the Species Card.
-  top: "auto",
-  left: "auto",
-  bottom: PANEL_MARGIN,
-  right: PANEL_MARGIN + panelOuterWidth(SPECIES_CARD_WIDTH) + PANEL_MARGIN,
-  flexDirection: "column",
-  alignItems: "stretch",
-  gap: 4,
-};
+// The graph's labels sit close to it, closer than a Panel's usual spacing.
+const GRAPH_PANEL_GAP_PX = 4;
 
 const mutedStyle: CSSProperties = {
   opacity: 0.6,
@@ -40,6 +30,7 @@ interface PopulationGraphProps {
   /** The World's tick, which places the latest sample that every history ends at. */
   readonly tick: number;
   readonly selectedSpeciesId: number | undefined;
+  readonly layout: PanelLayout;
 }
 
 /**
@@ -52,6 +43,7 @@ export function PopulationGraph({
   sampleIntervalTicks,
   tick,
   selectedSpeciesId,
+  layout,
 }: PopulationGraphProps) {
   // Samples fall at ticks 0, I, 2I… and every Species' history ends at the latest one.
   const sampleCount = Math.floor(tick / sampleIntervalTicks) + 1;
@@ -68,11 +60,18 @@ export function PopulationGraph({
   const spanSeconds = (Math.max(0, sampleCount - 1) * sampleIntervalTicks) / TICKS_PER_SECOND;
 
   return (
-    <section style={graphPanelStyle} aria-label="Population Graph">
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <strong>Population</strong>
-        <span style={{ opacity: 0.6 }}>peak {peak}</span>
-      </div>
+    <Panel
+      layout={layout}
+      label="Population Graph"
+      title={
+        <>
+          <strong style={{ flex: 1 }}>Population</strong>
+          <span style={{ opacity: 0.6 }}>peak {peak}</span>
+        </>
+      }
+      widthPx={GRAPH_WIDTH}
+      gapPx={GRAPH_PANEL_GAP_PX}
+    >
       <svg
         width={GRAPH_WIDTH}
         height={GRAPH_HEIGHT}
@@ -117,7 +116,7 @@ export function PopulationGraph({
         <span>{formatSpan(spanSeconds)} ago</span>
         <span>now</span>
       </div>
-    </section>
+    </Panel>
   );
 }
 

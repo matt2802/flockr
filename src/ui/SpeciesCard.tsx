@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
-import { PANEL_MARGIN, panelStyle } from "./styles";
+import { Panel, type PanelLayout } from "./Panel";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
 /** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
@@ -124,20 +124,7 @@ const TRAIT_DISPLAY: {
   },
 };
 
-/** The Species Card's content width, in pixels; the Population Graph sits just left of it. */
-export const SPECIES_CARD_WIDTH = 320;
-
-const cardStyle: CSSProperties = {
-  ...panelStyle,
-  // Bottom right, clear of the Species panel down the left.
-  top: "auto",
-  left: "auto",
-  bottom: PANEL_MARGIN,
-  right: PANEL_MARGIN,
-  flexDirection: "column",
-  alignItems: "stretch",
-  width: SPECIES_CARD_WIDTH,
-};
+const SPECIES_CARD_WIDTH_PX = 320;
 
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };
 const mutedStyle: CSSProperties = { opacity: 0.6 };
@@ -147,6 +134,7 @@ interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
   /** The Species it split from by Speciation, if it did. */
   readonly parentSpecies?: SpeciesSnapshot | undefined;
+  readonly layout: PanelLayout;
 }
 
 /** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
@@ -161,29 +149,35 @@ function formatTicks(ticks: number): string {
  * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
  * deepest line has evolved.
  */
-export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies, layout }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   const { averages } = species;
   return (
-    <section style={cardStyle} aria-label={`${species.name} Species Card`}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <span
-          style={{
-            width: 12,
-            height: 12,
-            borderRadius: "50%",
-            background: species.colour,
-            flexShrink: 0,
-          }}
-        />
-        <strong style={{ flex: 1 }}>{species.name}</strong>
-        <span>
-          {species.extinct
-            ? "Extinct"
-            : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
-        </span>
-      </div>
+    <Panel
+      layout={layout}
+      label={`${species.name} Species Card`}
+      title={
+        <>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: "50%",
+              background: species.colour,
+              flexShrink: 0,
+            }}
+          />
+          <strong style={{ flex: 1 }}>{species.name}</strong>
+          <span>
+            {species.extinct
+              ? "Extinct"
+              : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
+          </span>
+        </>
+      }
+      widthPx={SPECIES_CARD_WIDTH_PX}
+    >
       {parentSpecies && (
         <div
           style={mutedStyle}
@@ -282,6 +276,6 @@ export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
         <span>Deepest Lineage Depth</span>
         <span>{species.population > 0 ? species.deepestLineageDepth : "–"}</span>
       </div>
-    </section>
+    </Panel>
   );
 }

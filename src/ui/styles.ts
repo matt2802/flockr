@@ -1,19 +1,12 @@
 import type { CSSProperties } from "react";
 
-/** The gap, in pixels, between a panel and the edge of the page or the next panel. */
+/** The gap, in pixels, between a Panel and the edge of the page or the next Panel. */
 export const PANEL_MARGIN = 12;
 const PANEL_PADDING_X = 10;
 const PANEL_BORDER_WIDTH = 1;
 
-/** The width a panel takes on the page, given the width of its content. */
-export function panelOuterWidth(contentWidth: number): number {
-  return contentWidth + 2 * PANEL_PADDING_X + 2 * PANEL_BORDER_WIDTH;
-}
-
+/** The box every Panel and the Toolbar are drawn in. Where each sits is up to whatever holds it. */
 export const panelStyle: CSSProperties = {
-  position: "absolute",
-  top: PANEL_MARGIN,
-  left: PANEL_MARGIN,
   display: "flex",
   gap: 12,
   alignItems: "center",

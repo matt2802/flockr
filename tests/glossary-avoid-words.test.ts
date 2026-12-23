@@ -37,6 +37,10 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   { text: /\bMap(?=\s*[<(])|(?<=\.)map\b/g, reason: "JavaScript's Map and an array's map()" },
   {
+    text: /\bwindow(?=\.)/g,
+    reason: "the DOM's window global; avoided only for a Panel",
+  },
+  {
     text: /(?<=document\.)body\b/g,
     files: ["tests/lint-boundaries.test.ts"],
     reason: "the DOM's document.body",
@@ -161,6 +165,7 @@ describe("The allowlist", () => {
     ["// The range of Diet among its Boids.", "range", "Spread"],
     ["// Each frame the World advances.", "frame", "Tick"],
     ["// Hunger is a state.", "state", "Drive"],
+    ["// Collapse the window to its title bar.", "window", "Panel"],
   ])("still catches the avoided sense: %s", (source, word, term) => {
     expect(findAvoidWords(source, words, allowancesFor("src/core/example.ts"))).toEqual([
       { line: 1, word, term },
