@@ -635,9 +635,9 @@ function outlineReach(vertex: number, diet: number): number {
 }
 
 /**
- * Draws the hovered Boid's Sight cone, its Turning Circle beside it (the two tightest circles it
- * can fly, one each side, touching it where it is and running along its heading) and its Health
- * bar above it.
+ * Draws the hovered Boid's Sight cone, out as far as it sees from where it is (less in Thicket),
+ * its Turning Circle beside it (the two tightest circles it can fly, one each side, touching it
+ * where it is and running along its heading) and its Health bar above it.
  */
 function drawHoverOverlay(
   overlay: Graphics,
@@ -653,7 +653,7 @@ function drawHoverOverlay(
   const halfWidth = boid.genome.sightConeWidthRadians / 2;
   overlay
     .moveTo(x, y)
-    .arc(x, y, boid.genome.sightRange * scale, heading - halfWidth, heading + halfWidth)
+    .arc(x, y, boid.sightRange * scale, heading - halfWidth, heading + halfWidth)
     .closePath()
     .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
     .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });

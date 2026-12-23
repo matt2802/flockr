@@ -120,4 +120,23 @@ describe("Thicket's Sight cut", () => {
     expect(inOpenGround).toBeLessThan(0);
     expect(turnFrom(cohering, [flockmate], [THICKET_ROUND_WATCHER])).toBeCloseTo(inOpenGround, 9);
   });
+
+  it("is reported in each Boid's snapshot as how far it sees from where it is", () => {
+    const world = createWorld({
+      randomSeed: 1,
+      width: 400,
+      height: 400,
+      boids: [
+        { ...watcher, genome: WATCHER_GENOME },
+        { x: 350, y: 350, headingRadians: EAST, genome: WATCHER_GENOME },
+      ],
+      thickets: [THICKET_ROUND_WATCHER],
+    });
+
+    const [inThicket, inOpenGround] = world.snapshot().boids;
+    expect(inThicket?.sightRange).toBe(SIGHT_RANGE / 2);
+    expect(inOpenGround?.sightRange).toBe(SIGHT_RANGE);
+    // The Trait itself is untouched, so the Sight a Boid pays for stays its whole range.
+    expect(inThicket?.genome.sightRange).toBe(SIGHT_RANGE);
+  });
 });
