@@ -478,6 +478,8 @@ const BIGGEST_BOID_PASSAGE = 2 * (TRAIT_BOUNDS.size.max + OBSTACLE_CLEARANCE);
  * pass between one Valley's Food and the next.
  */
 export const CANYONS_LAYOUT = {
+  /** The Species line-up the World starts with: Classic's. */
+  species: CLASSIC_IN_MOUTHFULS.species,
   /** How many Ridges cross the World, evenly spaced across it before they are shifted. */
   ridges: { min: 2, max: 3 } satisfies Range,
   /** How far a Ridge may be shifted either way from evenly spaced, as a share of the spacing. */
@@ -536,6 +538,7 @@ export const CANYONS_LAYOUT = {
  * big each is varies with the Random Seed but their Food together doesn't. Sizes are in World units.
  */
 export const ARCHIPELAGO_LAYOUT = {
+  /** The Species line-up the World starts with: Classic's. */
   species: CLASSIC_IN_MOUTHFULS.species,
   /** Crumbs, as Classic's poor Patches grow: a Mouthful for a small Boid. */
   richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,

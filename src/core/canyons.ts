@@ -4,7 +4,7 @@ import { foodBudgetShareOf } from "./foodBudget";
 import type { Landscape } from "./landscapes";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random } from "./random";
-import { CANYONS_LAYOUT, CLASSIC_IN_MOUTHFULS, LANDSCAPE_WORLD_SIZE } from "./tunables";
+import { CANYONS_LAYOUT, LANDSCAPE_WORLD_SIZE } from "./tunables";
 import type { Obstacle } from "./world";
 
 /**
@@ -41,7 +41,7 @@ export const CANYONS: Landscape = {
         ),
       ),
     );
-    return { species: CLASSIC_IN_MOUTHFULS.species, obstacles, foodPatches };
+    return { species: CANYONS_LAYOUT.species, obstacles, foodPatches };
   },
 };
 

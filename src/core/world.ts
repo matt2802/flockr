@@ -320,7 +320,11 @@ export interface SpeciesSnapshot {
  * what it worked out from them.
  */
 export interface FoodPatchSnapshot extends FoodPatch {
-  /** Its discs after the first, at (x, y): none for a Patch of one disc. */
+  /**
+   * Its discs after the first, at (x, y): none for a Patch of one disc. Each Patch's array is the
+   * same one in every snapshot for as long as that Patch exists, so a renderer can key what it
+   * worked out from a Patch's shape on it.
+   */
   readonly moreDiscs: readonly Disc[];
   readonly richness: number;
   readonly foodCap: number;
