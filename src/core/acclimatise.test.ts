@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   CARNIVORE_DIET_THRESHOLD,
   createWorld,
-  templateNamed,
+  TEMPLATES,
   TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
   type TemplateChoice,
-  type TemplateName,
 } from ".";
 
 const RANDOM_SEEDS = [1, 2, 3, 4, 5];
@@ -75,8 +74,9 @@ const EVOLVED_HERBIVORE_AVERAGES = {
  * Whether `seed` lies within `template`'s jitter of its centre in every Trait it sets, but Sight's,
  * which the Sight area cap may shrink further.
  */
-function withinTemplateJitter(seed: Genome, name: TemplateName): boolean {
-  const template = templateNamed(name);
+function withinTemplateJitter(seed: Genome, name: TemplateChoice): boolean {
+  const template = TEMPLATES.find((candidate) => candidate.name === name);
+  if (!template) throw new Error(`No Template is called ${name}`);
   const capped = new Set(["sightRange", "sightConeWidthRadians"]);
   const centres = Object.entries(template.centre).filter(([trait]) => !capped.has(trait));
   return centres.every(([trait, centre]) => {

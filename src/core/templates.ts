@@ -23,7 +23,7 @@ export function seedFrom(template: Template, random: Random): Genome {
 }
 
 /** The Template called `name`. */
-export function templateNamed(name: TemplateName): Template {
+function templateNamed(name: TemplateName): Template {
   const template = TEMPLATES.find((candidate) => candidate.name === name);
   if (!template) throw new Error(`No Template is called ${name}`);
   return template;
