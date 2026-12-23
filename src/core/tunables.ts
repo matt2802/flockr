@@ -377,6 +377,12 @@ interface FoodPatchInMouthfuls extends Disc {
 export const LANDSCAPE_WORLD_SIZE = { width: 1600, height: 900 } as const;
 
 /**
+ * The Diet above which a Boid or Species counts as a carnivore, and at or below which as a
+ * herbivore: halfway along Diet, where Food and Carcasses feed it equally.
+ */
+export const CARNIVORE_DIET_THRESHOLD = 0.5;
+
+/**
  * The herbivores a World starts with when its Food Patches regrow the Food budget, shared evenly
  * between its herbivore Species. A Landscape with more or less Food starts more or fewer in
  * proportion, so its Food feeds them about as well as Classic's feeds its own.

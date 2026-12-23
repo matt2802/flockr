@@ -25,6 +25,7 @@ import { execFile } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
+  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   landscapeConditions,
   landscapeNamed,
@@ -202,7 +203,9 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
     boids.push(snapshot.boids.length);
-    const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet > 0.5).length;
+    const carnivoreCount = snapshot.boids.filter(
+      (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
+    ).length;
     carnivores.push(carnivoreCount);
     herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
@@ -295,7 +298,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   const mutable = sums as { -readonly [K in keyof ActivitySums]: ActivitySums[K] };
   for (const boid of snapshot.boids) {
     const { genome } = boid;
-    const c = genome.diet > 0.5 ? 1 : 0;
+    const c = genome.diet > CARNIVORE_DIET_THRESHOLD ? 1 : 0;
     const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;

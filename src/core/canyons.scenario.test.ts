@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, landscapeConditions, landscapeNamed, type WorldSnapshot } from ".";
+import {
+  CARNIVORE_DIET_THRESHOLD,
+  createWorld,
+  landscapeConditions,
+  landscapeNamed,
+  type WorldSnapshot,
+} from ".";
 
 // A seeded scenario test for Canyons. The balance bar runs it for ten minutes at normal speed over
 // more Random Seeds (npm run balance -- --landscape canyons); this is a shorter guard, with coarse
@@ -8,7 +14,7 @@ import { createWorld, landscapeConditions, landscapeNamed, type WorldSnapshot } 
 /** The Boids alive whose Species' Seed sits at the carnivore end of Diet, or the herbivore end. */
 function population(snapshot: WorldSnapshot, carnivores: boolean): number {
   return snapshot.species
-    .filter((entry) => entry.seed.diet > 0.5 === carnivores)
+    .filter((entry) => entry.seed.diet > CARNIVORE_DIET_THRESHOLD === carnivores)
     .reduce((total, entry) => total + entry.population, 0);
 }
 

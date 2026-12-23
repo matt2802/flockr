@@ -4,6 +4,7 @@ import { CLASSIC } from "./classic";
 import { foodBudgetShareOf } from "./foodBudget";
 import { createRandom, type Random } from "./random";
 import {
+  CARNIVORE_DIET_THRESHOLD,
   DEFAULT_SEED,
   LANDSCAPE_WORLD_SIZE,
   STARTING_HERBIVORES_AT_FOOD_BUDGET,
@@ -94,5 +95,5 @@ function withStartingCounts(
 
 /** Whether a Species' Seed sits nearer the carnivore end of Diet. */
 function isCarnivorous({ seed }: SpeciesDefinition): boolean {
-  return (seed?.diet ?? DEFAULT_SEED.diet) > 0.5;
+  return (seed?.diet ?? DEFAULT_SEED.diet) > CARNIVORE_DIET_THRESHOLD;
 }

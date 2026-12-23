@@ -14,6 +14,7 @@ export type { Landscape, LandscapeLayout } from "./landscapes";
 export { DEFAULT_FOOD_RICHNESS, discsOf, FOOD_RICHNESS_BOUNDS } from "./food";
 export type { Disc } from "./geometry";
 export {
+  CARNIVORE_DIET_THRESHOLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
   MAX_LIVING_SPECIES,
