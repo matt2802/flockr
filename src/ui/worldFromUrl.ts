@@ -16,7 +16,7 @@ const MAX_BOID_COUNT_FROM_URL = 10_000;
  */
 export type LandscapeChoice = Landscape | undefined;
 
-/** What the Landscape picker offers: Random, the default, then every Landscape there is. */
+/** What the Landscape picker offers: Random, then every Landscape there is. */
 export const LANDSCAPE_CHOICES: readonly {
   readonly landscape: LandscapeChoice;
   readonly label: string;
@@ -24,6 +24,17 @@ export const LANDSCAPE_CHOICES: readonly {
   { landscape: undefined, label: "Random" },
   ...LANDSCAPES.map((landscape) => ({ landscape, label: landscape.label })),
 ];
+
+/**
+ * Where `landscape` sits in LANDSCAPE_CHOICES, which is where the Landscape picker shows it: 0 for
+ * Random.
+ */
+export function landscapeChoiceIndex(landscape: LandscapeChoice): number {
+  return Math.max(
+    0,
+    LANDSCAPE_CHOICES.findIndex((choice) => choice.landscape === landscape),
+  );
+}
 
 /** The World a page opens, and the Landscape and Random Seed that laid it out. */
 export interface WorldFromUrl {

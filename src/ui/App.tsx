@@ -3,7 +3,6 @@ import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
   type Environment,
-  type Landscape,
   type SpeciesDefinition,
   type World,
   type WorldSnapshot,
@@ -79,7 +78,8 @@ export function App() {
   const [world, setWorld] = useState<World>();
   // The World the frame loop runs, swapped by New World without restarting the loop.
   const worldRef = useRef<World>(undefined);
-  const [landscape, setLandscape] = useState<Landscape>();
+  // What New World lays out next, which the Landscape picker shows: the running World's Landscape
+  // until the user picks another.
   const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>();
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
@@ -226,7 +226,7 @@ export function App() {
     // The Player, if the pointer is steering one, joins the new World at its next frame.
     if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
     setWorld(created);
-    setLandscape(opened.landscape);
+    setLandscapeChoice(opened.landscape);
     setSnapshot(latestSnapshotRef.current);
     // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
     setPendingWraparound(undefined);
@@ -369,7 +369,6 @@ export function App() {
           onTrailsToggle={() => {
             setTrails(!trails);
           }}
-          landscapeLabel={landscape?.label}
           landscapeChoice={landscapeChoice}
           onLandscapeChoiceChange={setLandscapeChoice}
           onNewWorld={startNewWorld}

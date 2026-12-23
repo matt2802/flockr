@@ -313,7 +313,7 @@ A box of the user interface that sits over the **World**: the **Tools**, the **E
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
-The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World, and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World with the **Landscape** it lays out (showing the running World's until the user picks another, or Random), and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
 _Avoid_: menu bar, control panel
 
 **Dock**:
