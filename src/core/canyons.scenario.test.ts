@@ -7,7 +7,7 @@ import {
   type WorldSnapshot,
 } from ".";
 
-// A seeded scenario test for Canyons. The balance bar runs it for ten minutes at normal speed over
+// A seeded scenario test for Canyons. The Balance Bar runs it for ten minutes at normal speed over
 // more Random Seeds (npm run balance -- --landscape canyons); this is a shorter guard, with coarse
 // assertions so that retuning the balance doesn't break it while Canyons still works.
 
@@ -22,7 +22,7 @@ describe("Canyons", () => {
   const canyons = landscapeNamed("canyons");
   if (!canyons) throw new Error("Canyons is missing from the Landscapes");
 
-  it("keeps both herbivores and carnivores alive among its ridges, without intervention", () => {
+  it("keeps both herbivores and carnivores alive among its Ridges, without intervention", () => {
     for (const randomSeed of [1, 2]) {
       const world = createWorld(landscapeConditions(canyons, randomSeed));
 

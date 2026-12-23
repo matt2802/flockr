@@ -5,7 +5,7 @@
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Last it judges the Landscape against the balance bar, printing
+// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
 // PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
 // and the average speed, Mass and Diet each of their surviving Species ended with. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
@@ -60,7 +60,7 @@ interface Options {
 
 /**
  * One run's record: each Species' population and chosen Traits, and the Food left, at every
- * checkpoint, and what the balance bar reads: the Boids at every checkpoint and how each Species
+ * checkpoint, and what the Balance Bar reads: the Boids at every checkpoint and how each Species
  * ended.
  */
 interface RunResult extends BarRun {
@@ -469,7 +469,7 @@ function startingSpeciesNames(runs: readonly RunResult[], landscape: Landscape):
 const VERDICT_LABELS = { pass: "PASS", fail: "FAIL", "not checked": "NOT CHECKED" } as const;
 
 /**
- * Judges the runs against the balance bar, printing each condition's verdict and how each seed
+ * Judges the runs against the Balance Bar, printing each condition's verdict and how each seed
  * ended, and returns whether the bar failed.
  */
 function printBalanceBar(results: readonly RunResult[], options: Options): boolean {

@@ -8,9 +8,9 @@ import { CANYONS_LAYOUT, CLASSIC_IN_MOUTHFULS, LANDSCAPE_WORLD_SIZE } from "./tu
 import type { Obstacle } from "./world";
 
 /**
- * The Landscape of ridges and valleys: ridges of Obstacles cross the World from Wall to Wall,
- * splitting it into valleys that Boids can only pass between through gaps in the ridges. Each
- * valley grows a blob of Food down its middle, so herbivores must pass the gaps to move between
+ * The Landscape of Ridges and Valleys: Ridges of Obstacles cross the World from Wall to Wall,
+ * splitting it into Valleys that Boids can only pass between through gaps in the Ridges. Each
+ * Valley grows a Food Patch down its middle, so herbivores must pass the gaps to move between
  * them, where carnivores can wait for them.
  */
 export const CANYONS: Landscape = {
@@ -24,16 +24,16 @@ export const CANYONS: Landscape = {
       return ridgeAt(random, (i + 1) * spacing + shift);
     });
     const obstacles = ridges.flatMap((ridge) => ridge.discs);
-    // A valley lies between two ridges, or a ridge and the left or right Wall.
+    // A Valley lies between two Ridges, or a Ridge and the left or right Wall.
     const sideAt = (i: number) =>
       ridges[i - 1]?.middleAt ?? (i === 0 ? () => 0 : () => LANDSCAPE_WORLD_SIZE.width);
     const valleys = ridges.length + 1;
     const poorValley = new Set(drawWithout(random, valleys, CANYONS_LAYOUT.poorValleys));
-    const blobs = Array.from({ length: valleys }, (_, i) =>
+    const valleyDiscs = Array.from({ length: valleys }, (_, i) =>
       valleyFood(random, sideAt(i), sideAt(i + 1), obstacles),
     );
-    const radius = radiusForFoodBudget(blobs);
-    const foodPatches = blobs.map((discs, i) =>
+    const radius = radiusForFoodBudget(valleyDiscs);
+    const foodPatches = valleyDiscs.map((discs, i) =>
       foodPatchOf(
         heldTo(discs, radius),
         foodRichnessOfMouthfuls(
@@ -47,11 +47,11 @@ export const CANYONS: Landscape = {
 
 interface Ridge {
   readonly discs: readonly Obstacle[];
-  /** How far across the World the ridge's middle line runs at height `y`. */
+  /** How far across the World the Ridge's middle line runs at height `y`. */
   readonly middleAt: (y: number) => number;
 }
 
-/** A winding ridge of overlapping Obstacle discs around `x`, from the top Wall to the bottom one. */
+/** A winding Ridge of overlapping Obstacle discs around `x`, from the top Wall to the bottom one. */
 function ridgeAt(random: Random, x: number): Ridge {
   const radius = between(random, CANYONS_LAYOUT.ridgeDiscRadius);
   const amplitude = between(random, CANYONS_LAYOUT.ridgeWindingAmplitude);
@@ -67,14 +67,14 @@ function ridgeAt(random: Random, x: number): Ridge {
   for (let y = 0; ;) {
     if (!inAGap(y)) discs.push({ x: middleAt(y), y, radius });
     if (y >= height) return { discs, middleAt };
-    // Spaced along the winding ridge, not just down it, so the discs overlap evenly on its bends.
+    // Spaced along the winding Ridge, not just down it, so the discs overlap evenly on its bends.
     const slope = amplitude * wavenumber * Math.cos(wavenumber * y + phase);
     y = Math.min(height, y + spacing / Math.hypot(1, slope));
   }
 }
 
 /**
- * Where a ridge's gaps are, down the World, and how wide. Each gap is in its own band of the height
+ * Where a Ridge's gaps are, down the World, and how wide. Each gap is in its own band of the height
  * the gaps may take, so two gaps never fall on top of each other.
  */
 function gapsDown(random: Random): { y: number; width: number }[] {
@@ -88,7 +88,7 @@ function gapsDown(random: Random): { y: number; width: number }[] {
 }
 
 /**
- * The discs of a valley's Food blob, strung down the middle of the valley between `left` and
+ * The discs of a Valley's Food Patch, strung down the middle of the Valley between `left` and
  * `right`, where it is widest, each with all the room it has to keep its clearance from every
  * Obstacle and Wall. They are spaced along the middle line, not just down it, so that the discs
  * stay as close on its bends as on its straights.
@@ -141,14 +141,16 @@ function roomAt(x: number, y: number, obstacles: readonly Obstacle[]): number {
 }
 
 /**
- * The radius the Food discs are held to, those with room for it, so that the blobs between them
- * regrow the Food budget: found by halving, since a blob's area grows with its discs' radii. Holding
- * every disc to one radius, not shrinking each in proportion, keeps the discs in a narrow stretch of
- * a valley big enough to join their neighbours.
+ * The radius the Food discs are held to, those with room for it, so that the Valleys' Food Patches
+ * regrow the Food Budget between them: found by halving, since a Patch's area grows with its discs'
+ * radii. Holding every disc to one radius, not shrinking each in proportion, keeps the discs in a
+ * narrow stretch of a Valley big enough to join their neighbours.
  */
-function radiusForFoodBudget(blobs: readonly (readonly Disc[])[]): number {
+function radiusForFoodBudget(valleyDiscs: readonly (readonly Disc[])[]): number {
   const shareAt = (radius: number) =>
-    foodBudgetShareOf({ foodPatches: blobs.map((discs) => foodPatchOf(heldTo(discs, radius))) });
+    foodBudgetShareOf({
+      foodPatches: valleyDiscs.map((discs) => foodPatchOf(heldTo(discs, radius))),
+    });
   let low = 0;
   let high: number = LANDSCAPE_WORLD_SIZE.height;
   for (let i = 0; i < 40; i++) {

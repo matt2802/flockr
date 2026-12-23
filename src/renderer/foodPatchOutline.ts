@@ -1,27 +1,27 @@
 import type { Disc } from "../core";
 
-/** One connected piece of a blob: its outline and any holes in it, as flat [x0, y0, x1, y1, …]. */
-export interface BlobShape {
+/** One connected piece of a Food Patch: its outline and any holes in it, as flat [x0, y0, x1, y1, …]. */
+export interface FoodPatchShape {
   readonly outline: readonly number[];
   readonly holes: readonly (readonly number[])[];
 }
 
-// How far the joins between discs are rounded out, as a share of the blob's smallest radius. The
+// How far the joins between discs are rounded out, as a share of the Patch's smallest radius. The
 // rounding reaches only a quarter of this past the discs, and only where two discs meet.
 const JOIN_ROUNDING_SHARE = 0.6;
 // The outline is traced on a grid of this many cells across its smallest disc, so curves stay
 // smooth on screen…
 const CELLS_ACROSS_SMALLEST_RADIUS = 8;
-// …but never more than this many across the whole blob, so a sprawling one stays quick to trace.
+// …but never more than this many across the whole Patch, so a sprawling one stays quick to trace.
 const MAX_CELLS_ACROSS = 240;
 
 /**
- * The outline of a blob of overlapping discs, as one smooth organic shape per connected piece.
+ * The outline of a Food Patch of overlapping discs, as one smooth organic shape per connected piece.
  * Where discs meet, the join is rounded out rather than pinched to a sharp notch. Traced by marching
  * squares over a smoothed union of the discs' distance fields, so it is worth working out once per
- * blob and keeping, not every time it is drawn.
+ * Patch and keeping, not every time it is drawn.
  */
-export function blobOutline(discs: readonly Disc[]): BlobShape[] {
+export function foodPatchOutline(discs: readonly Disc[]): FoodPatchShape[] {
   if (discs.length === 0) return [];
   const smallestRadius = Math.min(...discs.map((disc) => disc.radius));
   const rounding = JOIN_ROUNDING_SHARE * smallestRadius;
@@ -38,7 +38,7 @@ export function blobOutline(discs: readonly Disc[]): BlobShape[] {
   const columns = Math.ceil((right - left) / cellSize);
   const rows = Math.ceil((bottom - top) / cellSize);
 
-  // How far each grid corner lies outside the blob: negative inside it.
+  // How far each grid corner lies outside the Patch: negative inside it.
   const field = new Float64Array((columns + 1) * (rows + 1));
   for (let row = 0; row <= rows; row++) {
     for (let column = 0; column <= columns; column++) {
@@ -76,7 +76,7 @@ export function blobOutline(discs: readonly Disc[]): BlobShape[] {
         horizontalEdge(column, row + 1),
         verticalEdge(column, row),
       ];
-      // Edges where going round the cell steps into the blob, and where it steps out.
+      // Edges where going round the cell steps into the Patch, and where it steps out.
       const entering: number[] = [];
       const leaving: number[] = [];
       for (let k = 0; k < 4; k++) {
@@ -141,8 +141,8 @@ export function blobOutline(discs: readonly Disc[]): BlobShape[] {
     loops.push(loop);
   }
 
-  // Each loop keeps the blob on the same side of it, so it winds one way round a piece of the
-  // blob and the other way round a hole: with y down the screen, pieces come out negative.
+  // Each loop keeps the Patch on the same side of it, so it winds one way round a piece of the
+  // Patch and the other way round a hole: with y down the screen, pieces come out negative.
   const outlines = loops.filter((loop) => signedArea(loop) < 0);
   const holes = loops.filter((loop) => signedArea(loop) >= 0);
   return outlines.map((outline) => ({

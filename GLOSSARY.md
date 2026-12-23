@@ -22,7 +22,10 @@ A solid shape, placed by the user or laid out by a **Landscape**, that **Boids**
 _Avoid_: Rock, barrier
 
 **Ridge**:
-A winding chain of overlapping **Obstacles** that a **Landscape** raises from one **Wall** to the opposite one, broken by gaps that Boids pass through. Canyons' Ridges divide the **World** into valleys, each with **Food** down its middle, linked only through the gaps: choke points where carnivores can wait for herbivores moving between valleys. A Ridge never seals a valley off.
+A winding chain of overlapping **Obstacles** that a **Landscape** raises from one **Wall** to the opposite one, broken by gaps that Boids pass through. Canyons' Ridges divide the **World** into **Valleys**, each with **Food** down its middle, linked only through the gaps: choke points where carnivores can wait for herbivores moving between Valleys. A Ridge never seals a Valley off.
+
+**Valley**:
+The open ground between two neighbouring **Ridges**, or between a Ridge and the **Wall** beyond it. In Canyons each Valley grows one **Food Patch** down its middle, so herbivores grazing from one Valley to the next must pass through a Ridge's gaps.
 
 **Tick**:
 One fixed-length step of the **World's** simulation. All time inside the World is counted in Ticks; speeding up or slowing down time changes how many Ticks run per second, never what a Tick does.

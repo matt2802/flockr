@@ -73,8 +73,8 @@ function isClearOf(obstacles: readonly Obstacle[], disc: Disc): boolean {
   );
 }
 
-/** Whether a Food Patch's discs overlap into one blob, rather than lying in separate pieces. */
-function isOneBlob(patch: FoodPatch): boolean {
+/** Whether a Food Patch's discs overlap into one piece, rather than lying in separate pieces. */
+function isInOnePiece(patch: FoodPatch): boolean {
   const discs = discsOf(patch);
   const reached = new Set([discs[0]]);
   for (let grew = true; grew;) {
@@ -116,7 +116,7 @@ describe("Canyons", () => {
     expect(obstaclesFrom(8)).not.toEqual(obstaclesFrom(7));
   });
 
-  it("leaves all its open ground connected, every valley reachable from every other", () => {
+  it("leaves all its open ground connected, every Valley reachable from every other", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { width = 0, height = 0, obstacles = [] } = landscapeConditions(canyons, randomSeed);
 
@@ -124,7 +124,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("raises ridges of Obstacles across the World, which block most straight ways across it", () => {
+  it("raises Ridges of Obstacles across the World, which block most straight ways across it", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { obstacles = [], height = 0 } = landscapeConditions(canyons, randomSeed);
       const rows = Array.from({ length: height / 10 }, (_, i) => i * 10 + 5);
@@ -134,7 +134,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("regrows the Food budget, within a tenth either way", () => {
+  it("regrows the Food Budget, within a tenth either way", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const share = foodBudgetShareOf(landscapeConditions(canyons, randomSeed));
 
@@ -143,11 +143,11 @@ describe("Canyons", () => {
     }
   });
 
-  it("grows each valley's Food in one blob", () => {
+  it("grows each Valley's Food in one Food Patch, in one piece", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { foodPatches = [] } = landscapeConditions(canyons, randomSeed);
 
-      expect(foodPatches.every(isOneBlob), `Random Seed ${randomSeed}`).toBe(true);
+      expect(foodPatches.every(isInOnePiece), `Random Seed ${randomSeed}`).toBe(true);
     }
   });
 

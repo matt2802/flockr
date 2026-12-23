@@ -25,7 +25,7 @@ export interface Landscape {
   readonly label: string;
   /**
    * Lays the World out in a World of LANDSCAPE_WORLD_SIZE, drawing every random choice from
-   * `random`, which the Random Seed starts. Its Food Patches should regrow the Food budget, within a
+   * `random`, which the Random Seed starts. Its Food Patches should regrow the Food Budget, within a
    * tenth either way.
    */
   layOut(random: Random): LandscapeLayout;
@@ -55,7 +55,7 @@ export function landscapeNamed(name: string): Landscape | undefined {
   return LANDSCAPES.find((landscape) => landscape.name === name);
 }
 
-/** The World `landscape` lays out from `randomSeed`, with its starting counts from the Food budget. */
+/** The World `landscape` lays out from `randomSeed`, with its starting counts from the Food Budget. */
 export function landscapeConditions(landscape: Landscape, randomSeed: number): InitialConditions {
   return { randomSeed, ...landscapeWorld(landscape, randomSeed) };
 }

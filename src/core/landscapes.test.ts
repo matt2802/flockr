@@ -23,11 +23,11 @@ function landscapeOf(
   return { name: "test", label: "Test", layOut: () => ({ foodPatches, species }) };
 }
 
-// The area of Food Patch that regrows the whole Food budget, measured against a lone disc's share.
+// The area of Food Patch that regrows the whole Food Budget, measured against a lone disc's share.
 const BUDGET_AREA =
   (Math.PI * 100 ** 2) / foodBudgetShareOf({ foodPatches: [{ x: 0, y: 0, radius: 100 }] });
 
-/** One Food Patch covering `share` of the Food budget's area. */
+/** One Food Patch covering `share` of the Food Budget's area. */
 function patchOfBudgetShare(share: number): FoodPatch {
   return { x: 800, y: 450, radius: Math.sqrt((share * BUDGET_AREA) / Math.PI) };
 }
@@ -76,7 +76,7 @@ describe("every Landscape", () => {
   });
 });
 
-describe("the Food budget", () => {
+describe("the Food Budget", () => {
   it("is about 17 Energy regrown per tick at regrowth rate 1", () => {
     expect(FOOD_BUDGET_PER_TICK).toBeCloseTo(17.24, 2);
   });
@@ -92,7 +92,7 @@ describe("the Food budget", () => {
 });
 
 describe("a Landscape's starting counts", () => {
-  it("follow the Food its Patches regrow against the Food budget", () => {
+  it("follow the Food its Patches regrow against the Food Budget", () => {
     expect(startingCounts(landscapeOf([patchOfBudgetShare(1)]))).toEqual([300, 40]);
     expect(startingCounts(landscapeOf([patchOfBudgetShare(2)]))).toEqual([600, 80]);
     expect(startingCounts(landscapeOf([patchOfBudgetShare(0.5)]))).toEqual([150, 20]);
@@ -129,7 +129,7 @@ describe("Classic", () => {
     ]);
   });
 
-  it("measures at the Food budget", () => {
+  it("measures at the Food Budget", () => {
     expect(foodBudgetShareOf(landscapeConditions(classic, 1))).toBe(1);
   });
 

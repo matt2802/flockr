@@ -24,12 +24,12 @@ export const FOOD_RICHNESS_BOUNDS = {
 } as const;
 
 /**
- * A region of the World where Food regrows: a disc, or a blob of overlapping discs that act as one
+ * A region of the World where Food regrows: a disc, or several overlapping discs that act as one
  * Patch. Food grows only where a Boid could reach it: inside the World and outside every Obstacle.
  */
 export interface FoodPatch extends Disc {
   /**
-   * Further discs joined to the one at (x, y) to make the Patch a blob. Its cap and regrowth follow
+   * Further discs joined to the one at (x, y) to make the Patch any shape. Its cap and regrowth follow
    * the area of all its discs together, so an overlap counts once. None if left out.
    */
   readonly moreDiscs?: readonly Disc[];
@@ -329,7 +329,7 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
   let y: number;
   for (;;) {
     // A disc picked by its area, then a point uniform over it. Keeping the point only in the first
-    // of the Patch's discs that holds it makes points uniform over the whole blob, overlaps
+    // of the Patch's discs that holds it makes points uniform over the whole Patch, overlaps
     // included. A one-disc Patch draws no pick, so it grows just as a plain disc always has.
     let picked = 0;
     if (lastDisc > 0) {

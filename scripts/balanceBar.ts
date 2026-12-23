@@ -1,4 +1,4 @@
-// The balance bar every Landscape must pass in the balance harness before it ships (ADR 0007),
+// The Balance Bar every Landscape must pass in the balance harness before it ships (ADR 0007),
 // apart from the harness's running and printing so that it can be tested. It asks that several
 // Species survive, not that fixed roles do: which Species Families survive, and the speed, Mass and
 // Diet their Species end with, may differ from seed to seed, and the harness reports them without
@@ -65,7 +65,7 @@ const NOT_CHECKED_AT_DEFAULT: Condition = {
 };
 
 /**
- * Judges harness runs against the balance bar. Its Species Families and no-collapse conditions are
+ * Judges harness runs against the Balance Bar. Its Species Families and no-collapse conditions are
  * judged at the default Environment, so on the runs at `defaultRate`, the default Food regrowth
  * rate; a condition with no runs to judge is not checked.
  */
