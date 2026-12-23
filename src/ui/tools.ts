@@ -31,7 +31,7 @@ interface ToolSpec {
 }
 
 /**
- * Everything each tool does, in the order the panel lists them. Keyed by tool, so a new one
+ * Everything each Tool does, in the order the Tools Panel lists them. Keyed by tool, so a new one
  * won't compile until it says how it looks and what it does.
  */
 export const TOOLS = {

@@ -247,6 +247,10 @@ The **Player** mode in which **Boids** touching the Player die, applying real se
 The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**.
 _Avoid_: Create, add
 
+**Tool**:
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**: steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+_Avoid_: pointer mode, cursor mode
+
 **Seed**:
 The starting **Genome** given to a **Species** when it is created, from which evolution proceeds.
 _Avoid_: Starting stats, preset
@@ -305,7 +309,7 @@ _Avoid_: Tails, motion blur
 ### On screen
 
 **Panel**:
-A box of the user interface that sits over the **World**: the Species list, the **Environment**, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
+A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species list, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
@@ -313,7 +317,7 @@ The strip of buttons fixed at the top left of the page: time speed, the **World'
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the Species list, then **Population Graph**) and the **Right Dock** (by default the **Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the Tools work there.
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species list, then the **Population Graph**, then the **Species Card**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:

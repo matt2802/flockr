@@ -18,6 +18,7 @@ import { INITIAL_SPECIES_LIST_INPUT, SpeciesList, type SpeciesListInput } from "
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
+import { ToolsPanel } from "./ToolsPanel";
 import { TICKS_PER_SECOND } from "./units";
 import { useLayout } from "./useLayout";
 import {
@@ -296,6 +297,16 @@ export function App() {
   /** The Panel `panel` names, or nothing while it has nothing to show. */
   function renderPanel(panel: PanelId): ReactNode {
     switch (panel) {
+      case "tools":
+        return (
+          <ToolsPanel
+            tool={tool}
+            onToolChange={setTool}
+            foodRichness={foodRichness}
+            onFoodRichnessChange={setFoodRichness}
+            layout={panelLayout(panel)}
+          />
+        );
       case "speciesList":
         return (
           <SpeciesList
@@ -303,10 +314,6 @@ export function App() {
             selectedSpeciesId={selectedSpeciesId}
             onSelectSpecies={setSelectedSpeciesId}
             onCreateSpecies={createSpecies}
-            tool={tool}
-            onToolChange={setTool}
-            foodRichness={foodRichness}
-            onFoodRichnessChange={setFoodRichness}
             input={speciesListInput}
             onInputChange={setSpeciesListInput}
             layout={panelLayout(panel)}

@@ -4,7 +4,7 @@
  * tested on its own; App renders it.
  */
 
-const PANEL_IDS = ["speciesList", "population", "environment", "speciesCard"] as const;
+const PANEL_IDS = ["tools", "environment", "speciesList", "population", "speciesCard"] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -71,8 +71,13 @@ export interface Layout {
   readonly collapsed: readonly PanelId[];
 }
 
+/**
+ * The Layout before the user changes it. By convention the Left Dock holds what the user steers the
+ * World with, and the Right Dock what tells them about its Species, so a new Panel goes in the Dock
+ * its kind belongs to.
+ */
 export const DEFAULT_LAYOUT: Layout = {
-  docks: { left: ["speciesList", "population"], right: ["environment", "speciesCard"] },
+  docks: { left: ["tools", "environment"], right: ["speciesList", "population", "speciesCard"] },
   floating: [],
   stackingOrder: PANEL_IDS,
   collapsed: [],
