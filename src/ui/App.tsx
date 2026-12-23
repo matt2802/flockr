@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
@@ -9,11 +17,15 @@ import {
   type WorldSnapshot,
 } from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
-import { ControlPanel, type TimeSpeed } from "./ControlPanel";
+import { Dock } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
+import { DEFAULT_LAYOUT, DOCK_SIDES, isCollapsed, layoutReducer, type PanelId } from "./layout";
+import type { PanelLayout } from "./Panel";
 import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel } from "./SpeciesPanel";
+import { PANEL_MARGIN } from "./styles";
+import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
 import {
@@ -29,6 +41,22 @@ const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
+
+// Holds the Toolbar and, below it however many lines it wraps onto, the Docks. It lets the
+// pointer through to the World everywhere outside the Toolbar and Panels.
+const overlayStyle: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  boxSizing: "border-box",
+  padding: PANEL_MARGIN,
+  display: "flex",
+  flexDirection: "column",
+  gap: PANEL_MARGIN,
+  pointerEvents: "none",
+};
+
+// The space below the Toolbar, which each Dock fills from the top, scrolling past its foot.
+const dockAreaStyle: CSSProperties = { position: "relative", flex: 1, minHeight: 0 };
 
 /**
  * A change the UI has submitted to the World, stamped for `tick`, which the World applies when that
@@ -68,6 +96,8 @@ export function App() {
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
+  // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
+  const [layout, changeLayout] = useReducer(layoutReducer, DEFAULT_LAYOUT);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -264,43 +294,93 @@ export function App() {
   const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
   const parentSpecies = species.find((entry) => entry.id === selectedSpecies?.parentSpeciesId);
 
+  function panelLayout(panel: PanelId): PanelLayout {
+    return {
+      collapsed: isCollapsed(layout, panel),
+      onCollapsedToggle: () => {
+        changeLayout({ type: "toggleCollapsed", panel });
+      },
+    };
+  }
+
+  /** The Panel `panel` names, or nothing while it has nothing to show. */
+  function renderPanel(panel: PanelId): ReactNode {
+    switch (panel) {
+      case "species":
+        return (
+          <SpeciesPanel
+            species={species}
+            selectedSpeciesId={selectedSpeciesId}
+            onSelectSpecies={setSelectedSpeciesId}
+            onCreateSpecies={createSpecies}
+            tool={tool}
+            onToolChange={setTool}
+            foodRichness={foodRichness}
+            onFoodRichnessChange={setFoodRichness}
+            layout={panelLayout(panel)}
+          />
+        );
+      case "population":
+        return (
+          <PopulationGraph
+            species={species}
+            sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
+            tick={worldTick}
+            selectedSpeciesId={selectedSpeciesId}
+            layout={panelLayout(panel)}
+          />
+        );
+      case "environment":
+        return (
+          environment && (
+            <EnvironmentPanel
+              environment={environment}
+              onEnvironmentChange={changeEnvironment}
+              layout={panelLayout(panel)}
+            />
+          )
+        );
+      case "speciesCard":
+        return (
+          selectedSpecies && (
+            <SpeciesCard
+              species={selectedSpecies}
+              parentSpecies={parentSpecies}
+              layout={panelLayout(panel)}
+            />
+          )
+        );
+    }
+  }
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
-      <ControlPanel
-        speed={speed}
-        onSpeedChange={changeSpeed}
-        wraparound={wraparound}
-        onWraparoundToggle={toggleWraparound}
-        trails={trails}
-        onTrailsToggle={() => {
-          setTrails(!trails);
-        }}
-        landscapeLabel={landscape?.label}
-        landscapeChoice={landscapeChoice}
-        onLandscapeChoiceChange={setLandscapeChoice}
-        onNewWorld={startNewWorld}
-      />
-      <SpeciesPanel
-        species={species}
-        selectedSpeciesId={selectedSpeciesId}
-        onSelectSpecies={setSelectedSpeciesId}
-        onCreateSpecies={createSpecies}
-        tool={tool}
-        onToolChange={setTool}
-        foodRichness={foodRichness}
-        onFoodRichnessChange={setFoodRichness}
-      />
-      {environment && (
-        <EnvironmentPanel environment={environment} onEnvironmentChange={changeEnvironment} />
-      )}
-      <PopulationGraph
-        species={species}
-        sampleIntervalTicks={snapshot?.populationSampleIntervalTicks ?? 1}
-        tick={worldTick}
-        selectedSpeciesId={selectedSpeciesId}
-      />
-      {selectedSpecies && <SpeciesCard species={selectedSpecies} parentSpecies={parentSpecies} />}
+      <div style={overlayStyle}>
+        <Toolbar
+          speed={speed}
+          onSpeedChange={changeSpeed}
+          wraparound={wraparound}
+          onWraparoundToggle={toggleWraparound}
+          trails={trails}
+          onTrailsToggle={() => {
+            setTrails(!trails);
+          }}
+          landscapeLabel={landscape?.label}
+          landscapeChoice={landscapeChoice}
+          onLandscapeChoiceChange={setLandscapeChoice}
+          onNewWorld={startNewWorld}
+        />
+        <div style={dockAreaStyle}>
+          {DOCK_SIDES.map((side) => (
+            <Dock key={side} side={side}>
+              {layout.docks[side].map((panel) => (
+                <Fragment key={panel}>{renderPanel(panel)}</Fragment>
+              ))}
+            </Dock>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

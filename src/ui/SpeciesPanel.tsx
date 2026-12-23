@@ -1,7 +1,8 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { FOOD_RICHNESS_BOUNDS, type SpeciesDefinition, type SpeciesSnapshot } from "../core";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
-import { buttonStyle, panelStyle } from "./styles";
+import { Panel, type PanelLayout } from "./Panel";
+import { buttonStyle } from "./styles";
 import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
 
 const NEW_SPECIES_COLOUR = "#ffd166";
@@ -29,13 +30,7 @@ function stepOfRichness(richness: number): number {
   return Math.round(proportion * RICHNESS_SLIDER_STEPS);
 }
 
-const speciesPanelStyle: CSSProperties = {
-  ...panelStyle,
-  top: 60,
-  flexDirection: "column",
-  alignItems: "stretch",
-  width: 220,
-};
+const SPECIES_PANEL_WIDTH_PX = 220;
 
 const inputStyle: CSSProperties = {
   minWidth: 0,
@@ -82,6 +77,7 @@ interface SpeciesPanelProps {
   /** The Food Richness the Food brush paints with. */
   readonly foodRichness: number;
   readonly onFoodRichnessChange: (foodRichness: number) => void;
+  readonly layout: PanelLayout;
 }
 
 export function SpeciesPanel({
@@ -93,6 +89,7 @@ export function SpeciesPanel({
   onToolChange,
   foodRichness,
   onFoodRichnessChange,
+  layout,
 }: SpeciesPanelProps) {
   const [name, setName] = useState("");
   const [colour, setColour] = useState(NEW_SPECIES_COLOUR);
@@ -140,8 +137,12 @@ export function SpeciesPanel({
   }
 
   return (
-    <div style={speciesPanelStyle}>
-      <strong>Species</strong>
+    <Panel
+      layout={layout}
+      label="Species list"
+      title={<strong>Species</strong>}
+      widthPx={SPECIES_PANEL_WIDTH_PX}
+    >
       <div role="listbox" aria-label="Species" style={listStyle}>
         {familyRows(living, species).map(speciesRow)}
       </div>
@@ -234,6 +235,6 @@ export function SpeciesPanel({
           />
         </label>
       )}
-    </div>
+    </Panel>
   );
 }

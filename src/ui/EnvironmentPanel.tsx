@@ -1,17 +1,8 @@
-import type { CSSProperties } from "react";
 import { ENVIRONMENT_BOUNDS, type Environment } from "../core";
-import { panelStyle } from "./styles";
+import { Panel, type PanelLayout } from "./Panel";
 import { TICKS_PER_SECOND } from "./units";
 
-const environmentPanelStyle: CSSProperties = {
-  ...panelStyle,
-  // Top right, clear of the time controls and Species panel down the left.
-  left: "auto",
-  right: 12,
-  flexDirection: "column",
-  alignItems: "stretch",
-  width: 220,
-};
+const ENVIRONMENT_PANEL_WIDTH_PX = 220;
 
 /**
  * How the panel names, explains and steps each part of the Environment. Keyed by every part, so a
@@ -63,16 +54,25 @@ const ENVIRONMENT_PARTS = Object.keys(ENVIRONMENT_DISPLAY) as (keyof Environment
 interface EnvironmentPanelProps {
   readonly environment: Environment;
   readonly onEnvironmentChange: (changes: Partial<Environment>) => void;
+  readonly layout: PanelLayout;
 }
 
 /**
  * The World-wide conditions the user can steer at any time. They change selection, never a Genome
  * (ADR 0001).
  */
-export function EnvironmentPanel({ environment, onEnvironmentChange }: EnvironmentPanelProps) {
+export function EnvironmentPanel({
+  environment,
+  onEnvironmentChange,
+  layout,
+}: EnvironmentPanelProps) {
   return (
-    <section style={environmentPanelStyle} aria-label="Environment">
-      <strong>Environment</strong>
+    <Panel
+      layout={layout}
+      label="Environment"
+      title={<strong>Environment</strong>}
+      widthPx={ENVIRONMENT_PANEL_WIDTH_PX}
+    >
       {ENVIRONMENT_PARTS.map((name) => {
         const { label, hint, step, format } = ENVIRONMENT_DISPLAY[name];
         const { min, max } = ENVIRONMENT_BOUNDS[name];
@@ -99,6 +99,6 @@ export function EnvironmentPanel({ environment, onEnvironmentChange }: Environme
           </label>
         );
       })}
-    </section>
+    </Panel>
   );
 }
