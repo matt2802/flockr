@@ -8,6 +8,7 @@ import {
 import { leaveFertileGround, type FoodSupply } from "./food";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
+import type { FertileGroundTally } from "./tallies";
 
 /**
  * Every Carcass in the World. Carcasses live in parallel typed arrays, like Boids and Food, so that
@@ -140,13 +141,14 @@ const EATEN_ROUNDING = 1e-9;
  * Fades every Carcass by its share of `carcassFadeTicks`, so each lasts that many ticks unless
  * eaten first, then removes those with no Energy left. Each one removed leaves Fertile Ground in
  * `food` where it lay, holding all the Energy it lost by fading: what was eaten of it doesn't come
- * back, so a Carcass eaten before it faded leaves none. Reads the fade time each tick, so changing
- * the Environment changes how fast Carcasses already lying fade.
+ * back, so a Carcass eaten before it faded leaves none. Each is written down in `tally`. Reads the
+ * fade time each tick, so changing the Environment changes how fast Carcasses already lying fade.
  */
 export function fadeCarcasses(
   supply: CarcassSupply,
   carcassFadeTicks: number,
   food: FoodSupply,
+  tally: FertileGroundTally,
 ): void {
   const { energy, energyAtDeath, faded } = supply;
   let kept = 0;
@@ -158,6 +160,8 @@ export function fadeCarcasses(
       const fadedAway = (faded[c] ?? 0) + (energy[c] ?? 0);
       if (fadedAway > (energyAtDeath[c] ?? 0) * EATEN_ROUNDING) {
         leaveFertileGround(food, supply.x[c] ?? 0, supply.y[c] ?? 0, fadedAway);
+        tally.left++;
+        tally.energy += fadedAway;
       }
       continue;
     }

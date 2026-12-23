@@ -626,6 +626,15 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Kill, then eat", "carnivore Energy from kills", "% of meat kept", (r) =>
     percent(r.tallies.killKept, r.tallies.killKept + r.tallies.carcassKept),
   );
+  add(
+    "Fertile Ground",
+    "Fertile Ground left",
+    "per minute",
+    (r) => r.tallies.fertileGrounds / minutes,
+  );
+  add("Fertile Ground", "Energy faded into it", "% of Food eaten", (r) =>
+    percent(r.tallies.fertileGroundEnergy, r.tallies.foodTaken),
+  );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;
 }

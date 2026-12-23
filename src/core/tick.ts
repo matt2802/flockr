@@ -88,7 +88,7 @@ function eating(world: TickWorld): void {
   const { boids, food, carcasses, bounds, tallies } = world;
   eat(food, FOOD_SOURCE, boids, bounds, tallies.food);
   eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses);
-  fadeCarcasses(carcasses, world.environment.carcassFadeTicks, food);
+  fadeCarcasses(carcasses, world.environment.carcassFadeTicks, food, tallies.fertileGround);
 }
 
 /**
