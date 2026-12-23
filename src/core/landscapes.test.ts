@@ -4,6 +4,7 @@ import {
   DEFAULT_WORLD,
   FOOD_BUDGET_PER_TICK,
   foodBudgetShareOf,
+  CARNIVORE_DIET_THRESHOLD,
   LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
@@ -20,7 +21,7 @@ function landscapeOf(
     { name: "Hunter", colour: "#cc4444", seed: { diet: 1 } },
   ],
 ): Landscape {
-  return { name: "test", label: "Test", layOut: () => ({ foodPatches, species }) };
+  return { name: "test", label: "Test", layOut: () => ({ foodPatches }), lineUp: () => species };
 }
 
 // The area of Food Patch that regrows the whole Food Budget, measured against a lone disc's share.
@@ -65,8 +66,8 @@ describe("every Landscape", () => {
       label: "Scattered",
       layOut: (random) => ({
         foodPatches: [{ x: random() * 1600, y: random() * 900, radius: 100 }],
-        species: [{ name: "Grazer", colour: "#88cc88" }],
       }),
+      lineUp: () => [{ name: "Grazer", colour: "#88cc88" }],
     };
     const patchesFrom = (randomSeed: number) =>
       landscapeConditions(scattered, randomSeed).foodPatches;
@@ -74,6 +75,58 @@ describe("every Landscape", () => {
     expect(patchesFrom(7)).toEqual(patchesFrom(7));
     expect(patchesFrom(8)).not.toEqual(patchesFrom(7));
   });
+});
+
+describe("a Landscape's line-up", () => {
+  it("draws from its own generator, so it never moves the layout", () => {
+    const withLineUpDrawing = (draws: number): Landscape => ({
+      name: "scattered",
+      label: "Scattered",
+      layOut: (random) => ({
+        foodPatches: [{ x: random() * 1600, y: random() * 900, radius: 100 }],
+      }),
+      lineUp: (random) => {
+        for (let d = 0; d < draws; d++) random();
+        return [{ name: "Grazer", colour: "#88cc88", seed: { speed: 1 + random() } }];
+      },
+    });
+    const conditions = (draws: number) => landscapeConditions(withLineUpDrawing(draws), 7);
+
+    expect(conditions(5).foodPatches).toEqual(conditions(0).foodPatches);
+    expect(conditions(5).species).not.toEqual(conditions(0).species);
+  });
+});
+
+describe("every Landscape but Classic", () => {
+  const drawn = LANDSCAPES.filter(({ name }) => name !== "classic");
+  const lineUpOf = (landscape: Landscape, randomSeed: number) =>
+    landscapeConditions(landscape, randomSeed).species ?? [];
+  const randomSeeds = Array.from({ length: 40 }, (_, index) => index + 1);
+
+  it.each(drawn.map((landscape) => [landscape.label, landscape] as const))(
+    "%s draws its line-up from its Random Seed, another from another",
+    (_label, landscape) => {
+      expect(lineUpOf(landscape, 7)).toEqual(lineUpOf(landscape, 7));
+      expect(lineUpOf(landscape, 8)).not.toEqual(lineUpOf(landscape, 7));
+      const names = new Set(randomSeeds.map((seed) => lineUpOf(landscape, seed)[0]?.name));
+      expect(names.size).toBeGreaterThan(1);
+    },
+  );
+
+  it.each(drawn.map((landscape) => [landscape.label, landscape] as const))(
+    "%s starts with herbivore and carnivore Species, each named and coloured apart",
+    (_label, landscape) => {
+      for (const randomSeed of randomSeeds) {
+        const lineUp = lineUpOf(landscape, randomSeed);
+        const diets = lineUp.map(({ seed }) => seed?.diet ?? 0);
+
+        expect(diets.some((diet) => diet <= CARNIVORE_DIET_THRESHOLD)).toBe(true);
+        expect(diets.some((diet) => diet > CARNIVORE_DIET_THRESHOLD)).toBe(true);
+        expect(new Set(lineUp.map(({ name }) => name)).size).toBe(lineUp.length);
+        expect(new Set(lineUp.map(({ colour }) => colour)).size).toBe(lineUp.length);
+      }
+    },
+  );
 });
 
 describe("the Food Budget", () => {
