@@ -80,7 +80,12 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bframe\b/gi,
-    files: [RENDERER, "src/ui/App.tsx"],
+    files: [
+      RENDERER,
+      "src/renderer/frameRate.ts",
+      "src/renderer/frameRate.test.ts",
+      "src/ui/App.tsx",
+    ],
     reason: "outside the core every frame is a display frame (ADR 0002); avoided only for a Tick",
   },
   {

@@ -19,6 +19,7 @@ import {
   type WorldSnapshot,
 } from "../core";
 import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
+import { createFrameRateMeter } from "./frameRate";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -133,6 +134,8 @@ export interface Renderer {
   setBrushRadius(radius: number | undefined): void;
   /** Shows or hides fading trails behind every Boid. */
   setTrails(on: boolean): void;
+  /** Display frames drawn per second over about the last second, or undefined before the first. */
+  framesPerSecond(): number | undefined;
   draw(snapshot: WorldSnapshot): void;
   destroy(): void;
 }
@@ -149,6 +152,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const app = new Application();
   await app.init({ resizeTo: host, background: BACKGROUND_COLOUR, antialias: true });
   host.appendChild(app.canvas);
+
+  // The application renders each time its ticker calls back, so each call is a display frame. It is
+  // timed by the raw elapsedMS, not deltaMS, which PixiJS caps at a tenth of a second and so would
+  // hide a slow page.
+  const frameRate = createFrameRateMeter();
+  app.ticker.add((ticker) => {
+    frameRate.countFrame(ticker.elapsedMS);
+  });
 
   const walls = new Graphics();
   const obstacles = new Graphics();
@@ -331,6 +342,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         trailTexture = undefined;
       }
     },
+
+    framesPerSecond: () => frameRate.framesPerSecond(),
 
     draw(snapshot) {
       // Fit the whole World on screen, centred, keeping its aspect ratio.

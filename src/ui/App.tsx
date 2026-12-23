@@ -86,6 +86,8 @@ export function App() {
   const [trails, setTrails] = useState(false);
   // The snapshot the panels show, refreshed at about 10 Hz from the latest frame's.
   const [snapshot, setSnapshot] = useState<WorldSnapshot>();
+  // The renderer's display frames per second, whole, read on the same refresh as the snapshot.
+  const [framesPerSecond, setFramesPerSecond] = useState<number>();
   const [pendingWraparound, setPendingWraparound] = useState<Pending<boolean>>();
   const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
@@ -141,16 +143,19 @@ export function App() {
 
   useEffect(() => {
     if (!world) return;
-    // While time is paused the World hands out the same snapshot, so React skips re-rendering.
+    // While time is paused the World hands out the same snapshot, so React skips re-rendering, as
+    // it does while the frame rate, which changes about once a second, reads the same.
     const refresh = () => {
       setSnapshot(latestSnapshotRef.current);
+      const measured = renderer?.framesPerSecond();
+      setFramesPerSecond(measured === undefined ? undefined : Math.round(measured));
     };
     refresh();
     const interval = setInterval(refresh, PANEL_REFRESH_MS);
     return () => {
       clearInterval(interval);
     };
-  }, [world]);
+  }, [world, renderer]);
 
   // The latest tool, Species and Food Richness, read by the pointer handler that the renderer keeps
   // for good.
@@ -360,6 +365,7 @@ export function App() {
           onLandscapeChoiceChange={setLandscapeChoice}
           onNewWorld={startNewWorld}
           onLayoutReset={resetLayout}
+          framesPerSecond={framesPerSecond}
         />
         <div style={dockAreaStyle}>
           {DOCK_SIDES.map((side) => (

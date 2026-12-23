@@ -21,6 +21,16 @@ const toolbarStyle: CSSProperties = {
   pointerEvents: "auto",
 };
 
+// Small and muted, as a reading for convenience rather than a control. Tabular figures and a minimum
+// width keep the Toolbar from shifting as the number changes.
+const frameRateStyle: CSSProperties = {
+  fontSize: 11,
+  opacity: 0.6,
+  fontVariantNumeric: "tabular-nums",
+  minWidth: "6ch",
+  whiteSpace: "nowrap",
+};
+
 interface ToolbarProps {
   readonly speed: TimeSpeed;
   readonly onSpeedChange: (speed: TimeSpeed) => void;
@@ -36,6 +46,8 @@ interface ToolbarProps {
   readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
   readonly onNewWorld: () => void;
   readonly onLayoutReset: () => void;
+  /** Display frames the renderer draws per second, whole, or undefined before it has a reading. */
+  readonly framesPerSecond: number | undefined;
 }
 
 /** The strip of buttons at the top left. It is not a Panel, so it never collapses. */
@@ -50,6 +62,7 @@ export function Toolbar({
   onLandscapeChoiceChange,
   onNewWorld,
   onLayoutReset,
+  framesPerSecond,
 }: ToolbarProps) {
   return (
     <div style={toolbarStyle}>
@@ -120,6 +133,12 @@ export function Toolbar({
       >
         Reset layout
       </button>
+      <span
+        style={frameRateStyle}
+        title="Display frames drawn per second, over the last second: how smoothly this page runs. The World runs the same Ticks a second whatever it reads."
+      >
+        {framesPerSecond ?? "–"} fps
+      </span>
     </div>
   );
 }

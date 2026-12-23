@@ -313,8 +313,11 @@ A box of the user interface that sits over the **World**: the **Tools**, the **E
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
-The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World with the **Landscape** it lays out (showing the running World's until the user picks another, or Random), and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World with the **Landscape** it lays out (showing the running World's until the user picks another, or Random), Reset layout, and last the **Frame rate**. It never collapses, and wraps onto more lines when the page is narrow.
 _Avoid_: menu bar, control panel
+
+**Frame rate**:
+How many display frames the page draws per second, read over about the last second and shown, small, at the end of the **Toolbar**. It tells how smoothly the page runs on the user's machine, not anything about the **World**: the World runs the same **Ticks** a second whatever it reads, running several Ticks between display frames when they come slowly.
 
 **Dock**:
 One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the **Population Graph**, then the Species Panel). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
