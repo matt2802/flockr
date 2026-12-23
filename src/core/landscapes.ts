@@ -29,26 +29,28 @@ export interface Landscape {
    * tenth either way.
    */
   layOut(random: Random): LandscapeLayout;
+  /**
+   * The Species the World starts with, in order, drawing every random choice from `random`, a
+   * generator of its own so that the line-up never moves the layout. Their starting counts follow
+   * from the Food Budget, so any `boidCount` they have is replaced.
+   */
+  lineUp(random: Random): readonly SpeciesDefinition[];
 }
 
-/** What a Landscape lays out: everything in a World but its size and how many Boids it starts. */
+/** What a Landscape lays out: the World's Food Patches and Obstacles. */
 export interface LandscapeLayout {
   readonly foodPatches?: readonly FoodPatch[];
   readonly obstacles?: readonly Obstacle[];
-  /**
-   * The Species the World starts with, in order. Their starting counts follow from the Food
-   * budget, so any `boidCount` they have is replaced.
-   */
-  readonly species: readonly SpeciesDefinition[];
 }
 
 /** Every Landscape the page can open on. */
 export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS];
 
-// Mixed into the Random Seed for a Landscape's own generator, so that its draws don't repeat the
-// World's, which scatter the Boids: otherwise the first Food Patch would sit where the first Boid
-// starts.
+// Mixed into the Random Seed for a Landscape's own generators, so that their draws don't repeat the
+// World's, which scatter the Boids, or each other's: otherwise the first Food Patch would sit where
+// the first Boid starts.
 const LAYOUT_RANDOM_SEED_MIX = 0x9e3779b9;
+const LINE_UP_RANDOM_SEED_MIX = 0x85ebca6b;
 
 /** The Landscape URLs call `name`, if there is one. */
 export function landscapeNamed(name: string): Landscape | undefined {
@@ -66,10 +68,11 @@ export function landscapeWorld(
   randomSeed: number,
 ): Omit<InitialConditions, "randomSeed"> {
   const layout = landscape.layOut(createRandom((randomSeed ^ LAYOUT_RANDOM_SEED_MIX) >>> 0));
+  const lineUp = landscape.lineUp(createRandom((randomSeed ^ LINE_UP_RANDOM_SEED_MIX) >>> 0));
   return {
     ...LANDSCAPE_WORLD_SIZE,
     ...layout,
-    species: withStartingCounts(layout.species, foodBudgetShareOf(layout)),
+    species: withStartingCounts(lineUp, foodBudgetShareOf(layout)),
   };
 }
 

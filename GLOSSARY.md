@@ -39,8 +39,12 @@ The number a **World's** random generator starts from. The same Random Seed and 
 _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
-A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids.
-_Avoid_: Map, scenario, level, Template (that is a named **Seed**)
+A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids.
+_Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
+
+**Line-up**:
+The **Species** a **Landscape** starts a **World** with. Classic's is fixed; every other Landscape draws its own from **Templates** by its **Random Seed**, each Landscape favouring the Templates its Food and **Obstacles** suit: one or two herbivore Species, one carnivore Species and sometimes a scavenger, named and coloured from a fixed palette without repeats. Drawing it never moves the Landscape's layout.
+_Avoid_: Roster
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -256,7 +260,7 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Template**:
-A named, reusable **Seed**, such as "grazer" or "hunter".
+A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**).
 _Avoid_: Preset, archetype
 
 **Species Edit**:
