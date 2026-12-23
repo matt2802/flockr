@@ -39,8 +39,12 @@ The number a **World's** random generator starts from. The same Random Seed and 
 _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
-A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids.
-_Avoid_: Map, scenario, level, Template (that is a named **Seed**)
+A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
+_Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
+
+**Line-up**:
+The **Species** a **Landscape** starts a **World** with. Classic's is fixed; every other Landscape draws its own from **Templates** by its **Random Seed**, each Landscape favouring the Templates its Food and **Obstacles** suit: one or two herbivore Species, one carnivore Species and sometimes a scavenger, named and coloured from a fixed palette without repeats. Drawing it never moves the Landscape's layout.
+_Avoid_: Roster
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -54,6 +58,9 @@ _Avoid_: Agent, bird, particle, entity
 **Species**:
 A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such, not even one they split from: how Species treat each other emerges from **Cues**. A Species is either **Spawned** from a **Seed** or founded by **Speciation**, and a Boid's Species is fixed at birth.
 _Avoid_: Type, team, faction, class
+
+**Herbivore** / **Carnivore**:
+The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, a random herbivore or carnivore **Template**, and **Acclimatisation**, which counts each living Boid by its own Diet.
 
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
@@ -213,7 +220,7 @@ How far a **Boid's** **Genome** lies from its **Species'** current average **Tra
 _Avoid_: Drift, genetic distance
 
 **Spread**:
-How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**, and grows as **Mutation** and selection pull them apart, so it shows a Species diverging inside itself.
+How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**. **Spawned** Boids start with some Spread around their Seed, the starting Spread, and **Mutation** and selection change it from there, so it shows a Species diverging inside itself.
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
@@ -244,7 +251,7 @@ The **Player** mode (the default) in which **Boids** react to the Player but non
 The **Player** mode in which **Boids** touching the Player die, applying real selection pressure.
 
 **Spawn**:
-The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**.
+Bringing new **Boids** of a **Species** into the **World** other than by **Reproduction**: the user placing them with a **Tool**, or a World starting with them, both those scattered at random and those placed at a given point without a Genome. Each Spawned Boid's **Genome** is its Species' **Seed** with a small random change to every **Trait**, kept within the Trait's bounds, as wide as a couple of **Mutations** at the **Environment's** rate. That gives the Species its starting **Spread**, so that selection has variation to work on from the start. With no Mutation, a Spawned Boid is an exact copy of its Seed. A Boid placed with a given Genome, even one giving only some Traits, keeps it exactly.
 _Avoid_: Create, add
 
 **Tool**:
@@ -256,8 +263,15 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Template**:
-A named, reusable **Seed**, such as "grazer" or "hunter".
+A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
 _Avoid_: Preset, archetype
+
+**Newcomer**:
+A **Species** the user creates in a running **World**, as against the Species of its **Line-up**, and that Species' **Boids**. It joins Boids that selection has been at work on, so its **Seed** goes through **Acclimatisation**; it gets no other help, and may go **Extinct** like any Species (ADR 0008).
+
+**Acclimatisation**:
+What a new **Species'** **Seed** goes through after it is drawn from a **Template**: its speed, **Toughness**, **Sight** range and cone and **Diet** **Attitude** are drawn afresh near the averages of the **World's** living **herbivores**, or of its living **carnivores** for a carnivore Seed, each **Boid** counted by its own Diet. A **Newcomer** starts where evolution has taken the Boids it joins, while its other **Traits** stay the Template's. With no living Boid of its kind the Seed stays the Template's draw, as at a **Landscape's** first **Tick**, where every **Line-up** is drawn the same way. It is the only help a Newcomer gets: no Boid is ever protected (ADR 0008).
+_Avoid_: Protection, grace period, head start
 
 **Species Edit**:
 A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.

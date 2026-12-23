@@ -76,15 +76,18 @@ function boidsOf(snapshot: WorldSnapshot, speciesId: number) {
 
 /**
  * A World where a lineage's first Child is pushed past the Speciation threshold by a wild
- * Mutation, and every Child after that is an exact copy of its parent.
+ * Mutation, and every Child after that is an exact copy of its parent. The World starts with no
+ * Mutation, so its Boids all start as exact copies of the Seed, and the wild Mutation comes in on
+ * the first tick.
  */
 function divergingLineage() {
   const world = createWorld({
     ...roomy,
     species: [coral],
-    environment: { mutationRate: 0.5, speciationThreshold: THRESHOLD },
+    environment: { mutationRate: 0, speciationThreshold: THRESHOLD },
     boids: [parent(), ...crowd()],
   });
+  world.submit({ type: "setEnvironment", tick: 0, environment: { mutationRate: 0.5 } });
   world.submit({ type: "setEnvironment", tick: 1, environment: { mutationRate: 0 } });
   return world;
 }

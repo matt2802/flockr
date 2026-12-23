@@ -75,6 +75,14 @@ describe("World", () => {
       playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf(divergentGrazer);
+    const hunter = {
+      diet: 1,
+      sizeAttitude: -3,
+      bite: 2,
+      foodAttitude: 0,
+      carcassAttitude: 2,
+      size: 7,
+    };
 
     function run(randomSeed: number) {
       const world = createWorld({
@@ -91,14 +99,7 @@ describe("World", () => {
           {
             name: "Hunters",
             colour: "#ff8a7a",
-            seed: {
-              diet: 1,
-              sizeAttitude: -3,
-              bite: 2,
-              foodAttitude: 0,
-              carcassAttitude: 2,
-              size: 7,
-            },
+            seed: hunter,
             boidCount: 20,
           },
         ],
@@ -113,7 +114,8 @@ describe("World", () => {
           },
           { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
-          { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS },
+          // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
+          { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS, genome: hunter },
         ],
         obstacles: [{ x: 100, y: 300, radius: 30 }],
         foodPatches: [
@@ -146,7 +148,13 @@ describe("World", () => {
         radius: 80,
         richness: 40,
       });
-      world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
+      world.submit({
+        type: "createSpecies",
+        tick: 80,
+        name: "Latecomers",
+        colour: "#ffd166",
+        template: "randomHerbivore",
+      });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
       world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });
@@ -306,8 +314,11 @@ describe("World edges", () => {
   const small = { width: 30, height: 30, boidCount: 20 };
 
   // A Boid crossed an edge if it jumped from within one tick's travel of one edge to the other.
+  // Boids are matched by their place in the snapshot, which a Death shifts, so a tick with a Death
+  // is skipped: with their starting Spread, Boids starve at different ticks.
   function crossedAnEdge(before: WorldSnapshot, after: WorldSnapshot): boolean {
     const nearEdge = 3;
+    if (after.boids.length !== before.boids.length) return false;
     return before.boids.some((boid, i) => {
       const next = after.boids[i];
       if (!next) return false;

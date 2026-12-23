@@ -80,7 +80,8 @@ describe("the default World", () => {
         dietAttitude: -4,
       },
     };
-    for (const randomSeed of [1, 2]) {
+    let huntersAlive = 0;
+    for (const randomSeed of [1, 2, 3, 4, 5]) {
       const world = createWorld({ randomSeed, ...DEFAULT_WORLD, species: [small, hunter] });
 
       world.advance(10_000);
@@ -89,8 +90,11 @@ describe("the default World", () => {
       // without it, so hunters still alive have been catching it, or eating it, all along.
       const [specks, hunters] = world.snapshot().species;
       expect(specks?.population, `small Species, Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      expect(hunters?.population, `hunters, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+      if ((hunters?.population ?? 0) > 0) huntersAlive++;
     }
+    // Like the balance bar, judged over most Random Seeds rather than each: since Spawned Boids
+    // start with a Spread, the hunters die out on the odd Random Seed.
+    expect(huntersAlive).toBeGreaterThanOrEqual(4);
   });
 
   it("holds more Boids the faster its Food regrows", () => {

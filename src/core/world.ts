@@ -1,4 +1,5 @@
 import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
+import { livingAveragesOf, newSpeciesSeed } from "./acclimatise";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
@@ -14,7 +15,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isHeld, isSated } from "./eating";
@@ -30,6 +31,7 @@ import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import { createSpeciesRegistry } from "./speciesRegistry";
 import type { PlayerState } from "./steering";
+import type { TemplateChoice } from "./templates";
 import { runTick, type TickWorld } from "./tick";
 import {
   averageTraitsOf,
@@ -41,7 +43,7 @@ import {
   traitSpreadOf,
   type SpeciesAverages,
 } from "./traitStatistics";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES } from "./tunables";
+import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_JITTER_IN_MUTATIONS } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 export type { SpeciesAverages } from "./traitStatistics";
@@ -97,7 +99,10 @@ export interface BoidPlacement {
   readonly headingRadians: number;
   /** Defaults to the first Species. */
   readonly speciesId?: number;
-  /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
+  /**
+   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed. Left out
+   * altogether, the Boid is Spawned like a scattered one: its Species' Seed, jittered.
+   */
   readonly genome?: Partial<Genome>;
   /**
    * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
@@ -120,6 +125,11 @@ export type Action =
       readonly tick: number;
       readonly name: string;
       readonly colour: string;
+      /**
+       * The Template its Seed is drawn from, by the World's generator, then acclimatised to the
+       * living Boids of its kind (ADR 0008). Without one its Seed is the default Seed.
+       */
+      readonly template?: TemplateChoice;
     }
   | {
       /**
@@ -457,8 +467,9 @@ export function createWorld(conditions: InitialConditions): World {
     if (!registry.has(speciesId)) {
       throw new RangeError(`A Boid was placed in Species ${speciesId}, which the World lacks`);
     }
-    const seed = registry.seedOf(speciesId);
-    const genome = placement.genome ? constrainGenome({ ...seed, ...placement.genome }) : seed;
+    const genome = placement.genome
+      ? constrainGenome({ ...registry.seedOf(speciesId), ...placement.genome })
+      : spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,
       genome,
@@ -491,7 +502,7 @@ export function createWorld(conditions: InitialConditions): World {
    * at least its size outside each, so that it doesn't start wedged against one.
    */
   function scatterBoid(speciesId: number): void {
-    const genome = registry.seedOf(speciesId);
+    const genome = spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,
       genome,
@@ -500,6 +511,19 @@ export function createWorld(conditions: InitialConditions): World {
       random() * TWO_PI,
       genome.size,
     );
+  }
+
+  /**
+   * A Genome for a Spawned Boid: its Species' Seed jittered as far as a couple of Mutations, which
+   * gives its Species a starting Spread, so that selection has variation to work on before
+   * Reproduction makes any. A Boid placed without a Genome gets one too; a Boid placed with a Genome
+   * skips this and keeps it. With no Mutation there is nothing to jitter, so the Boid takes the Seed
+   * without moving the random generator on, and Boids placed in such a World leave every other draw
+   * where it was.
+   */
+  function spawnedGenome(speciesId: number): Genome {
+    const jitter = STARTING_JITTER_IN_MUTATIONS * tickWorld.environment.mutationRate;
+    return jitterGenome(registry.seedOf(speciesId), jitter, random);
   }
 
   /**
@@ -531,9 +555,14 @@ export function createWorld(conditions: InitialConditions): World {
 
   function apply(action: Action): void {
     switch (action.type) {
-      case "createSpecies":
-        registry.add(action);
+      case "createSpecies": {
+        const { name, colour, template } = action;
+        // Drawn here, as the action applies, so that it is acclimatised to the Boids living now
+        // and replays from the World's generator.
+        const seed = template && newSpeciesSeed(template, livingAveragesOf(boids), random);
+        registry.add(seed ? { name, colour, seed } : { name, colour });
         break;
+      }
       case "spawn":
         if (registry.has(action.speciesId)) spawn(action);
         break;
@@ -576,12 +605,13 @@ export function createWorld(conditions: InitialConditions): World {
 
   function spawn({ speciesId, x, y, count = 1, radius = 0 }: SpawnAction): void {
     for (let i = 0; i < count; i++) {
+      const genome = spawnedGenome(speciesId);
       // Uniform over the brush's disc: the square root stops Boids bunching at its centre.
       const angle = random() * TWO_PI;
       const distance = radius * Math.sqrt(random());
       addBoidOutsideObstacles(
         speciesId,
-        registry.seedOf(speciesId),
+        genome,
         x + Math.cos(angle) * distance,
         y + Math.sin(angle) * distance,
         random() * TWO_PI,
