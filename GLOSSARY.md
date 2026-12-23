@@ -69,7 +69,7 @@ Descriptive roles for **Species** whose observed behaviour amounts to one huntin
 A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
 
 **Sight**:
-What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both.
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both. **Thicket** halves the range of a Boid inside it.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:
@@ -92,7 +92,7 @@ The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows 
 _Avoid_: Food value, quality, density
 
 **Thicket**:
-Dense ground, laid out by a **Landscape** or painted by the user, of the same blob shapes as a **Food Patch**: one or more overlapping discs that act as one. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+Dense ground, laid out by a **Landscape** or painted by the user, of the same blob shapes as a **Food Patch**: one or more overlapping discs that act as one. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
 _Avoid_: Mud, terrain, swamp
 
 **Hazard**:

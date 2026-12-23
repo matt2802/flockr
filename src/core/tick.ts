@@ -74,7 +74,17 @@ function sensingAndMoving(world: TickWorld): void {
   indexFood(food);
   indexCarcasses(carcasses);
   tallies.boidTicks += boids.count;
-  steerBoids(boids, world.sightGrid, obstacles, food, carcasses, world.player, bounds, tallies);
+  steerBoids(
+    boids,
+    world.sightGrid,
+    obstacles,
+    world.thickets,
+    food,
+    carcasses,
+    world.player,
+    bounds,
+    tallies,
+  );
   moveBoids(boids, obstacles, world.thickets, bounds, world.random);
 }
 
