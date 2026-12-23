@@ -91,6 +91,10 @@ A region of the **World** where **Food** regrows, at the **Environment's** regro
 The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
 _Avoid_: Food value, quality, density
 
+**Thicket**:
+Dense ground, laid out by a **Landscape** or painted by the user, of the same blob shapes as a **Food Patch**: one or more overlapping discs that act as one. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+_Avoid_: Mud, terrain, swamp
+
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.
 _Avoid_: Danger zone, Repeller, trap
