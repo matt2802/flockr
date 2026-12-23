@@ -17,3 +17,4 @@ Classic, today's layout, is the first Landscape and the one the default World is
 - Food that would grow under an Obstacle or beyond the World's edges is lost, but still counts against the budget, so a Landscape should keep its Food Patches clear of both.
 - The Environment, the World's size and wraparound stay the same whichever Landscape lays a World out: the Environment is the user's dial, not the Landscape's.
 - Retuning Classic's Food Patches retunes the Food Budget, and with it every Landscape's starting counts.
+- Measuring a layout against the Food Budget is part of the Landscape seam: the core's entry exports `FOOD_BUDGET_PER_TICK` and `foodBudgetShareOf`, so a Landscape's tests, and anyone writing a new one, check its Food Patches against the budget the way the core does. How the budget measures a Patch's area stays inside the core.

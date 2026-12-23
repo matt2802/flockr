@@ -10,6 +10,7 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
+  discsOf,
   massLawsOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
@@ -17,7 +18,7 @@ import {
   type FoodPatchSnapshot,
   type WorldSnapshot,
 } from "../core";
-import { blobOutline, type BlobShape } from "./blobOutline";
+import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -216,8 +217,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let brushRadius: number | undefined;
   // The Food Patches last drawn, which the core keeps as one array until one is painted or erased.
   let drawnFoodPatches: readonly FoodPatchSnapshot[] | undefined;
-  // Each blob's outline, kept for as long as the core keeps that blob's discs.
-  const blobOutlines = new WeakMap<readonly Disc[], BlobShape[]>();
+  // Each Food Patch's outline, kept for as long as the core keeps that Patch's discs.
+  const foodPatchOutlines = new WeakMap<readonly Disc[], FoodPatchShape[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
   /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
@@ -342,7 +343,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       foodPatches.scale.set(scale);
       if (snapshot.foodPatches !== drawnFoodPatches) {
         drawnFoodPatches = snapshot.foodPatches;
-        drawFoodPatches(foodPatches, snapshot.foodPatches, blobOutlines);
+        drawFoodPatches(foodPatches, snapshot.foodPatches, foodPatchOutlines);
       }
       food.clear();
       for (const { x, y, energy } of snapshot.food) {
@@ -464,14 +465,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 }
 
 /**
- * Draws every Food Patch into `graphics`, in World units. A Patch of one disc is a circle; a blob of
+ * Draws every Food Patch into `graphics`, in World units. A Patch of one disc is a circle; one of
  * several is one smooth outline, so its overlaps show no seams and its joins are rounded. Outlines
- * are traced once per blob and kept in `outlines`.
+ * are traced once per Patch and kept in `outlines`.
  */
 function drawFoodPatches(
   graphics: Graphics,
   patches: readonly FoodPatchSnapshot[],
-  outlines: WeakMap<readonly Disc[], BlobShape[]>,
+  outlines: WeakMap<readonly Disc[], FoodPatchShape[]>,
 ): void {
   graphics.clear();
   for (const patch of patches) {
@@ -481,7 +482,7 @@ function drawFoodPatches(
     }
     let shapes = outlines.get(patch.moreDiscs);
     if (!shapes) {
-      shapes = blobOutline([patch, ...patch.moreDiscs]);
+      shapes = foodPatchOutline(discsOf(patch));
       outlines.set(patch.moreDiscs, shapes);
     }
     for (const { outline, holes } of shapes) {

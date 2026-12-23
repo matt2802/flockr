@@ -28,11 +28,11 @@ const BOTH_ALIVE = [created(0, "Coral", 200), created(1, "Blue", 30)];
 const CORAL_ALONE = [created(0, "Coral", 200), created(1, "Blue", 0)];
 
 function run(seed: number, species: readonly SpeciesEnding[], rate = 1): BarRun {
-  const boids = species.reduce((total, entry) => total + entry.population, 0);
-  return { seed, rate, boids: [340, boids], species };
+  const boidCount = species.reduce((total, entry) => total + entry.population, 0);
+  return { seed, rate, boidCounts: [340, boidCount], species };
 }
 
-describe("the balance bar's Species Families condition", () => {
+describe("the Balance Bar's Species Families condition", () => {
   it("passes when at least 2 Species Families are alive in 4 of 5 seeds", () => {
     const runs = [
       run(1, BOTH_ALIVE),
@@ -58,7 +58,7 @@ describe("the balance bar's Species Families condition", () => {
   });
 });
 
-describe("the balance bar's Species Families", () => {
+describe("the Balance Bar's Species Families", () => {
   /** A Species founded by Speciation from `parentSpeciesId`. */
   function founded(id: number, name: string, parentSpeciesId: number, population: number) {
     return { ...created(id, name, population), parentSpeciesId };
@@ -89,7 +89,7 @@ function fiveSeeds(species: readonly SpeciesEnding[], rate = 1): BarRun[] {
   return [1, 2, 3, 4, 5].map((seed) => run(seed, species, rate));
 }
 
-describe("the balance bar's conditions at the default Environment", () => {
+describe("the Balance Bar's conditions at the default Environment", () => {
   it("judges the Species Families at Food regrowth 1×, whatever the other rates do", () => {
     const runs = [...fiveSeeds(CORAL_ALONE, 0.5), ...fiveSeeds(BOTH_ALIVE, 1)];
 
@@ -103,10 +103,10 @@ describe("the balance bar's conditions at the default Environment", () => {
   });
 });
 
-describe("the balance bar's no-collapse condition", () => {
+describe("the Balance Bar's no-collapse condition", () => {
   it("fails when any seed falls to 0 Boids, even if it ends with Boids", () => {
     // Without Spawning a World can't come back from 0 Boids, but the bar doesn't rely on it.
-    const collapsed = { ...run(3, BOTH_ALIVE), boids: [340, 0, 230] };
+    const collapsed = { ...run(3, BOTH_ALIVE), boidCounts: [340, 0, 230] };
     const runs = [run(1, BOTH_ALIVE), run(2, BOTH_ALIVE), collapsed, run(4, BOTH_ALIVE)];
 
     expect(judgeBalanceBar(runs, DEFAULT_RATE).collapse.verdict).toBe("fail");
@@ -117,7 +117,7 @@ describe("the balance bar's no-collapse condition", () => {
   });
 
   it("ignores a collapse at Food regrowth 0.5×", () => {
-    const starved = { ...run(1, [created(0, "Coral", 0)], 0.5), boids: [340, 0] };
+    const starved = { ...run(1, [created(0, "Coral", 0)], 0.5), boidCounts: [340, 0] };
 
     expect(
       judgeBalanceBar([starved, ...fiveSeeds(BOTH_ALIVE)], DEFAULT_RATE).collapse.verdict,
@@ -125,10 +125,13 @@ describe("the balance bar's no-collapse condition", () => {
   });
 });
 
-describe("the balance bar's Food regrowth dial", () => {
+describe("the Balance Bar's Food regrowth dial", () => {
   /** Seeds at `rate` ending with these Boids, one count per seed. */
-  function ending(rate: number, ...boids: number[]): BarRun[] {
-    return boids.map((end, k) => ({ ...run(k + 1, BOTH_ALIVE, rate), boids: [340, end] }));
+  function ending(rate: number, ...boidCounts: number[]): BarRun[] {
+    return boidCounts.map((end, k) => ({
+      ...run(k + 1, BOTH_ALIVE, rate),
+      boidCounts: [340, end],
+    }));
   }
 
   it("passes when the mean Boids at the end rise from 0.5× to 1× to 2× regrowth", () => {
@@ -164,7 +167,7 @@ describe("the balance bar's Food regrowth dial", () => {
   });
 });
 
-describe("the balance bar's overall verdict", () => {
+describe("the Balance Bar's overall verdict", () => {
   const dialRising = (species: readonly SpeciesEnding[]): BarRun[] => [
     ...fiveSeeds([created(0, "Coral", 100), created(1, "Blue", 10)], 0.5),
     ...fiveSeeds(species),
@@ -181,6 +184,16 @@ describe("the balance bar's overall verdict", () => {
 
   it("is not checked when a condition is unchecked and none fails", () => {
     expect(judgeBalanceBar(fiveSeeds(BOTH_ALIVE), DEFAULT_RATE).overall).toBe("not checked");
+  });
+});
+
+describe("the Balance Bar's conditions", () => {
+  it("each say what they ask, at the default Food regrowth rate given", () => {
+    const { families, collapse, dial } = judgeBalanceBar(fiveSeeds(BOTH_ALIVE), 2);
+
+    expect(families.label).toBe("2 Species Families alive in 4 of 5 seeds, at 2×");
+    expect(collapse.label).toBe("no collapse to 0 Boids in any seed, at 2×");
+    expect(dial.label).toBe("Food regrowth dial, Boids at 0.5× < 1× < 2×");
   });
 });
 

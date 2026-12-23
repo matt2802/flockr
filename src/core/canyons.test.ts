@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
+  TRAIT_BOUNDS,
   type Disc,
   type FoodPatch,
   type Obstacle,
@@ -15,7 +17,7 @@ const RANDOM_SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 // The grid open ground is measured on, in World units, and how far from an Obstacle a Boid's
 // centre must keep to pass: the size of the biggest Boid a Seed can have.
 const CELL = 5;
-const PASSAGE_MARGIN = 15;
+const PASSAGE_MARGIN = TRAIT_BOUNDS.size.max;
 
 /**
  * How many separate pieces the open ground falls into: the ground a Boid of the biggest size can
@@ -63,10 +65,6 @@ function openGroundPieces(width: number, height: number, obstacles: readonly Obs
   return pieces;
 }
 
-function discsOf(patch: FoodPatch): readonly Disc[] {
-  return [patch, ...(patch.moreDiscs ?? [])];
-}
-
 /** Whether a disc keeps clear of every Obstacle, touching at most. */
 function isClearOf(obstacles: readonly Obstacle[], disc: Disc): boolean {
   return obstacles.every(
@@ -75,8 +73,8 @@ function isClearOf(obstacles: readonly Obstacle[], disc: Disc): boolean {
   );
 }
 
-/** Whether a Food Patch's discs overlap into one blob, rather than lying in separate pieces. */
-function isOneBlob(patch: FoodPatch): boolean {
+/** Whether a Food Patch's discs overlap into one piece, rather than lying in separate pieces. */
+function isInOnePiece(patch: FoodPatch): boolean {
   const discs = discsOf(patch);
   const reached = new Set([discs[0]]);
   for (let grew = true; grew;) {
@@ -118,7 +116,7 @@ describe("Canyons", () => {
     expect(obstaclesFrom(8)).not.toEqual(obstaclesFrom(7));
   });
 
-  it("leaves all its open ground connected, every valley reachable from every other", () => {
+  it("leaves all its open ground connected, every Valley reachable from every other", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { width = 0, height = 0, obstacles = [] } = landscapeConditions(canyons, randomSeed);
 
@@ -126,7 +124,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("raises ridges of Obstacles across the World, which block most straight ways across it", () => {
+  it("raises Ridges of Obstacles across the World, which block most straight ways across it", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { obstacles = [], height = 0 } = landscapeConditions(canyons, randomSeed);
       const rows = Array.from({ length: height / 10 }, (_, i) => i * 10 + 5);
@@ -136,7 +134,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("regrows the Food budget, within a tenth either way", () => {
+  it("regrows the Food Budget, within a tenth either way", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const share = foodBudgetShareOf(landscapeConditions(canyons, randomSeed));
 
@@ -145,11 +143,11 @@ describe("Canyons", () => {
     }
   });
 
-  it("grows each valley's Food in one blob", () => {
+  it("grows each Valley's Food in one Food Patch, in one piece", () => {
     for (const randomSeed of RANDOM_SEEDS) {
       const { foodPatches = [] } = landscapeConditions(canyons, randomSeed);
 
-      expect(foodPatches.every(isOneBlob), `Random Seed ${randomSeed}`).toBe(true);
+      expect(foodPatches.every(isInOnePiece), `Random Seed ${randomSeed}`).toBe(true);
     }
   });
 
@@ -177,7 +175,7 @@ describe("Canyons", () => {
     }
   });
 
-  it("starts no Food and no Boid inside an Obstacle", () => {
+  it("starts no Food inside an Obstacle, and no Boid overlapping one", () => {
     for (const randomSeed of RANDOM_SEEDS.slice(0, 10)) {
       const { food, boids, obstacles } = createWorld(
         landscapeConditions(canyons, randomSeed),
@@ -185,8 +183,14 @@ describe("Canyons", () => {
 
       expect(food.length, `Random Seed ${randomSeed}`).toBeGreaterThan(0);
       expect(boids.length, `Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      for (const { x, y } of [...food, ...boids]) {
+      for (const { x, y } of food) {
         expect(isClearOf(obstacles, { x, y, radius: 0 }), `Random Seed ${randomSeed}`).toBe(true);
+      }
+      for (const { x, y, genome } of boids) {
+        expect(
+          isClearOf(obstacles, { x, y, radius: genome.size }),
+          `Random Seed ${randomSeed}`,
+        ).toBe(true);
       }
     }
   });

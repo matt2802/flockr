@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   DEFAULT_WORLD,
   massLawsOf,
@@ -14,7 +15,7 @@ const species = DEFAULT_WORLD.species ?? [];
 
 /** A Species is a herbivore or a carnivore by its Seed's Diet, never by its name or id. */
 function isCarnivore(entry: SpeciesSnapshot): boolean {
-  return entry.seed.diet > 0.5;
+  return entry.seed.diet > CARNIVORE_DIET_THRESHOLD;
 }
 
 function population(snapshot: WorldSnapshot, carnivores: boolean): number {
@@ -27,7 +28,7 @@ function population(snapshot: WorldSnapshot, carnivores: boolean): number {
 function speciesStartingWith(count: (carnivore: boolean) => number) {
   return species.map((definition) => ({
     ...definition,
-    boidCount: count((definition.seed?.diet ?? 0) > 0.5),
+    boidCount: count((definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD),
   }));
 }
 
@@ -62,7 +63,9 @@ describe("the default World", () => {
     // The default World's Food Patches and carnivores, with herbivores as small and cheap as a Boid
     // can usefully be in place of its own: easy to catch and worth little, but cheap to keep and
     // quick to breed on little Energy.
-    const hunter = species.find((definition) => (definition.seed?.diet ?? 0) > 0.5);
+    const hunter = species.find(
+      (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
+    );
     if (!hunter) throw new Error("expected the default World to have carnivores");
     const small = {
       name: "Speck",
@@ -121,7 +124,9 @@ describe("the default World", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
     // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
     // starts with Energy enough to hunt for the whole time, but not to reproduce.
-    const carnivoreId = species.findIndex((definition) => (definition.seed?.diet ?? 0) > 0.5);
+    const carnivoreId = species.findIndex(
+      (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
+    );
     const { size = 4, toughness = 0 } = species[carnivoreId]?.seed ?? {};
     const { reproductionEnergy } = massLawsOf({ speed: 0, size, toughness });
     const world = createWorld({

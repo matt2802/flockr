@@ -24,12 +24,12 @@ export const FOOD_RICHNESS_BOUNDS = {
 } as const;
 
 /**
- * A region of the World where Food regrows: a disc, or a blob of overlapping discs that act as one
+ * A region of the World where Food regrows: a disc, or several overlapping discs that act as one
  * Patch. Food grows only where a Boid could reach it: inside the World and outside every Obstacle.
  */
 export interface FoodPatch extends Disc {
   /**
-   * Further discs joined to the one at (x, y) to make the Patch a blob. Its cap and regrowth follow
+   * Further discs joined to the one at (x, y) to make the Patch any shape. Its cap and regrowth follow
    * the area of all its discs together, so an overlap counts once. None if left out.
    */
   readonly moreDiscs?: readonly Disc[];
@@ -47,6 +47,9 @@ export interface FoodPatch extends Disc {
  * the Energy left in it, so a part-eaten bush makes room for regrowth as it is eaten.
  */
 interface GrowingPatch extends Disc {
+  /** Every disc of the Patch, the one at (x, y) first. */
+  readonly discs: readonly Disc[];
+  /** Its discs after the first, kept as one array for as long as the Patch exists. */
   readonly moreDiscs: readonly Disc[];
   /**
    * For picking which of its discs a new Food tries first, by area: entry i is the area of discs
@@ -118,17 +121,18 @@ export function createFoodSupply(width: number, height: number): FoodSupply {
  */
 export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
   const { x, y, radius, richness } = patch;
-  const discs = discsOf(patch);
-  if (!discs.every((disc) => disc.radius > 0)) return;
+  if (!hasPositiveDiscs(patch)) return;
   const energyEachFood = foodRichnessOf(richness);
   const energyOfArea = energyOfAreaOf(patch);
   const energyCap = Math.max(energyEachFood, energyOfArea);
+  const discs = discsOf(patch).map((disc) => ({ x: disc.x, y: disc.y, radius: disc.radius }));
   let discAreas = 0;
   supply.patches.push({
     x,
     y,
     radius,
-    moreDiscs: discs.slice(1).map((disc) => ({ x: disc.x, y: disc.y, radius: disc.radius })),
+    discs,
+    moreDiscs: discs.slice(1),
     cumulativeDiscAreas: discs.map((disc) => (discAreas += Math.PI * disc.radius * disc.radius)),
     richness: energyEachFood,
     energyCap,
@@ -147,7 +151,7 @@ export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
 export function foodRegrowthPerTickOf(patches: readonly FoodPatch[]): number {
   let energyOfArea = 0;
   for (const patch of patches) {
-    if (discsOf(patch).every((disc) => disc.radius > 0)) energyOfArea += energyOfAreaOf(patch);
+    if (hasPositiveDiscs(patch)) energyOfArea += energyOfAreaOf(patch);
   }
   return energyOfArea / FOOD_REGROWTH_TICKS;
 }
@@ -162,11 +166,23 @@ export function discsOf(patch: FoodPatch): readonly Disc[] {
   return [patch, ...(patch.moreDiscs ?? [])];
 }
 
+/** The Food Patch of `discs`, the first of them at its (x, y), with Food richness `richness`. */
+export function foodPatchOf(discs: readonly Disc[], richness?: number): FoodPatch {
+  const [first, ...moreDiscs] = discs;
+  if (!first) throw new RangeError("A Food Patch needs at least one disc");
+  return { ...first, moreDiscs, ...(richness !== undefined && { richness }) };
+}
+
+/** Whether every disc of a Food Patch has a positive radius, as a Patch the World grows needs. */
+export function hasPositiveDiscs(patch: FoodPatch): boolean {
+  return discsOf(patch).every((disc) => disc.radius > 0);
+}
+
 /**
  * The area a Food Patch covers: all its discs together, counting each overlap once. Its cap and
  * its regrowth are in proportion to this, wherever it lies in the World.
  */
-export function foodPatchArea(patch: FoodPatch): number {
+function foodPatchArea(patch: FoodPatch): number {
   return areaOfDiscs(discsOf(patch));
 }
 
@@ -307,19 +323,20 @@ export function regrowFood(
 function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Random): void {
   const patch = supply.patches[p];
   if (!patch) return;
-  const { moreDiscs, cumulativeDiscAreas } = patch;
+  const { discs, cumulativeDiscAreas } = patch;
+  const lastDisc = discs.length - 1;
   let x: number;
   let y: number;
   for (;;) {
     // A disc picked by its area, then a point uniform over it. Keeping the point only in the first
-    // of the Patch's discs that holds it makes points uniform over the whole blob, overlaps
+    // of the Patch's discs that holds it makes points uniform over the whole Patch, overlaps
     // included. A one-disc Patch draws no pick, so it grows just as a plain disc always has.
     let picked = 0;
-    if (moreDiscs.length > 0) {
-      const pick = random() * (cumulativeDiscAreas[moreDiscs.length] ?? 0);
-      while (picked < moreDiscs.length && pick >= (cumulativeDiscAreas[picked] ?? 0)) picked++;
+    if (lastDisc > 0) {
+      const pick = random() * (cumulativeDiscAreas[lastDisc] ?? 0);
+      while (picked < lastDisc && pick >= (cumulativeDiscAreas[picked] ?? 0)) picked++;
     }
-    const disc = picked === 0 ? patch : (moreDiscs[picked - 1] ?? patch);
+    const disc = discs[picked] ?? patch;
     // The square root stops Food bunching at the disc's centre.
     const angle = random() * TWO_PI;
     const distance = disc.radius * Math.sqrt(random());
@@ -348,7 +365,7 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
 /** Whether (x, y) lies in any of Patch `patch`'s first `count` discs. */
 function inAnyDisc(patch: GrowingPatch, count: number, x: number, y: number): boolean {
   for (let d = 0; d < count; d++) {
-    const disc = d === 0 ? patch : patch.moreDiscs[d - 1];
+    const disc = patch.discs[d];
     if (disc && Math.hypot(x - disc.x, y - disc.y) < disc.radius) return true;
   }
   return false;

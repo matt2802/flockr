@@ -12,3 +12,19 @@ export function createRandom(seed: number): Random {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** The numbers from `min` to `max`, both included, that a random choice is drawn from. */
+export interface Range {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** A number drawn evenly from `range`. */
+export function between(random: Random, { min, max }: Range): number {
+  return min + random() * (max - min);
+}
+
+/** A whole number drawn evenly from `range`, whose ends are whole numbers. */
+export function wholeBetween(random: Random, { min, max }: Range): number {
+  return min + Math.floor(random() * (max - min + 1));
+}

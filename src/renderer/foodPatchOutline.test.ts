@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { foodPatchArea, type Disc } from "../core";
-import { blobOutline, type BlobShape } from "./blobOutline";
+import type { Disc } from "../core";
+import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
 
 /** The area inside a closed outline of flat [x0, y0, x1, y1, …] points, by the shoelace formula. */
 function areaInside(outline: readonly number[]): number {
@@ -29,7 +29,7 @@ function isInside(outline: readonly number[], x: number, y: number): boolean {
   return inside;
 }
 
-function areaOf(shape: BlobShape): number {
+function areaOf(shape: FoodPatchShape): number {
   return shape.holes.reduce((area, hole) => area - areaInside(hole), areaInside(shape.outline));
 }
 
@@ -39,18 +39,20 @@ describe("the outline of a Food Patch of several discs", () => {
   const twoDiscs: Disc[] = [first, second];
 
   it("is one shape with no holes, about as big as the discs together", () => {
-    const shapes = blobOutline(twoDiscs);
+    const shapes = foodPatchOutline(twoDiscs);
 
     expect(shapes).toHaveLength(1);
     const [shape] = shapes;
     expect(shape?.holes).toEqual([]);
-    const area = foodPatchArea({ ...first, moreDiscs: [second] });
+    // Two discs of radius r, d apart, share a lens of 2r²·acos(d / 2r) − (d / 2)·√(4r² − d²).
+    const lens = 20_000 * Math.acos(0.75) - 75 * Math.sqrt(40_000 - 150 ** 2);
+    const area = 20_000 * Math.PI - lens;
     expect(areaOf(shape ?? { outline: [], holes: [] }) / area).toBeGreaterThan(0.99);
     expect(areaOf(shape ?? { outline: [], holes: [] }) / area).toBeLessThan(1.05);
   });
 
   it("follows each disc's edge away from where they join", () => {
-    const [shape] = blobOutline(twoDiscs);
+    const [shape] = foodPatchOutline(twoDiscs);
     const outline = shape?.outline ?? [];
 
     expect(isInside(outline, -95, 0)).toBe(true);
@@ -64,7 +66,7 @@ describe("the outline of a Food Patch of several discs", () => {
   it("rounds the joins between discs rather than pinching them", () => {
     // Where the two circles cross, their union has a sharp notch; the outline fills it out.
     const crossingY = Math.sqrt(100 ** 2 - 75 ** 2);
-    const [shape] = blobOutline(twoDiscs);
+    const [shape] = foodPatchOutline(twoDiscs);
     const outline = shape?.outline ?? [];
 
     expect(isInside(outline, 75, crossingY + 2)).toBe(true);
@@ -72,7 +74,7 @@ describe("the outline of a Food Patch of several discs", () => {
   });
 
   it("keeps discs that are far apart as separate shapes", () => {
-    const shapes = blobOutline([
+    const shapes = foodPatchOutline([
       { x: 0, y: 0, radius: 50 },
       { x: 400, y: 0, radius: 50 },
     ]);
@@ -86,7 +88,7 @@ describe("the outline of a Food Patch of several discs", () => {
       y: 300 * Math.sin((i * Math.PI) / 6),
       radius: 100,
     }));
-    const shapes = blobOutline(ring);
+    const shapes = foodPatchOutline(ring);
 
     expect(shapes).toHaveLength(1);
     expect(shapes[0]?.holes).toHaveLength(1);

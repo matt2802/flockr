@@ -1,10 +1,10 @@
 import { ARCHIPELAGO } from "./archipelago";
 import { CANYONS } from "./canyons";
 import { CLASSIC } from "./classic";
-import { foodRegrowthPerTickOf } from "./food";
+import { foodBudgetShareOf } from "./foodBudget";
 import { createRandom, type Random } from "./random";
 import {
-  CLASSIC_IN_MOUTHFULS,
+  CARNIVORE_DIET_THRESHOLD,
   DEFAULT_SEED,
   LANDSCAPE_WORLD_SIZE,
   STARTING_HERBIVORES_AT_FOOD_BUDGET,
@@ -25,7 +25,7 @@ export interface Landscape {
   readonly label: string;
   /**
    * Lays the World out in a World of LANDSCAPE_WORLD_SIZE, drawing every random choice from
-   * `random`, which the Random Seed starts. Its Food Patches should regrow the Food budget, within a
+   * `random`, which the Random Seed starts. Its Food Patches should regrow the Food Budget, within a
    * tenth either way.
    */
   layOut(random: Random): LandscapeLayout;
@@ -45,14 +45,6 @@ export interface LandscapeLayout {
 /** Every Landscape the page can open on. */
 export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS];
 
-/**
- * The Food budget: the Food Energy every Landscape's Patches regrow per tick between them at a
- * regrowth rate of 1, within a tenth either way. It is what Classic's Patches regrow, so retuning
- * Classic's Patches in tunables.ts retunes every Landscape. Keeping every Landscape on one budget
- * means a regrowth rate feeds about as many Boids whichever Landscape a World was laid out by.
- */
-export const FOOD_BUDGET_PER_TICK = foodRegrowthPerTickOf(CLASSIC_IN_MOUTHFULS.foodPatches);
-
 // Mixed into the Random Seed for a Landscape's own generator, so that its draws don't repeat the
 // World's, which scatter the Boids: otherwise the first Food Patch would sit where the first Boid
 // starts.
@@ -63,7 +55,7 @@ export function landscapeNamed(name: string): Landscape | undefined {
   return LANDSCAPES.find((landscape) => landscape.name === name);
 }
 
-/** The World `landscape` lays out from `randomSeed`, with its starting counts from the Food budget. */
+/** The World `landscape` lays out from `randomSeed`, with its starting counts from the Food Budget. */
 export function landscapeConditions(landscape: Landscape, randomSeed: number): InitialConditions {
   return { randomSeed, ...landscapeWorld(landscape, randomSeed) };
 }
@@ -79,11 +71,6 @@ export function landscapeWorld(
     ...layout,
     species: withStartingCounts(layout.species, foodBudgetShareOf(layout)),
   };
-}
-
-/** The share of the Food budget a World's Food Patches regrow: 1 is right on it. */
-export function foodBudgetShareOf(conditions: Pick<InitialConditions, "foodPatches">): number {
-  return foodRegrowthPerTickOf(conditions.foodPatches ?? []) / FOOD_BUDGET_PER_TICK;
 }
 
 /**
@@ -108,5 +95,5 @@ function withStartingCounts(
 
 /** Whether a Species' Seed sits nearer the carnivore end of Diet. */
 function isCarnivorous({ seed }: SpeciesDefinition): boolean {
-  return (seed?.diet ?? DEFAULT_SEED.diet) > 0.5;
+  return (seed?.diet ?? DEFAULT_SEED.diet) > CARNIVORE_DIET_THRESHOLD;
 }

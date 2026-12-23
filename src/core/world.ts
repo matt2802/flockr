@@ -6,10 +6,10 @@ import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
-  discsOf,
   eraseFoodPatches,
   fillFoodPatch,
   FOOD_SOURCE,
+  hasPositiveDiscs,
   paintFoodPatch,
   type FoodGround,
   type FoodPatch,
@@ -320,7 +320,11 @@ export interface SpeciesSnapshot {
  * what it worked out from them.
  */
 export interface FoodPatchSnapshot extends FoodPatch {
-  /** Its discs after the first, at (x, y): none for a Patch of one disc. */
+  /**
+   * Its discs after the first, at (x, y): none for a Patch of one disc. Each Patch's array is the
+   * same one in every snapshot for as long as that Patch exists, so a renderer can key what it
+   * worked out from a Patch's shape on it.
+   */
   readonly moreDiscs: readonly Disc[];
   readonly richness: number;
   readonly foodCap: number;
@@ -461,6 +465,7 @@ export function createWorld(conditions: InitialConditions): World {
       placement.x,
       placement.y,
       placement.headingRadians,
+      0,
       placement.energy,
       placement.health,
     );
@@ -472,7 +477,7 @@ export function createWorld(conditions: InitialConditions): World {
 
   // After the Boids, so that Food draws from the random generator without moving any of them.
   for (const patch of conditions.foodPatches ?? []) {
-    if (!discsOf(patch).every((disc) => disc.radius > 0)) {
+    if (!hasPositiveDiscs(patch)) {
       throw new RangeError("Every disc of a Food Patch needs a positive radius");
     }
     paintFoodPatch(food, patch);
@@ -481,24 +486,34 @@ export function createWorld(conditions: InitialConditions): World {
 
   registry.samplePopulations();
 
-  /** Spawns a Boid of the Species at a random point and heading. */
+  /**
+   * Spawns a Boid of the Species at a random point and heading, overlapping no Obstacle: its centre
+   * at least its size outside each, so that it doesn't start wedged against one.
+   */
   function scatterBoid(speciesId: number): void {
+    const genome = registry.seedOf(speciesId);
     addBoidOutsideObstacles(
       speciesId,
-      registry.seedOf(speciesId),
+      genome,
       random() * width,
       random() * height,
       random() * TWO_PI,
+      genome.size,
     );
   }
 
-  /** Adds a Boid at the free point nearest (x, y), or not at all if the World has none. */
+  /**
+   * Adds a Boid at the point nearest (x, y) whose centre is inside the World and at least
+   * `clearance` outside every Obstacle, or not at all if the World has none. A Boid placed or
+   * Spawned by the user needs no clearance: it goes as near where it was put as its centre allows.
+   */
   function addBoidOutsideObstacles(
     speciesId: number,
     genome: Genome,
     x: number,
     y: number,
     headingRadians: number,
+    clearance: number,
     energy?: number,
     health?: number,
   ): void {
@@ -507,6 +522,7 @@ export function createWorld(conditions: InitialConditions): World {
       tickWorld.bounds,
       clamp(x, 0, width),
       clamp(y, 0, height),
+      clearance,
     );
     if (!point) return;
     addBoid(boids, speciesId, genome, energy, point.x, point.y, headingRadians, health);
@@ -569,6 +585,7 @@ export function createWorld(conditions: InitialConditions): World {
         x + Math.cos(angle) * distance,
         y + Math.sin(angle) * distance,
         random() * TWO_PI,
+        0,
       );
     }
   }

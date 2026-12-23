@@ -10,13 +10,19 @@ import {
 // Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
 const MAX_BOID_COUNT_FROM_URL = 10_000;
 
-/** The Landscape picker's choice that has New World pick a Landscape at random. */
-export const RANDOM_LANDSCAPE = "random";
+/**
+ * What New World lays out: a Landscape, or undefined for Random, one picked at random. Random is
+ * no Landscape, so it can't be mistaken for one, whatever a Landscape is named.
+ */
+export type LandscapeChoice = Landscape | undefined;
 
 /** What the Landscape picker offers: Random, the default, then every Landscape there is. */
-export const LANDSCAPE_CHOICES: readonly { readonly name: string; readonly label: string }[] = [
-  { name: RANDOM_LANDSCAPE, label: "Random" },
-  ...LANDSCAPES.map(({ name, label }) => ({ name, label })),
+export const LANDSCAPE_CHOICES: readonly {
+  readonly landscape: LandscapeChoice;
+  readonly label: string;
+}[] = [
+  { landscape: undefined, label: "Random" },
+  ...LANDSCAPES.map((landscape) => ({ landscape, label: landscape.label })),
 ];
 
 /** The World a page opens, and the Landscape and Random Seed that laid it out. */
@@ -50,17 +56,17 @@ export function worldFromUrl(search: string, random: () => number): WorldFromUrl
 }
 
 /**
- * A fresh World to replace the one `search` replays: the Landscape named `landscapeName`, or one
- * picked at random for RANDOM_LANDSCAPE, laid out from a newly drawn Random
- * Seed, with the running World's ?boids=.
+ * A fresh World to replace the one `search` replays: `landscape`, or one picked at random for
+ * Random, laid out from a newly drawn Random Seed, with the running World's ?boids=.
  */
 export function newWorld(
-  landscapeName: string,
+  landscape: LandscapeChoice,
   search: string,
   random: () => number,
 ): WorldFromUrl {
   const params = new URLSearchParams(search);
-  params.set("landscape", landscapeName);
+  if (landscape) params.set("landscape", landscape.name);
+  else params.delete("landscape");
   params.delete("seed");
   return worldFromUrl(`?${params.toString()}`, random);
 }
@@ -69,7 +75,7 @@ export function newWorld(
  * The query string that replays `world`: `search` with its Landscape and Random Seed in place of
  * any it named, and everything else it held, such as ?boids=, kept.
  */
-export function searchOf(
+export function replaySearchOf(
   world: Pick<WorldFromUrl, "landscape" | "randomSeed">,
   search: string,
 ): string {
