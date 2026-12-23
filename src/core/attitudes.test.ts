@@ -306,4 +306,12 @@ describe("the Thicket Attitude", () => {
     expect(turnByThicketAttitude(3, [thicket], { placement: nearEastEdge })).toBeLessThan(0);
     expect(turnByThicketAttitude(-3, [thicket], { placement: nearEastEdge })).toBeGreaterThan(0);
   });
+
+  it("looks for open ground from inside Thicket only as far as the Thicket lets the Boid see", () => {
+    // The open ground on its right lies within its whole Sight range, but beyond the cut one.
+    const thicket: Thicket = { x: 150, y: 200, radius: 60 };
+    const midThicket: BoidPlacement = { x: 180, y: 200, headingRadians: -Math.PI / 2 };
+
+    expect(turnByThicketAttitude(-3, [thicket], { placement: midThicket })).toBe(0);
+  });
 });
