@@ -1,5 +1,6 @@
 import { wholeBetween, type Random, type Range } from "./random";
-import { seedFrom, templateNamed, type TemplateName } from "./templates";
+import { NO_LIVING_BOIDS, newSpeciesSeed } from "./acclimatise";
+import type { TemplateName } from "./templates";
 import { SPECIES_PALETTE } from "./tunables";
 import type { SpeciesDefinition } from "./world";
 
@@ -43,7 +44,8 @@ export function lineUpFrom(recipe: LineUpRecipe, random: Random): SpeciesDefinit
   return templates.map((name) => {
     const colouring = palette.splice(Math.floor(random() * palette.length), 1)[0];
     if (!colouring) throw new Error("A line-up has more Species than the palette has colours");
-    return { ...colouring, seed: seedFrom(templateNamed(name), random) };
+    // Drawn as a new Species' Seed is, though with no Boid living yet acclimatising leaves it be.
+    return { ...colouring, seed: newSpeciesSeed(name, NO_LIVING_BOIDS, random) };
   });
 }
 

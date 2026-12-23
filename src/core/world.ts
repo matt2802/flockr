@@ -1,4 +1,5 @@
 import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
+import { livingAveragesOf, newSpeciesSeed } from "./acclimatise";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
@@ -30,6 +31,7 @@ import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import { createSpeciesRegistry } from "./speciesRegistry";
 import type { PlayerState } from "./steering";
+import type { TemplateChoice } from "./templates";
 import { runTick, type TickWorld } from "./tick";
 import {
   averageTraitsOf,
@@ -123,6 +125,11 @@ export type Action =
       readonly tick: number;
       readonly name: string;
       readonly colour: string;
+      /**
+       * The Template its Seed is drawn from, by the World's generator, then acclimatised to the
+       * living Boids of its kind (ADR 0008). Without one its Seed is the default Seed.
+       */
+      readonly template?: TemplateChoice;
     }
   | {
       /**
@@ -548,9 +555,14 @@ export function createWorld(conditions: InitialConditions): World {
 
   function apply(action: Action): void {
     switch (action.type) {
-      case "createSpecies":
-        registry.add(action);
+      case "createSpecies": {
+        const { name, colour, template } = action;
+        // Drawn here, as the action applies, so that it is acclimatised to the Boids living now
+        // and replays from the World's generator.
+        const seed = template && newSpeciesSeed(template, livingAveragesOf(boids), random);
+        registry.add(seed ? { name, colour, seed } : { name, colour });
         break;
+      }
       case "spawn":
         if (registry.has(action.speciesId)) spawn(action);
         break;

@@ -148,7 +148,13 @@ describe("World", () => {
         radius: 80,
         richness: 40,
       });
-      world.submit({ type: "createSpecies", tick: 80, name: "Latecomers", colour: "#ffd166" });
+      world.submit({
+        type: "createSpecies",
+        tick: 80,
+        name: "Latecomers",
+        colour: "#ffd166",
+        template: "randomHerbivore",
+      });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });
       world.submit({ type: "eraseFoodPatches", tick: 900, x: 500, y: 300, radius: 10 });

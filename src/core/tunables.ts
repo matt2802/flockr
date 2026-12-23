@@ -648,6 +648,13 @@ export const TEMPLATES: readonly Template[] = [
 ];
 
 /**
+ * How far an acclimatised Trait of a new Species' Seed is drawn from the living average of its
+ * kind, as a share of the Trait's range: half a Template's jitter. Near enough that the newcomer
+ * starts among the living Boids it joins, yet still a fresh draw that selection can move.
+ */
+export const ACCLIMATISED_JITTER = TEMPLATE_JITTER / 2;
+
+/**
  * The names and colours a line-up's Species take, each drawn at most once in a World. Plain colour
  * names, so none ends like a Speciation name ("Coral II").
  */
