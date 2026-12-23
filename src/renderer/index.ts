@@ -10,6 +10,7 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
+  discsOf,
   massLawsOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
@@ -481,7 +482,7 @@ function drawFoodPatches(
     }
     let shapes = outlines.get(patch.moreDiscs);
     if (!shapes) {
-      shapes = blobOutline([patch, ...patch.moreDiscs]);
+      shapes = blobOutline(discsOf(patch));
       outlines.set(patch.moreDiscs, shapes);
     }
     for (const { outline, holes } of shapes) {

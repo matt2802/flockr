@@ -1,4 +1,4 @@
-import type { FoodPatch } from "./food";
+import { foodPatchOf } from "./food";
 import type { Disc } from "./geometry";
 import { foodBudgetShareOf } from "./foodBudget";
 import type { Landscape } from "./landscapes";
@@ -33,12 +33,14 @@ export const CANYONS: Landscape = {
       valleyFood(random, sideAt(i), sideAt(i + 1), obstacles),
     );
     const radius = radiusForFoodBudget(blobs);
-    const foodPatches = blobs.map((discs, i) => ({
-      ...blobOf(discs, radius),
-      richness: foodRichnessOfMouthfuls(
-        poorValley.has(i) ? CANYONS_LAYOUT.poorFoodMouthfuls : CANYONS_LAYOUT.richFoodMouthfuls,
+    const foodPatches = blobs.map((discs, i) =>
+      foodPatchOf(
+        heldTo(discs, radius),
+        foodRichnessOfMouthfuls(
+          poorValley.has(i) ? CANYONS_LAYOUT.poorFoodMouthfuls : CANYONS_LAYOUT.richFoodMouthfuls,
+        ),
       ),
-    }));
+    );
     return { species: CLASSIC_IN_MOUTHFULS.species, obstacles, foodPatches };
   },
 };
@@ -142,7 +144,7 @@ function roomAt(x: number, y: number, obstacles: readonly Obstacle[]): number {
  */
 function radiusForFoodBudget(blobs: readonly (readonly Disc[])[]): number {
   const shareAt = (radius: number) =>
-    foodBudgetShareOf({ foodPatches: blobs.map((discs) => blobOf(discs, radius)) });
+    foodBudgetShareOf({ foodPatches: blobs.map((discs) => foodPatchOf(heldTo(discs, radius))) });
   let low = 0;
   let high: number = LANDSCAPE_WORLD_SIZE.height;
   for (let i = 0; i < 40; i++) {
@@ -153,14 +155,9 @@ function radiusForFoodBudget(blobs: readonly (readonly Disc[])[]): number {
   return high;
 }
 
-/** A Food Patch of `discs` joined into one blob, none bigger than `radius`. */
-function blobOf(discs: readonly Disc[], radius: number): FoodPatch {
-  const [first, ...rest] = discs.map((disc) => ({
-    ...disc,
-    radius: Math.min(disc.radius, radius),
-  }));
-  if (!first) throw new RangeError("a Food blob needs at least one disc");
-  return { ...first, moreDiscs: rest };
+/** `discs`, each held to `radius` at most. */
+function heldTo(discs: readonly Disc[], radius: number): Disc[] {
+  return discs.map((disc) => ({ ...disc, radius: Math.min(disc.radius, radius) }));
 }
 
 /** `count` different whole numbers below `below`, drawn at random. */

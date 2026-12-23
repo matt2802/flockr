@@ -6,10 +6,10 @@ import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
-  discsOf,
   eraseFoodPatches,
   fillFoodPatch,
   FOOD_SOURCE,
+  hasPositiveDiscs,
   paintFoodPatch,
   type FoodGround,
   type FoodPatch,
@@ -473,7 +473,7 @@ export function createWorld(conditions: InitialConditions): World {
 
   // After the Boids, so that Food draws from the random generator without moving any of them.
   for (const patch of conditions.foodPatches ?? []) {
-    if (!discsOf(patch).every((disc) => disc.radius > 0)) {
+    if (!hasPositiveDiscs(patch)) {
       throw new RangeError("Every disc of a Food Patch needs a positive radius");
     }
     paintFoodPatch(food, patch);

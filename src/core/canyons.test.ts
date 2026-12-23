@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
   landscapeConditions,
@@ -61,10 +62,6 @@ function openGroundPieces(width: number, height: number, obstacles: readonly Obs
     }
   }
   return pieces;
-}
-
-function discsOf(patch: FoodPatch): readonly Disc[] {
-  return [patch, ...(patch.moreDiscs ?? [])];
 }
 
 /** Whether a disc keeps clear of every Obstacle, touching at most. */

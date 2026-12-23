@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
-  type Disc,
   type FoodPatch,
   type Landscape,
 } from ".";
@@ -22,10 +22,6 @@ const RANDOM_SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 function blobsOf(randomSeed: number): readonly FoodPatch[] {
   return landscapeConditions(archipelago, randomSeed).foodPatches ?? [];
-}
-
-function discsOf(blob: FoodPatch): readonly Disc[] {
-  return [blob, ...(blob.moreDiscs ?? [])];
 }
 
 describe("Archipelago", () => {

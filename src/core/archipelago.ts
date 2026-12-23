@@ -1,4 +1,4 @@
-import { foodRegrowthPerTickOf, type FoodPatch } from "./food";
+import { discsOf, foodPatchOf, foodRegrowthPerTickOf, type FoodPatch } from "./food";
 import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
 import type { Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
@@ -90,7 +90,7 @@ function blobShapeOf(random: Random, regrowthPerTick: number): Disc[] {
     });
   }
   // Regrowth is in proportion to area, so scaling every length by s scales it by s².
-  const scale = Math.sqrt(regrowthPerTick / foodRegrowthPerTickOf([asPatch(discs)]));
+  const scale = Math.sqrt(regrowthPerTick / foodRegrowthPerTickOf([foodPatchOf(discs)]));
   return discs.map(({ x, y, radius }) => ({ x: x * scale, y: y * scale, radius: radius * scale }));
 }
 
@@ -103,7 +103,7 @@ function placeBlob(
   regrowthPerTick: number,
   placed: readonly FoodPatch[],
 ): FoodPatch | undefined {
-  const placedDiscs = placed.flatMap((patch) => [patch, ...(patch.moreDiscs ?? [])]);
+  const placedDiscs = placed.flatMap(discsOf);
   for (let attempt = 0; attempt < placementTries; attempt++) {
     // A new shape each try, since a rounder one may fit where a sprawling one doesn't.
     const discs = blobShapeOf(random, regrowthPerTick);
@@ -129,14 +129,9 @@ function placeBlob(
           disc.radius + other.radius + gapBetweenBlobs,
       ),
     );
-    if (clear) return asPatch(moved);
+    if (clear) return foodPatchOf(moved);
   }
   return undefined;
-}
-
-function asPatch(discs: readonly Disc[]): FoodPatch {
-  const [first = { x: 0, y: 0, radius: 1 }, ...moreDiscs] = discs;
-  return { ...first, moreDiscs };
 }
 
 function between(random: Random, min: number, max: number): number {
