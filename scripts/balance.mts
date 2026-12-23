@@ -644,6 +644,9 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Fertile Ground", "Energy faded into it", "% of Food eaten", (r) =>
     percent(r.tallies.fertileGroundEnergy, r.tallies.foodTaken),
   );
+  add("Thicket", "Boid-ticks in Thicket", "% Boid-ticks", (r) =>
+    percent(r.tallies.boidTicksInThicket, r.tallies.boidTicks),
+  );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;
 }

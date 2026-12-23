@@ -180,7 +180,12 @@ export function findThicketEdgeInSight(
  * to THICKET_SIGHT_RANGE_FRACTION of it in Thicket. Allocates nothing.
  */
 export function sightRangeAt(thickets: Thickets, x: number, y: number, sightRange: number): number {
-  return isInThicket(thickets, x, y) ? sightRange * THICKET_SIGHT_RANGE_FRACTION : sightRange;
+  return sightRangeWhere(isInThicket(thickets, x, y), sightRange);
+}
+
+/** How far a Boid whose Sight range is `sightRange` sees, in Thicket or out of it. */
+export function sightRangeWhere(inThicket: boolean, sightRange: number): number {
+  return inThicket ? sightRange * THICKET_SIGHT_RANGE_FRACTION : sightRange;
 }
 
 /** Marks every cell whose centre lies in one of `shape`'s discs. */

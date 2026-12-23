@@ -4,7 +4,7 @@ import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { LineUpRecipe } from "./lineUps";
 import type { Template } from "./templates";
-import type { SpeciesDefinition } from "./world";
+import type { Obstacle, SpeciesDefinition, Thicket } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -495,6 +495,8 @@ const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 export const CLASSIC_IN_MOUTHFULS: {
   readonly species: readonly Omit<SpeciesDefinition, "boidCount">[];
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
+  readonly thickets: readonly Thicket[];
+  readonly obstacles: readonly Obstacle[];
 } = {
   species: [
     { ...CORAL, seed: GRAZER_CENTRE },
@@ -515,6 +517,31 @@ export const CLASSIC_IN_MOUTHFULS: {
     { x: 1450, y: 750, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 150, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 1450, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+  ],
+  // A crescent of Thicket hugging the left bush's outer side, over its rim and the ground beyond:
+  // small Boids can graze the rim in it, out of reach of a big hunter, which bogs down there, while
+  // the right bush stays open ground, so the two bushes reward different sizes.
+  thickets: [
+    {
+      x: 400,
+      y: 623,
+      radius: 50,
+      moreDiscs: [
+        { x: 338, y: 568, radius: 60 },
+        { x: 304, y: 492, radius: 70 },
+        { x: 304, y: 408, radius: 70 },
+        { x: 338, y: 332, radius: 60 },
+        { x: 400, y: 277, radius: 50 },
+      ],
+    },
+  ],
+  // Three Obstacles in the open ground between the Patches, each clear of every Patch's Food by
+  // more than the biggest Boid, so all of it can still be reached: one between the bushes, one
+  // beyond each bush, to break up the open ground without walling any of it off.
+  obstacles: [
+    { x: 800, y: 290, radius: 40 },
+    { x: 300, y: 200, radius: 35 },
+    { x: 1280, y: 690, radius: 45 },
   ],
 };
 

@@ -35,6 +35,7 @@ export interface FertileGroundTally {
 export interface RunningTallies {
   boidTicks: number;
   turnsCutShort: number;
+  boidTicksInThicket: number;
   digestionPaused: number;
   reproductions: number;
   /** Deaths by their cause, as each is settled. */
@@ -53,6 +54,8 @@ export interface Tallies {
   readonly boidTicks: number;
   /** Boid-ticks in which a Boid wanted to turn further than its Turning Circle let it. */
   readonly turnsCutShort: number;
+  /** Boid-ticks that began with the Boid in Thicket. */
+  readonly boidTicksInThicket: number;
   /** Boid-ticks in which Digestion paused with something in the Gut, Energy at its capacity. */
   readonly digestionPaused: number;
   /** Children born. */
@@ -95,6 +98,7 @@ export function createTallies(): RunningTallies {
   return {
     boidTicks: 0,
     turnsCutShort: 0,
+    boidTicksInThicket: 0,
     digestionPaused: 0,
     reproductions: 0,
     deaths: { wounds: 0, starvation: 0 },
@@ -111,6 +115,7 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
   return {
     boidTicks: tallies.boidTicks,
     turnsCutShort: tallies.turnsCutShort,
+    boidTicksInThicket: tallies.boidTicksInThicket,
     digestionPaused: tallies.digestionPaused,
     reproductions: tallies.reproductions,
     starvations: deaths.starvation,

@@ -18,7 +18,7 @@ import {
   type Sighting,
 } from "./sight";
 import type { RunningTallies } from "./tallies";
-import { findThicketEdgeInSight, isInThicket, sightRangeAt, type Thickets } from "./thicket";
+import { findThicketEdgeInSight, isInThicket, sightRangeWhere, type Thickets } from "./thicket";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -60,7 +60,8 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * nearest Food, the nearest Carcass, the Player and the Thicket it sees, pushed away from nearby
  * Walls, and overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at
  * the start of the tick, so the order Boids are visited in never changes the outcome. Counts in
- * `tally` the Boids that wanted to turn further than their Turning Circle let them.
+ * `tally` the Boids that wanted to turn further than their Turning Circle let them, and those that
+ * started the tick in Thicket.
  */
 export function steerBoids(
   boids: BoidBuffers,
@@ -71,7 +72,7 @@ export function steerBoids(
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
   bounds: WorldBounds,
-  tally: Pick<RunningTallies, "turnsCutShort">,
+  tally: Pick<RunningTallies, "turnsCutShort" | "boidTicksInThicket">,
 ): void {
   const viewer = createViewer();
   const sighting = createSighting();
@@ -90,6 +91,7 @@ export function steerBoids(
   } = boids;
   const { width, height, wraparound } = bounds;
   let cutShort = 0;
+  let inThicketCount = 0;
   for (let i = 0; i < boids.count; i++) {
     const heading = headings[i] ?? 0;
     forwardXs[i] = Math.cos(heading);
@@ -110,7 +112,9 @@ export function steerBoids(
     // Thicket cuts how far a Boid inside it sees, and so everything it sees, but not how it
     // responds to what it still sees: cohesion below is scaled by its whole Sight range.
     const wholeSightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
-    const sightRange = sightRangeAt(thickets, x, y, wholeSightRange);
+    const inThicket = isInThicket(thickets, x, y);
+    if (inThicket) inThicketCount++;
+    const sightRange = sightRangeWhere(inThicket, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
     // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
     const sightConeMinCosine = Math.cos(
@@ -227,7 +231,6 @@ export function steerBoids(
       if (thicketAttitude !== 0 && thickets.shapes.length > 0) {
         // Outside, the Attitude pulls towards the Thicket it sees; inside, it pushes away from the
         // open ground it sees, so a Boid that chases Thicket stays in and one that flees heads out.
-        const inThicket = isInThicket(thickets, x, y);
         if (findThicketEdgeInSight(thickets, viewer, bounds, inThicket, sighting)) {
           pull(desire, inThicket ? -thicketAttitude : thicketAttitude, sighting);
         }
@@ -264,6 +267,7 @@ export function steerBoids(
   boids.nextGroupSize = boids.groupSize;
   boids.groupSize = nextGroupSize;
   tally.turnsCutShort += cutShort;
+  tally.boidTicksInThicket += inThicketCount;
 }
 
 /** How hard a Wall `distance` away pushes a Boid: 0 beyond the lookahead, rising to 1 at the Wall. */
