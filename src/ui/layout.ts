@@ -10,6 +10,12 @@ export type DockSide = "left" | "right";
 
 export const DOCK_SIDES: readonly DockSide[] = ["left", "right"];
 
+// A Dock takes drops a little past its foot, about a collapsed Panel's height, so that a short or
+// empty Dock is still easy to reach.
+const DOCK_DROP_REACH_PX = 48;
+// And at least this wide, out from the page's edge, though an empty Dock has no width at all.
+const DOCK_DROP_MIN_WIDTH_PX = 160;
+
 /** A point on the page, in pixels from its top-left corner. */
 export interface PagePoint {
   readonly xPx: number;
@@ -21,6 +27,9 @@ export interface PageSize {
   readonly widthPx: number;
   readonly heightPx: number;
 }
+
+/** A box on the page: its top-left corner and its size, in pixels. */
+export interface PageRect extends PagePoint, PageSize {}
 
 /** A Panel's place in a Dock: which one, and how many Panels sit above it. */
 export interface DockPlace {
@@ -67,6 +76,11 @@ export type LayoutAction =
       readonly sizePx: PageSize;
       readonly pagePx: PageSize;
     }
+  /**
+   * Docks a Panel at `place`, as when it is dropped on a Dock: out of wherever it was, Floating or
+   * Docked. The index counts the Panels of that Dock other than this one.
+   */
+  | { readonly type: "dock"; readonly panel: PanelId; readonly place: DockPlace }
   /** Docks a Floating Panel back in the place it last had in a Dock. */
   | { readonly type: "returnToDock"; readonly panel: PanelId }
   /** Puts a Panel in front of every other, as when the user clicks it. */
@@ -95,6 +109,8 @@ export function layoutReducer(layout: Layout, action: LayoutAction): Layout {
         float(layout, action.panel, onPage(action.position, action.sizePx, action.pagePx)),
         action.panel,
       );
+    case "dock":
+      return dock(layout, action.panel, action.place);
     case "returnToDock": {
       const floating = layout.floating.find(({ panel }) => panel === action.panel);
       return floating ? dock(layout, action.panel, floating.lastDockPlace) : layout;
@@ -104,6 +120,52 @@ export function layoutReducer(layout: Layout, action: LayoutAction): Layout {
     case "fitToPage":
       return fitToPage(layout, action.pagePx, action.sizesPx);
   }
+}
+
+/** Where on the page the Docks and the Panels showing in them are, as a Panel is dragged. */
+export interface DragOnPage {
+  /** The Panel being dragged. */
+  readonly panel: PanelId;
+  readonly pointer: PagePoint;
+  readonly docksPx: { readonly [Side in DockSide]: PageRect };
+  /** Each Panel showing; a Panel with nothing to show has no box. */
+  readonly panelsPx: { readonly [Panel in PanelId]?: PageRect };
+}
+
+/** Where a dragged Panel would be Docked if dropped now, and where to draw the line marking it. */
+export interface DropTarget {
+  readonly place: DockPlace;
+  /** A line across the Dock, centred on `yPx`. */
+  readonly line: { readonly xPx: number; readonly yPx: number; readonly widthPx: number };
+}
+
+/**
+ * Where a Panel dragged to `pointer` would be Docked if dropped there, or undefined if it isn't over
+ * a Dock and would stay Floating. Over a Dock, it lands above the first of the Dock's Panels whose
+ * middle is below the pointer.
+ */
+export function dropTarget(layout: Layout, drag: DragOnPage): DropTarget | undefined {
+  for (const side of DOCK_SIDES) {
+    const zonePx = dropZone(side, drag.docksPx[side]);
+    if (!isWithin(drag.pointer, zonePx)) continue;
+    // The Dock's Panels as they will be once the dragged one has left it.
+    const others = layout.docks[side].filter((panel) => panel !== drag.panel);
+    let above: PageRect | undefined;
+    for (const [index, panel] of others.entries()) {
+      const panelPx = drag.panelsPx[panel];
+      if (!panelPx) continue;
+      if (drag.pointer.yPx < panelPx.yPx + panelPx.heightPx / 2) {
+        const lineYPx = above ? (bottom(above) + panelPx.yPx) / 2 : panelPx.yPx;
+        return { place: { side, index }, line: lineAcross(zonePx, lineYPx) };
+      }
+      above = panelPx;
+    }
+    return {
+      place: { side, index: others.length },
+      line: lineAcross(zonePx, above ? bottom(above) : zonePx.yPx),
+    };
+  }
+  return undefined;
 }
 
 export function isCollapsed(layout: Layout, panel: PanelId): boolean {
@@ -196,4 +258,33 @@ function withoutPanel(docks: Layout["docks"], panel: PanelId): Layout["docks"] {
     left: docks.left.filter((docked) => docked !== panel),
     right: docks.right.filter((docked) => docked !== panel),
   };
+}
+
+/** The part of the page over which a dragged Panel lands in the Dock at `dockPx`. */
+function dropZone(side: DockSide, dockPx: PageRect): PageRect {
+  const widthPx = Math.max(dockPx.widthPx, DOCK_DROP_MIN_WIDTH_PX);
+  return {
+    // A Dock lines its Panels up along the page's edge, so it grows away from that edge.
+    xPx: side === "left" ? dockPx.xPx : dockPx.xPx + dockPx.widthPx - widthPx,
+    yPx: dockPx.yPx,
+    widthPx,
+    heightPx: dockPx.heightPx + DOCK_DROP_REACH_PX,
+  };
+}
+
+function isWithin(point: PagePoint, rect: PageRect): boolean {
+  return (
+    point.xPx >= rect.xPx &&
+    point.xPx <= rect.xPx + rect.widthPx &&
+    point.yPx >= rect.yPx &&
+    point.yPx <= bottom(rect)
+  );
+}
+
+function bottom(rect: PageRect): number {
+  return rect.yPx + rect.heightPx;
+}
+
+function lineAcross(zonePx: PageRect, yPx: number): DropTarget["line"] {
+  return { xPx: zonePx.xPx, yPx, widthPx: zonePx.widthPx };
 }

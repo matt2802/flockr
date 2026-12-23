@@ -1,11 +1,28 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { FOOD_RICHNESS_BOUNDS, type SpeciesDefinition, type SpeciesSnapshot } from "../core";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
 import { Panel, type PanelLayout } from "./Panel";
 import { buttonStyle } from "./styles";
 import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
 
-const NEW_SPECIES_COLOUR = "#ffd166";
+/**
+ * What the user has set in the Species list that the World knows nothing of. Its holder keeps it,
+ * rather than the Species list itself, because React makes a Panel afresh whenever it moves between
+ * the Docks and Floating, which would lose a half-typed name.
+ */
+export interface SpeciesPanelInput {
+  /** The name and colour typed so far for a new Species. */
+  readonly newName: string;
+  readonly newColour: string;
+  readonly extinctShown: boolean;
+}
+
+export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
+  newName: "",
+  newColour: "#ffd166",
+  extinctShown: false,
+};
+
 // How far a Species nests under the Species it split from, within its Species Family.
 const FAMILY_INDENT_PX = 12;
 // Species deeper in a Species Family stop nesting further, so a long chain of splits leaves room for names.
@@ -77,6 +94,8 @@ interface SpeciesPanelProps {
   /** The Food Richness the Food brush paints with. */
   readonly foodRichness: number;
   readonly onFoodRichnessChange: (foodRichness: number) => void;
+  readonly input: SpeciesPanelInput;
+  readonly onInputChange: (input: SpeciesPanelInput) => void;
   readonly layout: PanelLayout;
 }
 
@@ -89,14 +108,13 @@ export function SpeciesPanel({
   onToolChange,
   foodRichness,
   onFoodRichnessChange,
+  input,
+  onInputChange,
   layout,
 }: SpeciesPanelProps) {
-  const [name, setName] = useState("");
-  const [colour, setColour] = useState(NEW_SPECIES_COLOUR);
-
+  const { newName, newColour, extinctShown } = input;
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
   // and go. Each section nests Species under the ones they split from.
-  const [showExtinct, setShowExtinct] = useState(false);
   const living = species.filter((entry) => !entry.extinct);
   const extinct = species.filter((entry) => entry.extinct);
 
@@ -130,10 +148,10 @@ export function SpeciesPanel({
 
   function create(event: FormEvent): void {
     event.preventDefault();
-    const trimmed = name.trim();
+    const trimmed = newName.trim();
     if (trimmed === "") return;
-    onCreateSpecies({ name: trimmed, colour });
-    setName("");
+    onCreateSpecies({ name: trimmed, colour: newColour });
+    onInputChange({ ...input, newName: "" });
   }
 
   return (
@@ -150,16 +168,16 @@ export function SpeciesPanel({
         <>
           <button
             type="button"
-            aria-expanded={showExtinct}
+            aria-expanded={extinctShown}
             aria-controls="extinct-species"
             style={{ ...buttonStyle(false), textAlign: "left", opacity: 0.8 }}
             onClick={() => {
-              setShowExtinct(!showExtinct);
+              onInputChange({ ...input, extinctShown: !extinctShown });
             }}
           >
-            {showExtinct ? "▾" : "▸"} Extinct ({extinct.length})
+            {extinctShown ? "▾" : "▸"} Extinct ({extinct.length})
           </button>
-          {showExtinct && (
+          {extinctShown && (
             <div
               id="extinct-species"
               role="listbox"
@@ -175,18 +193,18 @@ export function SpeciesPanel({
         <input
           aria-label="New Species name"
           placeholder="New Species"
-          value={name}
+          value={newName}
           onChange={(event) => {
-            setName(event.target.value);
+            onInputChange({ ...input, newName: event.target.value });
           }}
           style={inputStyle}
         />
         <input
           type="color"
           aria-label="New Species colour"
-          value={colour}
+          value={newColour}
           onChange={(event) => {
-            setColour(event.target.value);
+            onInputChange({ ...input, newColour: event.target.value });
           }}
           style={{ width: 28, padding: 0, border: "none", background: "none" }}
         />
