@@ -56,6 +56,9 @@ const titleBarButtonStyle: CSSProperties = {
  * A Panel: a box over the World with a slim title bar, made from its heading, that collapses it to
  * just that bar and expands it again, and by which it is dragged. A Floating Panel is held at its
  * place on the page by a box as tall as the page at most, which it shrinks to fit.
+ *
+ * React makes a Panel afresh whenever it moves to another Dock or between a Dock and Floating, so
+ * anything its content must remember belongs to whatever holds the Panel, not to the Panel.
  */
 export function Panel({
   layout,

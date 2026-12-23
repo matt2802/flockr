@@ -14,7 +14,7 @@ import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
-import { SpeciesPanel } from "./SpeciesPanel";
+import { INITIAL_SPECIES_PANEL_INPUT, SpeciesPanel, type SpeciesPanelInput } from "./SpeciesPanel";
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
@@ -91,6 +91,10 @@ export function App() {
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
+  // Kept here, not in the Panel, so that it survives the Panel moving between Docks and Floating.
+  const [speciesPanelInput, setSpeciesPanelInput] = useState<SpeciesPanelInput>(
+    INITIAL_SPECIES_PANEL_INPUT,
+  );
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
   const { layout, panelLayout, dockRef, dropLine } = useLayout(pageRef);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
@@ -303,6 +307,8 @@ export function App() {
             onToolChange={setTool}
             foodRichness={foodRichness}
             onFoodRichnessChange={setFoodRichness}
+            input={speciesPanelInput}
+            onInputChange={setSpeciesPanelInput}
             layout={panelLayout(panel)}
           />
         );
