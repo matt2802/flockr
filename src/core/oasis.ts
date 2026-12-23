@@ -1,8 +1,8 @@
 import { foodPatchOf, foodRegrowthPerTickOf } from "./food";
 import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
-import type { Disc } from "./geometry";
+import { blobOf, discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
-import { discsOfThicket, type Thicket } from "./thicket";
+import type { Thicket } from "./thicket";
 import { lineUpFrom } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random } from "./random";
@@ -49,8 +49,8 @@ export const OASIS: Landscape = {
     return {
       foodPatches: [
         foodPatchOf(bush, foodRichnessOfMouthfuls(bushRichnessMouthfuls)),
-        ...crumbsOf(random, crumbsRegrowthPerTick, bush, ring.flatMap(discsOfThicket)).map(
-          (crumb) => foodPatchOf([crumb], crumbRichness),
+        ...crumbsOf(random, crumbsRegrowthPerTick, bush, ring.flatMap(discsOf)).map((crumb) =>
+          foodPatchOf([crumb], crumbRichness),
         ),
       ],
       thickets: ring,
@@ -156,9 +156,7 @@ function ringAround(random: Random, bush: readonly Disc[]): Thicket[] {
     stretches[0] = [...last, ...(stretches[0] ?? [])];
     stretches.pop();
   }
-  return stretches.flatMap(([firstDisc, ...moreDiscs]) =>
-    firstDisc ? [{ ...firstDisc, moreDiscs }] : [],
-  );
+  return stretches.filter((stretch) => stretch.length > 0).map(blobOf);
 }
 
 /** The middle of some discs: the average of their centres. */

@@ -10,14 +10,13 @@ import {
   eraseFoodPatches,
   fillFoodPatch,
   FOOD_SOURCE,
-  hasPositiveDiscs,
   isFertileGround,
   paintFoodPatch,
   type FoodGround,
   type FoodPatch,
 } from "./food";
 import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
-import { clamp, TWO_PI, type Disc } from "./geometry";
+import { clamp, hasPositiveDiscs, TWO_PI, type Disc, type KeptBlob } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isHeld, isSated } from "./eating";
 import { createNeighbourGrid } from "./neighbourGrid";
@@ -34,11 +33,10 @@ import { createSpeciesRegistry } from "./speciesRegistry";
 import {
   createThickets,
   eraseThickets,
-  hasPositiveThicketDiscs,
+  isInThicket,
   paintThicket,
-  sightRangeAt,
+  sightRangeWhere,
   type Thicket,
-  type ThicketShape,
 } from "./thicket";
 import type { PlayerState } from "./steering";
 import type { TemplateChoice } from "./templates";
@@ -397,7 +395,7 @@ export interface FertileGroundSnapshot extends Disc {
  * and each one's `moreDiscs` is the same array for as long as it exists, so a renderer can keep
  * what it worked out from their shapes.
  */
-export type ThicketSnapshot = ThicketShape;
+export type ThicketSnapshot = KeptBlob;
 
 /** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
@@ -528,7 +526,7 @@ export function createWorld(conditions: InitialConditions): World {
   }
   // Thicket draws nothing from the random generator, so where it is laid out moves nothing else.
   for (const thicket of conditions.thickets ?? []) {
-    if (!hasPositiveThicketDiscs(thicket)) {
+    if (!hasPositiveDiscs(thicket)) {
       throw new RangeError("Every disc of a Thicket needs a positive radius");
     }
     paintThicket(thickets, thicket);
@@ -745,7 +743,10 @@ export function createWorld(conditions: InitialConditions): World {
         y: boids.y[i] ?? 0,
         headingRadians: boids.heading[i] ?? 0,
         genome,
-        sightRange: sightRangeAt(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0, genome.sightRange),
+        sightRange: sightRangeWhere(
+          isInThicket(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0),
+          genome.sightRange,
+        ),
         energy: boids.energy[i] ?? 0,
         gut,
         gutFill,

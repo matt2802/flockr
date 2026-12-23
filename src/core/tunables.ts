@@ -4,7 +4,8 @@ import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { LineUpRecipe } from "./lineUps";
 import type { Template } from "./templates";
-import type { Obstacle, SpeciesDefinition, Thicket } from "./world";
+import type { Thicket } from "./thicket";
+import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.

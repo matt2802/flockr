@@ -13,7 +13,8 @@ import {
   STARTING_HERBIVORES_PER_CARNIVORE,
 } from "./tunables";
 import type { FoodPatch } from "./food";
-import type { InitialConditions, Obstacle, SpeciesDefinition, Thicket } from "./world";
+import type { Thicket } from "./thicket";
+import type { InitialConditions, Obstacle, SpeciesDefinition } from "./world";
 
 /**
  * A named recipe for a World: it lays out the World's Food Patches, Obstacles, Thicket and Species

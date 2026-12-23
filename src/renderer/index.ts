@@ -17,10 +17,11 @@ import {
   type BoidSnapshot,
   type Disc,
   type FoodPatchSnapshot,
+  type KeptBlob,
   type ThicketSnapshot,
   type WorldSnapshot,
 } from "../core";
-import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
+import { blobOutline, type BlobPiece } from "./blobOutline";
 import { createFrameRateMeter } from "./frameRate";
 
 const BACKGROUND_COLOUR = 0x05070d;
@@ -251,7 +252,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // The Thickets last drawn, which the core keeps as one array until one is painted or erased.
   let drawnThickets: readonly ThicketSnapshot[] | undefined;
   // Each Food Patch's and Thicket's outline, kept for as long as the core keeps its discs.
-  const outlines = new WeakMap<readonly Disc[], FoodPatchShape[]>();
+  const outlines = new WeakMap<readonly Disc[], BlobPiece[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
   /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
@@ -538,14 +539,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 }
 
 /**
- * Draws every blob, a Food Patch or a Thicket, into `graphics` in `colour`, in World units. A blob
+ * Draws every Blob, a Food Patch or a Thicket, into `graphics` in `colour`, in World units. A Blob
  * of one disc is a circle; one of several is one smooth outline, so its overlaps show no seams and
- * its joins are rounded. Outlines are traced once per blob and kept in `outlines`.
+ * its joins are rounded. Outlines are traced once per Blob and kept in `outlines`.
  */
 function drawBlobs(
   graphics: Graphics,
-  blobs: readonly (Disc & { readonly moreDiscs: readonly Disc[] })[],
-  outlines: WeakMap<readonly Disc[], FoodPatchShape[]>,
+  blobs: readonly KeptBlob[],
+  outlines: WeakMap<readonly Disc[], BlobPiece[]>,
   colour: number,
 ): void {
   graphics.clear();
@@ -556,7 +557,7 @@ function drawBlobs(
     }
     let shapes = outlines.get(blob.moreDiscs);
     if (!shapes) {
-      shapes = foodPatchOutline(discsOf(blob));
+      shapes = blobOutline(discsOf(blob));
       outlines.set(blob.moreDiscs, shapes);
     }
     for (const { outline, holes } of shapes) {

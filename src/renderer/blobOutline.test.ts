@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Disc } from "../core";
-import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
+import { blobOutline, type BlobPiece } from "./blobOutline";
 
 /** The area inside a closed outline of flat [x0, y0, x1, y1, …] points, by the shoelace formula. */
 function areaInside(outline: readonly number[]): number {
@@ -29,17 +29,17 @@ function isInside(outline: readonly number[], x: number, y: number): boolean {
   return inside;
 }
 
-function areaOf(shape: FoodPatchShape): number {
+function areaOf(shape: BlobPiece): number {
   return shape.holes.reduce((area, hole) => area - areaInside(hole), areaInside(shape.outline));
 }
 
-describe("the outline of a Food Patch of several discs", () => {
+describe("the outline of a Blob of several discs", () => {
   const first = { x: 0, y: 0, radius: 100 };
   const second = { x: 150, y: 0, radius: 100 };
   const twoDiscs: Disc[] = [first, second];
 
   it("is one shape with no holes, about as big as the discs together", () => {
-    const shapes = foodPatchOutline(twoDiscs);
+    const shapes = blobOutline(twoDiscs);
 
     expect(shapes).toHaveLength(1);
     const [shape] = shapes;
@@ -52,7 +52,7 @@ describe("the outline of a Food Patch of several discs", () => {
   });
 
   it("follows each disc's edge away from where they join", () => {
-    const [shape] = foodPatchOutline(twoDiscs);
+    const [shape] = blobOutline(twoDiscs);
     const outline = shape?.outline ?? [];
 
     expect(isInside(outline, -95, 0)).toBe(true);
@@ -66,7 +66,7 @@ describe("the outline of a Food Patch of several discs", () => {
   it("rounds the joins between discs rather than pinching them", () => {
     // Where the two circles cross, their union has a sharp notch; the outline fills it out.
     const crossingY = Math.sqrt(100 ** 2 - 75 ** 2);
-    const [shape] = foodPatchOutline(twoDiscs);
+    const [shape] = blobOutline(twoDiscs);
     const outline = shape?.outline ?? [];
 
     expect(isInside(outline, 75, crossingY + 2)).toBe(true);
@@ -74,7 +74,7 @@ describe("the outline of a Food Patch of several discs", () => {
   });
 
   it("keeps discs that are far apart as separate shapes", () => {
-    const shapes = foodPatchOutline([
+    const shapes = blobOutline([
       { x: 0, y: 0, radius: 50 },
       { x: 400, y: 0, radius: 50 },
     ]);
@@ -88,7 +88,7 @@ describe("the outline of a Food Patch of several discs", () => {
       y: 300 * Math.sin((i * Math.PI) / 6),
       radius: 100,
     }));
-    const shapes = foodPatchOutline(ring);
+    const shapes = blobOutline(ring);
 
     expect(shapes).toHaveLength(1);
     expect(shapes[0]?.holes).toHaveLength(1);

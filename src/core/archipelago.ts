@@ -1,6 +1,6 @@
-import { discsOf, foodPatchOf, foodRegrowthPerTickOf, type FoodPatch } from "./food";
+import { foodPatchOf, foodRegrowthPerTickOf, type FoodPatch } from "./food";
 import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
-import type { Disc } from "./geometry";
+import { discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
 import { lineUpFrom } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";

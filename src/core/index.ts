@@ -12,8 +12,9 @@ export { FOOD_BUDGET_PER_TICK, foodBudgetShareOf } from "./foodBudget";
 export { LANDSCAPES, landscapeConditions, landscapeNamed } from "./landscapes";
 export type { Landscape, LandscapeLayout } from "./landscapes";
 export type { TemplateChoice } from "./templates";
-export { DEFAULT_FOOD_RICHNESS, discsOf, FOOD_RICHNESS_BOUNDS } from "./food";
-export type { Disc } from "./geometry";
+export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
+export { discsOf } from "./geometry";
+export type { Disc, KeptBlob } from "./geometry";
 export {
   CARNIVORE_DIET_THRESHOLD,
   ENVIRONMENT_BOUNDS,
