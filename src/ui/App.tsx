@@ -96,7 +96,7 @@ export function App() {
     INITIAL_SPECIES_LIST_INPUT,
   );
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
-  const { layout, panelLayout, dockRef, dropLine, resetLayout } = useLayout(pageRef);
+  const { layout, panelLayout, dockElementRef, dropLine, resetLayout } = useLayout(pageRef);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -370,7 +370,7 @@ export function App() {
         />
         <div style={dockAreaStyle}>
           {DOCK_SIDES.map((side) => (
-            <Dock key={side} side={side} ref={dockRef(side)}>
+            <Dock key={side} side={side} ref={dockElementRef(side)}>
               {layout.docks[side].map((panel) => (
                 <Fragment key={panel}>{renderPanel(panel)}</Fragment>
               ))}
