@@ -14,7 +14,7 @@ import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
 import { SpeciesCard } from "./SpeciesCard";
-import { INITIAL_SPECIES_PANEL_INPUT, SpeciesPanel, type SpeciesPanelInput } from "./SpeciesPanel";
+import { INITIAL_SPECIES_LIST_INPUT, SpeciesList, type SpeciesListInput } from "./SpeciesList";
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
@@ -92,11 +92,11 @@ export function App() {
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // Kept here, not in the Panel, so that it survives the Panel moving between Docks and Floating.
-  const [speciesPanelInput, setSpeciesPanelInput] = useState<SpeciesPanelInput>(
-    INITIAL_SPECIES_PANEL_INPUT,
+  const [speciesListInput, setSpeciesListInput] = useState<SpeciesListInput>(
+    INITIAL_SPECIES_LIST_INPUT,
   );
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
-  const { layout, panelLayout, dockRef, dropLine, resetLayout } = useLayout(pageRef);
+  const { layout, panelLayout, dockElementRef, dropLine, resetLayout } = useLayout(pageRef);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -296,9 +296,9 @@ export function App() {
   /** The Panel `panel` names, or nothing while it has nothing to show. */
   function renderPanel(panel: PanelId): ReactNode {
     switch (panel) {
-      case "species":
+      case "speciesList":
         return (
-          <SpeciesPanel
+          <SpeciesList
             species={species}
             selectedSpeciesId={selectedSpeciesId}
             onSelectSpecies={setSelectedSpeciesId}
@@ -307,8 +307,8 @@ export function App() {
             onToolChange={setTool}
             foodRichness={foodRichness}
             onFoodRichnessChange={setFoodRichness}
-            input={speciesPanelInput}
-            onInputChange={setSpeciesPanelInput}
+            input={speciesListInput}
+            onInputChange={setSpeciesListInput}
             layout={panelLayout(panel)}
           />
         );
@@ -370,7 +370,7 @@ export function App() {
         />
         <div style={dockAreaStyle}>
           {DOCK_SIDES.map((side) => (
-            <Dock key={side} side={side} ref={dockRef(side)}>
+            <Dock key={side} side={side} ref={dockElementRef(side)}>
               {layout.docks[side].map((panel) => (
                 <Fragment key={panel}>{renderPanel(panel)}</Fragment>
               ))}

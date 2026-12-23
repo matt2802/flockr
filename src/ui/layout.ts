@@ -4,19 +4,34 @@
  * tested on its own; App renders it.
  */
 
-export type PanelId = "species" | "population" | "environment" | "speciesCard";
+const PANEL_IDS = ["speciesList", "population", "environment", "speciesCard"] as const;
 
-export type DockSide = "left" | "right";
+export type PanelId = (typeof PANEL_IDS)[number];
 
-export const DOCK_SIDES: readonly DockSide[] = ["left", "right"];
+/** Something for each Panel, or for some of them. */
+export type PerPanel<Value> = { readonly [Panel in PanelId]?: Value };
 
-const PANEL_IDS: readonly PanelId[] = ["species", "population", "environment", "speciesCard"];
+export const DOCK_SIDES = ["left", "right"] as const;
 
-// A Dock takes drops a little past its foot, about a collapsed Panel's height, so that a short or
-// empty Dock is still easy to reach.
-const DOCK_DROP_REACH_PX = 48;
+export type DockSide = (typeof DOCK_SIDES)[number];
+
+/**
+ * The end of the page's width that each Dock lines its Panels up along, `start` being the left: a
+ * Dock sits against the page's edge on its side.
+ */
+export const DOCK_PAGE_EDGE: { readonly [Side in DockSide]: "start" | "end" } = {
+  left: "start",
+  right: "end",
+};
+
+/** A stacking index in front of every Panel's, for what must be drawn over them all. */
+export const FRONT_STACKING_INDEX = PANEL_IDS.length;
+
+// A Dock's Drop area reaches a little past its foot, about a collapsed Panel's height, so that a
+// short or empty Dock is still easy to reach.
+const DROP_AREA_REACH_PX = 48;
 // And at least this wide, out from the page's edge, though an empty Dock has no width at all.
-const DOCK_DROP_MIN_WIDTH_PX = 160;
+const DROP_AREA_MIN_WIDTH_PX = 160;
 
 /** A point on the page, in pixels from its top-left corner. */
 export interface PagePoint {
@@ -49,21 +64,17 @@ export interface FloatingPanel {
 export interface Layout {
   /** Each Dock's Panels, top to bottom. */
   readonly docks: { readonly [Side in DockSide]: readonly PanelId[] };
-  /** The Panels out of the Docks. */
   readonly floating: readonly FloatingPanel[];
-  /**
-   * Every Panel, back to front, for where Panels overlap: a Floating Panel may lie over another, or
-   * over a Docked Panel.
-   */
-  readonly stack: readonly PanelId[];
+  /** Every Panel, back to front. */
+  readonly stackingOrder: readonly PanelId[];
   /** The Panels shrunk to just their title bar. */
   readonly collapsed: readonly PanelId[];
 }
 
 export const DEFAULT_LAYOUT: Layout = {
-  docks: { left: ["species", "population"], right: ["environment", "speciesCard"] },
+  docks: { left: ["speciesList", "population"], right: ["environment", "speciesCard"] },
   floating: [],
-  stack: ["species", "population", "environment", "speciesCard"],
+  stackingOrder: PANEL_IDS,
   collapsed: [],
 };
 
@@ -71,11 +82,10 @@ export const DEFAULT_LAYOUT: Layout = {
 export type LayoutAction =
   | { readonly type: "toggleCollapsed"; readonly panel: PanelId }
   | {
-      /** Makes a Panel Floating at `position`, taking it out of its Dock if it is Docked. */
+      /** Makes a Panel Floating at `panelPx`, taking it out of its Dock if it is Docked. */
       readonly type: "float";
       readonly panel: PanelId;
-      readonly position: PagePoint;
-      readonly sizePx: PageSize;
+      readonly panelPx: PageRect;
       readonly pagePx: PageSize;
     }
   /**
@@ -94,7 +104,7 @@ export type LayoutAction =
   | {
       readonly type: "fitToPage";
       readonly pagePx: PageSize;
-      readonly sizesPx: { readonly [Panel in PanelId]?: PageSize };
+      readonly sizesPx: PerPanel<PageSize>;
     }
   /** Puts back the default Layout: every Panel Docked in its default place, and none collapsed. */
   | { readonly type: "reset" };
@@ -110,13 +120,13 @@ export function layoutReducer(layout: Layout, action: LayoutAction): Layout {
       };
     case "float":
       return bringToFront(
-        float(layout, action.panel, onPage(action.position, action.sizePx, action.pagePx)),
+        float(layout, action.panel, onPage(action.panelPx, action.pagePx)),
         action.panel,
       );
     case "dock":
       return dock(layout, action.panel, action.place);
     case "returnToDock": {
-      const floating = layout.floating.find(({ panel }) => panel === action.panel);
+      const floating = floatingPanel(layout, action.panel);
       return floating ? dock(layout, action.panel, floating.lastDockPlace) : layout;
     }
     case "bringToFront":
@@ -154,23 +164,25 @@ export function parseLayout(text: string | null): Layout {
   const placed = new Set<PanelId>();
   const savedDocks = isRecord(saved.docks) ? saved.docks : {};
   const docks = {
-    left: newPanels(savedDocks.left, placed),
-    right: newPanels(savedDocks.right, placed),
+    left: parsePanelIds(savedDocks.left, placed),
+    right: parsePanelIds(savedDocks.right, placed),
   };
-  const floating: FloatingPanel[] = [];
-  for (const entry of Array.isArray(saved.floating) ? saved.floating : []) {
-    const parsed = parseFloatingPanel(entry);
-    if (!parsed || placed.has(parsed.panel)) continue;
-    placed.add(parsed.panel);
-    floating.push(parsed);
-  }
-  const inFront = newPanels(saved.stack, new Set());
+  const floating = parseEachPanelOnce(
+    saved.floating,
+    placed,
+    parseFloatingPanel,
+    ({ panel }) => panel,
+  );
+  const savedOrder = parsePanelIds(saved.stackingOrder, new Set());
   let layout: Layout = {
     docks,
     floating,
     // A Panel the saved order lacks goes behind the rest.
-    stack: [...DEFAULT_LAYOUT.stack.filter((panel) => !inFront.includes(panel)), ...inFront],
-    collapsed: newPanels(saved.collapsed, new Set()),
+    stackingOrder: [
+      ...DEFAULT_LAYOUT.stackingOrder.filter((panel) => !savedOrder.includes(panel)),
+      ...savedOrder,
+    ],
+    collapsed: parsePanelIds(saved.collapsed, new Set()),
   };
   // A Panel the saved Layout has no usable place for goes back to its place in the default Layout.
   for (const side of DOCK_SIDES) {
@@ -188,7 +200,7 @@ export interface DragOnPage {
   readonly pointer: PagePoint;
   readonly docksPx: { readonly [Side in DockSide]: PageRect };
   /** Each Panel showing; a Panel with nothing to show has no box. */
-  readonly panelsPx: { readonly [Panel in PanelId]?: PageRect };
+  readonly panelsPx: PerPanel<PageRect>;
 }
 
 /** Where a dragged Panel would be Docked if dropped now, and where to draw the line marking it. */
@@ -205,8 +217,8 @@ export interface DropTarget {
  */
 export function dropTarget(layout: Layout, drag: DragOnPage): DropTarget | undefined {
   for (const side of DOCK_SIDES) {
-    const zonePx = dropZone(side, drag.docksPx[side]);
-    if (!isWithin(drag.pointer, zonePx)) continue;
+    const areaPx = dropArea(side, drag.docksPx[side]);
+    if (!isWithin(drag.pointer, areaPx)) continue;
     // The Dock's Panels as they will be once the dragged one has left it.
     const others = layout.docks[side].filter((panel) => panel !== drag.panel);
     let above: PageRect | undefined;
@@ -215,13 +227,13 @@ export function dropTarget(layout: Layout, drag: DragOnPage): DropTarget | undef
       if (!panelPx) continue;
       if (drag.pointer.yPx < panelPx.yPx + panelPx.heightPx / 2) {
         const lineYPx = above ? (bottom(above) + panelPx.yPx) / 2 : panelPx.yPx;
-        return { place: { side, index }, line: lineAcross(zonePx, lineYPx) };
+        return { place: { side, index }, line: lineAcross(areaPx, lineYPx) };
       }
       above = panelPx;
     }
     return {
       place: { side, index: others.length },
-      line: lineAcross(zonePx, above ? bottom(above) : zonePx.yPx),
+      line: lineAcross(areaPx, above ? bottom(above) : areaPx.yPx),
     };
   }
   return undefined;
@@ -233,17 +245,24 @@ export function isCollapsed(layout: Layout, panel: PanelId): boolean {
 
 /** Where a Floating Panel sits on the page, or undefined for a Docked Panel. */
 export function floatingPosition(layout: Layout, panel: PanelId): PagePoint | undefined {
-  return layout.floating.find((floating) => floating.panel === panel)?.position;
+  return floatingPanel(layout, panel)?.position;
 }
 
 /** How far in front a Panel is: of two that overlap, the one in front has the higher number. */
-export function stackLevel(layout: Layout, panel: PanelId): number {
-  return layout.stack.indexOf(panel);
+export function stackingIndex(layout: Layout, panel: PanelId): number {
+  return layout.stackingOrder.indexOf(panel);
 }
 
 function bringToFront(layout: Layout, panel: PanelId): Layout {
-  if (layout.stack.at(-1) === panel) return layout;
-  return { ...layout, stack: [...layout.stack.filter((other) => other !== panel), panel] };
+  if (layout.stackingOrder.at(-1) === panel) return layout;
+  return {
+    ...layout,
+    stackingOrder: [...layout.stackingOrder.filter((other) => other !== panel), panel],
+  };
+}
+
+function floatingPanel(layout: Layout, panel: PanelId): FloatingPanel | undefined {
+  return layout.floating.find((floating) => floating.panel === panel);
 }
 
 function dockPlace(layout: Layout, panel: PanelId): DockPlace | undefined {
@@ -256,8 +275,7 @@ function dockPlace(layout: Layout, panel: PanelId): DockPlace | undefined {
 
 function float(layout: Layout, panel: PanelId, position: PagePoint): Layout {
   const docked = dockPlace(layout, panel);
-  const lastDockPlace =
-    docked ?? layout.floating.find((floating) => floating.panel === panel)?.lastDockPlace;
+  const lastDockPlace = docked ?? floatingPanel(layout, panel)?.lastDockPlace;
   if (!lastDockPlace) return layout;
   return {
     ...layout,
@@ -269,16 +287,12 @@ function float(layout: Layout, panel: PanelId, position: PagePoint): Layout {
   };
 }
 
-function fitToPage(
-  layout: Layout,
-  page: PageSize,
-  sizes: { readonly [Panel in PanelId]?: PageSize },
-): Layout {
+function fitToPage(layout: Layout, page: PageSize, sizes: PerPanel<PageSize>): Layout {
   let moved = false;
   const floating = layout.floating.map((floating) => {
     const size = sizes[floating.panel];
     if (!size) return floating;
-    const position = onPage(floating.position, size, page);
+    const position = onPage({ ...floating.position, ...size }, page);
     if (position.xPx === floating.position.xPx && position.yPx === floating.position.yPx) {
       return floating;
     }
@@ -302,13 +316,13 @@ function dock(layout: Layout, panel: PanelId, place: DockPlace): Layout {
 }
 
 /**
- * The nearest point to `position` that keeps a Panel of `size` fully on the page. A Panel bigger
- * than the page keeps its top left in view, since that is where its title bar is.
+ * The nearest place to `panel`'s that keeps it fully on the page. A Panel bigger than the page keeps
+ * its top left in view, since that is where its title bar is.
  */
-function onPage(position: PagePoint, size: PageSize, page: PageSize): PagePoint {
+function onPage(panel: PageRect, page: PageSize): PagePoint {
   return {
-    xPx: Math.max(0, Math.min(position.xPx, page.widthPx - size.widthPx)),
-    yPx: Math.max(0, Math.min(position.yPx, page.heightPx - size.heightPx)),
+    xPx: Math.max(0, Math.min(panel.xPx, page.widthPx - panel.widthPx)),
+    yPx: Math.max(0, Math.min(panel.yPx, page.heightPx - panel.heightPx)),
   };
 }
 
@@ -319,15 +333,15 @@ function withoutPanel(docks: Layout["docks"], panel: PanelId): Layout["docks"] {
   };
 }
 
-/** The part of the page over which a dragged Panel lands in the Dock at `dockPx`. */
-function dropZone(side: DockSide, dockPx: PageRect): PageRect {
-  const widthPx = Math.max(dockPx.widthPx, DOCK_DROP_MIN_WIDTH_PX);
+/** The Drop area of the Dock at `dockPx`. */
+function dropArea(side: DockSide, dockPx: PageRect): PageRect {
+  const widthPx = Math.max(dockPx.widthPx, DROP_AREA_MIN_WIDTH_PX);
   return {
-    // A Dock lines its Panels up along the page's edge, so it grows away from that edge.
-    xPx: side === "left" ? dockPx.xPx : dockPx.xPx + dockPx.widthPx - widthPx,
+    // Grown away from the page's edge, which the Dock's Panels line up along.
+    xPx: DOCK_PAGE_EDGE[side] === "start" ? dockPx.xPx : dockPx.xPx + dockPx.widthPx - widthPx,
     yPx: dockPx.yPx,
     widthPx,
-    heightPx: dockPx.heightPx + DOCK_DROP_REACH_PX,
+    heightPx: dockPx.heightPx + DROP_AREA_REACH_PX,
   };
 }
 
@@ -344,8 +358,8 @@ function bottom(rect: PageRect): number {
   return rect.yPx + rect.heightPx;
 }
 
-function lineAcross(zonePx: PageRect, yPx: number): DropTarget["line"] {
-  return { xPx: zonePx.xPx, yPx, widthPx: zonePx.widthPx };
+function lineAcross(areaPx: PageRect, yPx: number): DropTarget["line"] {
+  return { xPx: areaPx.xPx, yPx, widthPx: areaPx.widthPx };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -353,14 +367,33 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 /** The Panels named in `saved`, in order, leaving out anything else and any Panel in `placed`. */
-function newPanels(saved: unknown, placed: Set<PanelId>): PanelId[] {
-  const panels: PanelId[] = [];
+function parsePanelIds(saved: unknown, placed: Set<PanelId>): PanelId[] {
+  return parseEachPanelOnce(
+    saved,
+    placed,
+    (value) => (isPanelId(value) ? value : undefined),
+    (panel) => panel,
+  );
+}
+
+/**
+ * What `parse` reads from each entry of the array `saved`, in order, leaving out what it cannot
+ * read and any entry for a Panel in `placed`, to which each Panel kept is added.
+ */
+function parseEachPanelOnce<Entry>(
+  saved: unknown,
+  placed: Set<PanelId>,
+  parse: (value: unknown) => Entry | undefined,
+  panelOf: (entry: Entry) => PanelId,
+): Entry[] {
+  const entries: Entry[] = [];
   for (const value of Array.isArray(saved) ? saved : []) {
-    if (!isPanelId(value) || placed.has(value)) continue;
-    placed.add(value);
-    panels.push(value);
+    const entry = parse(value);
+    if (entry === undefined || placed.has(panelOf(entry))) continue;
+    placed.add(panelOf(entry));
+    entries.push(entry);
   }
-  return panels;
+  return entries;
 }
 
 function parseFloatingPanel(saved: unknown): FloatingPanel | undefined {

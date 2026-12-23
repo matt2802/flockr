@@ -10,14 +10,14 @@ import { TOOL_NAMES, TOOLS, type Tool } from "./tools";
  * rather than the Species list itself, because React makes a Panel afresh whenever it moves between
  * the Docks and Floating, which would lose a half-typed name.
  */
-export interface SpeciesPanelInput {
+export interface SpeciesListInput {
   /** The name and colour typed so far for a new Species. */
   readonly newName: string;
   readonly newColour: string;
   readonly extinctShown: boolean;
 }
 
-export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
+export const INITIAL_SPECIES_LIST_INPUT: SpeciesListInput = {
   newName: "",
   newColour: "#ffd166",
   extinctShown: false,
@@ -47,7 +47,7 @@ function stepOfRichness(richness: number): number {
   return Math.round(proportion * RICHNESS_SLIDER_STEPS);
 }
 
-const SPECIES_PANEL_WIDTH_PX = 220;
+const SPECIES_LIST_WIDTH_PX = 220;
 
 const inputStyle: CSSProperties = {
   minWidth: 0,
@@ -84,7 +84,7 @@ function speciesRowStyle(selected: boolean, depth: number): CSSProperties {
 
 const listStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: 2 };
 
-interface SpeciesPanelProps {
+interface SpeciesListProps {
   readonly species: readonly SpeciesSnapshot[];
   readonly selectedSpeciesId: number | undefined;
   readonly onSelectSpecies: (speciesId: number) => void;
@@ -94,12 +94,12 @@ interface SpeciesPanelProps {
   /** The Food Richness the Food brush paints with. */
   readonly foodRichness: number;
   readonly onFoodRichnessChange: (foodRichness: number) => void;
-  readonly input: SpeciesPanelInput;
-  readonly onInputChange: (input: SpeciesPanelInput) => void;
+  readonly input: SpeciesListInput;
+  readonly onInputChange: (input: SpeciesListInput) => void;
   readonly layout: PanelLayout;
 }
 
-export function SpeciesPanel({
+export function SpeciesList({
   species,
   selectedSpeciesId,
   onSelectSpecies,
@@ -111,7 +111,7 @@ export function SpeciesPanel({
   input,
   onInputChange,
   layout,
-}: SpeciesPanelProps) {
+}: SpeciesListProps) {
   const { newName, newColour, extinctShown } = input;
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
   // and go. Each section nests Species under the ones they split from.
@@ -159,7 +159,7 @@ export function SpeciesPanel({
       layout={layout}
       label="Species list"
       title={<strong>Species</strong>}
-      widthPx={SPECIES_PANEL_WIDTH_PX}
+      widthPx={SPECIES_LIST_WIDTH_PX}
     >
       <div role="listbox" aria-label="Species" style={listStyle}>
         {familyRows(living, species).map(speciesRow)}

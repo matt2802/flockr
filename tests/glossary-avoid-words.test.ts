@@ -62,7 +62,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bstep\b/g,
-    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/SpeciesPanel.tsx"],
+    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/SpeciesList.tsx"],
     reason: "a range input's step attribute",
   },
   // Words the Glossary avoids in one sense only, used here in another.
@@ -94,7 +94,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bcreate\b(?!\s+(?:\w+\s+){0,2}Boids?\b)/gi,
-    files: ["src/ui/SpeciesPanel.tsx"],
+    files: ["src/ui/SpeciesList.tsx"],
     reason: "creating a Species, as Seed says; avoided for Spawning Boids",
   },
   {

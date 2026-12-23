@@ -1,23 +1,23 @@
 import { useId, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { PagePoint } from "./layout";
-import { buttonStyle, panelStyle } from "./styles";
+import { buttonStyle, PANEL_GAP, panelStyle } from "./styles";
 
 /** What a Panel is told about its place in the Layout, and how it asks to change it. */
 export interface PanelLayout {
   readonly collapsed: boolean;
   readonly onCollapsedToggle: () => void;
-  /** Where the Panel sits on the page while Floating; undefined while it is Docked. */
+  /** Undefined while the Panel is Docked. */
   readonly floatingPosition: PagePoint | undefined;
-  /** How far in front of the other Panels it is drawn: the higher, the further in front. */
-  readonly stackLevel: number;
+  /** Its place in the Stacking order: the higher, the further in front. */
+  readonly stackingIndex: number;
   /** Floats a Docked Panel where it sits, or returns a Floating one to its Dock. */
   readonly onFloatToggle: () => void;
-  /** The user pressed somewhere on the Panel. */
   readonly onPress: () => void;
-  /** The user pressed the Panel's title bar, perhaps to drag the Panel. */
   readonly onTitleBarPointerDown: (event: PointerEvent<HTMLElement>) => void;
   /** Receives the Panel's outermost element, by which the Layout measures and moves it. */
-  readonly ref: (element: HTMLElement | null) => void;
+  readonly elementRef: (element: HTMLElement | null) => void;
+  /** Receives the float/dock button, which keeps the keyboard focus as the Panel moves. */
+  readonly floatButtonRef: (element: HTMLElement | null) => void;
 }
 
 interface PanelProps {
@@ -38,8 +38,10 @@ interface PanelProps {
 const titleBarStyle: CSSProperties = { display: "flex", gap: 8, alignItems: "center" };
 
 // The title bar is the Panel's handle: dragging it mustn't select text or scroll the page instead.
+// It never shrinks, so a Floating Panel taller than the page keeps it in view as its content scrolls.
 const draggableTitleBarStyle: CSSProperties = {
   ...titleBarStyle,
+  flexShrink: 0,
   cursor: "grab",
   userSelect: "none",
   touchAction: "none",
@@ -65,7 +67,7 @@ export function Panel({
   label,
   title,
   widthPx,
-  gapPx = 12,
+  gapPx = PANEL_GAP,
   onClose,
   children,
 }: PanelProps) {
@@ -80,14 +82,21 @@ export function Panel({
     pointerEvents: "auto",
     ...(widthPx === undefined ? {} : { width: widthPx }),
     ...(floating
-      ? // Shrinks to the height of the page, set by its holder, and scrolls inside itself.
-        { flexShrink: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }
-      : // A Dock stacks its Panels at full height and scrolls instead, so none may squash.
-        { flexShrink: 0, position: "relative", zIndex: layout.stackLevel }),
+      ? // Shrinks to the height of the page, set by its holder, and its content scrolls.
+        { flexShrink: 1, minHeight: 0 }
+      : // A Dock lines its Panels up at full height and scrolls instead, so none may squash.
+        { flexShrink: 0, position: "relative", zIndex: layout.stackingIndex }),
+  };
+  const contentStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: gapPx,
+    ...(floating ? { minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" } : {}),
   };
   const section = (
     <section
-      ref={floating ? undefined : layout.ref}
+      ref={floating ? undefined : layout.elementRef}
       style={style}
       aria-label={label}
       onPointerDownCapture={layout.onPress}
@@ -96,7 +105,8 @@ export function Panel({
         <button
           type="button"
           aria-expanded={!collapsed}
-          aria-controls={contentId}
+          // The content isn't there to point at while collapsed.
+          aria-controls={collapsed ? undefined : contentId}
           aria-label={label}
           title={collapsed ? "Expand" : "Collapse"}
           style={titleBarButtonStyle}
@@ -106,6 +116,7 @@ export function Panel({
         </button>
         <div style={{ ...titleBarStyle, flex: 1, minWidth: 0 }}>{title}</div>
         <button
+          ref={layout.floatButtonRef}
           type="button"
           aria-label={floating ? `Dock ${label}` : `Float ${label}`}
           title={floating ? "Return to its Dock" : "Float over the World"}
@@ -127,10 +138,7 @@ export function Panel({
         )}
       </div>
       {!collapsed && (
-        <div
-          id={contentId}
-          style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: gapPx }}
-        >
+        <div id={contentId} style={contentStyle}>
           {children}
         </div>
       )}
@@ -139,13 +147,12 @@ export function Panel({
   if (!floating) return section;
   return (
     <div
-      ref={layout.ref}
+      ref={layout.elementRef}
       style={{
         position: "absolute",
         left: floatingPosition.xPx,
         top: floatingPosition.yPx,
-        zIndex: layout.stackLevel,
-        // No taller than the page: the Panel inside scrolls past that.
+        zIndex: layout.stackingIndex,
         maxHeight: "100%",
         display: "flex",
         flexDirection: "column",
