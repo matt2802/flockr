@@ -6,6 +6,8 @@ import {
   floatingPosition,
   isCollapsed,
   layoutReducer,
+  parseLayout,
+  serialiseLayout,
   stackLevel,
   type DockSide,
   type DropTarget,
@@ -20,6 +22,9 @@ import type { PanelLayout } from "./Panel";
 // How far the pointer must move, holding a title bar, before the press counts as a drag rather
 // than a click on the Panel.
 const DRAG_THRESHOLD_PX = 4;
+
+// Where the browser keeps the Layout between visits.
+const LAYOUT_STORAGE_KEY = "flockr.layout";
 
 // A press here belongs to the control, not to the title bar it sits in.
 const CONTROL_SELECTOR = "button, input, select, textarea, a";
@@ -36,14 +41,21 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
   readonly dockRef: (side: DockSide) => (element: HTMLElement | null) => void;
   /** Where the Panel being dragged would land if dropped now, while it is over a Dock. */
   readonly dropLine: DropTarget["line"] | undefined;
+  /** Puts back the default Layout. */
+  readonly resetLayout: () => void;
 } {
-  const [layout, changeLayout] = useReducer(layoutReducer, DEFAULT_LAYOUT);
+  // Opens with the Layout saved last visit. One saved on a larger page is pulled on by the first
+  // fitToPage, which the ResizeObserver runs as soon as it starts observing.
+  const [layout, changeLayout] = useReducer(layoutReducer, undefined, loadLayout);
   const [dropLine, setDropLine] = useState<DropTarget["line"]>();
   // The Layout as last rendered, for a drag, whose listeners outlive the render that started it.
   const layoutRef = useRef(layout);
   useEffect(() => {
     layoutRef.current = layout;
   });
+  useEffect(() => {
+    saveLayout(layout);
+  }, [layout]);
   const docksRef = useRef(new Map<DockSide, HTMLElement>());
   const dockRefCallbacksRef = useRef(new Map<DockSide, (element: HTMLElement | null) => void>());
   // Each Panel's outermost element, while it is showing.
@@ -220,7 +232,29 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
     };
   }
 
-  return { layout, panelLayout, dockRef, dropLine };
+  function resetLayout(): void {
+    changeLayout({ type: "reset" });
+  }
+
+  return { layout, panelLayout, dockRef, dropLine, resetLayout };
+}
+
+// Storage can be missing or refuse, as in some private browsing modes or when full. The Layout is
+// only a convenience, so then it simply isn't remembered.
+function loadLayout(): Layout {
+  try {
+    return parseLayout(localStorage.getItem(LAYOUT_STORAGE_KEY));
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
+function saveLayout(layout: Layout): void {
+  try {
+    localStorage.setItem(LAYOUT_STORAGE_KEY, serialiseLayout(layout));
+  } catch {
+    // Not remembered, as above.
+  }
 }
 
 function pageSize(page: HTMLElement): PageSize {

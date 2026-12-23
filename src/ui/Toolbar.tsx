@@ -34,6 +34,7 @@ interface ToolbarProps {
   readonly landscapeChoice: LandscapeChoice;
   readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
   readonly onNewWorld: () => void;
+  readonly onLayoutReset: () => void;
 }
 
 /** The strip of buttons at the top left. It is not a Panel, so it never collapses. */
@@ -48,6 +49,7 @@ export function Toolbar({
   landscapeChoice,
   onLandscapeChoiceChange,
   onNewWorld,
+  onLayoutReset,
 }: ToolbarProps) {
   return (
     <div style={toolbarStyle}>
@@ -113,6 +115,14 @@ export function Toolbar({
           New World
         </button>
       </div>
+      <button
+        type="button"
+        style={buttonStyle(false)}
+        onClick={onLayoutReset}
+        title="Put back the default Layout: every Panel Docked in its default place, expanded"
+      >
+        Reset layout
+      </button>
     </div>
   );
 }

@@ -309,7 +309,7 @@ A box of the user interface that sits over the **World**: the Species list, the 
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
-The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, and New World. It never collapses, and wraps onto more lines when the page is narrow.
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World, and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
 _Avoid_: menu bar, control panel
 
 **Dock**:
@@ -328,4 +328,4 @@ _Avoid_: undocked, detached
 The line across a **Dock** that shows, while a **Panel** is dragged over it, the spot among the Dock's Panels where the Panel will be **Docked** if dropped. A Panel dropped where no Drop line shows stays **Floating** where it was dropped.
 
 **Layout**:
-How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits and which is in front, and which Panels are collapsed. It is the user interface's alone, and unrelated to how a **Landscape** lays out a World.
+How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits and which is in front, and which Panels are collapsed. The browser remembers it between visits; a part it cannot read back falls back to the default Layout, and Reset layout on the **Toolbar** restores the default Layout whole: every Panel **Docked** in its default place, and none collapsed. It is the user interface's alone, never part of the **World**, and unrelated to how a **Landscape** lays out a World.
