@@ -278,7 +278,7 @@ The measured picture of where each **Species'** **Energy** has recently come fro
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
-A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
+A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
 
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
@@ -309,7 +309,7 @@ _Avoid_: Tails, motion blur
 ### On screen
 
 **Panel**:
-A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species list, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
+A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species Panel (the Species list, with a form for creating a new **Species**, above the **Species Card** of the selected one) and the **Population Graph**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
@@ -317,7 +317,7 @@ The strip of buttons fixed at the top left of the page: time speed, the **World'
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species list, then the **Population Graph**, then the **Species Card**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species Panel, then the **Population Graph**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:

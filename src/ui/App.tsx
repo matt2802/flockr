@@ -12,8 +12,7 @@ import { Dock, DropLine } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
-import { SpeciesCard } from "./SpeciesCard";
-import { INITIAL_SPECIES_LIST_INPUT, SpeciesList, type SpeciesListInput } from "./SpeciesList";
+import { INITIAL_SPECIES_PANEL_INPUT, SpeciesPanel, type SpeciesPanelInput } from "./SpeciesPanel";
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
@@ -93,8 +92,8 @@ export function App() {
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // Kept here, not in the Panel, so that it survives the Panel moving between Docks and Floating.
-  const [speciesListInput, setSpeciesListInput] = useState<SpeciesListInput>(
-    INITIAL_SPECIES_LIST_INPUT,
+  const [speciesPanelInput, setSpeciesPanelInput] = useState<SpeciesPanelInput>(
+    INITIAL_SPECIES_PANEL_INPUT,
   );
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
   const { layout, panelLayout, dockElementRef, dropLine, resetLayout } = useLayout(pageRef);
@@ -291,9 +290,6 @@ export function App() {
     setSelectedSpeciesId(latest.species.length + earlier);
   }
 
-  const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
-  const parentSpecies = species.find((entry) => entry.id === selectedSpecies?.parentSpeciesId);
-
   /** The Panel `panel` names, or nothing while it has nothing to show. */
   function renderPanel(panel: PanelId): ReactNode {
     switch (panel) {
@@ -307,15 +303,15 @@ export function App() {
             layout={panelLayout(panel)}
           />
         );
-      case "speciesList":
+      case "species":
         return (
-          <SpeciesList
+          <SpeciesPanel
             species={species}
             selectedSpeciesId={selectedSpeciesId}
             onSelectSpecies={setSelectedSpeciesId}
             onCreateSpecies={createSpecies}
-            input={speciesListInput}
-            onInputChange={setSpeciesListInput}
+            input={speciesPanelInput}
+            onInputChange={setSpeciesPanelInput}
             layout={panelLayout(panel)}
           />
         );
@@ -336,20 +332,6 @@ export function App() {
               environment={environment}
               onEnvironmentChange={changeEnvironment}
               layout={panelLayout(panel)}
-            />
-          )
-        );
-      case "speciesCard":
-        return (
-          selectedSpecies && (
-            <SpeciesCard
-              species={selectedSpecies}
-              parentSpecies={parentSpecies}
-              layout={panelLayout(panel)}
-              onClose={() => {
-                // Hides the card, which comes back where it was when a Species is next selected.
-                setSelectedSpeciesId(undefined);
-              }}
             />
           )
         );

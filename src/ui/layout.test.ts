@@ -16,9 +16,9 @@ import {
 } from "./layout";
 
 describe("the default Layout", () => {
-  it("Docks the controls left, the Tools then the Environment, and the Species right, the Species list then the Population Graph then the Species Card", () => {
+  it("Docks the controls left, the Tools then the Environment, and the Species right, the Species Panel then the Population Graph", () => {
     expect(DEFAULT_LAYOUT.docks.left).toEqual(["tools", "environment"]);
-    expect(DEFAULT_LAYOUT.docks.right).toEqual(["speciesList", "population", "speciesCard"]);
+    expect(DEFAULT_LAYOUT.docks.right).toEqual(["species", "population"]);
   });
 });
 
@@ -29,8 +29,8 @@ describe("collapsing a Panel", () => {
       panel: "environment",
     });
     expect(isCollapsed(collapsed, "environment")).toBe(true);
-    expect(isCollapsed(collapsed, "speciesList")).toBe(false);
-    expect(isCollapsed(collapsed, "speciesCard")).toBe(false);
+    expect(isCollapsed(collapsed, "species")).toBe(false);
+    expect(isCollapsed(collapsed, "population")).toBe(false);
 
     const expanded = layoutReducer(collapsed, { type: "toggleCollapsed", panel: "environment" });
     expect(isCollapsed(expanded, "environment")).toBe(false);
@@ -39,7 +39,7 @@ describe("collapsing a Panel", () => {
   it("leaves every Panel Docked where it was", () => {
     const collapsed = layoutReducer(DEFAULT_LAYOUT, {
       type: "toggleCollapsed",
-      panel: "speciesList",
+      panel: "species",
     });
     expect(collapsed.docks).toEqual(DEFAULT_LAYOUT.docks);
   });
@@ -52,12 +52,12 @@ describe("floating a Panel", () => {
   it("takes a Docked Panel out of its Dock to where it is put, and the Dock closes up", () => {
     const floated = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
-      panel: "speciesList",
+      panel: "species",
       panelPx: { xPx: 300, yPx: 120, ...SIZE },
       pagePx: PAGE,
     });
-    expect(floated.docks.right).toEqual(["population", "speciesCard"]);
-    expect(floatingPosition(floated, "speciesList")).toEqual({ xPx: 300, yPx: 120 });
+    expect(floated.docks.right).toEqual(["population"]);
+    expect(floatingPosition(floated, "species")).toEqual({ xPx: 300, yPx: 120 });
     expect(floatingPosition(floated, "population")).toBeUndefined();
   });
 
@@ -70,30 +70,30 @@ describe("floating a Panel", () => {
   });
 
   it("keeps a Floating Panel fully on the page, however far past an edge it is put", () => {
-    const pastBottomRight = floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: 950, yPx: 590 });
-    expect(floatingPosition(pastBottomRight, "speciesList")).toEqual({ xPx: 800, yPx: 450 });
-    const pastTopLeft = floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: -40, yPx: -10 });
-    expect(floatingPosition(pastTopLeft, "speciesList")).toEqual({ xPx: 0, yPx: 0 });
+    const pastBottomRight = floatAt(DEFAULT_LAYOUT, "species", { xPx: 950, yPx: 590 });
+    expect(floatingPosition(pastBottomRight, "species")).toEqual({ xPx: 800, yPx: 450 });
+    const pastTopLeft = floatAt(DEFAULT_LAYOUT, "species", { xPx: -40, yPx: -10 });
+    expect(floatingPosition(pastTopLeft, "species")).toEqual({ xPx: 0, yPx: 0 });
   });
 
   it("keeps the top left of a Panel bigger than the page in view, so its title bar stays in reach", () => {
     const floated = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
-      panel: "speciesCard",
+      panel: "population",
       panelPx: rect(50, 50, 1200, 900),
       pagePx: PAGE,
     });
-    expect(floatingPosition(floated, "speciesCard")).toEqual({ xPx: 0, yPx: 0 });
+    expect(floatingPosition(floated, "population")).toEqual({ xPx: 0, yPx: 0 });
   });
 });
 
 describe("returning a Panel to its Dock", () => {
   it("Docks a Floating Panel back in the place it last had", () => {
-    const floated = floatAt(DEFAULT_LAYOUT, "speciesCard", { xPx: 100, yPx: 100 });
-    const moved = floatAt(floated, "speciesCard", { xPx: 500, yPx: 300 });
-    const returned = layoutReducer(moved, { type: "returnToDock", panel: "speciesCard" });
+    const floated = floatAt(DEFAULT_LAYOUT, "population", { xPx: 100, yPx: 100 });
+    const moved = floatAt(floated, "population", { xPx: 500, yPx: 300 });
+    const returned = layoutReducer(moved, { type: "returnToDock", panel: "population" });
     expect(returned.docks).toEqual(DEFAULT_LAYOUT.docks);
-    expect(floatingPosition(returned, "speciesCard")).toBeUndefined();
+    expect(floatingPosition(returned, "population")).toBeUndefined();
   });
 
   it("puts it at the foot of its Dock when the Panels that sat above it have left", () => {
@@ -119,15 +119,15 @@ describe("returning a Panel to its Dock", () => {
 
 describe("dropping a Panel on a Dock", () => {
   it("Docks a Floating Panel at the spot it is dropped", () => {
-    const floated = floatAt(DEFAULT_LAYOUT, "speciesCard", { xPx: 400, yPx: 300 });
+    const floated = floatAt(DEFAULT_LAYOUT, "population", { xPx: 400, yPx: 300 });
     const docked = layoutReducer(floated, {
       type: "dock",
-      panel: "speciesCard",
+      panel: "population",
       place: { side: "left", index: 1 },
     });
-    expect(docked.docks.left).toEqual(["tools", "speciesCard", "environment"]);
-    expect(docked.docks.right).toEqual(["speciesList", "population"]);
-    expect(floatingPosition(docked, "speciesCard")).toBeUndefined();
+    expect(docked.docks.left).toEqual(["tools", "population", "environment"]);
+    expect(docked.docks.right).toEqual(["species"]);
+    expect(floatingPosition(docked, "population")).toBeUndefined();
   });
 
   it("reorders a Panel within its own Dock", () => {
@@ -146,7 +146,7 @@ describe("dropping a Panel on a Dock", () => {
       place: { side: "left", index: 0 },
     });
     expect(docked.docks.left).toEqual(["population", "tools", "environment"]);
-    expect(docked.docks.right).toEqual(["speciesList", "speciesCard"]);
+    expect(docked.docks.right).toEqual(["species"]);
   });
 
   it("then returns the Panel to its new place when it is floated and its dock button pressed", () => {
@@ -162,10 +162,9 @@ describe("dropping a Panel on a Dock", () => {
 });
 
 describe("finding where a dragged Panel would land", () => {
-  // The Species list Floating on a page 1000 wide, over the default Layout's other Panels, which
-  // the Docks line up from just below the Toolbar with gaps of 12 between them. The Species Card
-  // has nothing to show, as when no Species is selected.
-  const listFloating = floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: 400, yPx: 300 });
+  // The Species Panel Floating on a page 1000 wide, over the default Layout's other Panels, which
+  // the Docks line up from just below the Toolbar with gaps of 12 between them.
+  const listFloating = floatAt(DEFAULT_LAYOUT, "species", { xPx: 400, yPx: 300 });
   const ON_PAGE = {
     docksPx: { left: rect(12, 50, 322, 300), right: rect(746, 50, 242, 150) },
     panelsPx: {
@@ -176,7 +175,7 @@ describe("finding where a dragged Panel would land", () => {
   };
 
   function listDroppedAt(pointer: PagePoint) {
-    return dropTarget(listFloating, { panel: "speciesList", pointer, ...ON_PAGE });
+    return dropTarget(listFloating, { panel: "species", pointer, ...ON_PAGE });
   }
 
   it("lands above a Docked Panel when over its upper half, with the line at its top", () => {
@@ -206,14 +205,14 @@ describe("finding where a dragged Panel would land", () => {
   });
 
   it("lands in an empty Dock when near its top, by the page's edge, with the line along that edge", () => {
-    const allFloating = (["tools", "environment", "population", "speciesCard"] as const).reduce(
+    const allFloating = (["tools", "environment", "population"] as const).reduce(
       (layout, panel) => floatAt(layout, panel, { xPx: 400, yPx: 300 }),
       listFloating,
     );
     const emptyDocks = { docksPx: { left: rect(12, 50, 0, 0), right: rect(988, 50, 0, 0) } };
 
     const left = dropTarget(allFloating, {
-      panel: "speciesList",
+      panel: "species",
       pointer: { xPx: 60, yPx: 70 },
       panelsPx: {},
       ...emptyDocks,
@@ -222,7 +221,7 @@ describe("finding where a dragged Panel would land", () => {
     expect(left?.line).toMatchObject({ xPx: 12, yPx: 50 });
 
     const right = dropTarget(allFloating, {
-      panel: "speciesList",
+      panel: "species",
       pointer: { xPx: 940, yPx: 70 },
       panelsPx: {},
       ...emptyDocks,
@@ -246,26 +245,25 @@ describe("finding where a dragged Panel would land", () => {
   });
 
   it("moves a Panel to the other Dock, counting the Panels there with nothing to show", () => {
-    // The Species Card is Docked under the Population Graph, but shows nothing while no Species is
-    // selected.
-    const toolsDragged = (pointer: PagePoint) =>
-      dropTarget(listFloating, { panel: "tools", pointer, ...ON_PAGE });
-    expect(toolsDragged({ xPx: 900, yPx: 60 })?.place).toEqual({ side: "right", index: 0 });
-    expect(toolsDragged({ xPx: 900, yPx: 220 })).toEqual({
-      place: { side: "right", index: 2 },
-      line: { xPx: 746, yPx: 200, widthPx: 242 },
+    // The Environment is Docked under the Tools, but shows nothing until the World's first
+    // snapshot.
+    const populationDragged = (pointer: PagePoint) =>
+      dropTarget(listFloating, {
+        panel: "population",
+        pointer,
+        docksPx: ON_PAGE.docksPx,
+        panelsPx: { tools: ON_PAGE.panelsPx.tools, population: ON_PAGE.panelsPx.population },
+      });
+    expect(populationDragged({ xPx: 100, yPx: 60 })?.place).toEqual({ side: "left", index: 0 });
+    expect(populationDragged({ xPx: 100, yPx: 280 })).toEqual({
+      place: { side: "left", index: 2 },
+      line: { xPx: 12, yPx: 250, widthPx: 322 },
     });
   });
 });
 
 describe("bringing a Panel to the front", () => {
-  const ALL_PANELS: readonly PanelId[] = [
-    "tools",
-    "speciesList",
-    "population",
-    "environment",
-    "speciesCard",
-  ];
+  const ALL_PANELS: readonly PanelId[] = ["tools", "species", "population", "environment"];
 
   function isInFrontOfAllOthers(layout: Layout, panel: PanelId): boolean {
     return ALL_PANELS.every(
@@ -274,7 +272,7 @@ describe("bringing a Panel to the front", () => {
   }
 
   it("puts the Panel in front of every other, Docked or Floating", () => {
-    const floated = floatAt(DEFAULT_LAYOUT, "speciesCard", { xPx: 0, yPx: 0 });
+    const floated = floatAt(DEFAULT_LAYOUT, "population", { xPx: 0, yPx: 0 });
     for (const panel of ALL_PANELS) {
       const fronted = layoutReducer(floated, { type: "bringToFront", panel });
       expect(isInFrontOfAllOthers(fronted, panel)).toBe(true);
@@ -282,9 +280,9 @@ describe("bringing a Panel to the front", () => {
   });
 
   it("keeps the order of the Panels behind it", () => {
-    const cardFront = layoutReducer(DEFAULT_LAYOUT, { type: "bringToFront", panel: "speciesCard" });
-    const speciesFront = layoutReducer(cardFront, { type: "bringToFront", panel: "speciesList" });
-    expect(stackingIndex(speciesFront, "speciesCard")).toBeGreaterThan(
+    const toolsFront = layoutReducer(DEFAULT_LAYOUT, { type: "bringToFront", panel: "tools" });
+    const speciesFront = layoutReducer(toolsFront, { type: "bringToFront", panel: "species" });
+    expect(stackingIndex(speciesFront, "tools")).toBeGreaterThan(
       stackingIndex(speciesFront, "environment"),
     );
   });
@@ -295,21 +293,21 @@ describe("bringing a Panel to the front", () => {
   });
 
   it("leaves a stacking index in front of every Panel, for the Drop line", () => {
-    const floated = floatAt(DEFAULT_LAYOUT, "speciesCard", { xPx: 0, yPx: 0 });
+    const floated = floatAt(DEFAULT_LAYOUT, "population", { xPx: 0, yPx: 0 });
     for (const panel of ALL_PANELS) {
       expect(stackingIndex(floated, panel)).toBeLessThan(FRONT_STACKING_INDEX);
     }
   });
 
   it("leaves the Layout as it is when the Panel is already in front", () => {
-    const fronted = layoutReducer(DEFAULT_LAYOUT, { type: "bringToFront", panel: "speciesList" });
-    expect(layoutReducer(fronted, { type: "bringToFront", panel: "speciesList" })).toBe(fronted);
+    const fronted = layoutReducer(DEFAULT_LAYOUT, { type: "bringToFront", panel: "species" });
+    expect(layoutReducer(fronted, { type: "bringToFront", panel: "species" })).toBe(fronted);
   });
 });
 
 describe("fitting the Layout to the page", () => {
   const twoFloating = floatAt(
-    floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: 700, yPx: 400 }),
+    floatAt(DEFAULT_LAYOUT, "species", { xPx: 700, yPx: 400 }),
     "environment",
     { xPx: 50, yPx: 420 },
   );
@@ -318,9 +316,9 @@ describe("fitting the Layout to the page", () => {
     const fitted = layoutReducer(twoFloating, {
       type: "fitToPage",
       pagePx: { widthPx: 600, heightPx: 450 },
-      sizesPx: { speciesList: SIZE, environment: SIZE },
+      sizesPx: { species: SIZE, environment: SIZE },
     });
-    expect(floatingPosition(fitted, "speciesList")).toEqual({ xPx: 400, yPx: 300 });
+    expect(floatingPosition(fitted, "species")).toEqual({ xPx: 400, yPx: 300 });
     expect(floatingPosition(fitted, "environment")).toEqual({ xPx: 50, yPx: 300 });
     expect(fitted.docks).toEqual(twoFloating.docks);
   });
@@ -331,14 +329,14 @@ describe("fitting the Layout to the page", () => {
       pagePx: { widthPx: 600, heightPx: 450 },
       sizesPx: { environment: SIZE },
     });
-    expect(floatingPosition(fitted, "speciesList")).toEqual({ xPx: 700, yPx: 400 });
+    expect(floatingPosition(fitted, "species")).toEqual({ xPx: 700, yPx: 400 });
   });
 
   it("leaves the Layout as it is when every Floating Panel already fits", () => {
     const fitted = layoutReducer(twoFloating, {
       type: "fitToPage",
       pagePx: PAGE,
-      sizesPx: { speciesList: SIZE, environment: SIZE },
+      sizesPx: { species: SIZE, environment: SIZE },
     });
     expect(fitted).toBe(twoFloating);
   });
@@ -354,7 +352,7 @@ describe("saving the Layout", () => {
     // Floated from below the Population Graph, so not from its default place.
     const floated = floatAt(rearranged, "environment", { xPx: 400, yPx: 50 });
     const arranged = layoutReducer(
-      layoutReducer(floated, { type: "toggleCollapsed", panel: "speciesList" }),
+      layoutReducer(floated, { type: "toggleCollapsed", panel: "species" }),
       { type: "bringToFront", panel: "population" },
     );
     expect(parseLayout(serialiseLayout(arranged))).toEqual(arranged);
@@ -365,50 +363,70 @@ describe("saving the Layout", () => {
   });
 
   it("falls back to the default Layout, without throwing, when the saved one is corrupt", () => {
-    for (const corrupt of ["", "{", "not a Layout", "null", "42", '"speciesList"', "[]", "{}"]) {
+    for (const corrupt of ["", "{", "not a Layout", "null", "42", '"species"', "[]", "{}"]) {
       expect(parseLayout(corrupt)).toEqual(DEFAULT_LAYOUT);
     }
   });
 
   it("falls back to the default Layout when it was saved by a version that arranged Panels differently", () => {
     const saved = JSON.parse(
-      serialiseLayout(floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: 300, yPx: 120 })),
+      serialiseLayout(floatAt(DEFAULT_LAYOUT, "species", { xPx: 300, yPx: 120 })),
     );
     expect(parseLayout(JSON.stringify({ ...saved, version: 0 }))).toEqual(DEFAULT_LAYOUT);
     expect(parseLayout(JSON.stringify({ ...saved, version: undefined }))).toEqual(DEFAULT_LAYOUT);
   });
 
   it("puts a Panel the saved Layout lacks, as from before that Panel existed, in its default place", () => {
-    // Saved before the Tools had a Panel, when the Species list led the Left Dock.
+    // Saved before the Tools had a Panel, when the Species led the Left Dock.
     const saved = savedLayout({
-      docks: { left: ["population"], right: ["environment", "speciesCard"] },
+      docks: { left: ["population"], right: ["environment"] },
       floating: [
         {
-          panel: "speciesList",
+          panel: "species",
           position: { xPx: 300, yPx: 120 },
           lastDockPlace: { side: "left", index: 0 },
         },
       ],
-      stackingOrder: ["environment", "population", "speciesList", "speciesCard"],
+      stackingOrder: ["environment", "population", "species"],
       collapsed: ["population"],
     });
     const parsed = parseLayout(saved);
     expect(parsed.docks).toEqual({
       left: ["tools", "population"],
-      right: ["environment", "speciesCard"],
+      right: ["environment"],
     });
-    expect(floatingPosition(parsed, "speciesList")).toEqual({ xPx: 300, yPx: 120 });
-    expect(parsed.stackingOrder).toEqual([
-      "tools",
-      "environment",
-      "population",
-      "speciesList",
-      "speciesCard",
-    ]);
+    expect(floatingPosition(parsed, "species")).toEqual({ xPx: 300, yPx: 120 });
+    expect(parsed.stackingOrder).toEqual(["tools", "environment", "population", "species"]);
     expect(parsed.collapsed).toEqual(["population"]);
-    expect(
-      layoutReducer(parsed, { type: "returnToDock", panel: "speciesList" }).docks.left,
-    ).toEqual(["speciesList", "tools", "population"]);
+    expect(layoutReducer(parsed, { type: "returnToDock", panel: "species" }).docks.left).toEqual([
+      "species",
+      "tools",
+      "population",
+    ]);
+  });
+
+  it("loads a Layout saved when the Species list and the Species Card were Panels of their own", () => {
+    const parsed = parseLayout(
+      savedLayout({
+        docks: { left: ["tools", "environment"], right: ["speciesList", "population"] },
+        floating: [
+          {
+            panel: "speciesCard",
+            position: { xPx: 40, yPx: 60 },
+            lastDockPlace: { side: "right", index: 2 },
+          },
+        ],
+        stackingOrder: ["tools", "environment", "speciesList", "population", "speciesCard"],
+        collapsed: ["speciesCard", "population"],
+      }),
+    );
+    expect(parsed).toEqual({
+      docks: { left: ["tools", "environment"], right: ["species", "population"] },
+      floating: [],
+      // The Species Panel is new to that Layout, so it goes behind the rest.
+      stackingOrder: ["species", "tools", "environment", "population"],
+      collapsed: ["population"],
+    });
   });
 
   it("drops Panels it doesn't know, and keeps a Panel saved in two places in the first", () => {
@@ -416,7 +434,7 @@ describe("saving the Layout", () => {
       savedLayout({
         docks: {
           left: ["tools", "minimap", "environment"],
-          right: ["speciesList", "tools", 7, "population", "speciesCard"],
+          right: ["species", "tools", 7, "population", "speciesCard"],
         },
         floating: [
           {
@@ -434,7 +452,7 @@ describe("saving the Layout", () => {
           "ghost",
           "speciesCard",
           "speciesCard",
-          "speciesList",
+          "species",
           "population",
           "environment",
           "tools",
@@ -444,13 +462,7 @@ describe("saving the Layout", () => {
     );
     expect(parsed.docks).toEqual(DEFAULT_LAYOUT.docks);
     expect(parsed.floating).toEqual([]);
-    expect(parsed.stackingOrder).toEqual([
-      "speciesCard",
-      "speciesList",
-      "population",
-      "environment",
-      "tools",
-    ]);
+    expect(parsed.stackingOrder).toEqual(["species", "population", "environment", "tools"]);
     expect(parsed.collapsed).toEqual(["environment"]);
   });
 
@@ -468,8 +480,8 @@ describe("saving the Layout", () => {
       const parsed = parseLayout(
         savedLayout({
           ...DEFAULT_LAYOUT,
-          docks: { left: ["tools", "environment"], right: ["population", "speciesCard"] },
-          floating: [{ panel: "speciesList", position, lastDockPlace: { side: "left", index: 2 } }],
+          docks: { left: ["tools", "environment"], right: ["population"] },
+          floating: [{ panel: "species", position, lastDockPlace: { side: "left", index: 2 } }],
         }).replace(`"${tooBig}"`, "1e999"),
       );
       expect(parsed.docks).toEqual(DEFAULT_LAYOUT.docks);
@@ -488,7 +500,7 @@ describe("saving the Layout", () => {
       const parsed = parseLayout(
         savedLayout({
           ...DEFAULT_LAYOUT,
-          docks: { left: ["tools"], right: ["speciesList", "population", "speciesCard"] },
+          docks: { left: ["tools"], right: ["species", "population"] },
           floating: [{ panel: "environment", position: { xPx: 40, yPx: 60 }, lastDockPlace }],
         }),
       );
@@ -505,20 +517,20 @@ describe("saving the Layout", () => {
         docks: "left",
         floating: [
           {
-            panel: "speciesCard",
+            panel: "population",
             position: { xPx: 40, yPx: 60 },
             lastDockPlace: { side: "right", index: 1 },
           },
         ],
-        stackingOrder: { front: "speciesList" },
+        stackingOrder: { front: "species" },
         collapsed: null,
       }),
     );
     expect(parsed.docks).toEqual({
       left: ["tools", "environment"],
-      right: ["speciesList", "population"],
+      right: ["species"],
     });
-    expect(floatingPosition(parsed, "speciesCard")).toEqual({ xPx: 40, yPx: 60 });
+    expect(floatingPosition(parsed, "population")).toEqual({ xPx: 40, yPx: 60 });
     expect(parsed.stackingOrder).toEqual(DEFAULT_LAYOUT.stackingOrder);
     expect(parsed.collapsed).toEqual([]);
   });
@@ -526,25 +538,25 @@ describe("saving the Layout", () => {
   it("is pulled fully onto a smaller page than the one it was saved on", () => {
     const savedOnLargePage = layoutReducer(DEFAULT_LAYOUT, {
       type: "float",
-      panel: "speciesCard",
+      panel: "population",
       panelPx: { xPx: 1700, yPx: 900, ...SIZE },
       pagePx: { widthPx: 1920, heightPx: 1080 },
     });
     const fitted = layoutReducer(parseLayout(serialiseLayout(savedOnLargePage)), {
       type: "fitToPage",
       pagePx: { widthPx: 768, heightPx: 400 },
-      sizesPx: { speciesCard: SIZE },
+      sizesPx: { population: SIZE },
     });
-    expect(floatingPosition(fitted, "speciesCard")).toEqual({ xPx: 568, yPx: 250 });
+    expect(floatingPosition(fitted, "population")).toEqual({ xPx: 568, yPx: 250 });
   });
 });
 
 describe("resetting the Layout", () => {
   it("Docks every Panel in its default place, expanded, with nothing Floating, and so it reloads", () => {
     const arranged = layoutReducer(
-      layoutReducer(floatAt(DEFAULT_LAYOUT, "speciesList", { xPx: 300, yPx: 120 }), {
+      layoutReducer(floatAt(DEFAULT_LAYOUT, "species", { xPx: 300, yPx: 120 }), {
         type: "dock",
-        panel: "speciesCard",
+        panel: "population",
         place: { side: "left", index: 0 },
       }),
       { type: "toggleCollapsed", panel: "environment" },
