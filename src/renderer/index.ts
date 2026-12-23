@@ -175,13 +175,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const obstacleMask = new Graphics();
   obstacles.mask = obstacleMask;
   const foodPatches = new Graphics();
-  // Food Patches, like Obstacles, may reach past the World's edges.
-  const foodPatchMask = new Graphics();
-  foodPatches.mask = foodPatchMask;
   const fertileGround = new Graphics();
-  // Fertile Ground may reach past the World's edges too; a mask serves one Graphics only.
-  const fertileGroundMask = new Graphics();
-  fertileGround.mask = fertileGroundMask;
+  // Food Patches and Fertile Ground, like Obstacles, may reach past the World's edges, so one mask
+  // over the layer that holds them both keeps them inside it.
+  const foodPatchMask = new Graphics();
+  const foodPatchLayer = new Container({ children: [foodPatches, fertileGround] });
+  foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
   const eatingRings = new Graphics();
@@ -217,9 +216,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // The Walls go over the Food Patches, whose opaque wash would hide the inner half of the edge.
   app.stage.addChild(
     foodPatchMask,
-    foodPatches,
-    fertileGroundMask,
-    fertileGround,
+    foodPatchLayer,
     walls,
     food,
     carcasses,
@@ -389,16 +386,13 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         drawnFoodPatches = snapshot.foodPatches;
         drawFoodPatches(foodPatches, snapshot.foodPatches, foodPatchOutlines);
       }
-      fertileGroundMask
-        .clear()
-        .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
-        .fill(0xffffff);
       fertileGround.clear();
       for (const ground of snapshot.fertileGround) {
         // How much of it is left to grow and eat, so it wears away as it is used up.
-        const freshness = Math.max(
+        const freshness = freshnessOf(
+          ground.energy,
+          ground.energyFaded,
           FERTILE_GROUND_MIN_FRESHNESS,
-          ground.energyFaded > 0 ? ground.energy / ground.energyFaded : 0,
         );
         fertileGround
           .circle(offsetX + ground.x * scale, offsetY + ground.y * scale, ground.radius * scale)
@@ -423,10 +417,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       for (const carcass of snapshot.carcasses) {
         const colour = snapshot.species[carcass.speciesId]?.colour ?? BRUSH_COLOUR;
         // How much of it is left, so it dims as it fades or is eaten.
-        const freshness = Math.max(
-          CARCASS_MIN_FRESHNESS,
-          carcass.energyAtDeath > 0 ? carcass.energy / carcass.energyAtDeath : 0,
-        );
+        const freshness = freshnessOf(carcass.energy, carcass.energyAtDeath, CARCASS_MIN_FRESHNESS);
         carcasses
           .circle(
             offsetX + carcass.x * scale,
@@ -554,6 +545,14 @@ function drawFoodPatches(
       for (const hole of holes) graphics.poly([...hole]).cut();
     }
   }
+}
+
+/**
+ * How much is left of something that wears away, `left` of `whole`, for dimming it as it does, but
+ * never below `min`, so that even nearly gone it stays visible.
+ */
+function freshnessOf(left: number, whole: number, min: number): number {
+  return Math.max(min, whole > 0 ? left / whole : 0);
 }
 
 /** `colour` laid over `under` at opacity `alpha`, as one opaque colour. */
