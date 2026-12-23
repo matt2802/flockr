@@ -18,9 +18,9 @@ import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
 import {
   newWorld,
-  RANDOM_LANDSCAPE,
   replaySearchOf,
   worldFromUrl,
+  type LandscapeChoice,
   type WorldFromUrl,
 } from "./worldFromUrl";
 
@@ -56,7 +56,7 @@ export function App() {
   // The World the frame loop runs, swapped by New World without restarting the loop.
   const worldRef = useRef<World>(undefined);
   const [landscape, setLandscape] = useState<Landscape>();
-  const [landscapeChoice, setLandscapeChoice] = useState(RANDOM_LANDSCAPE);
+  const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>();
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   // Trails are a way of viewing the World, so they live here and in the renderer, never in it.

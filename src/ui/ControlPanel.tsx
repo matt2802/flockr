@@ -1,5 +1,5 @@
 import { buttonStyle, panelStyle } from "./styles";
-import { LANDSCAPE_CHOICES } from "./worldFromUrl";
+import { LANDSCAPE_CHOICES, type LandscapeChoice } from "./worldFromUrl";
 
 /** Multiplier on the normal tick rate: 0 pauses, below 1 is slow motion, above 1 fast-forwards. */
 export type TimeSpeed = 0 | 0.25 | 1 | 4;
@@ -20,9 +20,9 @@ interface ControlPanelProps {
   readonly onTrailsToggle: () => void;
   /** The label of the Landscape the running World was laid out from, once there is one. */
   readonly landscapeLabel: string | undefined;
-  /** The name of the Landscape New World lays out next, or RANDOM_LANDSCAPE. */
-  readonly landscapeChoice: string;
-  readonly onLandscapeChoiceChange: (landscapeName: string) => void;
+  /** The Landscape New World lays out next, or undefined for Random. */
+  readonly landscapeChoice: LandscapeChoice;
+  readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
   readonly onNewWorld: () => void;
 }
 
@@ -80,14 +80,15 @@ export function ControlPanel({
         <select
           aria-label="Landscape for New World"
           title="The Landscape New World lays out: Random picks one"
-          value={landscapeChoice}
+          // Each option's value is its place in LANDSCAPE_CHOICES: the strings stay in this select.
+          value={LANDSCAPE_CHOICES.findIndex((choice) => choice.landscape === landscapeChoice)}
           style={buttonStyle(false)}
           onChange={(event) => {
-            onLandscapeChoiceChange(event.target.value);
+            onLandscapeChoiceChange(LANDSCAPE_CHOICES[Number(event.target.value)]?.landscape);
           }}
         >
-          {LANDSCAPE_CHOICES.map((choice) => (
-            <option key={choice.name} value={choice.name} style={{ background: "#0c101a" }}>
+          {LANDSCAPE_CHOICES.map((choice, index) => (
+            <option key={choice.label} value={index} style={{ background: "#0c101a" }}>
               {choice.label}
             </option>
           ))}
