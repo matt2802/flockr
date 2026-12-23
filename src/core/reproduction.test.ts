@@ -36,11 +36,9 @@ function upkeepPerTick(conditions: Partial<InitialConditions> = {}): number {
 
 describe("Reproduction", () => {
   it("splits a Boid with enough Energy into itself and a Child of its Species, sharing the Energy", () => {
-    const world = createWorld({
-      ...roomy,
-      species,
-      boids: [boidWith(1000, { speciesId: 1 })],
-    });
+    // No Mutation, so the parent starts as its Seed, the same as the Boid whose Upkeep is learnt.
+    const unvaried = { species, environment: { mutationRate: 0 } };
+    const world = createWorld({ ...roomy, ...unvaried, boids: [boidWith(1000, { speciesId: 1 })] });
 
     world.advance(1);
 
@@ -48,7 +46,7 @@ describe("Reproduction", () => {
     expect(boids).toHaveLength(2);
     for (const boid of boids) expect(boid.speciesId).toBe(1);
     const total = boids.reduce((sum, boid) => sum + boid.energy, 0);
-    expect(total).toBeCloseTo(1000 - upkeepPerTick({ species }), 9);
+    expect(total).toBeCloseTo(1000 - upkeepPerTick(unvaried), 9);
     expect(boids[0]?.energy).toBeCloseTo(boids[1]?.energy ?? NaN, 9);
   });
 
@@ -82,7 +80,12 @@ describe("Reproduction", () => {
 
 describe("Lineage Depth", () => {
   it("is zero for a Boid that was placed or Spawned", () => {
-    const world = createWorld({ ...roomy, boids: [boidWith(50)] });
+    // No Mutation, so no starting Spread gives the placed Boid a Mass cheap enough to reproduce.
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      boids: [boidWith(50)],
+    });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 200, y: 200, count: 3, radius: 20 });
 
     world.advance(1);

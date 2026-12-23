@@ -75,6 +75,14 @@ describe("World", () => {
       playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf(divergentGrazer);
+    const hunter = {
+      diet: 1,
+      sizeAttitude: -3,
+      bite: 2,
+      foodAttitude: 0,
+      carcassAttitude: 2,
+      size: 7,
+    };
 
     function run(randomSeed: number) {
       const world = createWorld({
@@ -91,14 +99,7 @@ describe("World", () => {
           {
             name: "Hunters",
             colour: "#ff8a7a",
-            seed: {
-              diet: 1,
-              sizeAttitude: -3,
-              bite: 2,
-              foodAttitude: 0,
-              carcassAttitude: 2,
-              size: 7,
-            },
+            seed: hunter,
             boidCount: 20,
           },
         ],
@@ -113,7 +114,8 @@ describe("World", () => {
           },
           { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
-          { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS },
+          // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
+          { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS, genome: hunter },
         ],
         obstacles: [{ x: 100, y: 300, radius: 30 }],
         foodPatches: [
