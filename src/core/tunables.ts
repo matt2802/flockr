@@ -345,6 +345,13 @@ export const THICKET_MOST_SLOWING = 0.7;
 export const THICKET_HALF_SLOWING_MASS =
   2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
 
+/**
+ * The fraction of its Sight range a Boid keeps while it is in Thicket: half, so that hiding in it
+ * costs a small Boid sight of what is coming, and a hunter lurking there is half-blind too. Only
+ * the range is cut, not the cone, and only the Sight of the Boids inside: others see them as ever.
+ */
+export const THICKET_SIGHT_RANGE_FRACTION = 0.5;
+
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 

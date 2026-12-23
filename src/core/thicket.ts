@@ -1,4 +1,5 @@
 import { discsOverlap, type Disc } from "./geometry";
+import { THICKET_SIGHT_RANGE_FRACTION } from "./tunables";
 
 /**
  * A Thicket: dense ground of the same blob shapes as a Food Patch, a disc or several overlapping
@@ -95,6 +96,14 @@ export function isInThicket(thickets: Thickets, x: number, y: number): boolean {
   // A point on the far edge of the World belongs to the last cell.
   if (column > columns || row > rows) return false;
   return cells[Math.min(row, rows - 1) * columns + Math.min(column, columns - 1)] === 1;
+}
+
+/**
+ * How far a Boid with a Sight range of `sightRange` sees from (x, y): its whole range in open
+ * ground, cut to THICKET_SIGHT_RANGE_FRACTION of it in Thicket. Allocates nothing.
+ */
+export function sightRangeAt(thickets: Thickets, x: number, y: number, sightRange: number): number {
+  return isInThicket(thickets, x, y) ? sightRange * THICKET_SIGHT_RANGE_FRACTION : sightRange;
 }
 
 /** Marks every cell whose centre lies in one of `shape`'s discs. */
