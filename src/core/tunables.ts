@@ -336,15 +336,15 @@ export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
 
 /**
  * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
- * Set so that a Boid of the greatest Mass the Trait bounds allow loses about 60% of its speed in
- * Thicket (THICKET_HALF_SLOWING_MASS sets how fast the curve rises).
+ * Set so that a Boid of the greatest Mass the Trait bounds allow, which is near that limit, loses
+ * well over half its speed in Thicket (THICKET_HALF_SLOWING_MASS sets how fast the curve rises).
  */
 export const THICKET_MOST_SLOWING = 0.7;
 
 /**
  * The Mass Thicket takes half of THICKET_MOST_SLOWING from: twice the Mass of a default Seed's
- * Boid, so that Boid loses a third of it, a Boid of the least Mass hardly any, and a big Boid more
- * than half its speed.
+ * Boid, so that Boid loses a third of it, a Boid of the least Mass hardly any, and a Boid of the
+ * greatest Mass most of it.
  */
 export const THICKET_HALF_SLOWING_MASS =
   2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
@@ -796,7 +796,7 @@ export const RIVERLANDS_LAYOUT = {
   stretchShareOfEvenShare: { min: 0.8, max: 1.25 } satisfies Range,
   /**
    * How long the stretch that grows crumbs is beside an even share of the river: shorter than the
-   * rest, so that, like Classic, about a quarter of the Food's Energy is in crumbs.
+   * rest, so that over Random Seeds about as much of the Food's Energy is in crumbs as in Classic.
    */
   poorStretchShareOfEvenShare: { min: 0.35, max: 0.55 } satisfies Range,
   /**

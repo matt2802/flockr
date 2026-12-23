@@ -29,6 +29,13 @@ function thicketsOf(randomSeed: number): readonly Thicket[] {
   return landscapeConditions(riverlands, randomSeed).thickets ?? [];
 }
 
+/** The share of the Food Energy `patches` regrow that their poorer Patches, their crumbs, regrow. */
+function crumbShareOf(patches: readonly FoodPatch[]): number {
+  const richest = Math.max(...patches.map(({ richness }) => richness ?? 0));
+  const crumbs = patches.filter(({ richness }) => (richness ?? 0) < richest);
+  return foodBudgetShareOf({ foodPatches: crumbs }) / foodBudgetShareOf({ foodPatches: patches });
+}
+
 describe("Riverlands", () => {
   it("is a Landscape found by its name", () => {
     expect(riverlands.label).toBe("Riverlands");
@@ -81,6 +88,15 @@ describe("Riverlands", () => {
       expect(Math.max(...richness), `Random Seed ${randomSeed}`).toBe(Math.max(...classicRichness));
       expect(Math.min(...richness), `Random Seed ${randomSeed}`).toBe(Math.min(...classicRichness));
     }
+  });
+
+  it("grows about as much of its Food's Energy as crumbs as Classic does, over Random Seeds", () => {
+    const classicShare = crumbShareOf(landscapeConditions(classic, 1).foodPatches ?? []);
+    const shares = RANDOM_SEEDS.map((randomSeed) => crumbShareOf(foodPatchesOf(randomSeed)));
+    const meanShare = shares.reduce((total, share) => total + share, 0) / shares.length;
+
+    expect(meanShare).toBeGreaterThan(classicShare * 0.8);
+    expect(meanShare).toBeLessThan(classicShare * 1.2);
   });
 
   it("winds a course drawn from its Random Seed, the same from the same", () => {
