@@ -301,3 +301,24 @@ The running log of **Events**, so that cause and effect can be read side by side
 **Trails**:
 Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
 _Avoid_: Tails, motion blur
+
+### On screen
+
+**Panel**:
+A box of the user interface that sits over the **World**: the Species list, the **Environment**, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again. The **Toolbar** is not a Panel.
+_Avoid_: window, pane, widget, popup
+
+**Toolbar**:
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, and New World. It never collapses, and wraps onto more lines when the page is narrow.
+_Avoid_: menu bar, control panel
+
+**Dock**:
+One of two stacks of **Panels** that float over the **World** below the **Toolbar**: the **Left Dock** (Species list, then **Population Graph**) and the **Right Dock** (**Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole.
+_Avoid_: sidebar, drawer, tray
+
+**Docked**:
+Said of a **Panel** that sits in a **Dock**, in its place in the Dock's order.
+_Avoid_: pinned, attached
+
+**Layout**:
+How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, and which Panels are collapsed. It is the user interface's alone, and unrelated to how a **Landscape** lays out a World.
