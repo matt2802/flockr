@@ -5,6 +5,8 @@ import {
   floatingPosition,
   isCollapsed,
   layoutReducer,
+  parseLayout,
+  serialiseLayout,
   stackLevel,
   type Layout,
   type PagePoint,
@@ -324,6 +326,193 @@ describe("fitting the Layout to the page", () => {
     expect(fitted).toBe(twoFloating);
   });
 });
+
+describe("saving the Layout", () => {
+  it("restores a rearranged, collapsed and Floating Layout just as it was saved", () => {
+    const rearranged = layoutReducer(DEFAULT_LAYOUT, {
+      type: "dock",
+      panel: "population",
+      place: { side: "right", index: 0 },
+    });
+    // Floated from below the Population Graph, so not from its default place.
+    const floated = floatAt(rearranged, "environment", { xPx: 400, yPx: 50 });
+    const arranged = layoutReducer(
+      layoutReducer(floated, { type: "toggleCollapsed", panel: "species" }),
+      { type: "bringToFront", panel: "population" },
+    );
+    expect(parseLayout(serialiseLayout(arranged))).toEqual(arranged);
+  });
+
+  it("starts from the default Layout when none was saved", () => {
+    expect(parseLayout(null)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it("falls back to the default Layout, without throwing, when the saved one is corrupt", () => {
+    for (const corrupt of ["", "{", "not a Layout", "null", "42", '"species"', "[]", "{}"]) {
+      expect(parseLayout(corrupt)).toEqual(DEFAULT_LAYOUT);
+    }
+  });
+
+  it("falls back to the default Layout when it was saved by a version that arranged Panels differently", () => {
+    const saved = JSON.parse(
+      serialiseLayout(floatAt(DEFAULT_LAYOUT, "species", { xPx: 300, yPx: 120 })),
+    );
+    expect(parseLayout(JSON.stringify({ ...saved, version: 0 }))).toEqual(DEFAULT_LAYOUT);
+    expect(parseLayout(JSON.stringify({ ...saved, version: undefined }))).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it("puts a Panel the saved Layout lacks, as from before that Panel existed, in its default place", () => {
+    const saved = savedLayout({
+      docks: { left: ["population"], right: ["speciesCard"] },
+      floating: [
+        {
+          panel: "species",
+          position: { xPx: 300, yPx: 120 },
+          lastDockPlace: { side: "left", index: 0 },
+        },
+      ],
+      stack: ["population", "species", "speciesCard"],
+      collapsed: ["population"],
+    });
+    const parsed = parseLayout(saved);
+    expect(parsed.docks).toEqual({ left: ["population"], right: ["environment", "speciesCard"] });
+    expect(floatingPosition(parsed, "species")).toEqual({ xPx: 300, yPx: 120 });
+    expect(parsed.stack).toEqual(["environment", "population", "species", "speciesCard"]);
+    expect(parsed.collapsed).toEqual(["population"]);
+  });
+
+  it("drops Panels it doesn't know, and keeps a Panel saved in two places in the first", () => {
+    const parsed = parseLayout(
+      savedLayout({
+        docks: { left: ["species", "minimap", "population"], right: ["speciesCard", "species", 7] },
+        floating: [
+          {
+            panel: "population",
+            position: { xPx: 5, yPx: 5 },
+            lastDockPlace: { side: "left", index: 1 },
+          },
+          {
+            panel: "ghost",
+            position: { xPx: 5, yPx: 5 },
+            lastDockPlace: { side: "left", index: 0 },
+          },
+        ],
+        stack: ["ghost", "speciesCard", "speciesCard", "species", "population", "environment"],
+        collapsed: ["ghost", "environment", "environment"],
+      }),
+    );
+    expect(parsed.docks).toEqual({
+      left: ["species", "population"],
+      right: ["environment", "speciesCard"],
+    });
+    expect(parsed.floating).toEqual([]);
+    expect(parsed.stack).toEqual(["speciesCard", "species", "population", "environment"]);
+    expect(parsed.collapsed).toEqual(["environment"]);
+  });
+
+  it("Docks a Floating Panel whose saved position is unreadable in its default place", () => {
+    // JSON has no Infinity, but reads a number too big for a double as one.
+    const tooBig = "TOO_BIG";
+    for (const position of [
+      undefined,
+      null,
+      { xPx: "300", yPx: 120 },
+      { xPx: 300 },
+      7,
+      { xPx: tooBig, yPx: 0 },
+    ]) {
+      const parsed = parseLayout(
+        savedLayout({
+          ...DEFAULT_LAYOUT,
+          docks: { left: ["population"], right: ["environment", "speciesCard"] },
+          floating: [{ panel: "species", position, lastDockPlace: { side: "right", index: 2 } }],
+        }).replace(`"${tooBig}"`, "1e999"),
+      );
+      expect(parsed.docks).toEqual(DEFAULT_LAYOUT.docks);
+      expect(parsed.floating).toEqual([]);
+    }
+  });
+
+  it("returns a Floating Panel whose saved Dock place is unreadable to its default place", () => {
+    for (const lastDockPlace of [
+      undefined,
+      { side: "top", index: 0 },
+      // Left, where a bad index would still put it somewhere other than its default place.
+      { side: "left", index: -1 },
+      { side: "left", index: 0.5 },
+    ]) {
+      const parsed = parseLayout(
+        savedLayout({
+          ...DEFAULT_LAYOUT,
+          docks: { left: ["species", "population"], right: ["speciesCard"] },
+          floating: [{ panel: "environment", position: { xPx: 40, yPx: 60 }, lastDockPlace }],
+        }),
+      );
+      expect(floatingPosition(parsed, "environment")).toEqual({ xPx: 40, yPx: 60 });
+      expect(layoutReducer(parsed, { type: "returnToDock", panel: "environment" }).docks).toEqual(
+        DEFAULT_LAYOUT.docks,
+      );
+    }
+  });
+
+  it("falls back to the default for each part it cannot read, keeping the parts it can", () => {
+    const parsed = parseLayout(
+      savedLayout({
+        docks: "left",
+        floating: [
+          {
+            panel: "speciesCard",
+            position: { xPx: 40, yPx: 60 },
+            lastDockPlace: { side: "right", index: 1 },
+          },
+        ],
+        stack: { front: "species" },
+        collapsed: null,
+      }),
+    );
+    expect(parsed.docks).toEqual({ left: ["species", "population"], right: ["environment"] });
+    expect(floatingPosition(parsed, "speciesCard")).toEqual({ xPx: 40, yPx: 60 });
+    expect(parsed.stack).toEqual(DEFAULT_LAYOUT.stack);
+    expect(parsed.collapsed).toEqual([]);
+  });
+
+  it("is pulled fully onto a smaller page than the one it was saved on", () => {
+    const savedOnLargePage = layoutReducer(DEFAULT_LAYOUT, {
+      type: "float",
+      panel: "speciesCard",
+      position: { xPx: 1700, yPx: 900 },
+      sizePx: SIZE,
+      pagePx: { widthPx: 1920, heightPx: 1080 },
+    });
+    const fitted = layoutReducer(parseLayout(serialiseLayout(savedOnLargePage)), {
+      type: "fitToPage",
+      pagePx: { widthPx: 768, heightPx: 400 },
+      sizesPx: { speciesCard: SIZE },
+    });
+    expect(floatingPosition(fitted, "speciesCard")).toEqual({ xPx: 568, yPx: 250 });
+  });
+});
+
+describe("resetting the Layout", () => {
+  it("Docks every Panel in its default place, expanded, with nothing Floating, and so it reloads", () => {
+    const arranged = layoutReducer(
+      layoutReducer(floatAt(DEFAULT_LAYOUT, "species", { xPx: 300, yPx: 120 }), {
+        type: "dock",
+        panel: "speciesCard",
+        place: { side: "left", index: 0 },
+      }),
+      { type: "toggleCollapsed", panel: "environment" },
+    );
+    const reset = layoutReducer(arranged, { type: "reset" });
+    expect(reset).toEqual(DEFAULT_LAYOUT);
+    expect(parseLayout(serialiseLayout(reset))).toEqual(DEFAULT_LAYOUT);
+  });
+});
+
+/** A Layout saved as by this code, with whatever parts are given. */
+function savedLayout(parts: Record<string, unknown>): string {
+  return JSON.stringify({ ...JSON.parse(serialiseLayout(DEFAULT_LAYOUT)), ...parts });
+}
 
 function floatAt(layout: Layout, panel: PanelId, position: PagePoint): Layout {
   return layoutReducer(layout, { type: "float", panel, position, sizePx: SIZE, pagePx: PAGE });
