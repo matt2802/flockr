@@ -6,6 +6,7 @@ import {
   LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
+  TRAIT_BOUNDS,
   type Disc,
   type FoodPatch,
   type Obstacle,
@@ -16,7 +17,7 @@ const RANDOM_SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 // The grid open ground is measured on, in World units, and how far from an Obstacle a Boid's
 // centre must keep to pass: the size of the biggest Boid a Seed can have.
 const CELL = 5;
-const PASSAGE_MARGIN = 15;
+const PASSAGE_MARGIN = TRAIT_BOUNDS.size.max;
 
 /**
  * How many separate pieces the open ground falls into: the ground a Boid of the biggest size can

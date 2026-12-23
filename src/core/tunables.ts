@@ -507,7 +507,7 @@ export const CANYONS_LAYOUT = {
    * discs to overlap even where a valley is narrow, so that the blob stays in one piece.
    */
   foodDiscsPerValley: 5,
-  foodDiscSpacing: 90,
+  foodDiscSpacingWorldUnits: 90,
   foodHeightShare: { min: 0.4, max: 0.6 } satisfies Range,
   /**
    * The gap a Food disc keeps from every Obstacle and Wall: the clearance Boids leave an Obstacle,

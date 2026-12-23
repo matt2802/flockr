@@ -23,9 +23,13 @@ function landscapeOf(
   return { name: "test", label: "Test", layOut: () => ({ foodPatches, species }) };
 }
 
-/** One Food Patch covering `share` of the Food budget's area: Classic's, 98,800π square units. */
+// The area of Food Patch that regrows the whole Food budget, measured against a lone disc's share.
+const BUDGET_AREA =
+  (Math.PI * 100 ** 2) / foodBudgetShareOf({ foodPatches: [{ x: 0, y: 0, radius: 100 }] });
+
+/** One Food Patch covering `share` of the Food budget's area. */
 function patchOfBudgetShare(share: number): FoodPatch {
-  return { x: 800, y: 450, radius: Math.sqrt(share * 98_800) };
+  return { x: 800, y: 450, radius: Math.sqrt((share * BUDGET_AREA) / Math.PI) };
 }
 
 function startingCounts(landscape: Landscape): (number | undefined)[] {
@@ -78,17 +82,11 @@ describe("the Food budget", () => {
   });
 
   it("measures Food Patches by their area alone, whatever their Food richness", () => {
-    // Twice the budget's area, in one poor Patch: π r² = 2 × 98,800π, Classic's area.
-    const radius = Math.sqrt(2 * 98_800);
+    // Twice the budget's area, in one poor Patch and in one rich one.
+    const twice = patchOfBudgetShare(2);
 
-    expect(foodBudgetShareOf({ foodPatches: [{ x: 0, y: 0, radius, richness: 1 }] })).toBeCloseTo(
-      2,
-      9,
-    );
-    expect(foodBudgetShareOf({ foodPatches: [{ x: 0, y: 0, radius, richness: 100 }] })).toBeCloseTo(
-      2,
-      9,
-    );
+    expect(foodBudgetShareOf({ foodPatches: [{ ...twice, richness: 1 }] })).toBeCloseTo(2, 9);
+    expect(foodBudgetShareOf({ foodPatches: [{ ...twice, richness: 100 }] })).toBeCloseTo(2, 9);
     expect(foodBudgetShareOf({})).toBe(0);
   });
 });

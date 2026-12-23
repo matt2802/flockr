@@ -99,15 +99,19 @@ function valleyFood(
   right: (y: number) => number,
   obstacles: readonly Obstacle[],
 ): Disc[] {
-  const { foodDiscsPerValley, foodDiscSpacing } = CANYONS_LAYOUT;
+  const { foodDiscsPerValley, foodDiscSpacingWorldUnits } = CANYONS_LAYOUT;
   const middleAt = (y: number) => (left(y) + right(y)) / 2;
   const centreY = between(random, CANYONS_LAYOUT.foodHeightShare) * LANDSCAPE_WORLD_SIZE.height;
-  const firstY = alongLine(middleAt, centreY, (-(foodDiscsPerValley - 1) / 2) * foodDiscSpacing);
+  const firstY = alongLine(
+    middleAt,
+    centreY,
+    (-(foodDiscsPerValley - 1) / 2) * foodDiscSpacingWorldUnits,
+  );
   const discs: Disc[] = [];
   for (let i = 0, y = firstY; i < foodDiscsPerValley; i++) {
     const x = middleAt(y);
     discs.push({ x, y, radius: roomAt(x, y, obstacles) });
-    y = alongLine(middleAt, y, foodDiscSpacing);
+    y = alongLine(middleAt, y, foodDiscSpacingWorldUnits);
   }
   return discs;
 }
