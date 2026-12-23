@@ -1,5 +1,5 @@
 import type { CSSProperties, FormEvent } from "react";
-import type { SpeciesSnapshot, TemplateChoice } from "../core";
+import type { Action, SpeciesSnapshot, TemplateChoice } from "../core";
 import { Panel, type PanelLayout } from "./Panel";
 import { SpeciesCard } from "./SpeciesCard";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
@@ -27,14 +27,12 @@ export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
 };
 
 /**
- * A Species the user asks for: its Seed is drawn from the Template and acclimatised to the World it
- * joins (ADR 0008).
+ * A Species the user asks for, as the createSpecies action carries it, always with a Template: its
+ * Seed is drawn from the Template and acclimatised to the World it joins (ADR 0008).
  */
-export interface NewSpecies {
-  readonly name: string;
-  readonly colour: string;
-  readonly template: TemplateChoice;
-}
+export type NewSpecies = Required<
+  Pick<Extract<Action, { type: "createSpecies" }>, "name" | "colour" | "template">
+>;
 
 // How far a Species nests under the Species it split from, within its Species Family.
 const FAMILY_INDENT_PX = 12;
