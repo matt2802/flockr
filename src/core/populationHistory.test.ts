@@ -49,7 +49,8 @@ describe("the population history", () => {
   });
 
   it("keeps a Species created later in step with the others as the samples thin out", () => {
-    const world = createWorld({ ...roomy, species: [blue] });
+    // No Mutation, so Spawned Boids start with no Spread and twins stay twins.
+    const world = createWorld({ ...roomy, species: [blue], environment: { mutationRate: 0 } });
     const interval = world.snapshot().populationSampleIntervalTicks;
     // One sample in: an odd place in the run, so thinning the samples must keep the right ones.
     const createdTick = interval + 1;

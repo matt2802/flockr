@@ -132,7 +132,15 @@ describe("the Player", () => {
   });
 
   it("in Scare mode never kills a Boid or costs it Energy, however long it chases a flock", () => {
-    const flock = () => createWorld({ randomSeed: 3, width: 400, height: 300, boidCount: 120 });
+    // No Mutation, so the Boids start with no Spread: alike, none starves before the others.
+    const flock = () =>
+      createWorld({
+        randomSeed: 3,
+        width: 400,
+        height: 300,
+        boidCount: 120,
+        environment: { mutationRate: 0 },
+      });
     const world = flock();
     // The same flock with no Player, which spends only on living and moving.
     const alone = flock();
