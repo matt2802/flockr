@@ -21,6 +21,10 @@ An edge of the **World** that **Boids** cannot pass, and that acts like an **Obs
 A solid shape, placed by the user or laid out by a **Landscape**, that **Boids** steer around and cannot pass through.
 _Avoid_: Rock, barrier
 
+**Blob**:
+A shape made of one or more overlapping discs that act as one, whose area counts each overlap once. It is the shape of a **Food Patch** and of a **Thicket**, so either can take any shape.
+_Avoid_: Disc union
+
 **Ridge**:
 A winding chain of overlapping **Obstacles** that a **Landscape** raises from one **Wall** to the opposite one, broken by gaps that Boids pass through. Canyons' Ridges divide the **World** into **Valleys**, each with **Food** down its middle, linked only through the gaps: choke points where carnivores can wait for herbivores moving between Valleys. A Ridge never seals a Valley off.
 
@@ -91,14 +95,14 @@ A stationary, non-**Boid** resource that regrows over time in **Food Patches** a
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. A Patch can be any blob shape: one or more overlapping discs that act as a single Patch, with one Food Richness, whose area counts each overlap once. Food grows anywhere inside it, but never inside an **Obstacle**. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each: the brush paints one disc a dab, and erasing removes every Patch it touches, whole, but never **Fertile Ground**.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. A Patch can be any **Blob**: one or more overlapping discs that act as a single Patch, with one Food Richness. Food grows anywhere inside it, but never inside an **Obstacle**. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each: the brush paints one disc a dab, and erasing removes every Patch it touches, whole, but never **Fertile Ground**.
 
 **Food Richness**:
 The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
 _Avoid_: Food value, quality, density
 
 **Thicket**:
-Dense ground, laid out by a **Landscape** or painted by the user, of the same blob shapes as a **Food Patch**: one or more overlapping discs that act as one. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
 _Avoid_: Mud, terrain, swamp
 
 **Hazard**:
@@ -269,7 +273,7 @@ Bringing new **Boids** of a **Species** into the **World** other than by **Repro
 _Avoid_: Create, add
 
 **Tool**:
-What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, painting and erasing **Food Patches**, painting at a chosen **Food Richness**, and painting and erasing **Thicket**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
 _Avoid_: pointer mode, cursor mode
 
 **Seed**:

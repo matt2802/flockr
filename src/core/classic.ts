@@ -4,8 +4,8 @@ import { CLASSIC_IN_MOUTHFULS } from "./tunables";
 
 /**
  * The Landscape with a fixed layout and line-up: CLASSIC_IN_MOUTHFULS, its Food Patches, Thicket and
- * Obstacles, with its Food richness turned from Mouthfuls into Energy. Neither moves with the Random Seed, which only scatters its Boids and
- * draws their starting Spread. The tunables can't turn Mouthfuls into Energy themselves, since the
+ * Obstacles, with its Food richness turned from Mouthfuls into Energy. Neither layout nor line-up
+ * moves with the Random Seed, which only scatters its Boids and draws their starting Spread. The tunables can't turn Mouthfuls into Energy themselves, since the
  * Mass laws that set a Mouthful are worked out from them.
  */
 export const CLASSIC: Landscape = {

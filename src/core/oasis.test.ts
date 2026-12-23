@@ -1,23 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { landscape } from "../../tests/seamHelpers";
 import {
   discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
   landscapeConditions,
-  landscapeNamed,
   TRAIT_BOUNDS,
   type Disc,
   type FoodPatch,
   type InitialConditions,
-  type Landscape,
-  type Thicket,
 } from ".";
-
-function landscape(name: string): Landscape {
-  const found = landscapeNamed(name);
-  if (!found) throw new Error(`${name} is missing from the Landscapes`);
-  return found;
-}
 
 const oasis = landscape("oasis");
 const classic = landscape("classic");
@@ -43,8 +35,8 @@ function middleOf(patch: FoodPatch): { x: number; y: number } {
   return { x: mean(({ x }) => x), y: mean(({ y }) => y) };
 }
 
-function thicketDiscsOf({ thickets = [] }: InitialConditions): Disc[] {
-  return thickets.flatMap((thicket: Thicket) => [thicket, ...(thicket.moreDiscs ?? [])]);
+function thicketDiscsOf({ thickets = [] }: InitialConditions): readonly Disc[] {
+  return thickets.flatMap(discsOf);
 }
 
 function inAny(discs: readonly Disc[], x: number, y: number): boolean {
@@ -104,8 +96,8 @@ describe("Oasis", () => {
       expect(thickets.length).toBeLessThanOrEqual(3);
       thickets.forEach((thicket, i) => {
         for (const other of thickets.slice(i + 1)) {
-          for (const disc of [thicket, ...(thicket.moreDiscs ?? [])]) {
-            for (const across of [other, ...(other.moreDiscs ?? [])]) {
+          for (const disc of discsOf(thicket)) {
+            for (const across of discsOf(other)) {
               const apart =
                 Math.hypot(disc.x - across.x, disc.y - across.y) - disc.radius - across.radius;
               expect(apart, `Random Seed ${randomSeed}`).toBeGreaterThan(2 * TRAIT_BOUNDS.size.max);

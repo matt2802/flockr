@@ -1,6 +1,15 @@
 import { growFloat64, growInt32 } from "./buffers";
 import { foodShareOf, TRAIT_INDEX } from "./genome";
-import { clamp, discsOverlap, TWO_PI, type Disc } from "./geometry";
+import {
+  blobOf,
+  clamp,
+  discsOf,
+  discsOverlap,
+  hasPositiveDiscs,
+  TWO_PI,
+  type Blob,
+  type Disc,
+} from "./geometry";
 import { createMouthfulLedger, type MouthfulLedger, type TargetSource } from "./eating";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
@@ -28,15 +37,11 @@ export const FOOD_RICHNESS_BOUNDS = {
 } as const;
 
 /**
- * A region of the World where Food regrows: a disc, or several overlapping discs that act as one
- * Patch. Food grows only where a Boid could reach it: inside the World and outside every Obstacle.
+ * A region of the World where Food regrows, of any Blob shape: its cap and regrowth follow the area
+ * of all its discs together, so an overlap counts once. Food grows only where a Boid could reach
+ * it: inside the World and outside every Obstacle.
  */
-export interface FoodPatch extends Disc {
-  /**
-   * Further discs joined to the one at (x, y) to make the Patch any shape. Its cap and regrowth follow
-   * the area of all its discs together, so an overlap counts once. None if left out.
-   */
-  readonly moreDiscs?: readonly Disc[];
+export interface FoodPatch extends Blob {
   /**
    * Its Food richness: the Energy each of its Food grows with. DEFAULT_FOOD_RICHNESS if left out,
    * and kept within FOOD_RICHNESS_BOUNDS.
@@ -224,21 +229,9 @@ function energyOfAreaOf(patch: FoodPatch): number {
   return foodPatchArea(patch) * FOOD_ENERGY_PER_SQUARE_UNIT;
 }
 
-/** Every disc of a Food Patch, its first one first. */
-export function discsOf(patch: FoodPatch): readonly Disc[] {
-  return [patch, ...(patch.moreDiscs ?? [])];
-}
-
 /** The Food Patch of `discs`, the first of them at its (x, y), with Food richness `richness`. */
 export function foodPatchOf(discs: readonly Disc[], richness?: number): FoodPatch {
-  const [first, ...moreDiscs] = discs;
-  if (!first) throw new RangeError("A Food Patch needs at least one disc");
-  return { ...first, moreDiscs, ...(richness !== undefined && { richness }) };
-}
-
-/** Whether every disc of a Food Patch has a positive radius, as a Patch the World grows needs. */
-export function hasPositiveDiscs(patch: FoodPatch): boolean {
-  return discsOf(patch).every((disc) => disc.radius > 0);
+  return { ...blobOf(discs), ...(richness !== undefined && { richness }) };
 }
 
 /**

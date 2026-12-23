@@ -46,6 +46,8 @@ export interface BoidBuffers extends MassLawCache {
   heading: Float64Array;
   /** How far the Flocking Rules turn each Boid this tick, worked out before any Boid moves. */
   turn: Float64Array;
+  /** 1 for each Boid that starts this tick in Thicket, found as it steers, for moving it. */
+  inThicket: Uint8Array;
   // Unit vectors of each Boid's heading at the start of the tick, so neighbours reuse them.
   forwardX: Float64Array;
   forwardY: Float64Array;
@@ -85,6 +87,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
     turn: new Float64Array(capacity),
+    inThicket: new Uint8Array(capacity),
     forwardX: new Float64Array(capacity),
     forwardY: new Float64Array(capacity),
     groupSize: new Float64Array(capacity),
@@ -161,6 +164,7 @@ export function appendBoid(
     boids.y = growFloat64(boids.y, capacity);
     boids.heading = growFloat64(boids.heading, capacity);
     boids.turn = growFloat64(boids.turn, capacity);
+    boids.inThicket = growUint8(boids.inThicket, capacity);
     boids.forwardX = growFloat64(boids.forwardX, capacity);
     boids.forwardY = growFloat64(boids.forwardY, capacity);
     boids.groupSize = growFloat64(boids.groupSize, capacity);

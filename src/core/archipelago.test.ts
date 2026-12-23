@@ -1,19 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  discsOf,
-  foodBudgetShareOf,
-  LANDSCAPES,
-  landscapeConditions,
-  landscapeNamed,
-  type FoodPatch,
-  type Landscape,
-} from ".";
-
-function landscape(name: string): Landscape {
-  const found = landscapeNamed(name);
-  if (!found) throw new Error(`${name} is missing from the Landscapes`);
-  return found;
-}
+import { landscape } from "../../tests/seamHelpers";
+import { discsOf, foodBudgetShareOf, LANDSCAPES, landscapeConditions, type FoodPatch } from ".";
 
 const archipelago = landscape("archipelago");
 const classic = landscape("classic");

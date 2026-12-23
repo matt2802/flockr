@@ -1,12 +1,12 @@
-import { discsOf, foodPatchOf } from "./food";
-import { foodBudgetShareOf } from "./foodBudget";
-import type { Disc } from "./geometry";
+import { foodPatchOf } from "./food";
+import { sizeForFoodBudget } from "./foodBudget";
+import { blobOf, discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
 import { lineUpFrom } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
-import { between, wholeBetween, type Random } from "./random";
+import { between, wholeBetween, type Random, type Range } from "./random";
 import { LANDSCAPE_WORLD_SIZE, RIVERLANDS_LAYOUT } from "./tunables";
-import type { Thicket } from "./world";
+import type { Thicket } from "./thicket";
 
 /**
  * The Landscape of a River: a long, winding chain of Food Patches across the World from the left
@@ -22,31 +22,38 @@ export const RIVERLANDS: Landscape = {
     const course = courseOf(random);
     const count = wholeBetween(random, RIVERLANDS_LAYOUT.stretches);
     const poorStretch = Math.floor(random() * count);
-    // The stretch that grows crumbs is drawn shorter than the rest, so most of the Food is bushes.
-    const sizes = Array.from({ length: count }, (_, s) =>
-      between(
-        random,
-        s === poorStretch
-          ? RIVERLANDS_LAYOUT.poorStretchShareOfEvenShare
-          : RIVERLANDS_LAYOUT.stretchShareOfEvenShare,
-      ),
+    const kinds = Array.from({ length: count }, (_, s) =>
+      s === poorStretch ? POOR_STRETCH : RICH_STRETCH,
     );
+    const sizes = kinds.map(({ shareOfEvenShare }) => between(random, shareOfEvenShare));
     const stretches = stretchesOf(course, sizes);
     const halfWidth = halfWidthForFoodBudget(stretches);
     const foodPatches = stretches.map((stretch, s) =>
       foodPatchOf(
         stretchDiscsOf(stretch, halfWidth),
-        foodRichnessOfMouthfuls(
-          s === poorStretch
-            ? RIVERLANDS_LAYOUT.poorFoodMouthfuls
-            : RIVERLANDS_LAYOUT.richFoodMouthfuls,
-        ),
+        foodRichnessOfMouthfuls((kinds[s] ?? RICH_STRETCH).foodMouthfuls),
       ),
     );
     const thickets = banksOf(random, foodPatches.map(discsOf));
     return { foodPatches, thickets };
   },
   lineUp: (random) => lineUpFrom(RIVERLANDS_LAYOUT.lineUp, random),
+};
+
+/** How long a stretch of the river is drawn beside an even share of it, and how rich its Food is. */
+interface StretchKind {
+  readonly shareOfEvenShare: Range;
+  readonly foodMouthfuls: number;
+}
+
+// The stretch that grows crumbs is drawn shorter than the rest, so most of the Food is bushes.
+const POOR_STRETCH: StretchKind = {
+  shareOfEvenShare: RIVERLANDS_LAYOUT.poorStretchShareOfEvenShare,
+  foodMouthfuls: RIVERLANDS_LAYOUT.poorFoodMouthfuls,
+};
+const RICH_STRETCH: StretchKind = {
+  shareOfEvenShare: RIVERLANDS_LAYOUT.stretchShareOfEvenShare,
+  foodMouthfuls: RIVERLANDS_LAYOUT.richFoodMouthfuls,
 };
 
 /** A point on the river's middle line, and how wide the river is there beside its usual width. */
@@ -105,11 +112,10 @@ interface Stretch {
 
 /**
  * The river cut into stretches along its course, their lengths in proportion to `sizes`, with
- * points left out
- * between each and the next so that they are separate Food Patches. Enough are left out that a
- * stretch's end discs, at the width the whole river would have uncut, leave the gap between them,
- * so the river keeps its width up to each gap; the points left over are shared out by the drawn
- * lengths. Each point's room then keeps its disc clear of every Wall and of the other stretches'
+ * points left out between each and the next so that they are separate Food Patches. Enough are left
+ * out that a stretch's end discs, at the width the whole river would have uncut, leave the gap
+ * between them, so the river keeps its width up to each gap; the points left over are shared out by
+ * the drawn lengths. Each point's room then keeps its disc clear of every Wall and of the other stretches'
  * discs, whatever width the river takes.
  */
 function stretchesOf(course: readonly CoursePoint[], sizes: readonly number[]): Stretch[] {
@@ -187,18 +193,9 @@ function stretchDiscsOf({ points, room }: Stretch, halfWidth: number): Disc[] {
  * shrinking every disc in proportion, keeps the river its full width away from the gaps.
  */
 function halfWidthForFoodBudget(stretches: readonly Stretch[]): number {
-  const shareAt = (halfWidth: number) =>
-    foodBudgetShareOf({
-      foodPatches: stretches.map((stretch) => foodPatchOf(stretchDiscsOf(stretch, halfWidth))),
-    });
-  let low = 0;
-  let high: number = LANDSCAPE_WORLD_SIZE.height;
-  for (let i = 0; i < 40; i++) {
-    const middle = (low + high) / 2;
-    if (shareAt(middle) < 1) low = middle;
-    else high = middle;
-  }
-  return high;
+  return sizeForFoodBudget((halfWidth) =>
+    stretches.map((stretch) => foodPatchOf(stretchDiscsOf(stretch, halfWidth))),
+  );
 }
 
 /**
@@ -216,8 +213,7 @@ function banksOf(random: Random, stretches: readonly (readonly Disc[])[]): Thick
   const edge = stretches.flatMap((discs, stretch) => edgeOf(discs, stretch));
   const banks: Thicket[] = [];
   const addBank = (discs: readonly Disc[]) => {
-    const [first, ...moreDiscs] = discs;
-    if (first) banks.push({ ...first, moreDiscs });
+    if (discs.length > 0) banks.push(blobOf(discs));
   };
   for (const side of [-1, 1]) {
     const count = wholeBetween(random, banksPerSide);
