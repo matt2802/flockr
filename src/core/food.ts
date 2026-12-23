@@ -24,10 +24,15 @@ export const FOOD_RICHNESS_BOUNDS = {
 } as const;
 
 /**
- * A disc of the World where Food regrows. Painting overlapping discs builds larger shapes. Food
- * grows only where a Boid could reach it: inside the World and outside every Obstacle.
+ * A region of the World where Food regrows: a disc, or several overlapping discs that act as one
+ * Patch. Food grows only where a Boid could reach it: inside the World and outside every Obstacle.
  */
 export interface FoodPatch extends Disc {
+  /**
+   * Further discs joined to the one at (x, y) to make the Patch any shape. Its cap and regrowth follow
+   * the area of all its discs together, so an overlap counts once. None if left out.
+   */
+  readonly moreDiscs?: readonly Disc[];
   /**
    * Its Food richness: the Energy each of its Food grows with. DEFAULT_FOOD_RICHNESS if left out,
    * and kept within FOOD_RICHNESS_BOUNDS.
@@ -42,6 +47,15 @@ export interface FoodPatch extends Disc {
  * the Energy left in it, so a part-eaten bush makes room for regrowth as it is eaten.
  */
 interface GrowingPatch extends Disc {
+  /** Every disc of the Patch, the one at (x, y) first. */
+  readonly discs: readonly Disc[];
+  /** Its discs after the first, kept as one array for as long as the Patch exists. */
+  readonly moreDiscs: readonly Disc[];
+  /**
+   * For picking which of its discs a new Food tries first, by area: entry i is the area of discs
+   * 0 to i together, its first disc being 0, counting overlaps as often as they occur.
+   */
+  readonly cumulativeDiscAreas: readonly number[];
   readonly richness: number;
   /** The most Energy it holds at once: in proportion to its area, but at least one Food. */
   readonly energyCap: number;
@@ -101,16 +115,25 @@ export function createFoodSupply(width: number, height: number): FoodSupply {
   };
 }
 
-/** Adds an empty Food Patch, which regrows from nothing. A radius that isn't positive adds none. */
-export function paintFoodPatch(supply: FoodSupply, { x, y, radius, richness }: FoodPatch): void {
-  if (!(radius > 0)) return;
+/**
+ * Adds an empty Food Patch, which regrows from nothing. A Patch with any disc whose radius isn't
+ * positive adds none.
+ */
+export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
+  const { x, y, radius, richness } = patch;
+  if (!hasPositiveDiscs(patch)) return;
   const energyEachFood = foodRichnessOf(richness);
-  const energyOfArea = Math.PI * radius * radius * FOOD_ENERGY_PER_SQUARE_UNIT;
+  const energyOfArea = energyOfAreaOf(patch);
   const energyCap = Math.max(energyEachFood, energyOfArea);
+  const discs = discsOf(patch).map((disc) => ({ x: disc.x, y: disc.y, radius: disc.radius }));
+  let discAreas = 0;
   supply.patches.push({
     x,
     y,
     radius,
+    discs,
+    moreDiscs: discs.slice(1),
+    cumulativeDiscAreas: discs.map((disc) => (discAreas += Math.PI * disc.radius * disc.radius)),
     richness: energyEachFood,
     energyCap,
     foodCap: Math.floor(energyCap / energyEachFood + ROUNDING),
@@ -118,6 +141,101 @@ export function paintFoodPatch(supply: FoodSupply, { x, y, radius, richness }: F
     energy: 0,
     regrowth: 0,
   });
+}
+
+/**
+ * The Food Energy that Food Patches regrow per tick between them at a regrowth rate of 1: in
+ * proportion to their area alone, whatever their Food richness. Food that would grow under an
+ * Obstacle or beyond the World's edges is lost (growFood), but still counts here.
+ */
+export function foodRegrowthPerTickOf(patches: readonly FoodPatch[]): number {
+  let energyOfArea = 0;
+  for (const patch of patches) {
+    if (hasPositiveDiscs(patch)) energyOfArea += energyOfAreaOf(patch);
+  }
+  return energyOfArea / FOOD_REGROWTH_TICKS;
+}
+
+/** The Energy a Patch holds when full, in proportion to its area, before its one-Food minimum. */
+function energyOfAreaOf(patch: FoodPatch): number {
+  return foodPatchArea(patch) * FOOD_ENERGY_PER_SQUARE_UNIT;
+}
+
+/** Every disc of a Food Patch, its first one first. */
+export function discsOf(patch: FoodPatch): readonly Disc[] {
+  return [patch, ...(patch.moreDiscs ?? [])];
+}
+
+/** The Food Patch of `discs`, the first of them at its (x, y), with Food richness `richness`. */
+export function foodPatchOf(discs: readonly Disc[], richness?: number): FoodPatch {
+  const [first, ...moreDiscs] = discs;
+  if (!first) throw new RangeError("A Food Patch needs at least one disc");
+  return { ...first, moreDiscs, ...(richness !== undefined && { richness }) };
+}
+
+/** Whether every disc of a Food Patch has a positive radius, as a Patch the World grows needs. */
+export function hasPositiveDiscs(patch: FoodPatch): boolean {
+  return discsOf(patch).every((disc) => disc.radius > 0);
+}
+
+/**
+ * The area a Food Patch covers: all its discs together, counting each overlap once. Its cap and
+ * its regrowth are in proportion to this, wherever it lies in the World.
+ */
+function foodPatchArea(patch: FoodPatch): number {
+  return areaOfDiscs(discsOf(patch));
+}
+
+/**
+ * The area of a union of discs, exactly, by Green's theorem: the area is half the integral of
+ * x dy − y dx around the union's outline, which is made of the arcs of each disc that no other disc
+ * covers. A disc inside another adds no arc, and of two identical discs only the first counts.
+ */
+function areaOfDiscs(discs: readonly Disc[]): number {
+  let twiceArea = 0;
+  discs.forEach((disc, i) => {
+    const covered: [number, number][] = [];
+    for (const [j, other] of discs.entries()) {
+      if (j === i) continue;
+      const distance = Math.hypot(other.x - disc.x, other.y - disc.y);
+      if (distance >= disc.radius + other.radius) continue;
+      // This disc lies inside `other`, or is the same disc and counted there already.
+      const inside = distance + disc.radius <= other.radius;
+      if (inside && (disc.radius < other.radius || j < i)) return;
+      // `other` lies inside this disc, so covers none of its outline.
+      if (distance + other.radius <= disc.radius) continue;
+      const towards = Math.atan2(other.y - disc.y, other.x - disc.x);
+      const halfWidth = Math.acos(
+        clamp(
+          (disc.radius ** 2 + distance ** 2 - other.radius ** 2) / (2 * disc.radius * distance),
+          -1,
+          1,
+        ),
+      );
+      const start = towards - halfWidth - TWO_PI * Math.floor((towards - halfWidth) / TWO_PI);
+      const end = start + 2 * halfWidth;
+      if (end <= TWO_PI) {
+        covered.push([start, end]);
+      } else {
+        covered.push([start, TWO_PI], [0, end - TWO_PI]);
+      }
+    }
+    covered.sort((a, b) => a[0] - b[0]);
+    let from = 0;
+    for (const [start, end] of [...covered, [TWO_PI, TWO_PI] as [number, number]]) {
+      if (start > from) twiceArea += uncoveredArcTwiceArea(disc, from, start);
+      from = Math.max(from, end);
+    }
+  });
+  return twiceArea / 2;
+}
+
+/** The integral of x dy − y dx along `disc`'s outline from angle `from` to angle `to`. */
+function uncoveredArcTwiceArea({ x, y, radius }: Disc, from: number, to: number): number {
+  return (
+    radius * radius * (to - from) +
+    radius * (x * (Math.sin(to) - Math.sin(from)) - y * (Math.cos(to) - Math.cos(from)))
+  );
 }
 
 /** The Food richness a Patch painted with `richness` gets: the default if none, within bounds. */
@@ -150,7 +268,7 @@ export function eraseFoodPatches(supply: FoodSupply, brush: Disc): void {
   const newIndex = new Int32Array(patches.length);
   let keptPatches = 0;
   patches.forEach((patch, p) => {
-    const erased = discsOverlap(patch, brush);
+    const erased = discsOf(patch).some((disc) => discsOverlap(disc, brush));
     newIndex[p] = erased ? -1 : keptPatches;
     if (!erased) patches[keptPatches++] = patch;
   });
@@ -205,11 +323,27 @@ export function regrowFood(
 function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Random): void {
   const patch = supply.patches[p];
   if (!patch) return;
-  // Uniform over the Patch's disc: the square root stops Food bunching at its centre.
-  const angle = random() * TWO_PI;
-  const distance = patch.radius * Math.sqrt(random());
-  const x = patch.x + Math.cos(angle) * distance;
-  const y = patch.y + Math.sin(angle) * distance;
+  const { discs, cumulativeDiscAreas } = patch;
+  const lastDisc = discs.length - 1;
+  let x: number;
+  let y: number;
+  for (;;) {
+    // A disc picked by its area, then a point uniform over it. Keeping the point only in the first
+    // of the Patch's discs that holds it makes points uniform over the whole Patch, overlaps
+    // included. A one-disc Patch draws no pick, so it grows just as a plain disc always has.
+    let picked = 0;
+    if (lastDisc > 0) {
+      const pick = random() * (cumulativeDiscAreas[lastDisc] ?? 0);
+      while (picked < lastDisc && pick >= (cumulativeDiscAreas[picked] ?? 0)) picked++;
+    }
+    const disc = discs[picked] ?? patch;
+    // The square root stops Food bunching at the disc's centre.
+    const angle = random() * TWO_PI;
+    const distance = disc.radius * Math.sqrt(random());
+    x = disc.x + Math.cos(angle) * distance;
+    y = disc.y + Math.sin(angle) * distance;
+    if (picked === 0 || !inAnyDisc(patch, picked, x, y)) break;
+  }
   if (!ground(x, y)) return;
   if (supply.count === supply.x.length) {
     const capacity = supply.x.length * 2;
@@ -226,6 +360,15 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
   supply.energyWhenGrown[supply.count] = patch.richness;
   supply.count++;
   patch.energy += patch.richness;
+}
+
+/** Whether (x, y) lies in any of Patch `patch`'s first `count` discs. */
+function inAnyDisc(patch: GrowingPatch, count: number, x: number, y: number): boolean {
+  for (let d = 0; d < count; d++) {
+    const disc = patch.discs[d];
+    if (disc && Math.hypot(x - disc.x, y - disc.y) < disc.radius) return true;
+  }
+  return false;
 }
 
 /** Files every Food into the grid by position. Call once a tick, before any Boid looks for Food. */

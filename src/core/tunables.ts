@@ -1,7 +1,8 @@
 import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
-import type { InitialConditions } from "./world";
+import type { Range } from "./random";
+import type { SpeciesDefinition } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -369,24 +370,50 @@ interface FoodPatchInMouthfuls extends Disc {
 }
 
 /**
- * The World that opens with the page, everything but its Random Seed, with its Food richness in a
- * Mass 1 Boid's Mouthfuls; DEFAULT_WORLD is this in Energy. Herbivores graze the default Food
- * Patches, and a few carnivores hunt them. Tuned with `npm run balance` at the default Mutation rate
- * so that both last at least ten minutes at normal speed, and the Food regrowth rate raises or
- * lowers the population. Each Seed starts near where its Traits settle, so the opening minutes
- * aren't a rush away from it. Hunting is the carnivores' Attitudes responding to Cues, never their
- * Species.
+ * The size of every Landscape's World, in World units: Classic's Patches are placed for it. It
+ * stays the same whichever Landscape lays a World out, as does wraparound, so that Landscapes differ
+ * only in what is in the World.
  */
-export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | "foodPatches"> & {
+export const LANDSCAPE_WORLD_SIZE = { width: 1600, height: 900 } as const;
+
+/**
+ * The Diet above which a Boid or Species counts as a carnivore, and at or below which as a
+ * herbivore: halfway along Diet, where Food and Carcasses feed it equally.
+ */
+export const CARNIVORE_DIET_THRESHOLD = 0.5;
+
+/**
+ * The herbivores a World starts with when its Food Patches regrow the Food Budget, shared evenly
+ * between its herbivore Species. A Landscape with more or less Food starts more or fewer in
+ * proportion, so its Food feeds them about as well as Classic's feeds its own.
+ */
+export const STARTING_HERBIVORES_AT_FOOD_BUDGET = 300;
+
+/**
+ * How many herbivores a World starts with for each carnivore, whose share goes evenly between its
+ * carnivore Species: few enough carnivores that the herbivores outbreed them while they learn to
+ * hunt, enough that they find prey before they starve.
+ */
+export const STARTING_HERBIVORES_PER_CARNIVORE = 7.5;
+
+/**
+ * Classic, the fixed Landscape that tests and `npm run balance`'s baseline run on, with its Food
+ * richness in a Mass 1 Boid's Mouthfuls; its Landscape turns that into Energy. Its Food Patches set
+ * the Food Budget, and its Species' starting counts follow from that budget. Herbivores graze the
+ * default Food Patches, and a few carnivores hunt them. Tuned with `npm run balance` at the default
+ * Mutation rate so that both last at least ten minutes at normal speed, and the Food regrowth rate
+ * raises or lowers the population. Each Seed starts near where its Traits settle, so the opening
+ * minutes aren't a rush away from it. Hunting is the carnivores' Attitudes responding to Cues, never
+ * their Species.
+ */
+export const CLASSIC_IN_MOUTHFULS: {
+  readonly species: readonly Omit<SpeciesDefinition, "boidCount">[];
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
 } = {
-  width: 1600,
-  height: 900,
   species: [
     {
       name: "Coral",
       colour: "#ff8a7a",
-      boidCount: 300,
       seed: {
         // Some Toughness from the start, so that its first units count against Bites (ADR 0006),
         // and a little Bite to Bite back with: about where both settle under the carnivores.
@@ -402,7 +429,6 @@ export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | 
     {
       name: "Blue",
       colour: "#7fd4ff",
-      boidCount: 40,
       seed: {
         diet: 1,
         // Bigger than a herbivore, so its size Attitude makes it chase them.
@@ -441,3 +467,104 @@ export const DEFAULT_WORLD_IN_MOUTHFULS: Omit<InitialConditions, "randomSeed" | 
     { x: 1450, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
   ],
 };
+
+/** The width the biggest Boid needs to pass between Obstacles, keeping its clearance either side. */
+const BIGGEST_BOID_PASSAGE = 2 * (TRAIT_BOUNDS.size.max + OBSTACLE_CLEARANCE);
+
+/**
+ * Canyons' layout, in World units of a LANDSCAPE_WORLD_SIZE World. Ridges of overlapping Obstacle
+ * discs run from the top Wall to the bottom one and divide the World into Valleys, linked only
+ * through gaps in the Ridges: choke points where a carnivore can wait for the herbivores that must
+ * pass between one Valley's Food and the next.
+ */
+export const CANYONS_LAYOUT = {
+  /** The Species line-up the World starts with: Classic's. */
+  species: CLASSIC_IN_MOUTHFULS.species,
+  /** How many Ridges cross the World, evenly spaced across it before they are shifted. */
+  ridges: { min: 2, max: 3 } satisfies Range,
+  /** How far a Ridge may be shifted either way from evenly spaced, as a share of the spacing. */
+  ridgeShiftShare: 0.1,
+  /** The radius of the Obstacle discs a Ridge is made of: half its thickness. */
+  ridgeDiscRadius: { min: 30, max: 42 } satisfies Range,
+  /**
+   * How far apart a Ridge's discs sit along it, in their radii: close enough that each overlaps the
+   * next well, so that the Ridge is solid, with only a shallow scallop between them.
+   */
+  ridgeDiscSpacingRadii: 1.25,
+  /** How far a Ridge winds either way of a straight line, and the length of each winding. */
+  ridgeWindingAmplitude: { min: 20, max: 60 } satisfies Range,
+  ridgeWindingLength: { min: 500, max: 1000 } satisfies Range,
+  /**
+   * How many gaps each Ridge has, so that it never seals one Valley off from the next. With
+   * Ridges that cross the World without meeting, every Valley is then reachable.
+   */
+  gapsPerRidge: { min: 1, max: 2 } satisfies Range,
+  /**
+   * How wide a gap is, between the discs either side of it: from a choke point that only a few of
+   * the biggest Boids pass at once to a wider corridor.
+   */
+  gapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE } satisfies Range,
+  /**
+   * How near a gap's middle may come to the top or bottom Wall, as a share of the World's height:
+   * far enough that the widest gap leaves its Ridge meeting the Wall.
+   */
+  gapWallDistanceShare: 0.2,
+  /**
+   * Each Valley grows one Food Patch, of this many discs strung down its middle this far apart,
+   * around a height drawn from the middle share of the World given. Close enough for neighbouring
+   * discs to overlap even where a Valley is narrow, so that the Patch stays in one piece.
+   */
+  foodDiscsPerValley: 5,
+  foodDiscSpacingWorldUnits: 90,
+  foodHeightShare: { min: 0.4, max: 0.6 } satisfies Range,
+  /**
+   * The gap a Food disc keeps from every Obstacle and Wall: the clearance Boids leave an Obstacle,
+   * and room for the biggest Boid besides, so that Food at a Patch's edge can be reached.
+   */
+  foodClearance: OBSTACLE_CLEARANCE + TRAIT_BOUNDS.size.max,
+  /**
+   * How many Valleys grow crumbs: the rest grow bushes. Like Classic, most of the Food's Energy is
+   * in rich bushes for big Boids that stand and eat, and some is in crumbs for fast searchers.
+   */
+  poorValleys: 1,
+  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+} as const;
+
+/**
+ * Archipelago, the Landscape of many small, poor Food Patches of a few discs each, scattered widely
+ * over the World with open gaps between them, so Food is found by searching from Patch to Patch
+ * rather than by standing at a bush. Its Patches share the Food Budget between them, so how many there are and how
+ * big each is varies with the Random Seed but their Food together doesn't. Sizes are in World units.
+ */
+export const ARCHIPELAGO_LAYOUT = {
+  /** The Species line-up the World starts with: Classic's. */
+  species: CLASSIC_IN_MOUTHFULS.species,
+  /** Crumbs, as Classic's poor Patches grow: a Mouthful for a small Boid. */
+  richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /** How many Food Patches share the Food Budget: many, each a small part of it. */
+  foodPatchCount: { min: 16, max: 22 } satisfies Range,
+  /**
+   * How much bigger or smaller a Patch is than an even share of the budget: enough to tell islands
+   * apart, never so much that one becomes a bush.
+   */
+  patchShareOfEvenShare: { min: 0.6, max: 1.4 } satisfies Range,
+  /** How many overlapping discs make each Patch's shape: few, so the renderer traces it cheaply. */
+  discsPerPatch: { min: 2, max: 5 } satisfies Range,
+  /** Each further disc's radius, as a share of the disc it grows from. */
+  discRadiusOfParent: { min: 0.6, max: 1 } satisfies Range,
+  /** How far each further disc's centre sits from the disc it grows from, as a share of its radius. */
+  discOffsetOfParentRadius: { min: 0.5, max: 1 } satisfies Range,
+  /**
+   * The open water between two Patches: half a default Boid's Sight range across, so a Boid at the
+   * edge of one island sees little of the next.
+   */
+  gapBetweenPatches: DEFAULT_SEED.sightRange / 2,
+  /**
+   * How far every Patch stays from the World's edges: a Boid's lookahead for Walls, so the Wall
+   * doesn't steer Boids off the Food it grows.
+   */
+  edgeClearance: AVOIDANCE_LOOKAHEAD,
+  /** How many places a Patch tries before its share of the budget passes to the next Patch. */
+  placementTries: 200,
+} as const;

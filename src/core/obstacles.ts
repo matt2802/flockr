@@ -41,28 +41,32 @@ export function isFree(
 }
 
 /**
- * The point nearest (x, y), itself if it qualifies, that lies inside the World and outside every
- * Obstacle; undefined if there is none. Outside the hot path, so it searches simply: just past the
- * edge of each Obstacle, straight out from (x, y) and at evenly spaced points around it.
+ * The point nearest (x, y), itself if it qualifies, that lies inside the World and at least
+ * `clearance` outside every Obstacle; undefined if there is none. Outside the hot path, so it
+ * searches simply: just past the edge of each Obstacle, straight out from (x, y) and at evenly
+ * spaced points around it.
  */
 export function nearestFreePoint(
   obstacles: readonly Obstacle[],
   bounds: WorldBounds,
   x: number,
   y: number,
+  clearance = 0,
 ): { x: number; y: number } | undefined {
-  if (isFree(obstacles, bounds, x, y)) return { x, y };
+  const isClear = (pointX: number, pointY: number) =>
+    isInside(bounds, pointX, pointY) && !nearAnyObstacle(obstacles, pointX, pointY, clearance);
+  if (isClear(x, y)) return { x, y };
   let nearest: { x: number; y: number } | undefined;
   let nearestDistance = Infinity;
   const consider = (candidateX: number, candidateY: number) => {
     const distance = Math.hypot(candidateX - x, candidateY - y);
-    if (distance < nearestDistance && isFree(obstacles, bounds, candidateX, candidateY)) {
+    if (distance < nearestDistance && isClear(candidateX, candidateY)) {
       nearest = { x: candidateX, y: candidateY };
       nearestDistance = distance;
     }
   };
   for (const obstacle of obstacles) {
-    const reach = obstacle.radius + OBSTACLE_EDGE_GAP;
+    const reach = obstacle.radius + clearance + OBSTACLE_EDGE_GAP;
     const dx = x - obstacle.x;
     const dy = y - obstacle.y;
     const distance = Math.hypot(dx, dy);
@@ -75,6 +79,21 @@ export function nearestFreePoint(
     }
   }
   return nearest;
+}
+
+/** Whether (x, y) lies less than `clearance` outside some Obstacle, or inside one. */
+function nearAnyObstacle(
+  obstacles: readonly Obstacle[],
+  x: number,
+  y: number,
+  clearance: number,
+): boolean {
+  return obstacles.some((obstacle) => {
+    const reach = obstacle.radius + clearance;
+    const dx = x - obstacle.x;
+    const dy = y - obstacle.y;
+    return dx * dx + dy * dy < reach * reach;
+  });
 }
 
 /** Removes every Obstacle that overlaps `brush`, keeping the rest in order. */

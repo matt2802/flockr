@@ -116,7 +116,19 @@ describe("World", () => {
           { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS },
         ],
         obstacles: [{ x: 100, y: 300, radius: 30 }],
-        foodPatches: [{ x: 300, y: 200, radius: 150 }],
+        foodPatches: [
+          { x: 300, y: 200, radius: 150 },
+          {
+            x: 470,
+            y: 200,
+            radius: 40,
+            moreDiscs: [
+              { x: 520, y: 210, radius: 35 },
+              { x: 500, y: 240, radius: 25 },
+            ],
+            richness: 0,
+          },
+        ],
         environment: { mutationRate: 0.1, speciationThreshold: 0.04 },
       });
       const placedGenome = world.snapshot().boids[0]?.genome;
@@ -195,6 +207,8 @@ describe("World", () => {
     expect(first.mostLatecomers).toBeGreaterThan(0);
     // The starting Obstacle was removed and the placed one stayed.
     expect(first.snapshot.obstacles).toEqual([{ x: 450, y: 100, radius: 25 }]);
+    // The Food Patch of several discs outlived the eraser.
+    expect(first.snapshot.foodPatches.some(({ moreDiscs }) => moreDiscs.length === 2)).toBe(true);
 
     expect(replay).toEqual(first);
     expect(otherSeed.snapshot).not.toEqual(first.snapshot);

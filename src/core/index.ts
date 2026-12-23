@@ -8,8 +8,13 @@ export type { Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
-export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
+export { FOOD_BUDGET_PER_TICK, foodBudgetShareOf } from "./foodBudget";
+export { LANDSCAPES, landscapeConditions, landscapeNamed } from "./landscapes";
+export type { Landscape, LandscapeLayout } from "./landscapes";
+export { DEFAULT_FOOD_RICHNESS, discsOf, FOOD_RICHNESS_BOUNDS } from "./food";
+export type { Disc } from "./geometry";
 export {
+  CARNIVORE_DIET_THRESHOLD,
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
   MAX_LIVING_SPECIES,

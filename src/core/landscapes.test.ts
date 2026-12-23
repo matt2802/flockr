@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import {
+  createWorld,
+  DEFAULT_WORLD,
+  FOOD_BUDGET_PER_TICK,
+  foodBudgetShareOf,
+  LANDSCAPES,
+  landscapeConditions,
+  landscapeNamed,
+  type FoodPatch,
+  type Landscape,
+  type SpeciesDefinition,
+} from ".";
+
+/** A Landscape laying out `foodPatches` for a grazer and a hunter, or the Species given. */
+function landscapeOf(
+  foodPatches: readonly FoodPatch[],
+  species: readonly SpeciesDefinition[] = [
+    { name: "Grazer", colour: "#88cc88", seed: { diet: 0 } },
+    { name: "Hunter", colour: "#cc4444", seed: { diet: 1 } },
+  ],
+): Landscape {
+  return { name: "test", label: "Test", layOut: () => ({ foodPatches, species }) };
+}
+
+// The area of Food Patch that regrows the whole Food Budget, measured against a lone disc's share.
+const BUDGET_AREA =
+  (Math.PI * 100 ** 2) / foodBudgetShareOf({ foodPatches: [{ x: 0, y: 0, radius: 100 }] });
+
+/** One Food Patch covering `share` of the Food Budget's area. */
+function patchOfBudgetShare(share: number): FoodPatch {
+  return { x: 800, y: 450, radius: Math.sqrt((share * BUDGET_AREA) / Math.PI) };
+}
+
+function startingCounts(landscape: Landscape): (number | undefined)[] {
+  return (landscapeConditions(landscape, 1).species ?? []).map(({ boidCount }) => boidCount);
+}
+
+describe("Landscapes", () => {
+  it("include Classic, found by its name", () => {
+    const classic = landscapeNamed("classic");
+
+    expect(classic?.label).toBe("Classic");
+    expect(LANDSCAPES).toContain(classic);
+    expect(landscapeNamed("atlantis")).toBeUndefined();
+  });
+});
+
+describe("every Landscape", () => {
+  it.each(LANDSCAPES.map((landscape) => [landscape.label, landscape] as const))(
+    "%s gives the same World from the same Random Seed, and another from another",
+    (_label, landscape) => {
+      const boidsFrom = (randomSeed: number) =>
+        createWorld(landscapeConditions(landscape, randomSeed)).snapshot().boids;
+
+      expect(landscapeConditions(landscape, 7)).toEqual(landscapeConditions(landscape, 7));
+      expect(boidsFrom(7)).toEqual(boidsFrom(7));
+      expect(boidsFrom(8)).not.toEqual(boidsFrom(7));
+    },
+  );
+
+  it("lays out from the Random Seed it is given", () => {
+    const scattered: Landscape = {
+      name: "scattered",
+      label: "Scattered",
+      layOut: (random) => ({
+        foodPatches: [{ x: random() * 1600, y: random() * 900, radius: 100 }],
+        species: [{ name: "Grazer", colour: "#88cc88" }],
+      }),
+    };
+    const patchesFrom = (randomSeed: number) =>
+      landscapeConditions(scattered, randomSeed).foodPatches;
+
+    expect(patchesFrom(7)).toEqual(patchesFrom(7));
+    expect(patchesFrom(8)).not.toEqual(patchesFrom(7));
+  });
+});
+
+describe("the Food Budget", () => {
+  it("is about 17 Energy regrown per tick at regrowth rate 1", () => {
+    expect(FOOD_BUDGET_PER_TICK).toBeCloseTo(17.24, 2);
+  });
+
+  it("measures Food Patches by their area alone, whatever their Food richness", () => {
+    // Twice the budget's area, in one poor Patch and in one rich one.
+    const twice = patchOfBudgetShare(2);
+
+    expect(foodBudgetShareOf({ foodPatches: [{ ...twice, richness: 1 }] })).toBeCloseTo(2, 9);
+    expect(foodBudgetShareOf({ foodPatches: [{ ...twice, richness: 100 }] })).toBeCloseTo(2, 9);
+    expect(foodBudgetShareOf({})).toBe(0);
+  });
+});
+
+describe("a Landscape's starting counts", () => {
+  it("follow the Food its Patches regrow against the Food Budget", () => {
+    expect(startingCounts(landscapeOf([patchOfBudgetShare(1)]))).toEqual([300, 40]);
+    expect(startingCounts(landscapeOf([patchOfBudgetShare(2)]))).toEqual([600, 80]);
+    expect(startingCounts(landscapeOf([patchOfBudgetShare(0.5)]))).toEqual([150, 20]);
+  });
+
+  it("share the herbivores evenly between its herbivore Species, by their Seeds' Diet", () => {
+    const species = [
+      { name: "Grazer", colour: "#88cc88" },
+      { name: "Browser", colour: "#88cccc", seed: { diet: 0.2 } },
+      { name: "Hunter", colour: "#cc4444", seed: { diet: 0.9 } },
+    ];
+
+    expect(startingCounts(landscapeOf([patchOfBudgetShare(1)], species))).toEqual([150, 150, 40]);
+  });
+});
+
+describe("Classic", () => {
+  const classic = landscapeNamed("classic");
+  if (!classic) throw new Error("Classic is missing from the Landscapes");
+
+  it("is the default World, with the Random Seed it is given", () => {
+    const { randomSeed, ...rest } = landscapeConditions(classic, 123);
+
+    expect(randomSeed).toBe(123);
+    expect(rest).toEqual(DEFAULT_WORLD);
+  });
+
+  it("starts with 300 Coral herbivores and 40 Blue carnivores", () => {
+    const species = landscapeConditions(classic, 1).species ?? [];
+
+    expect(species.map(({ name, boidCount }) => [name, boidCount])).toEqual([
+      ["Coral", 300],
+      ["Blue", 40],
+    ]);
+  });
+
+  it("measures at the Food Budget", () => {
+    expect(foodBudgetShareOf(landscapeConditions(classic, 1))).toBe(1);
+  });
+
+  it("lays out the same Food Patches whatever the Random Seed", () => {
+    expect(landscapeConditions(classic, 1).foodPatches).toEqual(
+      landscapeConditions(classic, 2).foodPatches,
+    );
+  });
+});

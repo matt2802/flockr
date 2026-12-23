@@ -1,18 +1,21 @@
-// Headless balance harness for the default World (#17). It runs the default World through the
-// core's public interface for a number of ticks, across several Random Seeds and Food regrowth
-// rates, and prints each Species' population over time, the trajectory of its chosen Traits
+// Headless balance harness for Landscapes (#17, #68). It runs the World a Landscape lays out from
+// each Random Seed through the core's public interface for a number of ticks, across several Random
+// Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of its chosen Traits
 // (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
 // its bound, how many Speciations happened, and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Retune the numbers in src/core/tunables.ts, the default World's
-// included, and run it again:
+// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
+// PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
+// and the average speed, Mass and Diet each of their surviving Species ended with. It exits non-zero when the bar fails.
+// Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
+//   npm run balance -- --landscape classic
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
 //   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speed,bite,toughness
 //
-// --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
+// --landscape names a registered Landscape, Classic by default; --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
 // and Speciation threshold; --traits picks the Traits whose trajectories are printed (every Trait
 // is checked for runaways, whichever are printed); --sample sets the ticks between activity samples.
 //
@@ -22,18 +25,31 @@ import { execFile } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
+  CARNIVORE_DIET_THRESHOLD,
   createWorld,
-  DEFAULT_WORLD,
+  landscapeConditions,
+  landscapeNamed,
+  LANDSCAPES,
   massLawsOf,
   TRAIT_NAMES,
+  type Environment,
+  type Landscape,
   type Tallies,
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
+import {
+  BALANCE_BAR,
+  familyEndings,
+  judgeBalanceBar,
+  type BarRun,
+  type Condition,
+} from "./balanceBar";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
 interface Options {
+  readonly landscape: Landscape;
   readonly seeds: readonly number[];
   readonly rates: readonly number[];
   readonly ticks: number;
@@ -50,11 +66,10 @@ interface Options {
 
 /**
  * One run's record: each Species' population and chosen Traits, and the Food left, at every
- * checkpoint.
+ * checkpoint, and what the Balance Bar reads: the Boids at every checkpoint and how each Species
+ * ended.
  */
-interface RunResult {
-  readonly seed: number;
-  readonly rate: number;
+interface RunResult extends BarRun {
   readonly speciesNames: readonly string[];
   /** Per checkpoint, per Species. */
   readonly populations: readonly (readonly number[])[];
@@ -119,11 +134,15 @@ interface Founding {
   readonly diet: number | null;
 }
 
-const DEFAULT_OPTIONS: Options = {
-  seeds: [1, 2, 3, 4, 5],
-  rates: [0.5, 1, 2],
-  // Ten minutes at normal speed (60 ticks a second).
-  ticks: 36_000,
+// Classic is the default: the Landscape the default World is.
+const DEFAULT_LANDSCAPE = "classic";
+
+// The Balance Bar's runs, so that a run with no options is judged against it.
+const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
+  seeds: BALANCE_BAR.randomSeeds,
+  // The dial's multiples of the default Food regrowth rate, which is 1.
+  rates: BALANCE_BAR.dial,
+  ticks: BALANCE_BAR.ticks,
   every: 3_000,
   mutation: undefined,
   threshold: undefined,
@@ -131,7 +150,13 @@ const DEFAULT_OPTIONS: Options = {
   sample: 300,
 };
 
-function parseOptions(argv: readonly string[]): Options & { readonly single: boolean } {
+/**
+ * The options in `argv`, or an error naming the registered Landscapes when `--landscape` names
+ * none of them.
+ */
+function parseOptions(
+  argv: readonly string[],
+): (Options & { readonly single: boolean }) | { readonly error: string } {
   const value = (name: string): string | undefined => {
     const index = argv.indexOf(`--${name}`);
     return index === -1 ? undefined : argv[index + 1];
@@ -144,7 +169,14 @@ function parseOptions(argv: readonly string[]): Options & { readonly single: boo
   const traits = value("traits")
     ?.split(",")
     .filter((name): name is TraitName => (TRAIT_NAMES as readonly string[]).includes(name));
+  const landscapeName = value("landscape") ?? DEFAULT_LANDSCAPE;
+  const landscape = landscapeNamed(landscapeName);
+  if (landscape === undefined) {
+    const names = LANDSCAPES.map(({ name }) => name).join(", ");
+    return { error: `No Landscape is called "${landscapeName}". Landscapes: ${names}.` };
+  }
   return {
+    landscape,
     seeds: numbers("seeds") ?? DEFAULT_OPTIONS.seeds,
     rates: numbers("rates") ?? DEFAULT_OPTIONS.rates,
     ticks: Number(value("ticks") ?? DEFAULT_OPTIONS.ticks),
@@ -158,17 +190,18 @@ function parseOptions(argv: readonly string[]): Options & { readonly single: boo
 }
 
 function runOnce(seed: number, rate: number, options: Options): RunResult {
+  const conditions = landscapeConditions(options.landscape, seed);
   const world = createWorld({
-    randomSeed: seed,
-    ...DEFAULT_WORLD,
+    ...conditions,
     environment: {
-      ...DEFAULT_WORLD.environment,
+      ...conditions.environment,
       foodRegrowthRate: rate,
       ...(options.mutation !== undefined && { mutationRate: options.mutation }),
       ...(options.threshold !== undefined && { speciationThreshold: options.threshold }),
     },
   });
   const populations: number[][] = [];
+  const boidCounts: number[] = [];
   const herbivores: number[] = [];
   const carnivores: number[] = [];
   const food: number[] = [];
@@ -176,7 +209,10 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
-    const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet > 0.5).length;
+    boidCounts.push(snapshot.boids.length);
+    const carnivoreCount = snapshot.boids.filter(
+      (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
+    ).length;
     carnivores.push(carnivoreCount);
     herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
@@ -206,6 +242,19 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   return {
     seed,
     rate,
+    boidCounts,
+    species: end.species.map(
+      ({ id, name, parentSpeciesId, population, averageTraits, averages }) => ({
+        id,
+        name,
+        parentSpeciesId,
+        population,
+        averages:
+          averageTraits === null || averages === null
+            ? null
+            : { speed: averageTraits.speed, mass: averages.mass, diet: averageTraits.diet },
+      }),
+    ),
     speciesNames: end.species.map((species) => species.name),
     populations,
     herbivores,
@@ -256,7 +305,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   const mutable = sums as { -readonly [K in keyof ActivitySums]: ActivitySums[K] };
   for (const boid of snapshot.boids) {
     const { genome } = boid;
-    const c = genome.diet > 0.5 ? 1 : 0;
+    const c = genome.diet > CARNIVORE_DIET_THRESHOLD ? 1 : 0;
     const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
@@ -286,6 +335,7 @@ function runInChild(seed: number, rate: number, options: Options): Promise<RunRe
     "tsx",
     fileURLToPath(import.meta.url),
     "--single",
+    ...["--landscape", options.landscape.name],
     ...["--seeds", String(seed), "--rates", String(rate)],
     ...["--ticks", String(options.ticks), "--every", String(options.every)],
     ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
@@ -324,19 +374,19 @@ const row = (label: string, values: readonly number[]): string =>
   `${label.padEnd(LABEL)}${values.map(cell).join("")}`;
 
 function printReport(results: readonly RunResult[], options: Options): void {
+  const defaults = defaultEnvironment(options.landscape);
   const checkpoints = results[0]?.populations.length ?? 0;
   const ticks = Array.from({ length: checkpoints }, (_, k) =>
     Math.min(k * options.every, options.ticks),
   );
   for (const rate of options.rates) {
     const runs = results.filter((run) => run.rate === rate);
-    // Only the Species the default World starts with are in every run; Speciation adds others.
-    const names = (runs[0]?.speciesNames ?? []).slice(0, DEFAULT_WORLD.species?.length ?? 0);
-    const mutation = options.mutation ?? DEFAULT_WORLD.environment?.mutationRate ?? "default";
-    const threshold =
-      options.threshold ?? DEFAULT_WORLD.environment?.speciationThreshold ?? "default";
+    // Only the Species the Landscape starts a World with are in every run; Speciation adds others.
+    const names = startingSpeciesNames(runs, options.landscape);
+    const mutation = options.mutation ?? defaults.mutationRate;
+    const threshold = options.threshold ?? defaults.speciationThreshold;
     console.log(
-      `\n=== Food regrowth ${rate}×, Mutation rate ${mutation}, ` +
+      `\n=== ${options.landscape.label}: Food regrowth ${rate}×, Mutation rate ${mutation}, ` +
         `Speciation threshold ${threshold}, ${options.ticks} ticks ===`,
     );
     console.log(`${row("tick", ticks)}   end ${options.traits.join(" / ")}`);
@@ -401,6 +451,82 @@ function printReport(results: readonly RunResult[], options: Options): void {
     printTrajectories(runs, ticks, options);
     printRunaways(runs, options);
     printInertMeasures(measures);
+  }
+}
+
+/**
+ * The Environment a World starts with when nothing changes it: the Landscape lays out none, so it
+ * is the core's default, read from a snapshot rather than copied here.
+ */
+function defaultEnvironment(landscape: Landscape): Environment {
+  return createWorld(landscapeConditions(landscape, 0)).snapshot().environment;
+}
+
+/**
+ * The names of the Species the Landscape starts each run's World with, in the order first seen: a
+ * Landscape may start different seeds with different line-ups.
+ */
+function startingSpeciesNames(runs: readonly RunResult[], landscape: Landscape): string[] {
+  const starting = runs.flatMap((run) =>
+    run.speciesNames.slice(0, landscapeConditions(landscape, run.seed).species?.length ?? 0),
+  );
+  return [...new Set(starting)];
+}
+
+const VERDICT_LABELS = { pass: "PASS", fail: "FAIL", "not checked": "NOT CHECKED" } as const;
+
+/**
+ * Judges the runs against the Balance Bar, printing each condition's verdict and how each seed
+ * ended, and returns whether the bar failed.
+ */
+function printBalanceBar(results: readonly RunResult[], options: Options): boolean {
+  const defaultRate = defaultEnvironment(options.landscape).foodRegrowthRate;
+  const bar = judgeBalanceBar(results, defaultRate);
+  console.log(`\n=== Balance bar: ${options.landscape.label} ===`);
+  if (
+    options.ticks !== BALANCE_BAR.ticks ||
+    options.seeds.length !== BALANCE_BAR.randomSeeds.length
+  ) {
+    console.log(
+      `The bar is set at ${BALANCE_BAR.ticks} ticks across ${BALANCE_BAR.randomSeeds.length} ` +
+        `Random Seeds; these runs had ${options.ticks} ticks across ${options.seeds.length}.`,
+    );
+  }
+  const line = ({ label, verdict, finding }: Condition): void =>
+    console.log(`  ${VERDICT_LABELS[verdict].padEnd(12)}${label}: ${finding}`);
+  line(bar.families);
+  line(bar.collapse);
+  line(bar.dial);
+  console.log(`  ${VERDICT_LABELS[bar.overall].padEnd(12)}overall`);
+  printSeedEndings(
+    results.filter((run) => run.rate === defaultRate),
+    defaultRate,
+  );
+  return bar.overall === "fail";
+}
+
+/**
+ * How each seed ended at the default Food regrowth rate: which Species Families survived, and each
+ * surviving Species' average speed, Mass and Diet. Reported, not judged: seeds and Landscapes may
+ * end differently.
+ */
+function printSeedEndings(runs: readonly RunResult[], rate: number): void {
+  console.log(`How each seed ended at Food regrowth ${rate}×, average speed / Mass / Diet`);
+  for (const run of runs) {
+    const endings = familyEndings(run.species);
+    const families = endings.map(({ family }) => family).join(", ");
+    console.log(
+      `  seed ${run.seed}: ${endings.length} Species Families alive${families ? `: ${families}` : ""}`,
+    );
+    for (const { family, species } of endings) {
+      for (const { name, averages } of species) {
+        const { speed, mass, diet } = averages;
+        console.log(
+          `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
+            `${formatValue(speed)} / ${formatValue(mass)} / ${formatValue(diet)}`,
+        );
+      }
+    }
   }
 }
 
@@ -608,10 +734,15 @@ function printFlags(heading: string, flags: readonly string[]): void {
 }
 
 const options = parseOptions(process.argv.slice(2));
-if (options.single) {
+if ("error" in options) {
+  console.error(options.error);
+  process.exitCode = 1;
+} else if (options.single) {
   process.stdout.write(
     JSON.stringify(runOnce(options.seeds[0] ?? 1, options.rates[0] ?? 1, options)),
   );
 } else {
-  printReport(await runAll(options), options);
+  const results = await runAll(options);
+  printReport(results, options);
+  if (printBalanceBar(results, options)) process.exitCode = 1;
 }

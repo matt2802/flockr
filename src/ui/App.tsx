@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
-  DEFAULT_WORLD,
   type Environment,
+  type Landscape,
   type SpeciesDefinition,
   type World,
   type WorldSnapshot,
@@ -16,16 +16,19 @@ import { SpeciesCard } from "./SpeciesCard";
 import { SpeciesPanel } from "./SpeciesPanel";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
 import { TICKS_PER_SECOND } from "./units";
+import {
+  newWorld,
+  replaySearchOf,
+  worldFromUrl,
+  type LandscapeChoice,
+  type WorldFromUrl,
+} from "./worldFromUrl";
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 // Caps catch-up after the tab was hidden, so the sim doesn't stall the page churning ticks.
 const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
-
-const DEFAULT_WORLD_SPECIES: readonly SpeciesDefinition[] = DEFAULT_WORLD.species ?? [];
-// Enough headroom to check the performance target (about 2,000 Boids) without freezing the page.
-const MAX_BOID_COUNT_FROM_URL = 10_000;
 
 /**
  * A change the UI has submitted to the World, stamped for `tick`, which the World applies when that
@@ -50,6 +53,10 @@ export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<TimeSpeed>(1);
   const [world, setWorld] = useState<World>();
+  // The World the frame loop runs, swapped by New World without restarting the loop.
+  const worldRef = useRef<World>(undefined);
+  const [landscape, setLandscape] = useState<Landscape>();
+  const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>();
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
   // Trails are a way of viewing the World, so they live here and in the renderer, never in it.
@@ -85,19 +92,14 @@ export function App() {
         return;
       }
       created = newRenderer;
-      const newWorld = createWorld({
-        randomSeed: randomSeedFromUrl(),
-        ...DEFAULT_WORLD,
-        species: speciesScaledToBoidCountFromUrl(),
-      });
+      openWorld(worldFromUrl(window.location.search, Math.random));
       runWorld(
-        newWorld,
+        worldRef,
         newRenderer,
         () => speedRef.current,
         playerTargetRef.current,
         latestSnapshotRef,
       );
-      setWorld(newWorld);
       setRenderer(newRenderer);
     });
 
@@ -181,6 +183,38 @@ export function App() {
     });
   }, [world, renderer]);
 
+  /**
+   * Runs `opened` in place of the World running now, if any, and points the page's URL at it, so
+   * that reloading or sharing the URL replays it. Everything the UI held about the old World goes
+   * with it; the time speed, tool and trails setting are the user's and stay.
+   */
+  function openWorld(opened: WorldFromUrl): void {
+    const created = createWorld(opened.conditions);
+    worldRef.current = created;
+    latestSnapshotRef.current = created.snapshot();
+    pendingCreationsRef.current = { tick: -1, count: 0 };
+    // The Player, if the pointer is steering one, joins the new World at its next frame.
+    if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
+    setWorld(created);
+    setLandscape(opened.landscape);
+    setSnapshot(latestSnapshotRef.current);
+    // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
+    setPendingWraparound(undefined);
+    setPendingEnvironment(undefined);
+    setSelectedSpeciesId(0);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(null, "", `${pathname}${replaySearchOf(opened, search)}${hash}`);
+  }
+
+  function startNewWorld(): void {
+    openWorld(newWorld(landscapeChoice, window.location.search, Math.random));
+    // The old World's trails would linger over the new one.
+    if (renderer && trails) {
+      renderer.setTrails(false);
+      renderer.setTrails(true);
+    }
+  }
+
   function changeSpeed(next: TimeSpeed): void {
     speedRef.current = next;
     setSpeed(next);
@@ -242,6 +276,10 @@ export function App() {
         onTrailsToggle={() => {
           setTrails(!trails);
         }}
+        landscapeLabel={landscape?.label}
+        landscapeChoice={landscapeChoice}
+        onLandscapeChoiceChange={setLandscapeChoice}
+        onNewWorld={startNewWorld}
       />
       <SpeciesPanel
         species={species}
@@ -284,16 +322,18 @@ function aimPlayer(target: PlayerTarget, position: PlayerTarget["position"]): vo
  * refreshes. Speed only changes how many ticks run per frame, never what a tick does (ADR 0002).
  */
 function runWorld(
-  world: World,
+  running: { readonly current: World | undefined },
   renderer: Renderer,
   currentSpeed: () => TimeSpeed,
   playerTarget: PlayerTarget,
   latestSnapshot: { current: WorldSnapshot | undefined },
 ): void {
   let pendingMs = 0;
-  let snapshot = world.snapshot();
-  latestSnapshot.current = snapshot;
   renderer.onFrame((elapsedMs) => {
+    // Read each frame, so that New World swaps in a World (and its first snapshot) between frames.
+    const world = running.current;
+    let snapshot = latestSnapshot.current;
+    if (!world || !snapshot) return;
     const speed = currentSpeed();
     const maxPendingMs = MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED * MS_PER_TICK * speed;
     pendingMs = Math.min(pendingMs + elapsedMs * speed, maxPendingMs);
@@ -319,33 +359,5 @@ function runWorld(
     }
     renderer.draw(snapshot);
   });
-  renderer.draw(snapshot);
-}
-
-/** `?seed=123` replays a particular World; otherwise each visit gets a fresh one. */
-function randomSeedFromUrl(): number {
-  return integerFromUrl("seed") ?? Math.floor(Math.random() * 2 ** 32);
-}
-
-/**
- * The default World's Species, each starting with its share of `?boids=2000` (about that many
- * Boids in all, in the default World's proportions), e.g. to check the performance target.
- */
-function speciesScaledToBoidCountFromUrl(): readonly SpeciesDefinition[] {
-  const fromUrl = integerFromUrl("boids");
-  if (fromUrl === undefined || fromUrl < 0) return DEFAULT_WORLD_SPECIES;
-  const wanted = Math.min(fromUrl, MAX_BOID_COUNT_FROM_URL);
-  const defaultTotal = DEFAULT_WORLD_SPECIES.reduce((total, s) => total + (s.boidCount ?? 0), 0);
-  if (defaultTotal === 0) return DEFAULT_WORLD_SPECIES;
-  return DEFAULT_WORLD_SPECIES.map((species) => ({
-    ...species,
-    boidCount: Math.round(((species.boidCount ?? 0) * wanted) / defaultTotal),
-  }));
-}
-
-/** The named URL query value as an integer, or undefined when it is missing or not one. */
-function integerFromUrl(name: string): number | undefined {
-  const param = new URLSearchParams(window.location.search).get(name);
-  const fromUrl = param === null || param === "" ? NaN : Number(param);
-  return Number.isInteger(fromUrl) ? fromUrl : undefined;
+  if (latestSnapshot.current) renderer.draw(latestSnapshot.current);
 }
