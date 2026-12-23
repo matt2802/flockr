@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { DockSide } from "./layout";
+import { DEFAULT_LAYOUT, type DockSide, type DropTarget } from "./layout";
 import { PANEL_MARGIN } from "./styles";
 
 const DOCK_LABELS: { readonly [Side in DockSide]: string } = {
@@ -30,15 +30,42 @@ function dockStyle(side: DockSide): CSSProperties {
 
 interface DockProps {
   readonly side: DockSide;
+  readonly ref: (element: HTMLElement | null) => void;
   /** The Dock's Panels, top to bottom. */
   readonly children: ReactNode;
 }
 
 /** A stack of Panels floating over the World, from the top of the space below the Toolbar. */
-export function Dock({ side, children }: DockProps) {
+export function Dock({ side, ref, children }: DockProps) {
   return (
-    <div role="region" aria-label={DOCK_LABELS[side]} style={dockStyle(side)}>
+    <div ref={ref} role="region" aria-label={DOCK_LABELS[side]} style={dockStyle(side)}>
       {children}
     </div>
+  );
+}
+
+const DROP_LINE_THICKNESS_PX = 3;
+
+/**
+ * The line across a Dock that marks where the Panel being dragged would land if dropped now. It is
+ * drawn over every Panel, and the pointer passes through it.
+ */
+export function DropLine({ line }: { readonly line: DropTarget["line"] }) {
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: "absolute",
+        left: line.xPx,
+        top: line.yPx - DROP_LINE_THICKNESS_PX / 2,
+        width: line.widthPx,
+        height: DROP_LINE_THICKNESS_PX,
+        borderRadius: DROP_LINE_THICKNESS_PX,
+        background: "#7fd4ff",
+        // In front of every Panel: past the highest stackLevel, which counts from 0.
+        zIndex: DEFAULT_LAYOUT.stack.length,
+        pointerEvents: "none",
+      }}
+    />
   );
 }

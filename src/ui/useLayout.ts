@@ -1,12 +1,17 @@
-import { useEffect, useReducer, useRef, type PointerEvent, type RefObject } from "react";
+import { useEffect, useReducer, useRef, useState, type PointerEvent, type RefObject } from "react";
 import {
   DEFAULT_LAYOUT,
+  DOCK_SIDES,
+  dropTarget,
   floatingPosition,
   isCollapsed,
   layoutReducer,
   stackLevel,
+  type DockSide,
+  type DropTarget,
   type Layout,
   type PagePoint,
+  type PageRect,
   type PageSize,
   type PanelId,
 } from "./layout";
@@ -21,14 +26,26 @@ const CONTROL_SELECTOR = "button, input, select, textarea, a";
 
 /**
  * The Layout, kept in step with the page: Floating Panels are pulled back on whenever the page or
- * a Panel changes size, and dragged by their title bars. The arranging itself is `layoutReducer`'s;
- * this only measures the DOM and feeds it.
+ * a Panel changes size, and dragged by their title bars, to be Docked where they are dropped on a
+ * Dock. The arranging itself is `layoutReducer`'s; this only measures the DOM and feeds it.
  */
 export function useLayout(pageRef: RefObject<HTMLElement | null>): {
   readonly layout: Layout;
   readonly panelLayout: (panel: PanelId) => PanelLayout;
+  /** Receives each Dock's element, by which a dragged Panel finds where it would land. */
+  readonly dockRef: (side: DockSide) => (element: HTMLElement | null) => void;
+  /** Where the Panel being dragged would land if dropped now, while it is over a Dock. */
+  readonly dropLine: DropTarget["line"] | undefined;
 } {
   const [layout, changeLayout] = useReducer(layoutReducer, DEFAULT_LAYOUT);
+  const [dropLine, setDropLine] = useState<DropTarget["line"]>();
+  // The Layout as last rendered, for a drag, whose listeners outlive the render that started it.
+  const layoutRef = useRef(layout);
+  useEffect(() => {
+    layoutRef.current = layout;
+  });
+  const docksRef = useRef(new Map<DockSide, HTMLElement>());
+  const dockRefCallbacksRef = useRef(new Map<DockSide, (element: HTMLElement | null) => void>());
   // Each Panel's outermost element, while it is showing.
   const elementsRef = useRef(new Map<PanelId, HTMLElement>());
   const observerRef = useRef<ResizeObserver>(undefined);
@@ -73,6 +90,49 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
     return callback;
   }
 
+  function dockRef(side: DockSide): (element: HTMLElement | null) => void {
+    let callback = dockRefCallbacksRef.current.get(side);
+    if (!callback) {
+      callback = (element) => {
+        if (element) docksRef.current.set(side, element);
+        else docksRef.current.delete(side);
+      };
+      dockRefCallbacksRef.current.set(side, callback);
+    }
+    return callback;
+  }
+
+  /** Where a Panel dragged to the page's `clientX, clientY` would land, if on a Dock. */
+  function dropTargetAt(panel: PanelId, clientX: number, clientY: number): DropTarget | undefined {
+    const page = pageRef.current;
+    const left = docksRef.current.get("left");
+    const right = docksRef.current.get("right");
+    if (!page || !left || !right) return undefined;
+    const pageRect = page.getBoundingClientRect();
+    const onPage = (element: HTMLElement): PageRect => {
+      const rect = element.getBoundingClientRect();
+      return {
+        xPx: rect.left - pageRect.left,
+        yPx: rect.top - pageRect.top,
+        widthPx: rect.width,
+        heightPx: rect.height,
+      };
+    };
+    const panelsPx: { [Panel in PanelId]?: PageRect } = {};
+    for (const side of DOCK_SIDES) {
+      for (const docked of layoutRef.current.docks[side]) {
+        const element = elementsRef.current.get(docked);
+        if (element) panelsPx[docked] = onPage(element);
+      }
+    }
+    return dropTarget(layoutRef.current, {
+      panel,
+      pointer: { xPx: clientX - pageRect.left, yPx: clientY - pageRect.top },
+      docksPx: { left: onPage(left), right: onPage(right) },
+      panelsPx,
+    });
+  }
+
   /** Where the Panel sits on the page and how big it is, or undefined if it isn't showing. */
   function measure(
     panel: PanelId,
@@ -98,6 +158,7 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
     event.preventDefault();
     const { pointerId, clientX: startX, clientY: startY } = event;
     let dragging = false;
+    let target: DropTarget | undefined;
     // Listening on the page rather than the title bar, because floating a Docked Panel moves it
     // out of its Dock, and React makes it afresh there.
     const onMove = (move: globalThis.PointerEvent) => {
@@ -113,12 +174,19 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
         sizePx: start.sizePx,
         pagePx: start.pagePx,
       });
+      target = dropTargetAt(panel, move.clientX, move.clientY);
+      setDropLine(target?.line);
     };
     const onEnd = (end: globalThis.PointerEvent) => {
       if (end.pointerId !== pointerId) return;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
+      setDropLine(undefined);
+      // Dropped where the line showed it would land; dropped anywhere else, it stays Floating.
+      if (target && end.type === "pointerup") {
+        changeLayout({ type: "dock", panel, place: target.place });
+      }
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onEnd);
@@ -152,7 +220,7 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
     };
   }
 
-  return { layout, panelLayout };
+  return { layout, panelLayout, dockRef, dropLine };
 }
 
 function pageSize(page: HTMLElement): PageSize {

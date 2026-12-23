@@ -313,7 +313,7 @@ The strip of buttons fixed at the top left of the page: time speed, the **World'
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two stacks of **Panels** that float over the **World** below the **Toolbar**: the **Left Dock** (Species list, then **Population Graph**) and the **Right Dock** (**Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole.
+One of two stacks of **Panels** that float over the **World** below the **Toolbar**: the **Left Dock** (by default the Species list, then **Population Graph**) and the **Right Dock** (by default the **Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:
@@ -323,6 +323,9 @@ _Avoid_: pinned, attached
 **Floating**:
 Said of a **Panel** taken out of its **Dock**, by dragging its title bar or pressing its float button, that sits wherever the user puts it over the **World**. Floating Panels may overlap each other and **Docked** Panels; the one last clicked is in front. A Floating Panel is kept fully on the page, scrolling inside itself when taller than it, and its dock button returns it to the place it last had in a Dock.
 _Avoid_: undocked, detached
+
+**Drop line**:
+The line across a **Dock** that shows, while a **Panel** is dragged over it, the spot among the Dock's Panels where the Panel will be **Docked** if dropped. A Panel dropped where no Drop line shows stays **Floating** where it was dropped.
 
 **Layout**:
 How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits and which is in front, and which Panels are collapsed. It is the user interface's alone, and unrelated to how a **Landscape** lays out a World.

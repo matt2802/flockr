@@ -9,7 +9,7 @@ import {
   type WorldSnapshot,
 } from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
-import { Dock } from "./Dock";
+import { Dock, DropLine } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
@@ -92,7 +92,7 @@ export function App() {
   const [tool, setTool] = useState<Tool>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
-  const { layout, panelLayout } = useLayout(pageRef);
+  const { layout, panelLayout, dockRef, dropLine } = useLayout(pageRef);
   // How many createSpecies actions are stamped with the tick that runs next, so the id each will
   // get can be predicted before that tick has run.
   const pendingCreationsRef = useRef({ tick: -1, count: 0 });
@@ -363,7 +363,7 @@ export function App() {
         />
         <div style={dockAreaStyle}>
           {DOCK_SIDES.map((side) => (
-            <Dock key={side} side={side}>
+            <Dock key={side} side={side} ref={dockRef(side)}>
               {layout.docks[side].map((panel) => (
                 <Fragment key={panel}>{renderPanel(panel)}</Fragment>
               ))}
@@ -373,6 +373,7 @@ export function App() {
         {layout.floating.map(({ panel }) => (
           <Fragment key={panel}>{renderPanel(panel)}</Fragment>
         ))}
+        {dropLine && <DropLine line={dropLine} />}
       </div>
     </div>
   );
