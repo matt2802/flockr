@@ -39,8 +39,8 @@ interface ToolbarProps {
   readonly trails: boolean;
   readonly onTrailsToggle: () => void;
   /**
-   * The Landscape New World lays out next, or undefined for Random. It is the running World's own
-   * Landscape until the user picks another.
+   * The Landscape New World lays out next, or undefined for Random. Only the user changes it, so
+   * it stays put across New Worlds.
    */
   readonly landscapeChoice: LandscapeChoice;
   readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
@@ -102,7 +102,7 @@ export function Toolbar({
       <div role="group" aria-label="New World" style={{ display: "flex", gap: 4 }}>
         <select
           aria-label="Landscape for New World"
-          title="The Landscape New World lays out, starting on the running World's: Random picks one"
+          title="The Landscape New World lays out: Random picks one each time"
           // Each option's value is its place in LANDSCAPE_CHOICES: the strings stay in this select.
           value={landscapeChoiceIndex(landscapeChoice)}
           style={buttonStyle(false)}

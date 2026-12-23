@@ -3,6 +3,7 @@ import { LANDSCAPES, landscapeConditions, landscapeNamed } from "../core";
 import {
   LANDSCAPE_CHOICES,
   landscapeChoiceIndex,
+  landscapeChoiceOf,
   newWorld,
   replaySearchOf,
   worldFromUrl,
@@ -95,14 +96,16 @@ describe("the Landscape picker", () => {
     expect(LANDSCAPE_CHOICES.slice(1)).toContainEqual({ landscape: classic, label: "Classic" });
   });
 
-  it("can show the Landscape of whichever World opens, so it starts on the running one", () => {
-    for (const search of ["?landscape=canyons", "?landscape=atlantis", ""]) {
-      const { landscape } = worldFromUrl(search, always(0.5));
+  it("starts on the Landscape the URL names, so a shared URL's New World stays on it", () => {
+    expect(landscapeChoiceOf("?landscape=classic&seed=123")).toBe(classic);
+    expect(landscapeChoiceIndex(landscapeChoiceOf("?landscape=classic"))).toBeGreaterThan(0);
+  });
 
-      expect(landscapeChoiceIndex(landscape)).toBeGreaterThan(0);
-      expect(LANDSCAPE_CHOICES[landscapeChoiceIndex(landscape)]?.landscape).toBe(landscape);
+  it("starts on Random when the URL names no Landscape there is", () => {
+    for (const search of ["", "?seed=123", "?landscape=atlantis", "?landscape="]) {
+      expect(landscapeChoiceOf(search)).toBeUndefined();
+      expect(landscapeChoiceIndex(landscapeChoiceOf(search))).toBe(0);
     }
-    expect(landscapeChoiceIndex(undefined)).toBe(0);
   });
 
   it("makes Random a New World on any Landscape, whichever is running", () => {
