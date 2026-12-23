@@ -317,7 +317,7 @@ The strip of buttons fixed at the top left of the page: time speed, the **World'
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species Panel, then the **Population Graph**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the **Population Graph**, then the Species Panel). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:

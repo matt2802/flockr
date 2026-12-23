@@ -16,9 +16,9 @@ import {
 } from "./layout";
 
 describe("the default Layout", () => {
-  it("Docks the controls left, the Tools then the Environment, and the Species right, the Species Panel then the Population Graph", () => {
+  it("Docks the controls left, the Tools then the Environment, and the Species right, the Population Graph then the Species Panel", () => {
     expect(DEFAULT_LAYOUT.docks.left).toEqual(["tools", "environment"]);
-    expect(DEFAULT_LAYOUT.docks.right).toEqual(["species", "population"]);
+    expect(DEFAULT_LAYOUT.docks.right).toEqual(["population", "species"]);
   });
 });
 
@@ -421,7 +421,7 @@ describe("saving the Layout", () => {
       }),
     );
     expect(parsed).toEqual({
-      docks: { left: ["tools", "environment"], right: ["species", "population"] },
+      docks: { left: ["tools", "environment"], right: ["population", "species"] },
       floating: [],
       // The Species Panel is new to that Layout, so it goes behind the rest.
       stackingOrder: ["species", "tools", "environment", "population"],
@@ -434,7 +434,7 @@ describe("saving the Layout", () => {
       savedLayout({
         docks: {
           left: ["tools", "minimap", "environment"],
-          right: ["species", "tools", 7, "population", "speciesCard"],
+          right: ["population", "tools", 7, "species", "speciesCard"],
         },
         floating: [
           {
@@ -500,7 +500,7 @@ describe("saving the Layout", () => {
       const parsed = parseLayout(
         savedLayout({
           ...DEFAULT_LAYOUT,
-          docks: { left: ["tools"], right: ["species", "population"] },
+          docks: { left: ["tools"], right: ["population", "species"] },
           floating: [{ panel: "environment", position: { xPx: 40, yPx: 60 }, lastDockPlace }],
         }),
       );

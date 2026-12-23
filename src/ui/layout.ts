@@ -4,7 +4,7 @@
  * tested on its own; App renders it.
  */
 
-const PANEL_IDS = ["tools", "environment", "species", "population"] as const;
+const PANEL_IDS = ["tools", "environment", "population", "species"] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -77,7 +77,7 @@ export interface Layout {
  * its kind belongs to.
  */
 export const DEFAULT_LAYOUT: Layout = {
-  docks: { left: ["tools", "environment"], right: ["species", "population"] },
+  docks: { left: ["tools", "environment"], right: ["population", "species"] },
   floating: [],
   stackingOrder: PANEL_IDS,
   collapsed: [],
