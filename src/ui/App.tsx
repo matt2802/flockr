@@ -19,7 +19,7 @@ import { TICKS_PER_SECOND } from "./units";
 import {
   newWorld,
   RANDOM_LANDSCAPE,
-  searchOf,
+  replaySearchOf,
   worldFromUrl,
   type WorldFromUrl,
 } from "./worldFromUrl";
@@ -203,7 +203,7 @@ export function App() {
     setPendingEnvironment(undefined);
     setSelectedSpeciesId(0);
     const { pathname, search, hash } = window.location;
-    window.history.replaceState(null, "", `${pathname}${searchOf(opened, search)}${hash}`);
+    window.history.replaceState(null, "", `${pathname}${replaySearchOf(opened, search)}${hash}`);
   }
 
   function startNewWorld(): void {

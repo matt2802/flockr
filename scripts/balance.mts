@@ -38,7 +38,13 @@ import {
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
-import { familyEndings, judgeBalanceBar, type BarRun, type Condition } from "./balanceBar";
+import {
+  BALANCE_BAR,
+  familyEndings,
+  judgeBalanceBar,
+  type BarRun,
+  type Condition,
+} from "./balanceBar";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -131,11 +137,12 @@ interface Founding {
 // Classic is the default: the Landscape the default World is.
 const DEFAULT_LANDSCAPE = "classic";
 
+// The Balance Bar's runs, so that a run with no options is judged against it.
 const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
-  seeds: [1, 2, 3, 4, 5],
-  rates: [0.5, 1, 2],
-  // Ten minutes at normal speed (60 ticks a second).
-  ticks: 36_000,
+  seeds: BALANCE_BAR.randomSeeds,
+  // The dial's multiples of the default Food regrowth rate, which is 1.
+  rates: BALANCE_BAR.dial,
+  ticks: BALANCE_BAR.ticks,
   every: 3_000,
   mutation: undefined,
   threshold: undefined,
@@ -194,7 +201,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     },
   });
   const populations: number[][] = [];
-  const boids: number[] = [];
+  const boidCounts: number[] = [];
   const herbivores: number[] = [];
   const carnivores: number[] = [];
   const food: number[] = [];
@@ -202,7 +209,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
-    boids.push(snapshot.boids.length);
+    boidCounts.push(snapshot.boids.length);
     const carnivoreCount = snapshot.boids.filter(
       (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
     ).length;
@@ -235,7 +242,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   return {
     seed,
     rate,
-    boids,
+    boidCounts,
     species: end.species.map(
       ({ id, name, parentSpeciesId, population, averageTraits, averages }) => ({
         id,
@@ -477,19 +484,19 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   const bar = judgeBalanceBar(results, defaultRate);
   console.log(`\n=== Balance bar: ${options.landscape.label} ===`);
   if (
-    options.ticks !== DEFAULT_OPTIONS.ticks ||
-    options.seeds.length !== DEFAULT_OPTIONS.seeds.length
+    options.ticks !== BALANCE_BAR.ticks ||
+    options.seeds.length !== BALANCE_BAR.randomSeeds.length
   ) {
     console.log(
-      `The bar is set at ${DEFAULT_OPTIONS.ticks} ticks across ${DEFAULT_OPTIONS.seeds.length} ` +
+      `The bar is set at ${BALANCE_BAR.ticks} ticks across ${BALANCE_BAR.randomSeeds.length} ` +
         `Random Seeds; these runs had ${options.ticks} ticks across ${options.seeds.length}.`,
     );
   }
-  const line = (label: string, { verdict, finding }: Condition): void =>
+  const line = ({ label, verdict, finding }: Condition): void =>
     console.log(`  ${VERDICT_LABELS[verdict].padEnd(12)}${label}: ${finding}`);
-  line(`2 Species Families alive in 4 of 5 seeds, at ${defaultRate}×`, bar.families);
-  line(`no collapse to 0 Boids in any seed, at ${defaultRate}×`, bar.collapse);
-  line("Food regrowth dial, Boids at 0.5× < 1× < 2×", bar.dial);
+  line(bar.families);
+  line(bar.collapse);
+  line(bar.dial);
   console.log(`  ${VERDICT_LABELS[bar.overall].padEnd(12)}overall`);
   printSeedEndings(
     results.filter((run) => run.rate === defaultRate),

@@ -4,7 +4,7 @@ import {
   LANDSCAPE_CHOICES,
   newWorld,
   RANDOM_LANDSCAPE,
-  searchOf,
+  replaySearchOf,
   worldFromUrl,
 } from "./worldFromUrl";
 
@@ -52,14 +52,17 @@ describe("the World a page URL opens", () => {
 describe("the URL of the running World", () => {
   it("names its Landscape and Random Seed, so that reloading it replays the World", () => {
     const world = worldFromUrl("", always(0.25));
-    const search = searchOf(world, "");
+    const search = replaySearchOf(world, "");
 
     expect(search).toBe(`?landscape=classic&seed=${String(2 ** 30)}`);
     expect(worldFromUrl(search, always(0.75)).conditions).toEqual(world.conditions);
   });
 
   it("keeps ?boids= and the rest of the query string", () => {
-    const search = searchOf(worldFromUrl("?boids=680", always(0)), "?seed=9&boids=680&debug=1");
+    const search = replaySearchOf(
+      worldFromUrl("?boids=680", always(0)),
+      "?seed=9&boids=680&debug=1",
+    );
 
     expect(new URLSearchParams(search).get("seed")).toBe("0");
     expect(new URLSearchParams(search).get("debug")).toBe("1");

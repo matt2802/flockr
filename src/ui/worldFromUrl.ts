@@ -69,7 +69,7 @@ export function newWorld(
  * The query string that replays `world`: `search` with its Landscape and Random Seed in place of
  * any it named, and everything else it held, such as ?boids=, kept.
  */
-export function searchOf(
+export function replaySearchOf(
   world: Pick<WorldFromUrl, "landscape" | "randomSeed">,
   search: string,
 ): string {
