@@ -9,7 +9,7 @@ import {
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
 const DEFAULT_RATE = 1;
-const AVERAGES = { speed: 2, mass: 1, diet: 0.1 };
+const AVERAGES = { speed: 2, mass: 1, diet: 0.1, thicketAttitude: 0 };
 
 /** A Species created with the World, alive with `population` Boids. */
 function created(id: number, name: string, population: number): SpeciesEnding {
@@ -199,9 +199,9 @@ describe("the Balance Bar's conditions", () => {
 
 describe("the balance harness's report of how a seed ended", () => {
   it("lists each surviving Species Family with the averages of each of its surviving Species", () => {
-    const coral = { speed: 2.1, mass: 0.9, diet: 0.05 };
-    const coralII = { speed: 3.4, mass: 0.6, diet: 0.1 };
-    const blueII = { speed: 2.8, mass: 1.6, diet: 0.9 };
+    const coral = { speed: 2.1, mass: 0.9, diet: 0.05, thicketAttitude: 0.4 };
+    const coralII = { speed: 3.4, mass: 0.6, diet: 0.1, thicketAttitude: 1.2 };
+    const blueII = { speed: 2.8, mass: 1.6, diet: 0.9, thicketAttitude: -0.7 };
     const species: SpeciesEnding[] = [
       { id: 0, name: "Coral", parentSpeciesId: null, population: 150, averages: coral },
       { id: 1, name: "Blue", parentSpeciesId: null, population: 0, averages: null },

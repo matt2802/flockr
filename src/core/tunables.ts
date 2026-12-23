@@ -4,7 +4,8 @@ import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { LineUpRecipe } from "./lineUps";
 import type { Template } from "./templates";
-import type { SpeciesDefinition } from "./world";
+import type { Thicket } from "./thicket";
+import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -34,6 +35,8 @@ export const DEFAULT_SEED: Genome = {
   carcassAttitude: 0,
   // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
   playerAttitude: -2,
+  // Boids start indifferent to Thicket, so evolution discovers whether to seek it out.
+  thicketAttitude: 0,
 };
 
 /** The bounds of every Attitude, from chasing hard to fleeing hard. */
@@ -58,6 +61,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   foodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
+  thicketAttitude: ATTITUDE_BOUNDS,
 };
 
 /**
@@ -330,6 +334,28 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  */
 export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
 
+/**
+ * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
+ * Set so that a Boid of the greatest Mass the Trait bounds allow, which is near that limit, loses
+ * well over half its speed in Thicket (THICKET_HALF_SLOWING_MASS sets how fast the curve rises).
+ */
+export const THICKET_MOST_SLOWING = 0.7;
+
+/**
+ * The Mass Thicket takes half of THICKET_MOST_SLOWING from: twice the Mass of a default Seed's
+ * Boid, so that Boid loses a third of it, a Boid of the least Mass hardly any, and a Boid of the
+ * greatest Mass most of it.
+ */
+export const THICKET_HALF_SLOWING_MASS =
+  2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
+
+/**
+ * The fraction of its Sight range a Boid keeps while it is in Thicket: half, so that hiding in it
+ * costs a small Boid sight of what is coming, and a hunter lurking there is half-blind too. Only
+ * the range is cut, not the cone, and only the Sight of the Boids inside: others see them as ever.
+ */
+export const THICKET_SIGHT_RANGE_FRACTION = 0.5;
+
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 
@@ -342,7 +368,7 @@ export const GROUP_RANGE = 25;
 
 /**
  * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
- * towards 1, so a flock of hundreds doesn't swamp every other Cue.
+ * towards 1, so a flock of hundreds doesn't drown out every other Cue.
  */
 export const GROUP_CUE_HALF_SIZE = 5;
 
@@ -470,6 +496,8 @@ const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 export const CLASSIC_IN_MOUTHFULS: {
   readonly species: readonly Omit<SpeciesDefinition, "boidCount">[];
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
+  readonly thickets: readonly Thicket[];
+  readonly obstacles: readonly Obstacle[];
 } = {
   species: [
     { ...CORAL, seed: GRAZER_CENTRE },
@@ -490,6 +518,31 @@ export const CLASSIC_IN_MOUTHFULS: {
     { x: 1450, y: 750, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 150, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 1450, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+  ],
+  // A crescent of Thicket hugging the left bush's outer side, over its rim and the ground beyond:
+  // small Boids can graze the rim in it, out of reach of a big hunter, which bogs down there, while
+  // the right bush stays open ground, so the two bushes reward different sizes.
+  thickets: [
+    {
+      x: 400,
+      y: 623,
+      radius: 50,
+      moreDiscs: [
+        { x: 338, y: 568, radius: 60 },
+        { x: 304, y: 492, radius: 70 },
+        { x: 304, y: 408, radius: 70 },
+        { x: 338, y: 332, radius: 60 },
+        { x: 400, y: 277, radius: 50 },
+      ],
+    },
+  ],
+  // Three Obstacles in the open ground between the Patches, each clear of every Patch's Food by
+  // more than the biggest Boid, so all of it can still be reached: one between the bushes, one
+  // beyond each bush, to break up the open ground without walling any of it off.
+  obstacles: [
+    { x: 800, y: 290, radius: 40 },
+    { x: 300, y: 200, radius: 35 },
+    { x: 1280, y: 690, radius: 45 },
   ],
 };
 
@@ -605,6 +658,179 @@ export const ARCHIPELAGO_LAYOUT = {
   edgeClearance: AVOIDANCE_LOOKAHEAD,
   /** How many places a Patch tries before its share of the budget passes to the next Patch. */
   placementTries: 200,
+} as const;
+
+/**
+ * Oasis' layout, in World units of a LANDSCAPE_WORLD_SIZE World: one big, rich bush near the middle
+ * of the World, holding most of the Food Budget, so the herbivores crowd into one hub, ringed by
+ * Thicket broken by a few gaps, where a hunter can wait for the herbivores coming and going, and
+ * a few sparse crumbs out by the Walls for the searchers.
+ */
+export const OASIS_LAYOUT = {
+  /**
+   * The line-up: mostly grazers, to stand and eat at the one big bush, and a hunter to wait for them
+   * at the Thicket's edge.
+   */
+  lineUp: {
+    herbivoreSpecies: { min: 1, max: 2 },
+    herbivoreTemplates: { grazer: 2, darter: 1 },
+    carnivoreTemplates: { hunter: 1 },
+    scavengerChance: 0.25,
+  } satisfies LineUpRecipe,
+  /** The bush's Food: as rich as Classic's bushes, a meal a big Boid stands at. */
+  bushRichnessMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  /** The crumbs' Food: as poor as Classic's crumbs, a Mouthful for a small Boid. */
+  crumbRichnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /**
+   * The share of the Food Budget the crumbs regrow between them: less than Classic's crumbs do,
+   * so they are sparse and the bush is the hub. The bush regrows the rest.
+   */
+  crumbsShareOfBudget: { min: 0.1, max: 0.2 } satisfies Range,
+  /** How many crumbs share it. */
+  crumbs: { min: 4, max: 7 } satisfies Range,
+  /** How much bigger or smaller a crumb is than an even share of the crumbs' Food. */
+  crumbShareOfEvenShare: { min: 0.6, max: 1.4 } satisfies Range,
+  /**
+   * How far every crumb stays from the World's edges: a Boid's lookahead for Walls, so the Wall
+   * doesn't steer Boids off the Food it grows. Each crumb is pressed out against it.
+   */
+  crumbEdgeClearance: AVOIDANCE_LOOKAHEAD,
+  /**
+   * The open ground a crumb keeps from the ring, and from other crumbs: a default Boid's Sight
+   * range, so it is found by searching, not seen from the ring.
+   */
+  crumbGap: DEFAULT_SEED.sightRange,
+  /** The open ground a crumb keeps from the bush: out of sight of Boids grazing it. */
+  crumbGapFromBush: 2 * DEFAULT_SEED.sightRange,
+  /** How many places a crumb tries before its share passes to the next crumb. */
+  crumbPlacementTries: 200,
+  /**
+   * How many overlapping discs the bush is strung from, along a line through its middle: from a
+   * rounded bush to a long one, which fits the World's width better than its height.
+   */
+  bushDiscs: { min: 2, max: 4 } satisfies Range,
+  /** How far apart neighbouring discs sit along the bush, in the radius of the biggest. */
+  bushDiscSpacingRadii: { min: 0.6, max: 0.9 } satisfies Range,
+  /** Each disc's radius, as a share of the biggest's. */
+  bushDiscRadiusShare: { min: 0.75, max: 1 } satisfies Range,
+  /** How far the bush's line may tilt either way from straight across the World. */
+  bushMostTiltRadians: 0.25,
+  /** How far the bush's middle may sit from the World's middle, as a share of each side. */
+  bushMostShiftShare: 0.04,
+  /**
+   * The open ground between the bush's edge and the ring of Thicket, from none to half a default
+   * Boid's Sight range: narrow, so a Boid at the bush sees the ring's edge.
+   */
+  ringGapFromBush: { min: 0, max: DEFAULT_SEED.sightRange / 2 } satisfies Range,
+  /**
+   * How thick the ring is: at least a default Boid's Sight range, so that one in its middle, its
+   * Sight cut, sees open ground on neither side; at most twice that.
+   */
+  ringThickness: { min: DEFAULT_SEED.sightRange, max: 2 * DEFAULT_SEED.sightRange } satisfies Range,
+  /** Each of the ring's discs' radius, as a share of half its thickness, so its edges are ragged. */
+  ringDiscRadiusShare: { min: 0.85, max: 1.15 } satisfies Range,
+  /**
+   * How far apart the ring's discs sit along it, in half its thickness: close enough that each
+   * overlaps the next well, so that the ring is solid between its gaps.
+   */
+  ringDiscSpacing: 1,
+  /** How many gaps break the ring, so the herbivores can come and go at full speed. */
+  ringGaps: { min: 1, max: 3 } satisfies Range,
+  /**
+   * How wide a gap is, between the discs either side of it: as Canyons' gaps are, from a choke
+   * point that only a few of the biggest Boids pass at once to a wider way through.
+   */
+  ringGapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE } satisfies Range,
+} as const;
+
+/**
+ * Riverlands' layout, in World units of a LANDSCAPE_WORLD_SIZE World: a River of Food Patches winding
+ * across the World from the left Wall to the right, lined with Thicket Banks, which herds can follow
+ * from stretch to stretch and hunters can work from the Banks.
+ */
+export const RIVERLANDS_LAYOUT = {
+  /** The line-up: grazers and darters, to follow the river's Food, and a hunter. */
+  lineUp: {
+    herbivoreSpecies: { min: 1, max: 2 },
+    herbivoreTemplates: { grazer: 1, darter: 1 },
+    carnivoreTemplates: { hunter: 1 },
+    scavengerChance: 0.25,
+  } satisfies LineUpRecipe,
+  /** The height the river winds about, as a share of the World's height: near its middle. */
+  middleHeightShare: { min: 0.42, max: 0.58 } satisfies Range,
+  /**
+   * The windings laid over each other to make the river's course: a wide meander, and a shorter,
+   * gentler wiggle on it, each with an amplitude either way and a length across the World. The
+   * Food Budget fixes the river's area, so the more it meanders the longer and narrower it is: this
+   * much makes it a strip rather than a few lakes, though its tightest bends are then narrower than
+   * it is wide, and a Bank leaves out its discs there that would reach over the river's middle.
+   */
+  windings: [
+    { amplitude: { min: 110, max: 160 }, length: { min: 650, max: 950 } },
+    { amplitude: { min: 0, max: 20 }, length: { min: 400, max: 700 } },
+  ] satisfies readonly { amplitude: Range; length: Range }[],
+  /** How far the river swells and narrows either way of its usual width, as a share of it. */
+  widthSwingShare: { min: 0.15, max: 0.35 } satisfies Range,
+  /** The length along the river of one swell and narrowing. */
+  widthWindingLength: { min: 400, max: 900 } satisfies Range,
+  /**
+   * How far from the left and right Walls the river's middle line starts and ends: a Boid's
+   * lookahead for Walls and more, so the river reaches across the World without running into them.
+   */
+  endInset: 2 * AVOIDANCE_LOOKAHEAD,
+  /**
+   * How far apart the river's Food discs sit along it: well under its width, so that each overlaps
+   * the next into a smooth strip.
+   */
+  foodDiscSpacing: 50,
+  /**
+   * How far every Food disc stays from the World's edges: a Boid's lookahead for Walls, so the
+   * Wall doesn't steer Boids off the Food it grows.
+   */
+  edgeClearance: AVOIDANCE_LOOKAHEAD,
+  /**
+   * How many stretches the river is cut into, each its own Food Patch, and how much longer or
+   * shorter each is than an even share of the river.
+   */
+  stretches: { min: 2, max: 3 } satisfies Range,
+  stretchShareOfEvenShare: { min: 0.8, max: 1.25 } satisfies Range,
+  /**
+   * How long the stretch that grows crumbs is beside an even share of the river: shorter than the
+   * rest, so that over Random Seeds about as much of the Food's Energy is in crumbs as in Classic.
+   */
+  poorStretchShareOfEvenShare: { min: 0.35, max: 0.55 } satisfies Range,
+  /**
+   * The open ground between one stretch and the next: room for the biggest Boid to stand between
+   * them, so that the stretches read as a chain of separate Patches.
+   */
+  gapBetweenStretches: 2 * TRAIT_BOUNDS.size.max,
+  /**
+   * One stretch, drawn from the Random Seed, grows crumbs and the rest grow bushes: like Classic,
+   * most of the Food's Energy is in rich bushes for big Boids that stand and eat, and some is in
+   * crumbs for fast searchers.
+   */
+  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /**
+   * How many Thicket banks line each side of the river, each somewhere along its own equal length
+   * of river and lining this share of it: open ground between them lets Boids that keep out of
+   * Thicket reach the water, while banks give small Boids somewhere to slip into beside it.
+   */
+  banksPerSide: { min: 2, max: 3 } satisfies Range,
+  bankLengthShare: { min: 0.4, max: 0.8 } satisfies Range,
+  /**
+   * The radius of a bank's Thicket discs, half its width: a few times the biggest Boid, so that a
+   * big hunter bogs down crossing it.
+   */
+  bankDiscRadius: {
+    min: 2 * TRAIT_BOUNDS.size.max,
+    max: 3 * TRAIT_BOUNDS.size.max,
+  } satisfies Range,
+  /**
+   * How far a bank reaches over the river's edge, as a share of its width: Food grows in Thicket
+   * there, which small Boids can graze out of a big hunter's reach.
+   */
+  bankReachShare: 0.3,
 } as const;
 
 /**

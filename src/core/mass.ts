@@ -22,6 +22,8 @@ import {
   MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED,
   REPRODUCTION_ENERGY_PER_MASS,
   SPEED_MASS_HALVING_TURN,
+  THICKET_HALF_SLOWING_MASS,
+  THICKET_MOST_SLOWING,
   TRAIT_ENERGY_PER_TICK,
 } from "./tunables";
 
@@ -49,6 +51,15 @@ export function massOf(size: number, toughness: number): number {
  */
 export function maxTurnRadiansPerTickOf(speed: number, mass: number): number {
   return LIGHTEST_TURN_RADIANS_PER_TICK / (1 + (speed * mass) / SPEED_MASS_HALVING_TURN);
+}
+
+/**
+ * The fraction of its speed a Boid of `mass` keeps while it is in Thicket: Thicket takes more of it
+ * the more Mass the Boid has, rising towards THICKET_MOST_SLOWING. Only how far it moves changes:
+ * its Upkeep and its Turning Circle stay those of its full speed.
+ */
+export function thicketSpeedFractionOf(mass: number): number {
+  return 1 - (THICKET_MOST_SLOWING * mass) / (mass + THICKET_HALF_SLOWING_MASS);
 }
 
 /**
@@ -212,8 +223,9 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * (Reproduction Energy, Energy Capacity, Gut capacity, the Mouthful, maximum Health, the Energy it
  * is worth at Death), which costs about what reading a buffer does, and every cached buffer has to
  * be grown and copied as Boids are added and die. Eating Time is a power but is read once per
- * Mouthful, not every tick. Either way a law gives the same number cached or not, since both are
- * worked out by the same law from the same Mass.
+ * Mouthful, not every tick, and Thicket's slowing is read only for the Boids in Thicket. Either
+ * way a law gives the same number cached or not, since both are worked out by the same law from
+ * the same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;

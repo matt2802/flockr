@@ -21,11 +21,21 @@ An edge of the **World** that **Boids** cannot pass, and that acts like an **Obs
 A solid shape, placed by the user or laid out by a **Landscape**, that **Boids** steer around and cannot pass through.
 _Avoid_: Rock, barrier
 
+**Blob**:
+A shape made of one or more overlapping discs that act as one, whose area counts each overlap once. It is the shape of a **Food Patch** and of a **Thicket**, so either can take any shape.
+_Avoid_: Disc union
+
 **Ridge**:
 A winding chain of overlapping **Obstacles** that a **Landscape** raises from one **Wall** to the opposite one, broken by gaps that Boids pass through. Canyons' Ridges divide the **World** into **Valleys**, each with **Food** down its middle, linked only through the gaps: choke points where carnivores can wait for herbivores moving between Valleys. A Ridge never seals a Valley off.
 
 **Valley**:
 The open ground between two neighbouring **Ridges**, or between a Ridge and the **Wall** beyond it. In Canyons each Valley grows one **Food Patch** down its middle, so herbivores grazing from one Valley to the next must pass through a Ridge's gaps.
+
+**River**:
+A long, winding chain of **Food Patches** that a **Landscape** lays across the **World**, from near one **Wall** to near the opposite one. Each Patch is a stretch of the River, with open ground between it and the next. Riverlands' River swells and narrows along its length. One stretch, shorter than the rest, grows crumbs and the others grow bushes, so herds move along it from stretch to stretch. **Banks** line it.
+
+**Bank**:
+A strip of **Thicket** that lines a **River**, reaching over its edge so that **Food** grows in it. Open ground between Banks lets Boids reach the River without entering Thicket. A Bank never reaches over the River's middle, and it stops at the open ground between stretches.
 
 **Tick**:
 One fixed-length step of the **World's** simulation. All time inside the World is counted in Ticks; speeding up or slowing down time changes how many Ticks run per second, never what a Tick does.
@@ -39,7 +49,7 @@ The number a **World's** random generator starts from. The same Random Seed and 
 _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
-A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
+A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles**, **Thicket** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
 _Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
 
 **Line-up**:
@@ -69,7 +79,7 @@ Descriptive roles for **Species** whose observed behaviour amounts to one huntin
 A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
 
 **Sight**:
-What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both.
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both. **Thicket** halves the range of a Boid inside it.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:
@@ -85,11 +95,15 @@ A stationary, non-**Boid** resource that regrows over time in **Food Patches** a
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
-A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. A Patch can be any blob shape: one or more overlapping discs that act as a single Patch, with one Food Richness, whose area counts each overlap once. Food grows anywhere inside it, but never inside an **Obstacle**. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each: the brush paints one disc a dab, and erasing removes every Patch it touches, whole, but never **Fertile Ground**.
+A region of the **World** where **Food** regrows, at the **Environment's** regrowth rate, up to a cap set by its area. A Patch can be any **Blob**: one or more overlapping discs that act as a single Patch, with one Food Richness. Food grows anywhere inside it, but never inside an **Obstacle**. Both its regrowth and its cap are counted in **Energy**, not Food, so the Energy it regrows per **Tick** depends on its area and the regrowth rate alone, and a partly eaten Food holds back only the Energy left in it. Its **Food Richness** sets how that Energy is parcelled into Food. The user can paint and erase them, choosing the Food Richness of each: the brush paints one disc a dab, and erasing removes every Patch it touches, whole, but never **Fertile Ground**.
 
 **Food Richness**:
 The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows a few big Food, "bushes" that many **Boids** can take **Mouthfuls** of and a big Boid can stand at; a poor one grows many small Food that a small Boid takes in a **Mouthful** or two, which reward fast searchers when the Patches are scattered. Rich Food is drawn bigger.
 _Avoid_: Food value, quality, density
+
+**Thicket**:
+Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+_Avoid_: Mud, terrain, swamp
 
 **Hazard**:
 A user-placed zone that drains **Energy** from **Boids** inside it.
@@ -162,7 +176,7 @@ One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:
-A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Hazards**, **Shelter** and the **Player**.
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
@@ -259,7 +273,7 @@ Bringing new **Boids** of a **Species** into the **World** other than by **Repro
 _Avoid_: Create, add
 
 **Tool**:
-What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, painting and erasing **Food Patches**, painting at a chosen **Food Richness**, and painting and erasing **Thicket**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
 _Avoid_: pointer mode, cursor mode
 
 **Seed**:
@@ -267,7 +281,7 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Template**:
-A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
+A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. It leaves the **Thicket** **Attitude** at ignore, where every Seed starts it. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
 _Avoid_: Preset, archetype
 
 **Newcomer**:
@@ -312,7 +326,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass** and **Diet** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

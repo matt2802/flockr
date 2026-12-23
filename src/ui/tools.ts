@@ -6,6 +6,8 @@ const BOIDS_PER_BRUSH_DAB = 4;
 // Each dab of the Obstacle brush places one disc. With discs this size at the brush spacing, they
 // overlap into a solid stroke.
 const OBSTACLE_BRUSH_RADIUS = 20;
+// Each dab of the Thicket brush paints one disc, like the Food brush, overlapping into a stroke.
+const THICKET_BRUSH_RADIUS = 30;
 
 /** Where a press or drag on the World lands, and what it acts for. */
 export interface Dab {
@@ -110,6 +112,20 @@ export const TOOLS = {
     brushRadius: BRUSH_RADIUS,
     drags: true,
     act: ({ x, y, tick }) => ({ type: "eraseFoodPatches", tick, x, y, radius: BRUSH_RADIUS }),
+  },
+  paintThicket: {
+    label: "Paint Thicket",
+    title: "Drag to paint Thicket, which slows the Boids in it, the heavier the more",
+    brushRadius: THICKET_BRUSH_RADIUS,
+    drags: true,
+    act: ({ x, y, tick }) => ({ type: "paintThicket", tick, x, y, radius: THICKET_BRUSH_RADIUS }),
+  },
+  eraseThicket: {
+    label: "Erase Thicket",
+    title: "Drag to erase the Thickets the brush touches",
+    brushRadius: BRUSH_RADIUS,
+    drags: true,
+    act: ({ x, y, tick }) => ({ type: "eraseThickets", tick, x, y, radius: BRUSH_RADIUS }),
   },
 } as const satisfies Readonly<Record<string, ToolSpec>>;
 

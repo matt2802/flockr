@@ -13,6 +13,7 @@ import type { Obstacle } from "./obstacles";
 import type { Random } from "./random";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
 import type { RunningTallies } from "./tallies";
+import type { Thickets } from "./thicket";
 
 // A Tick runs in named Phases, in a fixed order. Each Phase runs its own mechanics in their order,
 // states once why that order is the one it needs, and writes its own Tallies into `tallies` as it
@@ -43,6 +44,7 @@ export interface TickWorld {
   readonly foodGround: FoodGround;
   readonly carcasses: CarcassSupply;
   readonly obstacles: readonly Obstacle[];
+  readonly thickets: Thickets;
   readonly player: Readonly<PlayerState>;
   readonly species: TickSpecies;
   readonly random: Random;
@@ -68,12 +70,11 @@ export function runTick(world: TickWorld): void {
  * for steering and eating alike.
  */
 function sensingAndMoving(world: TickWorld): void {
-  const { boids, food, carcasses, obstacles, bounds, tallies } = world;
-  indexFood(food);
-  indexCarcasses(carcasses);
-  tallies.boidTicks += boids.count;
-  steerBoids(boids, world.sightGrid, obstacles, food, carcasses, world.player, bounds, tallies);
-  moveBoids(boids, obstacles, bounds, world.random);
+  indexFood(world.food);
+  indexCarcasses(world.carcasses);
+  world.tallies.boidTicks += world.boids.count;
+  steerBoids(world);
+  moveBoids(world);
 }
 
 /**

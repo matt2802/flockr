@@ -1,6 +1,6 @@
 import { foodPatchOf } from "./food";
 import type { Disc } from "./geometry";
-import { foodBudgetShareOf } from "./foodBudget";
+import { sizeForFoodBudget } from "./foodBudget";
 import type { Landscape } from "./landscapes";
 import { lineUpFrom } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
@@ -149,18 +149,9 @@ function roomAt(x: number, y: number, obstacles: readonly Obstacle[]): number {
  * narrow stretch of a Valley big enough to join their neighbours.
  */
 function radiusForFoodBudget(valleyDiscs: readonly (readonly Disc[])[]): number {
-  const shareAt = (radius: number) =>
-    foodBudgetShareOf({
-      foodPatches: valleyDiscs.map((discs) => foodPatchOf(heldTo(discs, radius))),
-    });
-  let low = 0;
-  let high: number = LANDSCAPE_WORLD_SIZE.height;
-  for (let i = 0; i < 40; i++) {
-    const middle = (low + high) / 2;
-    if (shareAt(middle) < 1) low = middle;
-    else high = middle;
-  }
-  return high;
+  return sizeForFoodBudget((radius) =>
+    valleyDiscs.map((discs) => foodPatchOf(heldTo(discs, radius))),
+  );
 }
 
 /** `discs`, each held to `radius` at most. */

@@ -78,6 +78,11 @@ export const TRAIT_NAMES = [
   "carcassAttitude",
   /** Attitude towards the Player. */
   "playerAttitude",
+  /**
+   * Attitude towards Thicket it can see. Positive heads into Thicket and, once in, keeps away from
+   * its edge; negative keeps out of Thicket and, once in, heads for the open ground it sees.
+   */
+  "thicketAttitude",
 ] as const;
 
 export type TraitName = (typeof TRAIT_NAMES)[number];
