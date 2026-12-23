@@ -1,6 +1,6 @@
 import { constrainGenome, spreadGenome, type Genome, type TraitShares } from "./genome";
 import type { Random } from "./random";
-import { TEMPLATES } from "./tunables";
+import { CARNIVORE_DIET_THRESHOLD, TEMPLATES } from "./tunables";
 
 /** The Templates there are, by name. */
 export type TemplateName = "grazer" | "darter" | "hunter" | "scavenger";
@@ -26,5 +26,23 @@ export function seedFrom(template: Template, random: Random): Genome {
 export function templateNamed(name: TemplateName): Template {
   const template = TEMPLATES.find((candidate) => candidate.name === name);
   if (!template) throw new Error(`No Template is called ${name}`);
+  return template;
+}
+
+/**
+ * What the user picks a new Species' Template by: a Template by name, or any herbivore or any
+ * carnivore Template, drawn evenly.
+ */
+export type TemplateChoice = TemplateName | "randomHerbivore" | "randomCarnivore";
+
+/** The Template `choice` names, drawing one evenly from its kind if it names a kind. */
+export function templateChosen(choice: TemplateChoice, random: Random): Template {
+  if (choice !== "randomHerbivore" && choice !== "randomCarnivore") return templateNamed(choice);
+  const carnivorous = choice === "randomCarnivore";
+  const kind = TEMPLATES.filter(
+    (template) => constrainGenome(template.centre).diet > CARNIVORE_DIET_THRESHOLD === carnivorous,
+  );
+  const template = kind[Math.floor(random() * kind.length)];
+  if (!template) throw new Error(`No Template fits ${choice}`);
   return template;
 }
