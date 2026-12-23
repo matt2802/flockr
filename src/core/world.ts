@@ -31,6 +31,14 @@ import {
 import { createRandom } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import { createSpeciesRegistry } from "./speciesRegistry";
+import {
+  createThickets,
+  eraseThickets,
+  hasPositiveThicketDiscs,
+  paintThicket,
+  type Thicket,
+  type ThicketShape,
+} from "./thicket";
 import type { PlayerState } from "./steering";
 import type { TemplateChoice } from "./templates";
 import { runTick, type TickWorld } from "./tick";
@@ -47,6 +55,7 @@ import {
 import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_JITTER_IN_MUTATIONS } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
+export type { Thicket } from "./thicket";
 export type { SpeciesAverages } from "./traitStatistics";
 
 export interface InitialConditions {
@@ -74,6 +83,8 @@ export interface InitialConditions {
   readonly environment?: Partial<Environment>;
   /** Food Patches the World starts with, already full of Food so that it opens alive. */
   readonly foodPatches?: readonly FoodPatch[];
+  /** Thickets the World starts with. They may overlap Food Patches, Obstacles and each other. */
+  readonly thickets?: readonly Thicket[];
 }
 
 /** What the user chooses when creating a Species. */
@@ -206,6 +217,22 @@ export type Action =
        * but never Fertile Ground.
        */
       readonly type: "eraseFoodPatches";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+    }
+  | {
+      /** Paints a Thicket: a disc of it. A radius that isn't positive paints nothing. */
+      readonly type: "paintThicket";
+      readonly tick: number;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+    }
+  | {
+      /** Removes every Thicket that overlaps the disc of `radius` around (x, y), whole. */
+      readonly type: "eraseThickets";
       readonly tick: number;
       readonly x: number;
       readonly y: number;
@@ -359,6 +386,13 @@ export interface FertileGroundSnapshot extends Disc {
   readonly energyFaded: number;
 }
 
+/**
+ * A Thicket. The same array of them comes back in every snapshot until one is painted or erased,
+ * and each one's `moreDiscs` is the same array for as long as it exists, so a renderer can keep
+ * what it worked out from their shapes.
+ */
+export type ThicketSnapshot = ThicketShape;
+
 /** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
   readonly x: number;
@@ -407,6 +441,7 @@ export interface WorldSnapshot {
   /** The Food Patches painted or laid out: never Fertile Ground, which `fertileGround` holds. */
   readonly foodPatches: readonly FoodPatchSnapshot[];
   readonly fertileGround: readonly FertileGroundSnapshot[];
+  readonly thickets: readonly ThicketSnapshot[];
   readonly food: readonly FoodSnapshot[];
   readonly carcasses: readonly CarcassSnapshot[];
   /**
@@ -449,6 +484,7 @@ export function createWorld(conditions: InitialConditions): World {
   const obstacles: Obstacle[] = [];
   const food = createFoodSupply(width, height);
   const carcasses = createCarcassSupply(width, height);
+  const thickets = createThickets(width, height);
   const foodGround: FoodGround = (x, y) => isFree(obstacles, tickWorld.bounds, x, y);
   const pendingActions: Action[] = [];
   const player: PlayerState = { present: false, x: 0, y: 0 };
@@ -463,6 +499,7 @@ export function createWorld(conditions: InitialConditions): World {
     foodGround,
     carcasses,
     obstacles,
+    thickets,
     player,
     species: registry,
     random,
@@ -482,6 +519,13 @@ export function createWorld(conditions: InitialConditions): World {
   for (const { x, y, radius } of conditions.obstacles ?? []) {
     if (!(radius > 0)) throw new RangeError("An Obstacle needs a positive radius");
     obstacles.push({ x, y, radius });
+  }
+  // Thicket draws nothing from the random generator, so where it is laid out moves nothing else.
+  for (const thicket of conditions.thickets ?? []) {
+    if (!hasPositiveThicketDiscs(thicket)) {
+      throw new RangeError("Every disc of a Thicket needs a positive radius");
+    }
+    paintThicket(thickets, thicket);
   }
   for (const placement of placements) {
     const speciesId = placement.speciesId ?? 0;
@@ -614,6 +658,12 @@ export function createWorld(conditions: InitialConditions): World {
       case "eraseFoodPatches":
         eraseFoodPatches(food, action);
         foodPatchSnapshots = undefined;
+        break;
+      case "paintThicket":
+        if (action.radius > 0) paintThicket(thickets, action);
+        break;
+      case "eraseThickets":
+        eraseThickets(thickets, action);
         break;
       case "setWraparound":
         tickWorld.bounds = createWorldBounds(width, height, action.wraparound);
@@ -764,6 +814,7 @@ export function createWorld(conditions: InitialConditions): World {
         energy: ground.energyToGrow + ground.energy,
         energyFaded: ground.energyFaded,
       })),
+      thickets: thickets.shapes,
       food: snapshotFood,
       carcasses: snapshotCarcasses,
       tallies: tallySnapshotOf(tallies),

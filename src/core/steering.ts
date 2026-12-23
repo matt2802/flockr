@@ -6,6 +6,7 @@ import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
+import { thicketSpeedFractionOf } from "./mass";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { isFree, OBSTACLE_EDGE_GAP, obstacleContaining, type Obstacle } from "./obstacles";
 import type { Random } from "./random";
@@ -17,6 +18,7 @@ import {
   type Sighting,
 } from "./sight";
 import type { RunningTallies } from "./tallies";
+import { isInThicket, type Thickets } from "./thicket";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -294,26 +296,30 @@ function obstacleAvoidanceHeading(
 }
 
 /**
- * Moves every Boid at its full speed along its heading after this tick's turn and a random
- * wander, then keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
+ * Moves every Boid along its heading after this tick's turn and a random wander: at its full
+ * speed, or, if it starts the tick in Thicket, at the part of it its Mass keeps there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
  * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
  * turning, and has a tick less of it to wait (ADR 0005).
  */
 export function moveBoids(
   boids: BoidBuffers,
   obstacles: readonly Obstacle[],
+  thickets: Thickets,
   bounds: WorldBounds,
   random: Random,
 ): void {
-  const { x: xs, y: ys, heading: headings, turn: turns, traits } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, traits, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
     let heading =
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
-    const speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
-    let x = (xs[i] ?? 0) + Math.cos(heading) * speed;
-    let y = (ys[i] ?? 0) + Math.sin(heading) * speed;
+    const startX = xs[i] ?? 0;
+    const startY = ys[i] ?? 0;
+    let speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
+    if (isInThicket(thickets, startX, startY)) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
+    let x = startX + Math.cos(heading) * speed;
+    let y = startY + Math.sin(heading) * speed;
 
     if (wraparound) {
       x = wrapCoordinate(x, width);
@@ -351,8 +357,8 @@ export function moveBoids(
       } else {
         // Wedged between Obstacles or against a Wall: stay put, where it is known to be free, and
         // turn back the way it came.
-        x = xs[i] ?? 0;
-        y = ys[i] ?? 0;
+        x = startX;
+        y = startY;
         heading += Math.PI;
       }
     }

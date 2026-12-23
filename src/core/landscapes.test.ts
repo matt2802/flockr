@@ -45,6 +45,16 @@ describe("Landscapes", () => {
     expect(LANDSCAPES).toContain(classic);
     expect(landscapeNamed("atlantis")).toBeUndefined();
   });
+
+  it("lay out Thicket in the World they start", () => {
+    const thicket = { x: 300, y: 200, radius: 80, moreDiscs: [{ x: 360, y: 200, radius: 60 }] };
+    const landscape: Landscape = {
+      ...landscapeOf([patchOfBudgetShare(1)]),
+      layOut: () => ({ foodPatches: [patchOfBudgetShare(1)], thickets: [thicket] }),
+    };
+
+    expect(createWorld(landscapeConditions(landscape, 1)).snapshot().thickets).toEqual([thicket]);
+  });
 });
 
 describe("every Landscape", () => {

@@ -37,6 +37,8 @@ export type {
   SpeciesAverages,
   SpeciesDefinition,
   SpeciesSnapshot,
+  Thicket,
+  ThicketSnapshot,
   World,
   WorldSnapshot,
 } from "./world";

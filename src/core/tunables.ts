@@ -330,6 +330,21 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  */
 export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
 
+/**
+ * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
+ * Set so that a Boid of the greatest Mass the Trait bounds allow loses about 60% of its speed in
+ * Thicket (THICKET_HALF_SLOWING_MASS sets how fast the curve rises).
+ */
+export const THICKET_MOST_SLOWING = 0.7;
+
+/**
+ * The Mass Thicket takes half of THICKET_MOST_SLOWING from: twice the Mass of a default Seed's
+ * Boid, so that Boid loses a third of it, a Boid of the least Mass hardly any, and a big Boid more
+ * than half its speed.
+ */
+export const THICKET_HALF_SLOWING_MASS =
+  2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
+
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 
@@ -342,7 +357,7 @@ export const GROUP_RANGE = 25;
 
 /**
  * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
- * towards 1, so a flock of hundreds doesn't swamp every other Cue.
+ * towards 1, so a flock of hundreds doesn't drown out every other Cue.
  */
 export const GROUP_CUE_HALF_SIZE = 5;
 

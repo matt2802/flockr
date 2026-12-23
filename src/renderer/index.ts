@@ -1,4 +1,5 @@
 import {
+  AlphaFilter,
   Application,
   BlurFilter,
   Container,
@@ -16,6 +17,7 @@ import {
   type BoidSnapshot,
   type Disc,
   type FoodPatchSnapshot,
+  type ThicketSnapshot,
   type WorldSnapshot,
 } from "../core";
 import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
@@ -29,6 +31,11 @@ const OBSTACLE_COLOUR = 0x3a4458;
 // the wash doesn't build up into a darker seam.
 const FOOD_PATCH_COLOUR = blendColours(0x4caf50, BACKGROUND_COLOUR, 0.08);
 const FOOD_COLOUR = 0x9be564;
+// Thicket is a plain wash of dusky violet, unlike the Food Patches' green and Fertile Ground's
+// brown, laid over the Food Patches translucent so that a Patch inside Thicket still shows. The
+// whole layer is drawn opaque and faded at once, so where Thickets overlap no seam builds up.
+const THICKET_COLOUR = 0x8c7bb8;
+const THICKET_ALPHA = 0.28;
 // Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
 // the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
 // temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
@@ -175,11 +182,13 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const obstacleMask = new Graphics();
   obstacles.mask = obstacleMask;
   const foodPatches = new Graphics();
+  const thickets = new Graphics();
+  thickets.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
   const fertileGround = new Graphics();
-  // Food Patches and Fertile Ground, like Obstacles, may reach past the World's edges, so one mask
-  // over the layer that holds them both keeps them inside it.
+  // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
+  // one mask over the layer that holds them all keeps them inside it.
   const foodPatchMask = new Graphics();
-  const foodPatchLayer = new Container({ children: [foodPatches, fertileGround] });
+  const foodPatchLayer = new Container({ children: [foodPatches, thickets, fertileGround] });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
@@ -239,8 +248,10 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let brushRadius: number | undefined;
   // The Food Patches last drawn, which the core keeps as one array until one is painted or erased.
   let drawnFoodPatches: readonly FoodPatchSnapshot[] | undefined;
-  // Each Food Patch's outline, kept for as long as the core keeps that Patch's discs.
-  const foodPatchOutlines = new WeakMap<readonly Disc[], FoodPatchShape[]>();
+  // The Thickets last drawn, which the core keeps as one array until one is painted or erased.
+  let drawnThickets: readonly ThicketSnapshot[] | undefined;
+  // Each Food Patch's and Thicket's outline, kept for as long as the core keeps its discs.
+  const outlines = new WeakMap<readonly Disc[], FoodPatchShape[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
   /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
@@ -379,12 +390,19 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .fill(0xffffff);
-      // Drawn in World units, so the Patches are traced only when they change, not each time.
+      // Drawn in World units, so the Patches and Thickets are traced only when they change, not
+      // each time.
       foodPatches.position.set(offsetX, offsetY);
       foodPatches.scale.set(scale);
       if (snapshot.foodPatches !== drawnFoodPatches) {
         drawnFoodPatches = snapshot.foodPatches;
-        drawFoodPatches(foodPatches, snapshot.foodPatches, foodPatchOutlines);
+        drawBlobs(foodPatches, snapshot.foodPatches, outlines, FOOD_PATCH_COLOUR);
+      }
+      thickets.position.set(offsetX, offsetY);
+      thickets.scale.set(scale);
+      if (snapshot.thickets !== drawnThickets) {
+        drawnThickets = snapshot.thickets;
+        drawBlobs(thickets, snapshot.thickets, outlines, THICKET_COLOUR);
       }
       fertileGround.clear();
       for (const ground of snapshot.fertileGround) {
@@ -520,28 +538,29 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 }
 
 /**
- * Draws every Food Patch into `graphics`, in World units. A Patch of one disc is a circle; one of
- * several is one smooth outline, so its overlaps show no seams and its joins are rounded. Outlines
- * are traced once per Patch and kept in `outlines`.
+ * Draws every blob, a Food Patch or a Thicket, into `graphics` in `colour`, in World units. A blob
+ * of one disc is a circle; one of several is one smooth outline, so its overlaps show no seams and
+ * its joins are rounded. Outlines are traced once per blob and kept in `outlines`.
  */
-function drawFoodPatches(
+function drawBlobs(
   graphics: Graphics,
-  patches: readonly FoodPatchSnapshot[],
+  blobs: readonly (Disc & { readonly moreDiscs: readonly Disc[] })[],
   outlines: WeakMap<readonly Disc[], FoodPatchShape[]>,
+  colour: number,
 ): void {
   graphics.clear();
-  for (const patch of patches) {
-    if (patch.moreDiscs.length === 0) {
-      graphics.circle(patch.x, patch.y, patch.radius).fill(FOOD_PATCH_COLOUR);
+  for (const blob of blobs) {
+    if (blob.moreDiscs.length === 0) {
+      graphics.circle(blob.x, blob.y, blob.radius).fill(colour);
       continue;
     }
-    let shapes = outlines.get(patch.moreDiscs);
+    let shapes = outlines.get(blob.moreDiscs);
     if (!shapes) {
-      shapes = foodPatchOutline(discsOf(patch));
-      outlines.set(patch.moreDiscs, shapes);
+      shapes = foodPatchOutline(discsOf(blob));
+      outlines.set(blob.moreDiscs, shapes);
     }
     for (const { outline, holes } of shapes) {
-      graphics.poly([...outline]).fill(FOOD_PATCH_COLOUR);
+      graphics.poly([...outline]).fill(colour);
       for (const hole of holes) graphics.poly([...hole]).cut();
     }
   }
