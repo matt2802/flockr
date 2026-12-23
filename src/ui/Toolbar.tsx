@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { buttonStyle, panelStyle } from "./styles";
-import { LANDSCAPE_CHOICES, type LandscapeChoice } from "./worldFromUrl";
+import { LANDSCAPE_CHOICES, landscapeChoiceIndex, type LandscapeChoice } from "./worldFromUrl";
 
 /** Multiplier on the normal tick rate: 0 pauses, below 1 is slow motion, above 1 fast-forwards. */
 export type TimeSpeed = 0 | 0.25 | 1 | 4;
@@ -28,9 +28,10 @@ interface ToolbarProps {
   readonly onWraparoundToggle: () => void;
   readonly trails: boolean;
   readonly onTrailsToggle: () => void;
-  /** The label of the Landscape the running World was laid out from, once there is one. */
-  readonly landscapeLabel: string | undefined;
-  /** The Landscape New World lays out next, or undefined for Random. */
+  /**
+   * The Landscape New World lays out next, or undefined for Random. It is the running World's own
+   * Landscape until the user picks another.
+   */
   readonly landscapeChoice: LandscapeChoice;
   readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
   readonly onNewWorld: () => void;
@@ -45,7 +46,6 @@ export function Toolbar({
   onWraparoundToggle,
   trails,
   onTrailsToggle,
-  landscapeLabel,
   landscapeChoice,
   onLandscapeChoiceChange,
   onNewWorld,
@@ -86,15 +86,12 @@ export function Toolbar({
       >
         Trails: {trails ? "On" : "Off"}
       </button>
-      <span title="The Landscape the running World was laid out from">
-        Landscape: <strong>{landscapeLabel ?? "…"}</strong>
-      </span>
       <div role="group" aria-label="New World" style={{ display: "flex", gap: 4 }}>
         <select
           aria-label="Landscape for New World"
-          title="The Landscape New World lays out: Random picks one"
+          title="The Landscape New World lays out, starting on the running World's: Random picks one"
           // Each option's value is its place in LANDSCAPE_CHOICES: the strings stay in this select.
-          value={LANDSCAPE_CHOICES.findIndex((choice) => choice.landscape === landscapeChoice)}
+          value={landscapeChoiceIndex(landscapeChoice)}
           style={buttonStyle(false)}
           onChange={(event) => {
             onLandscapeChoiceChange(LANDSCAPE_CHOICES[Number(event.target.value)]?.landscape);

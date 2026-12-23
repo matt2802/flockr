@@ -248,7 +248,7 @@ The user placing new **Boids** of a **Species** into the **World**. This is dist
 _Avoid_: Create, add
 
 **Tool**:
-What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**: steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
 _Avoid_: pointer mode, cursor mode
 
 **Seed**:
@@ -278,7 +278,7 @@ The measured picture of where each **Species'** **Energy** has recently come fro
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
-A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
+A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
 
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
@@ -309,15 +309,15 @@ _Avoid_: Tails, motion blur
 ### On screen
 
 **Panel**:
-A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species list, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
+A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species Panel (the Species list, with a form for creating a new **Species**, above the **Species Card** of the selected one) and the **Population Graph**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
-The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World, and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World with the **Landscape** it lays out (showing the running World's until the user picks another, or Random), and Reset layout. It never collapses, and wraps onto more lines when the page is narrow.
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species list, then the **Population Graph**, then the **Species Card**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the Species Panel, then the **Population Graph**). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:

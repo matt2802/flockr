@@ -3,7 +3,6 @@ import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
   type Environment,
-  type Landscape,
   type SpeciesDefinition,
   type World,
   type WorldSnapshot,
@@ -13,8 +12,7 @@ import { Dock, DropLine } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
-import { SpeciesCard } from "./SpeciesCard";
-import { INITIAL_SPECIES_LIST_INPUT, SpeciesList, type SpeciesListInput } from "./SpeciesList";
+import { INITIAL_SPECIES_PANEL_INPUT, SpeciesPanel, type SpeciesPanelInput } from "./SpeciesPanel";
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
@@ -79,7 +77,8 @@ export function App() {
   const [world, setWorld] = useState<World>();
   // The World the frame loop runs, swapped by New World without restarting the loop.
   const worldRef = useRef<World>(undefined);
-  const [landscape, setLandscape] = useState<Landscape>();
+  // What New World lays out next, which the Landscape picker shows: the running World's Landscape
+  // until the user picks another.
   const [landscapeChoice, setLandscapeChoice] = useState<LandscapeChoice>();
   const [renderer, setRenderer] = useState<Renderer>();
   const [speed, setSpeed] = useState<TimeSpeed>(1);
@@ -90,11 +89,12 @@ export function App() {
   const [pendingWraparound, setPendingWraparound] = useState<Pending<boolean>>();
   const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
-  const [tool, setTool] = useState<Tool>("clickSpawn");
+  // Undefined while the user has put every Tool down, when pressing on the World does nothing.
+  const [tool, setTool] = useState<Tool | undefined>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // Kept here, not in the Panel, so that it survives the Panel moving between Docks and Floating.
-  const [speciesListInput, setSpeciesListInput] = useState<SpeciesListInput>(
-    INITIAL_SPECIES_LIST_INPUT,
+  const [speciesPanelInput, setSpeciesPanelInput] = useState<SpeciesPanelInput>(
+    INITIAL_SPECIES_PANEL_INPUT,
   );
   // How the Panels are arranged. It belongs to the UI alone, never to the World or its snapshots.
   const { layout, panelLayout, dockElementRef, dropLine, resetLayout } = useLayout(pageRef);
@@ -163,7 +163,7 @@ export function App() {
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
-    renderer?.setBrushRadius(TOOLS[tool].brushRadius);
+    renderer?.setBrushRadius(tool === undefined ? undefined : TOOLS[tool].brushRadius);
     // The Player is in the World only while its tool is selected.
     if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
@@ -176,10 +176,10 @@ export function App() {
     if (!world || !renderer) return;
     let lastDab: { x: number; y: number } | undefined;
 
-    function dab(x: number, y: number): void {
+    function dab(tool: Tool, x: number, y: number): void {
       const tick = nextTick();
       if (!world || tick === undefined) return;
-      const action = TOOLS[toolRef.current].act({
+      const action = TOOLS[tool].act({
         x,
         y,
         tick,
@@ -191,24 +191,28 @@ export function App() {
     }
 
     return renderer.onPointer((pointer: WorldPointer) => {
-      if (toolRef.current === "player") {
+      const tool = toolRef.current;
+      if (tool === "player") {
         aimPlayer(
           playerTargetRef.current,
           pointer.kind === "leave" ? null : { x: pointer.x, y: pointer.y },
         );
         return;
       }
-      if (pointer.kind === "leave") return;
-      if (pointer.kind === "down") {
-        dab(pointer.x, pointer.y);
-      } else if (pointer.kind === "up") {
+      if (pointer.kind === "up") {
         lastDab = undefined;
+        return;
+      }
+      // With no Tool selected, pressing and dragging on the World does nothing.
+      if (tool === undefined || pointer.kind === "leave") return;
+      if (pointer.kind === "down") {
+        dab(tool, pointer.x, pointer.y);
       } else if (
         lastDab &&
-        TOOLS[toolRef.current].drags &&
+        TOOLS[tool].drags &&
         Math.hypot(pointer.x - lastDab.x, pointer.y - lastDab.y) >= BRUSH_SPACING
       ) {
-        dab(pointer.x, pointer.y);
+        dab(tool, pointer.x, pointer.y);
       }
     });
   }, [world, renderer]);
@@ -226,7 +230,7 @@ export function App() {
     // The Player, if the pointer is steering one, joins the new World at its next frame.
     if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
     setWorld(created);
-    setLandscape(opened.landscape);
+    setLandscapeChoice(opened.landscape);
     setSnapshot(latestSnapshotRef.current);
     // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
     setPendingWraparound(undefined);
@@ -291,9 +295,6 @@ export function App() {
     setSelectedSpeciesId(latest.species.length + earlier);
   }
 
-  const selectedSpecies = species.find((entry) => entry.id === selectedSpeciesId);
-  const parentSpecies = species.find((entry) => entry.id === selectedSpecies?.parentSpeciesId);
-
   /** The Panel `panel` names, or nothing while it has nothing to show. */
   function renderPanel(panel: PanelId): ReactNode {
     switch (panel) {
@@ -307,15 +308,15 @@ export function App() {
             layout={panelLayout(panel)}
           />
         );
-      case "speciesList":
+      case "species":
         return (
-          <SpeciesList
+          <SpeciesPanel
             species={species}
             selectedSpeciesId={selectedSpeciesId}
             onSelectSpecies={setSelectedSpeciesId}
             onCreateSpecies={createSpecies}
-            input={speciesListInput}
-            onInputChange={setSpeciesListInput}
+            input={speciesPanelInput}
+            onInputChange={setSpeciesPanelInput}
             layout={panelLayout(panel)}
           />
         );
@@ -339,20 +340,6 @@ export function App() {
             />
           )
         );
-      case "speciesCard":
-        return (
-          selectedSpecies && (
-            <SpeciesCard
-              species={selectedSpecies}
-              parentSpecies={parentSpecies}
-              layout={panelLayout(panel)}
-              onClose={() => {
-                // Hides the card, which comes back where it was when a Species is next selected.
-                setSelectedSpeciesId(undefined);
-              }}
-            />
-          )
-        );
     }
   }
 
@@ -369,7 +356,6 @@ export function App() {
           onTrailsToggle={() => {
             setTrails(!trails);
           }}
-          landscapeLabel={landscape?.label}
           landscapeChoice={landscapeChoice}
           onLandscapeChoiceChange={setLandscapeChoice}
           onNewWorld={startNewWorld}

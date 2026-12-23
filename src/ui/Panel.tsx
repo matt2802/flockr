@@ -1,6 +1,6 @@
 import { useId, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { PagePoint } from "./layout";
-import { buttonStyle, PANEL_GAP, panelStyle } from "./styles";
+import { iconButtonStyle, PANEL_GAP, panelStyle } from "./styles";
 
 /** What a Panel is told about its place in the Layout, and how it asks to change it. */
 export interface PanelLayout {
@@ -30,8 +30,6 @@ interface PanelProps {
   readonly widthPx?: number;
   /** The space between the title bar and each part of the Panel's content. */
   readonly gapPx?: number;
-  /** Puts a × at the end of the title bar that calls this, for a Panel that can be dismissed. */
-  readonly onClose?: () => void;
   readonly children: ReactNode;
 }
 
@@ -47,13 +45,6 @@ const draggableTitleBarStyle: CSSProperties = {
   touchAction: "none",
 };
 
-const titleBarButtonStyle: CSSProperties = {
-  ...buttonStyle(false),
-  padding: "0 4px",
-  border: "none",
-  lineHeight: 1,
-};
-
 /**
  * A Panel: a box over the World with a slim title bar, made from its heading, that collapses it to
  * just that bar and expands it again, and by which it is dragged. A Floating Panel is held at its
@@ -62,15 +53,7 @@ const titleBarButtonStyle: CSSProperties = {
  * React makes a Panel afresh whenever it moves to another Dock or between a Dock and Floating, so
  * anything its content must remember belongs to whatever holds the Panel, not to the Panel.
  */
-export function Panel({
-  layout,
-  label,
-  title,
-  widthPx,
-  gapPx = PANEL_GAP,
-  onClose,
-  children,
-}: PanelProps) {
+export function Panel({ layout, label, title, widthPx, gapPx = PANEL_GAP, children }: PanelProps) {
   const contentId = useId();
   const { collapsed, floatingPosition } = layout;
   const floating = floatingPosition !== undefined;
@@ -109,7 +92,7 @@ export function Panel({
           aria-controls={collapsed ? undefined : contentId}
           aria-label={label}
           title={collapsed ? "Expand" : "Collapse"}
-          style={titleBarButtonStyle}
+          style={iconButtonStyle}
           onClick={layout.onCollapsedToggle}
         >
           {collapsed ? "▸" : "▾"}
@@ -120,22 +103,11 @@ export function Panel({
           type="button"
           aria-label={floating ? `Dock ${label}` : `Float ${label}`}
           title={floating ? "Return to its Dock" : "Float over the World"}
-          style={titleBarButtonStyle}
+          style={iconButtonStyle}
           onClick={layout.onFloatToggle}
         >
           {floating ? "↙" : "↗"}
         </button>
-        {onClose && (
-          <button
-            type="button"
-            aria-label={`Close ${label}`}
-            title="Close"
-            style={titleBarButtonStyle}
-            onClick={onClose}
-          >
-            ×
-          </button>
-        )}
       </div>
       {!collapsed && (
         <div id={contentId} style={contentStyle}>

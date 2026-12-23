@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
-import { Panel, type PanelLayout } from "./Panel";
+import { iconButtonStyle, PANEL_GAP } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
 /** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
@@ -124,17 +124,25 @@ const TRAIT_DISPLAY: {
   },
 };
 
-const SPECIES_CARD_WIDTH_PX = 320;
-
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };
 const mutedStyle: CSSProperties = { opacity: 0.6 };
 const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", paddingTop: 6 };
+
+// Set off by a rule from the Species list above it, in the same Panel.
+const cardStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: PANEL_GAP,
+  paddingTop: PANEL_GAP,
+  borderTop: "1px solid #1c2433",
+};
+
+const headingStyle: CSSProperties = { display: "flex", gap: 8, alignItems: "center" };
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
   /** The Species it split from by Speciation, if it did. */
   readonly parentSpecies?: SpeciesSnapshot | undefined;
-  readonly layout: PanelLayout;
   /** Clears the selected Species, which hides the card. */
   readonly onClose: () => void;
 }
@@ -147,40 +155,42 @@ function formatTicks(ticks: number): string {
 }
 
 /**
- * A live summary of one Species: where it split from, its population, its average Traits with
- * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
- * deepest line has evolved.
+ * A live summary of one Species, shown in the Species Panel: where it split from, its population,
+ * its average Traits with their Spread beside its Seed, its average Mass, Health, Energy Capacity
+ * and Gut fill, and how far its deepest line has evolved.
  */
-export function SpeciesCard({ species, parentSpecies, layout, onClose }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   const { averages } = species;
   return (
-    <Panel
-      layout={layout}
-      label={`${species.name} Species Card`}
-      onClose={onClose}
-      title={
-        <>
-          <span
-            style={{
-              width: 12,
-              height: 12,
-              borderRadius: "50%",
-              background: species.colour,
-              flexShrink: 0,
-            }}
-          />
-          <strong style={{ flex: 1 }}>{species.name}</strong>
-          <span>
-            {species.extinct
-              ? "Extinct"
-              : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
-          </span>
-        </>
-      }
-      widthPx={SPECIES_CARD_WIDTH_PX}
-    >
+    <section aria-label={`${species.name} Species Card`} style={cardStyle}>
+      <div style={headingStyle}>
+        <span
+          style={{
+            width: 12,
+            height: 12,
+            borderRadius: "50%",
+            background: species.colour,
+            flexShrink: 0,
+          }}
+        />
+        <strong style={{ flex: 1 }}>{species.name}</strong>
+        <span>
+          {species.extinct
+            ? "Extinct"
+            : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
+        </span>
+        <button
+          type="button"
+          aria-label={`Close the ${species.name} Species Card`}
+          title="Close, clearing the selected Species"
+          style={iconButtonStyle}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
       {parentSpecies && (
         <div
           style={mutedStyle}
@@ -279,6 +289,6 @@ export function SpeciesCard({ species, parentSpecies, layout, onClose }: Species
         <span>Deepest Lineage Depth</span>
         <span>{species.population > 0 ? species.deepestLineageDepth : "–"}</span>
       </div>
-    </Panel>
+    </section>
   );
 }

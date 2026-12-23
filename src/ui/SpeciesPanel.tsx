@@ -1,22 +1,23 @@
 import type { CSSProperties, FormEvent } from "react";
 import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
-import { familyRows, type FamilyRow } from "./speciesFamilies";
 import { Panel, type PanelLayout } from "./Panel";
+import { SpeciesCard } from "./SpeciesCard";
+import { familyRows, type FamilyRow } from "./speciesFamilies";
 import { buttonStyle } from "./styles";
 
 /**
- * What the user has set in the Species list that the World knows nothing of. Its holder keeps it,
- * rather than the Species list itself, because React makes a Panel afresh whenever it moves between
+ * What the user has set in the Species Panel that the World knows nothing of. Its holder keeps it,
+ * rather than the Species Panel itself, because React makes a Panel afresh whenever it moves between
  * the Docks and Floating, which would lose a half-typed name.
  */
-export interface SpeciesListInput {
+export interface SpeciesPanelInput {
   /** The name and colour typed so far for a new Species. */
   readonly newName: string;
   readonly newColour: string;
   readonly extinctShown: boolean;
 }
 
-export const INITIAL_SPECIES_LIST_INPUT: SpeciesListInput = {
+export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
   newName: "",
   newColour: "#ffd166",
   extinctShown: false,
@@ -30,7 +31,8 @@ const MAX_FAMILY_DEPTH = 4;
 // for creating a new Species.
 const EXTINCT_LIST_MAX_HEIGHT_PX = 180;
 
-const SPECIES_LIST_WIDTH_PX = 220;
+// As wide as the Species Card needs for its table of Traits.
+const SPECIES_PANEL_WIDTH_PX = 320;
 
 const inputStyle: CSSProperties = {
   minWidth: 0,
@@ -67,17 +69,21 @@ function speciesRowStyle(selected: boolean, depth: number): CSSProperties {
 
 const listStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: 2 };
 
-interface SpeciesListProps {
+interface SpeciesPanelProps {
   readonly species: readonly SpeciesSnapshot[];
   readonly selectedSpeciesId: number | undefined;
-  readonly onSelectSpecies: (speciesId: number) => void;
+  readonly onSelectSpecies: (speciesId: number | undefined) => void;
   readonly onCreateSpecies: (definition: SpeciesDefinition) => void;
-  readonly input: SpeciesListInput;
-  readonly onInputChange: (input: SpeciesListInput) => void;
+  readonly input: SpeciesPanelInput;
+  readonly onInputChange: (input: SpeciesPanelInput) => void;
   readonly layout: PanelLayout;
 }
 
-export function SpeciesList({
+/**
+ * The Species list, with a form for creating a new Species, and below it the Species Card of the
+ * selected Species, if one is.
+ */
+export function SpeciesPanel({
   species,
   selectedSpeciesId,
   onSelectSpecies,
@@ -85,8 +91,10 @@ export function SpeciesList({
   input,
   onInputChange,
   layout,
-}: SpeciesListProps) {
+}: SpeciesPanelProps) {
   const { newName, newColour, extinctShown } = input;
+  const selected = species.find((entry) => entry.id === selectedSpeciesId);
+  const selectedParent = species.find((entry) => entry.id === selected?.parentSpeciesId);
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
   // and go. Each section nests Species under the ones they split from.
   const living = species.filter((entry) => !entry.extinct);
@@ -131,9 +139,9 @@ export function SpeciesList({
   return (
     <Panel
       layout={layout}
-      label="Species list"
+      label="Species"
       title={<strong>Species</strong>}
-      widthPx={SPECIES_LIST_WIDTH_PX}
+      widthPx={SPECIES_PANEL_WIDTH_PX}
     >
       <div role="listbox" aria-label="Species" style={listStyle}>
         {familyRows(living, species).map(speciesRow)}
@@ -186,6 +194,15 @@ export function SpeciesList({
           Create
         </button>
       </form>
+      {selected && (
+        <SpeciesCard
+          species={selected}
+          parentSpecies={selectedParent}
+          onClose={() => {
+            onSelectSpecies(undefined);
+          }}
+        />
+      )}
     </Panel>
   );
 }

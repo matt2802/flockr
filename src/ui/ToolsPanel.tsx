@@ -23,15 +23,19 @@ function stepOfRichness(richness: number): number {
 const TOOLS_PANEL_WIDTH_PX = 220;
 
 interface ToolsPanelProps {
-  readonly tool: Tool;
-  readonly onToolChange: (tool: Tool) => void;
+  /** The selected Tool, or undefined for none. */
+  readonly tool: Tool | undefined;
+  readonly onToolChange: (tool: Tool | undefined) => void;
   /** The Food Richness the Food brush paints with. */
   readonly foodRichness: number;
   readonly onFoodRichnessChange: (foodRichness: number) => void;
   readonly layout: PanelLayout;
 }
 
-/** The Tools, of which the user picks the one that pressing and dragging on the World uses. */
+/**
+ * The Tools, of which the user picks the one that pressing and dragging on the World uses. Pressing
+ * the selected Tool again puts it down, leaving none selected.
+ */
 export function ToolsPanel({
   tool,
   onToolChange,
@@ -56,10 +60,14 @@ export function ToolsPanel({
             key={option}
             type="button"
             aria-pressed={tool === option}
-            title={TOOLS[option].title}
+            title={
+              tool === option
+                ? `${TOOLS[option].title}. Press again to put it down`
+                : TOOLS[option].title
+            }
             style={buttonStyle(tool === option)}
             onClick={() => {
-              onToolChange(option);
+              onToolChange(tool === option ? undefined : option);
             }}
           >
             {TOOLS[option].label}

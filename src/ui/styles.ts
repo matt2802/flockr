@@ -31,3 +31,11 @@ export function buttonStyle(active: boolean): CSSProperties {
     font: "inherit",
   };
 }
+
+/** A borderless button showing just a symbol, as in a Panel's title bar. */
+export const iconButtonStyle: CSSProperties = {
+  ...buttonStyle(false),
+  padding: "0 4px",
+  border: "none",
+  lineHeight: 1,
+};

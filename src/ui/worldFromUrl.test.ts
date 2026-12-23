@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { LANDSCAPES, landscapeConditions, landscapeNamed } from "../core";
-import { LANDSCAPE_CHOICES, newWorld, replaySearchOf, worldFromUrl } from "./worldFromUrl";
+import {
+  LANDSCAPE_CHOICES,
+  landscapeChoiceIndex,
+  newWorld,
+  replaySearchOf,
+  worldFromUrl,
+} from "./worldFromUrl";
 
 const classic = landscapeNamed("classic");
 if (!classic) throw new Error("Classic is missing from the Landscapes");
@@ -87,6 +93,16 @@ describe("the Landscape picker", () => {
       LANDSCAPES.map((landscape) => ({ landscape, label: landscape.label })),
     );
     expect(LANDSCAPE_CHOICES.slice(1)).toContainEqual({ landscape: classic, label: "Classic" });
+  });
+
+  it("can show the Landscape of whichever World opens, so it starts on the running one", () => {
+    for (const search of ["?landscape=canyons", "?landscape=atlantis", ""]) {
+      const { landscape } = worldFromUrl(search, always(0.5));
+
+      expect(landscapeChoiceIndex(landscape)).toBeGreaterThan(0);
+      expect(LANDSCAPE_CHOICES[landscapeChoiceIndex(landscape)]?.landscape).toBe(landscape);
+    }
+    expect(landscapeChoiceIndex(undefined)).toBe(0);
   });
 
   it("makes Random a New World on any Landscape, whichever is running", () => {

@@ -94,7 +94,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bcreate\b(?!\s+(?:\w+\s+){0,2}Boids?\b)/gi,
-    files: ["src/ui/SpeciesList.tsx"],
+    files: ["src/ui/SpeciesPanel.tsx"],
     reason: "creating a Species, as Seed says; avoided for Spawning Boids",
   },
   {
