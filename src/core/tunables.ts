@@ -461,6 +461,67 @@ export const CLASSIC_IN_MOUTHFULS: {
   ],
 };
 
+/** The width the biggest Boid needs to pass between Obstacles, keeping its clearance either side. */
+const BIGGEST_BOID_PASSAGE = 2 * (TRAIT_BOUNDS.size.max + OBSTACLE_CLEARANCE);
+
+/**
+ * Canyons' layout, in World units of a LANDSCAPE_WORLD_SIZE World. Ridges of overlapping Obstacle
+ * discs run from the top Wall to the bottom one and divide the World into valleys, linked only
+ * through gaps in the ridges: choke points where a carnivore can wait for the herbivores that must
+ * pass between one valley's Food and the next.
+ */
+export const CANYONS_LAYOUT = {
+  /** How many ridges cross the World, evenly spaced across it before they are shifted. */
+  ridges: { min: 2, max: 3 },
+  /** How far a ridge may be shifted either way from evenly spaced, as a share of the spacing. */
+  ridgeShiftShare: 0.1,
+  /** The radius of the Obstacle discs a ridge is made of: half its thickness. */
+  ridgeDiscRadius: { min: 30, max: 42 },
+  /**
+   * How far apart a ridge's discs sit along it, in their radii: close enough that each overlaps the
+   * next well, so that the ridge is solid, with only a shallow scallop between them.
+   */
+  ridgeDiscSpacingRadii: 1.25,
+  /** How far a ridge winds either way of a straight line, and the length of each winding. */
+  ridgeWindingAmplitude: { min: 20, max: 60 },
+  ridgeWindingLength: { min: 500, max: 1000 },
+  /**
+   * How many gaps each ridge has, so that it never seals one valley off from the next. With
+   * ridges that cross the World without meeting, every valley is then reachable.
+   */
+  gapsPerRidge: { min: 1, max: 2 },
+  /**
+   * How wide a gap is, between the discs either side of it: from a choke point that only a few of
+   * the biggest Boids pass at once to a wider corridor.
+   */
+  gapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE },
+  /**
+   * How near a gap's middle may come to the top or bottom Wall, as a share of the World's height:
+   * far enough that the widest gap leaves its ridge meeting the Wall.
+   */
+  gapWallDistanceShare: 0.2,
+  /**
+   * Each valley grows one blob of Food, of this many discs strung down its middle this far apart,
+   * around a height drawn from the middle share of the World given. Close enough for neighbouring
+   * discs to overlap even where a valley is narrow, so that the blob stays in one piece.
+   */
+  foodDiscsPerValley: 5,
+  foodDiscSpacing: 90,
+  foodHeightShare: { min: 0.4, max: 0.6 },
+  /**
+   * The gap a Food disc keeps from every Obstacle and Wall: the clearance Boids leave an Obstacle,
+   * and room for the biggest Boid besides, so that Food at a blob's edge can be reached.
+   */
+  foodClearance: OBSTACLE_CLEARANCE + TRAIT_BOUNDS.size.max,
+  /**
+   * How many valleys grow crumbs: the rest grow bushes. Like Classic, most of the Food's Energy is
+   * in rich bushes for big Boids that stand and eat, and some is in crumbs for fast searchers.
+   */
+  poorValleys: 1,
+  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+} as const;
+
 /**
  * Archipelago, the Landscape of many small, poor blob Food Patches scattered widely over the World
  * with open gaps between them, so Food is found by searching from blob to blob rather than by
