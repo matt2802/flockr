@@ -1,6 +1,7 @@
 import type { FoodPatch } from "./food";
 import type { Disc } from "./geometry";
-import { foodBudgetShareOf, type Landscape } from "./landscapes";
+import { foodBudgetShareOf } from "./foodBudget";
+import type { Landscape } from "./landscapes";
 import { foodRichnessOfMouthfuls } from "./mass";
 import type { Random } from "./random";
 import { CANYONS_LAYOUT, CLASSIC_IN_MOUTHFULS, LANDSCAPE_WORLD_SIZE } from "./tunables";

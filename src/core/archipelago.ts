@@ -1,9 +1,10 @@
 import { foodRegrowthPerTickOf, type FoodPatch } from "./food";
+import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
 import type { Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
 import { foodRichnessOfMouthfuls } from "./mass";
 import type { Random } from "./random";
-import { ARCHIPELAGO_LAYOUT, CLASSIC_IN_MOUTHFULS, LANDSCAPE_WORLD_SIZE } from "./tunables";
+import { ARCHIPELAGO_LAYOUT, LANDSCAPE_WORLD_SIZE } from "./tunables";
 
 const {
   species,
@@ -31,14 +32,6 @@ export const ARCHIPELAGO: Landscape = {
 };
 
 /**
- * The Food budget, measured from Classic's Patches as landscapes.ts measures it. It can't be
- * imported from there, since landscapes.ts lists this Landscape.
- */
-function foodBudgetPerTick(): number {
-  return foodRegrowthPerTickOf(CLASSIC_IN_MOUTHFULS.foodPatches);
-}
-
-/**
  * The blobs: how big each is beside the others is drawn first, then each is shaped and placed in
  * turn, biggest first while there is most room. A blob that finds no place clear of the others
  * passes its share of the budget on to the next, and if the last finds none, the blobs placed
@@ -50,7 +43,7 @@ function blobsOf(random: Random): FoodPatch[] {
     between(random, blobShareOfEvenShare.min, blobShareOfEvenShare.max),
   ).sort((a, b) => b - a);
   const totalSize = sizes.reduce((total, size) => total + size, 0);
-  const budget = foodBudgetPerTick();
+  const budget = FOOD_BUDGET_PER_TICK;
   const richness = foodRichnessOfMouthfuls(richnessMouthfuls);
 
   const placed: FoodPatch[] = [];

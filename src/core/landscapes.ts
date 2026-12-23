@@ -1,10 +1,9 @@
 import { ARCHIPELAGO } from "./archipelago";
 import { CANYONS } from "./canyons";
 import { CLASSIC } from "./classic";
-import { foodRegrowthPerTickOf } from "./food";
+import { foodBudgetShareOf } from "./foodBudget";
 import { createRandom, type Random } from "./random";
 import {
-  CLASSIC_IN_MOUTHFULS,
   DEFAULT_SEED,
   LANDSCAPE_WORLD_SIZE,
   STARTING_HERBIVORES_AT_FOOD_BUDGET,
@@ -45,14 +44,6 @@ export interface LandscapeLayout {
 /** Every Landscape the page can open on. */
 export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS];
 
-/**
- * The Food budget: the Food Energy every Landscape's Patches regrow per tick between them at a
- * regrowth rate of 1, within a tenth either way. It is what Classic's Patches regrow, so retuning
- * Classic's Patches in tunables.ts retunes every Landscape. Keeping every Landscape on one budget
- * means a regrowth rate feeds about as many Boids whichever Landscape a World was laid out by.
- */
-export const FOOD_BUDGET_PER_TICK = foodRegrowthPerTickOf(CLASSIC_IN_MOUTHFULS.foodPatches);
-
 // Mixed into the Random Seed for a Landscape's own generator, so that its draws don't repeat the
 // World's, which scatter the Boids: otherwise the first Food Patch would sit where the first Boid
 // starts.
@@ -79,11 +70,6 @@ export function landscapeWorld(
     ...layout,
     species: withStartingCounts(layout.species, foodBudgetShareOf(layout)),
   };
-}
-
-/** The share of the Food budget a World's Food Patches regrow: 1 is right on it. */
-export function foodBudgetShareOf(conditions: Pick<InitialConditions, "foodPatches">): number {
-  return foodRegrowthPerTickOf(conditions.foodPatches ?? []) / FOOD_BUDGET_PER_TICK;
 }
 
 /**
