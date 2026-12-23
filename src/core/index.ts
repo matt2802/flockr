@@ -28,6 +28,7 @@ export type {
   BoidSnapshot,
   CarcassSnapshot,
   EatingWhatSnapshot,
+  FertileGroundSnapshot,
   FoodPatchSnapshot,
   FoodSnapshot,
   InitialConditions,

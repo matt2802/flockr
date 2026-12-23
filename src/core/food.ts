@@ -8,6 +8,7 @@ import type { Random } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
 import {
   DEFAULT_FOOD_RICHNESS_MOUTHFULS,
+  FERTILE_GROUND_RICHNESS_MOUTHFULS,
   FOOD_ENERGY_PER_SQUARE_UNIT,
   FOOD_RADIUS,
   FOOD_REGROWTH_TICKS,
@@ -16,6 +17,9 @@ import {
 
 /** The Energy each Food of a Patch painted without a Food richness holds. */
 export const DEFAULT_FOOD_RICHNESS = foodRichnessOfMouthfuls(DEFAULT_FOOD_RICHNESS_MOUTHFULS);
+
+/** The Energy each Food of Fertile Ground grows with, but perhaps its last, which holds what is left. */
+const FERTILE_GROUND_RICHNESS = foodRichnessOfMouthfuls(FERTILE_GROUND_RICHNESS_MOUTHFULS);
 
 /** The poorest and richest a Food Patch can be, in Energy per Food. */
 export const FOOD_RICHNESS_BOUNDS = {
@@ -67,6 +71,16 @@ interface GrowingPatch extends Disc {
   energy: number;
   /** Energy regrown so far towards its next Food, which grows when this reaches its richness. */
   regrowth: number;
+  /**
+   * The Energy it has still to grow: without end for a painted Patch, and for Fertile Ground what
+   * its Carcass faded away less the Food it has grown so far.
+   */
+  energyToGrow: number;
+  /**
+   * Set only on Fertile Ground: the Energy its Carcass faded away, all of which it grows as Food
+   * before it goes.
+   */
+  readonly energyFaded?: number;
 }
 
 /**
@@ -140,7 +154,51 @@ export function paintFoodPatch(supply: FoodSupply, patch: FoodPatch): void {
     regrowthPerTick: energyOfArea / FOOD_REGROWTH_TICKS,
     energy: 0,
     regrowth: 0,
+    energyToGrow: Infinity,
   });
+}
+
+/**
+ * Leaves Fertile Ground at (x, y), where a Carcass that faded away `energyFaded` lay: an empty
+ * Food Patch of crumbs that grows Food holding exactly that Energy, then goes once it has all been
+ * eaten. Its area is what holds that Energy when full, so, like any emptied Patch, it grows all of
+ * it over FOOD_REGROWTH_TICKS at a regrowth rate of 1, and a bigger Carcass leaves wider ground.
+ * It is a Patch of its own, so it never changes a painted one, and it recycles Energy rather than
+ * adding any, so it sits outside the Food Budget (ADR 0007).
+ */
+export function leaveFertileGround(
+  supply: FoodSupply,
+  x: number,
+  y: number,
+  energyFaded: number,
+): void {
+  if (!(energyFaded > 0)) return;
+  const radius = Math.sqrt(energyFaded / FOOD_ENERGY_PER_SQUARE_UNIT / Math.PI);
+  const disc = { x, y, radius };
+  const energyCap = Math.max(FERTILE_GROUND_RICHNESS, energyFaded);
+  supply.patches.push({
+    x,
+    y,
+    radius,
+    discs: [disc],
+    moreDiscs: [],
+    cumulativeDiscAreas: [Math.PI * radius * radius],
+    richness: FERTILE_GROUND_RICHNESS,
+    energyCap,
+    foodCap: Math.ceil(energyFaded / FERTILE_GROUND_RICHNESS - ROUNDING),
+    regrowthPerTick: energyFaded / FOOD_REGROWTH_TICKS,
+    energy: 0,
+    regrowth: 0,
+    energyToGrow: energyFaded,
+    energyFaded,
+  });
+}
+
+/** Whether Patch `patch` is Fertile Ground rather than a painted or laid-out Food Patch. */
+export function isFertileGround(patch: GrowingPatch): patch is GrowingPatch & {
+  readonly energyFaded: number;
+} {
+  return patch.energyFaded !== undefined;
 }
 
 /**
@@ -257,7 +315,7 @@ export function fillFoodPatch(
   // it would regrow.
   const room = patch.energyCap - patch.energy;
   for (let missing = Math.floor(room / patch.richness + ROUNDING); missing > 0; missing--) {
-    growFood(supply, p, ground, random);
+    growFood(supply, p, ground, random, patch.richness);
   }
 }
 
@@ -300,29 +358,75 @@ export function regrowFood(
   ground: FoodGround,
   random: Random,
 ): void {
+  clearSpentFertileGround(supply);
   const { patches } = supply;
   for (let p = 0; p < patches.length; p++) {
     const patch = patches[p];
     if (!patch) continue;
     // A Patch saves up only as much as it has room for, so a full one saves nothing and eating
-    // from it restarts regrowth from scratch.
-    const room = patch.energyCap - patch.energy;
+    // from it restarts regrowth from scratch. Fertile Ground saves no more than it has still to grow.
+    const room = Math.min(patch.energyCap - patch.energy, patch.energyToGrow);
     patch.regrowth = Math.max(
       0,
       Math.min(patch.regrowth + patch.regrowthPerTick * regrowthRate, room),
     );
-    const { richness } = patch;
-    while (patch.regrowth >= richness * (1 - ROUNDING)) {
-      patch.regrowth -= richness;
-      growFood(supply, p, ground, random);
+    for (;;) {
+      const energy = nextFoodEnergyOf(patch);
+      if (!(energy > 0) || patch.regrowth < energy * (1 - ROUNDING)) break;
+      patch.regrowth -= energy;
+      // Food that can't grow where it is tried is lost to a painted Patch, but Fertile Ground keeps
+      // it to grow again, so that all the Energy its Carcass faded comes back.
+      if (growFood(supply, p, ground, random, energy)) patch.energyToGrow -= energy;
     }
   }
 }
 
-/** Grows one Food at a random point in Patch `p`, unless Food can't grow there. */
-function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Random): void {
+/**
+ * The Energy the next Food of `patch` grows with: its richness, but for Fertile Ground's last
+ * Food, which holds all it has left to grow, so that none is lost to rounding. 0 once it has
+ * nothing left to grow.
+ */
+function nextFoodEnergyOf(patch: GrowingPatch): number {
+  const { richness, energyToGrow } = patch;
+  if (energyToGrow <= richness * ROUNDING) return 0;
+  return energyToGrow <= richness * (1 + ROUNDING) ? energyToGrow : richness;
+}
+
+/**
+ * Removes the Fertile Ground that has grown all its Energy and had all its Food eaten,
+ * renumbering the Patches of the Food left.
+ */
+function clearSpentFertileGround(supply: FoodSupply): void {
+  const { patches } = supply;
+  const spent = (patch: GrowingPatch) =>
+    isFertileGround(patch) && nextFoodEnergyOf(patch) === 0 && patch.energy <= ROUNDING;
+  if (!patches.some(spent)) return;
+  // Where each Patch moves to once the spent ones are gone. A spent one has no Food left to move.
+  const newIndex = new Int32Array(patches.length);
+  let kept = 0;
+  patches.forEach((patch, p) => {
+    newIndex[p] = kept;
+    if (!spent(patch)) patches[kept++] = patch;
+  });
+  patches.length = kept;
+  for (let k = 0; k < supply.count; k++) {
+    supply.patch[k] = newIndex[supply.patch[k] ?? 0] ?? 0;
+  }
+}
+
+/**
+ * Grows one Food holding `energy` at a random point in Patch `p`, unless Food can't grow there.
+ * Whether it grew.
+ */
+function growFood(
+  supply: FoodSupply,
+  p: number,
+  ground: FoodGround,
+  random: Random,
+  energy: number,
+): boolean {
   const patch = supply.patches[p];
-  if (!patch) return;
+  if (!patch) return false;
   const { discs, cumulativeDiscAreas } = patch;
   const lastDisc = discs.length - 1;
   let x: number;
@@ -344,7 +448,7 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
     y = disc.y + Math.sin(angle) * distance;
     if (picked === 0 || !inAnyDisc(patch, picked, x, y)) break;
   }
-  if (!ground(x, y)) return;
+  if (!ground(x, y)) return false;
   if (supply.count === supply.x.length) {
     const capacity = supply.x.length * 2;
     supply.x = growFloat64(supply.x, capacity);
@@ -356,10 +460,11 @@ function growFood(supply: FoodSupply, p: number, ground: FoodGround, random: Ran
   supply.x[supply.count] = x;
   supply.y[supply.count] = y;
   supply.patch[supply.count] = p;
-  supply.energy[supply.count] = patch.richness;
-  supply.energyWhenGrown[supply.count] = patch.richness;
+  supply.energy[supply.count] = energy;
+  supply.energyWhenGrown[supply.count] = energy;
   supply.count++;
-  patch.energy += patch.richness;
+  patch.energy += energy;
+  return true;
 }
 
 /** Whether (x, y) lies in any of Patch `patch`'s first `count` discs. */

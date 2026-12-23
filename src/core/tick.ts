@@ -81,13 +81,14 @@ function sensingAndMoving(world: TickWorld): void {
  * Mouthful of only one thing at a time. This comes before spending, so that a Boid that reaches
  * Food on its last legs is saved by it. Carcasses fade last, once eaten, which also clears away
  * those eaten to nothing, and before any of this Tick's Deaths leaves a new one, so that a new
- * Carcass starts out holding all it was left with.
+ * Carcass starts out holding all it was left with. A Carcass that fades away leaves Fertile Ground,
+ * which starts growing Food with the rest of the Food this Tick.
  */
 function eating(world: TickWorld): void {
   const { boids, food, carcasses, bounds, tallies } = world;
   eat(food, FOOD_SOURCE, boids, bounds, tallies.food);
   eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses);
-  fadeCarcasses(carcasses, world.environment.carcassFadeTicks);
+  fadeCarcasses(carcasses, world.environment.carcassFadeTicks, food);
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   type MouthfulLedger,
   type TargetSource,
 } from "./eating";
+import { leaveFertileGround, type FoodSupply } from "./food";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
 
@@ -24,6 +25,8 @@ export interface CarcassSupply {
   energy: Float64Array;
   /** The Energy each Carcass held when it was left, which sets how fast it fades. */
   energyAtDeath: Float64Array;
+  /** The Energy each Carcass has lost by fading so far, as against what was eaten from it. */
+  faded: Float64Array;
   /** Finds the Carcasses near a point. Indexed once a tick, before any Boid looks for one. */
   readonly grid: NeighbourGrid;
   /** The largest `size` among the Carcasses as last indexed: how far a Carcass can reach. */
@@ -44,6 +47,7 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
     size: new Float64Array(MIN_CARCASS_CAPACITY),
     energy: new Float64Array(MIN_CARCASS_CAPACITY),
     energyAtDeath: new Float64Array(MIN_CARCASS_CAPACITY),
+    faded: new Float64Array(MIN_CARCASS_CAPACITY),
     grid: createNeighbourGrid(width, height, SIGHT_CELL_SIZE),
     largestSize: 0,
     mouthfuls: createMouthfulLedger(),
@@ -70,6 +74,7 @@ export function leaveCarcass(
     supply.size = growFloat64(supply.size, capacity);
     supply.energy = growFloat64(supply.energy, capacity);
     supply.energyAtDeath = growFloat64(supply.energyAtDeath, capacity);
+    supply.faded = growFloat64(supply.faded, capacity);
   }
   const c = supply.count;
   supply.x[c] = x;
@@ -78,6 +83,7 @@ export function leaveCarcass(
   supply.size[c] = size;
   supply.energy[c] = energy;
   supply.energyAtDeath[c] = energy;
+  supply.faded[c] = 0;
   supply.count++;
 }
 
@@ -126,25 +132,42 @@ export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
 // Fading takes the same amount off each tick, which rounding can leave a hair above zero after the
 // last one; anything below this share of one tick's fading counts as gone.
 const FADE_ROUNDING = 1e-6;
+// Eating a Carcass to nothing can leave a hair of it through rounding; a Carcass that faded away
+// less than this share of what it was left with leaves no Fertile Ground.
+const EATEN_ROUNDING = 1e-9;
 
 /**
  * Fades every Carcass by its share of `carcassFadeTicks`, so each lasts that many ticks unless
- * eaten first, then removes those with no Energy left. Reads the fade time each tick, so changing
+ * eaten first, then removes those with no Energy left. Each one removed leaves Fertile Ground in
+ * `food` where it lay, holding all the Energy it lost by fading: what was eaten of it doesn't come
+ * back, so a Carcass eaten before it faded leaves none. Reads the fade time each tick, so changing
  * the Environment changes how fast Carcasses already lying fade.
  */
-export function fadeCarcasses(supply: CarcassSupply, carcassFadeTicks: number): void {
-  const { energy, energyAtDeath } = supply;
+export function fadeCarcasses(
+  supply: CarcassSupply,
+  carcassFadeTicks: number,
+  food: FoodSupply,
+): void {
+  const { energy, energyAtDeath, faded } = supply;
   let kept = 0;
   for (let c = 0; c < supply.count; c++) {
     const fading = (energyAtDeath[c] ?? 0) / carcassFadeTicks;
     const left = (energy[c] ?? 0) - fading;
-    if (left <= fading * FADE_ROUNDING) continue;
+    if (left <= fading * FADE_ROUNDING) {
+      // Whatever it still holds fades with it, so that none of its Energy is lost.
+      const fadedAway = (faded[c] ?? 0) + (energy[c] ?? 0);
+      if (fadedAway > (energyAtDeath[c] ?? 0) * EATEN_ROUNDING) {
+        leaveFertileGround(food, supply.x[c] ?? 0, supply.y[c] ?? 0, fadedAway);
+      }
+      continue;
+    }
     supply.x[kept] = supply.x[c] ?? 0;
     supply.y[kept] = supply.y[c] ?? 0;
     supply.species[kept] = supply.species[c] ?? 0;
     supply.size[kept] = supply.size[c] ?? 0;
     energy[kept] = left;
     energyAtDeath[kept] = energyAtDeath[c] ?? 0;
+    faded[kept] = (faded[c] ?? 0) + fading;
     kept++;
   }
   supply.count = kept;
