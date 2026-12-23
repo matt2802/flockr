@@ -89,7 +89,8 @@ export function App() {
   const [pendingWraparound, setPendingWraparound] = useState<Pending<boolean>>();
   const [pendingEnvironment, setPendingEnvironment] = useState<Pending<Environment>>();
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number | undefined>(0);
-  const [tool, setTool] = useState<Tool>("clickSpawn");
+  // Undefined while the user has put every Tool down, when pressing on the World does nothing.
+  const [tool, setTool] = useState<Tool | undefined>("clickSpawn");
   const [foodRichness, setFoodRichness] = useState(DEFAULT_FOOD_RICHNESS);
   // Kept here, not in the Panel, so that it survives the Panel moving between Docks and Floating.
   const [speciesPanelInput, setSpeciesPanelInput] = useState<SpeciesPanelInput>(
@@ -162,7 +163,7 @@ export function App() {
   useEffect(() => {
     toolRef.current = tool;
     selectedSpeciesIdRef.current = selectedSpeciesId;
-    renderer?.setBrushRadius(TOOLS[tool].brushRadius);
+    renderer?.setBrushRadius(tool === undefined ? undefined : TOOLS[tool].brushRadius);
     // The Player is in the World only while its tool is selected.
     if (tool !== "player") aimPlayer(playerTargetRef.current, null);
   }, [renderer, tool, selectedSpeciesId]);
@@ -175,10 +176,10 @@ export function App() {
     if (!world || !renderer) return;
     let lastDab: { x: number; y: number } | undefined;
 
-    function dab(x: number, y: number): void {
+    function dab(tool: Tool, x: number, y: number): void {
       const tick = nextTick();
       if (!world || tick === undefined) return;
-      const action = TOOLS[toolRef.current].act({
+      const action = TOOLS[tool].act({
         x,
         y,
         tick,
@@ -190,24 +191,28 @@ export function App() {
     }
 
     return renderer.onPointer((pointer: WorldPointer) => {
-      if (toolRef.current === "player") {
+      const tool = toolRef.current;
+      if (tool === "player") {
         aimPlayer(
           playerTargetRef.current,
           pointer.kind === "leave" ? null : { x: pointer.x, y: pointer.y },
         );
         return;
       }
-      if (pointer.kind === "leave") return;
-      if (pointer.kind === "down") {
-        dab(pointer.x, pointer.y);
-      } else if (pointer.kind === "up") {
+      if (pointer.kind === "up") {
         lastDab = undefined;
+        return;
+      }
+      // With no Tool selected, pressing and dragging on the World does nothing.
+      if (tool === undefined || pointer.kind === "leave") return;
+      if (pointer.kind === "down") {
+        dab(tool, pointer.x, pointer.y);
       } else if (
         lastDab &&
-        TOOLS[toolRef.current].drags &&
+        TOOLS[tool].drags &&
         Math.hypot(pointer.x - lastDab.x, pointer.y - lastDab.y) >= BRUSH_SPACING
       ) {
-        dab(pointer.x, pointer.y);
+        dab(tool, pointer.x, pointer.y);
       }
     });
   }, [world, renderer]);

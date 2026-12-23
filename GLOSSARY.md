@@ -248,7 +248,7 @@ The user placing new **Boids** of a **Species** into the **World**. This is dist
 _Avoid_: Create, add
 
 **Tool**:
-What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**: steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
 _Avoid_: pointer mode, cursor mode
 
 **Seed**:
