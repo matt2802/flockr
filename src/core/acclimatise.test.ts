@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   CARNIVORE_DIET_THRESHOLD,
   createWorld,
-  templateNamed,
+  TEMPLATES,
   TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
   type TemplateChoice,
-  type TemplateName,
 } from ".";
 
 const RANDOM_SEEDS = [1, 2, 3, 4, 5];
@@ -33,7 +32,7 @@ function createdSeed(conditions: InitialConditions, template: TemplateChoice): G
   return seed;
 }
 
-// The Traits a newcomer's Seed takes from the living Boids of its kind.
+// The Traits a Newcomer's Seed takes from the living Boids of its kind.
 const ACCLIMATISED_TRAITS = [
   "speed",
   "toughness",
@@ -75,14 +74,14 @@ const EVOLVED_HERBIVORE_AVERAGES = {
  * Whether `seed` lies within `template`'s jitter of its centre in every Trait it sets, but Sight's,
  * which the Sight area cap may shrink further.
  */
-function withinTemplateJitter(seed: Genome, name: TemplateName): boolean {
-  const template = templateNamed(name);
+function withinTemplateJitter(seed: Genome, name: TemplateChoice): boolean {
+  const template = TEMPLATES.find((candidate) => candidate.name === name);
+  if (!template) throw new Error(`No Template is called ${name}`);
   const capped = new Set(["sightRange", "sightConeWidthRadians"]);
   const centres = Object.entries(template.centre).filter(([trait]) => !capped.has(trait));
   return centres.every(([trait, centre]) => {
     const { min, max } = TRAIT_BOUNDS[trait as keyof Genome];
-    const jitter = typeof template.jitter === "number" ? template.jitter : 0;
-    return Math.abs(seed[trait as keyof Genome] - centre) <= jitter * (max - min) + 1e-9;
+    return Math.abs(seed[trait as keyof Genome] - centre) <= template.jitter * (max - min) + 1e-9;
   });
 }
 
@@ -155,7 +154,7 @@ describe("an acclimatised carnivore Seed", () => {
   );
 });
 
-describe("a newcomer's acclimatised Seed", () => {
+describe("a Newcomer's acclimatised Seed", () => {
   it("is drawn from the Boids living when it is created, not those just removed", () => {
     const run = (removeFirst: boolean) => {
       const world = createWorld({

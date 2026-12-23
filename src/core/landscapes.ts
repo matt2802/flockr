@@ -3,8 +3,8 @@ import { CANYONS } from "./canyons";
 import { CLASSIC } from "./classic";
 import { foodBudgetShareOf } from "./foodBudget";
 import { createRandom, type Random } from "./random";
+import { isCarnivore } from "./genome";
 import {
-  CARNIVORE_DIET_THRESHOLD,
   DEFAULT_SEED,
   LANDSCAPE_WORLD_SIZE,
   STARTING_HERBIVORES_AT_FOOD_BUDGET,
@@ -96,7 +96,7 @@ function withStartingCounts(
   }));
 }
 
-/** Whether a Species' Seed sits nearer the carnivore end of Diet. */
+/** Whether a Species' Seed is a carnivore's. */
 function isCarnivorous({ seed }: SpeciesDefinition): boolean {
-  return (seed?.diet ?? DEFAULT_SEED.diet) > CARNIVORE_DIET_THRESHOLD;
+  return isCarnivore(seed?.diet ?? DEFAULT_SEED.diet);
 }

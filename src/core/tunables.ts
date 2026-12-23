@@ -84,12 +84,13 @@ export const DEFAULT_ENVIRONMENT: Environment = {
 
 /**
  * How far each Trait of a Spawned Boid may start from its Species' Seed, in Mutations at the
- * Environment's rate: its starting Spread is this many times the Mutation rate, as a share of each
- * Trait's range. A couple of Mutations gives selection variation to work on from the first tick,
- * yet stays far short of the Speciation threshold, so no Boid starts out Divergent enough to found
- * a Species. With no Mutation, Spawned Boids start as exact copies of the Seed.
+ * Environment's rate: its jitter, the most a Trait may move either way as a share of the Trait's
+ * range, is this many times the Mutation rate. That jitter is what gives a Species its starting
+ * Spread. A couple of Mutations gives selection variation to work on from the first tick, yet stays
+ * far short of the Speciation threshold, so no Boid starts out Divergent enough to found a Species.
+ * With no Mutation, Spawned Boids start as exact copies of the Seed.
  */
-export const STARTING_SPREAD_IN_MUTATIONS = 2;
+export const STARTING_JITTER_IN_MUTATIONS = 2;
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
 export const ENVIRONMENT_BOUNDS: {
@@ -408,9 +409,10 @@ export const STARTING_HERBIVORES_AT_FOOD_BUDGET = 300;
 export const STARTING_HERBIVORES_PER_CARNIVORE = 7.5;
 
 /**
- * Classic's herbivore Seed, tuned with its Food Patches and BLUE_SEED; the grazer Template's centre.
+ * The grazer Template's centre, which Classic's Coral takes as its Seed: tuned with Classic's Food
+ * Patches and HUNTER_CENTRE.
  */
-const CORAL_SEED: Partial<Genome> = {
+const GRAZER_CENTRE = {
   // Some Toughness from the start, so that its first units count against Bites (ADR 0006), and a
   // little Bite to Bite back with: about where both settle under the carnivores.
   toughness: 1,
@@ -420,10 +422,10 @@ const CORAL_SEED: Partial<Genome> = {
   sightConeWidthRadians: 2 * Math.PI,
   // Flees anything that looks carnivorous.
   dietAttitude: -4,
-};
+} satisfies Partial<Genome>;
 
-/** Classic's carnivore Seed, tuned with CORAL_SEED; the hunter Template's centre. */
-const BLUE_SEED: Partial<Genome> = {
+/** The hunter Template's centre, which Classic's Blue takes as its Seed: tuned with GRAZER_CENTRE. */
+const HUNTER_CENTRE = {
   diet: 1,
   // Bigger than a herbivore, so its size Attitude makes it chase them.
   size: 5,
@@ -441,7 +443,13 @@ const BLUE_SEED: Partial<Genome> = {
   // Gets no Energy from Food, so it ignores it, and scavenges the Carcasses of its prey.
   foodAttitude: 0,
   carcassAttitude: 1,
-};
+} satisfies Partial<Genome>;
+
+/** The name and colour of Classic's herbivore Species, the first in the palette a line-up draws. */
+const CORAL = { name: "Coral", colour: "#ff8a7a" } as const;
+
+/** The name and colour of Classic's carnivore Species, the second in the palette. */
+const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 
 /**
  * Classic, the fixed Landscape that tests and `npm run balance`'s baseline run on, with its Food
@@ -458,8 +466,8 @@ export const CLASSIC_IN_MOUTHFULS: {
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
 } = {
   species: [
-    { name: "Coral", colour: "#ff8a7a", seed: CORAL_SEED },
-    { name: "Blue", colour: "#7fd4ff", seed: BLUE_SEED },
+    { ...CORAL, seed: GRAZER_CENTRE },
+    { ...BLUE, seed: HUNTER_CENTRE },
   ],
   // Full of Food when the World opens, so there is something to graze, in World units of a
   // 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the middle, which
@@ -595,11 +603,11 @@ export const ARCHIPELAGO_LAYOUT = {
 
 /**
  * How far a Template's draws vary each Trait around its centre, as a share of the Trait's range:
- * as far as a couple of Mutations at the default Mutation rate move it. Wide enough that two draws
+ * as far as a Spawned Boid's starting jitter at the default Mutation rate. Wide enough that two draws
  * of one Template differ in every Trait and selection has a gradient along each from the start, so
  * that a Template is a starting direction rather than a fixed role (ADR 0001).
  */
-export const TEMPLATE_JITTER = 2 * DEFAULT_ENVIRONMENT.mutationRate;
+export const TEMPLATE_JITTER = STARTING_JITTER_IN_MUTATIONS * DEFAULT_ENVIRONMENT.mutationRate;
 
 /**
  * The Templates a line-up or a new Species can draw a Seed from. Each centre is a partial Seed, the
@@ -608,15 +616,16 @@ export const TEMPLATE_JITTER = 2 * DEFAULT_ENVIRONMENT.mutationRate;
  */
 export const TEMPLATES: readonly Template[] = [
   // A herbivore that stands and eats at rich bushes: Classic's Coral, tuned on its bushes.
-  { name: "grazer", centre: CORAL_SEED, jitter: TEMPLATE_JITTER },
+  { name: "grazer", centre: GRAZER_CENTRE, jitter: TEMPLATE_JITTER },
   {
     name: "darter",
     centre: {
-      ...CORAL_SEED,
+      ...GRAZER_CENTRE,
       // Small and quick, to search scattered crumbs, where a small Boid's Mouthful is a whole
-      // crumb: quicker than a grazer, halfway to Classic's Blue, though not able to outpace it.
+      // crumb: quicker than a grazer, which keeps the default Seed's speed, halfway to a hunter,
+      // though not able to outpace it.
       size: 3,
-      speed: 1.65,
+      speed: (DEFAULT_SEED.speed + HUNTER_CENTRE.speed) / 2,
       // Sees further ahead to find the next crumb, giving up some width within the Sight area cap.
       sightRange: 60,
       sightConeWidthRadians: (Math.PI * 4) / 3,
@@ -627,12 +636,12 @@ export const TEMPLATES: readonly Template[] = [
     jitter: TEMPLATE_JITTER,
   },
   // A carnivore that chases smaller Boids: Classic's Blue, tuned against Coral.
-  { name: "hunter", centre: BLUE_SEED, jitter: TEMPLATE_JITTER },
+  { name: "hunter", centre: HUNTER_CENTRE, jitter: TEMPLATE_JITTER },
   {
     name: "scavenger",
     centre: {
       // Carnivorous enough to live on Carcasses, a little short of a hunter's Diet.
-      diet: 0.85,
+      diet: HUNTER_CENTRE.diet - 0.15,
       // Drawn to Carcasses, and chases no Boid, so it eats what others kill or what starves.
       carcassAttitude: 3,
       foodAttitude: 0,
@@ -649,7 +658,7 @@ export const TEMPLATES: readonly Template[] = [
 
 /**
  * How far an acclimatised Trait of a new Species' Seed is drawn from the living average of its
- * kind, as a share of the Trait's range: half a Template's jitter. Near enough that the newcomer
+ * kind, as a share of the Trait's range: half a Template's jitter. Near enough that the Newcomer
  * starts among the living Boids it joins, yet still a fresh draw that selection can move.
  */
 export const ACCLIMATISED_JITTER = TEMPLATE_JITTER / 2;
@@ -659,8 +668,8 @@ export const ACCLIMATISED_JITTER = TEMPLATE_JITTER / 2;
  * names, so none ends like a Speciation name ("Coral II").
  */
 export const SPECIES_PALETTE: readonly { readonly name: string; readonly colour: string }[] = [
-  { name: "Coral", colour: "#ff8a7a" },
-  { name: "Blue", colour: "#7fd4ff" },
+  CORAL,
+  BLUE,
   { name: "Amber", colour: "#ffb347" },
   { name: "Teal", colour: "#4fd1c5" },
   { name: "Violet", colour: "#b48cff" },

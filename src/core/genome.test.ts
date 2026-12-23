@@ -43,9 +43,9 @@ function turnFrom(seed: Partial<Genome>, other: BoidPlacement): number {
 }
 
 describe("Genome", () => {
-  it("is carried by every Boid, and a Species' Seed fills in the Traits it leaves out", () => {
+  it("is carried by every Boid, and with no Mutation a Spawned Boid's is its Species' Seed", () => {
     const world = createWorld({
-      ...roomy,
+      ...unvaried,
       species: [
         { name: "Blue", colour: "#7fd4ff" },
         { name: "Coral", colour: "#ff8a7a", seed: { speed: 2.5, cohesionWeight: 0.3 } },
@@ -64,7 +64,7 @@ describe("Genome", () => {
     expect(coralSeed?.sightRange).toBe(blueSeed?.sightRange);
     expect(snapshot.boids).toHaveLength(4);
     for (const boid of snapshot.boids) {
-      for (const name of TRAIT_NAMES) expect(Number.isFinite(boid.genome[name])).toBe(true);
+      expect(boid.genome).toEqual(boid.speciesId === 0 ? blueSeed : coralSeed);
     }
   });
 

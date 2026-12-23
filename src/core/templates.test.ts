@@ -1,22 +1,35 @@
 import { describe, expect, it } from "vitest";
 import {
   CARNIVORE_DIET_THRESHOLD,
-  seedFrom,
-  templateNamed,
+  createWorld,
   TEMPLATES,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type Genome,
-  type TemplateName,
+  type TemplateChoice,
 } from ".";
 
-/** A small seeded generator for the tests, so every draw replays. */
-function seededRandom(randomSeed: number): () => number {
-  let last = randomSeed;
-  return () => {
-    last = (last * 1103515245 + 12345) % 2147483648;
-    return last / 2147483648;
-  };
+/**
+ * The Seeds of `count` Species created from `template`, one after another, in a World with no
+ * living Boid, so that acclimatising leaves each as the Template drew it.
+ */
+function seedsDrawn(template: TemplateChoice, count: number, randomSeed = 1): Genome[] {
+  const world = createWorld({ randomSeed, width: 400, height: 400 });
+  for (let i = 0; i < count; i++) {
+    world.submit({
+      type: "createSpecies",
+      tick: 0,
+      name: `Drawn ${i}`,
+      colour: "#ffd166",
+      template,
+    });
+  }
+  world.advance(1);
+  // The World's own first Species is the default one; the rest were drawn.
+  return world
+    .snapshot()
+    .species.slice(1)
+    .map((species) => species.seed);
 }
 
 function withinTraitBounds(seed: Genome): boolean {
@@ -26,25 +39,21 @@ function withinTraitBounds(seed: Genome): boolean {
 }
 
 describe("a Template", () => {
-  it.each(TEMPLATES.map((template) => [template.name, template] as const))(
+  it.each(TEMPLATES.map(({ name }) => name))(
     "%s gives a fresh Seed within Trait bounds on every draw",
-    (_name, template) => {
-      const random = seededRandom(1);
-      const first = seedFrom(template, random);
-      const second = seedFrom(template, random);
+    (name) => {
+      const [first, second] = seedsDrawn(name, 2);
 
+      expect(first).toBeDefined();
       expect(first).not.toEqual(second);
-      expect(withinTraitBounds(first)).toBe(true);
-      expect(withinTraitBounds(second)).toBe(true);
+      expect(first && withinTraitBounds(first)).toBe(true);
+      expect(second && withinTraitBounds(second)).toBe(true);
     },
   );
 });
 
 describe("every Seed a Template gives", () => {
-  const draws = (name: TemplateName) => {
-    const random = seededRandom(7);
-    return Array.from({ length: 200 }, () => seedFrom(templateNamed(name), random));
-  };
+  const draws = (name: TemplateChoice) => seedsDrawn(name, 200, 7);
   const herbivorous = (seed: Genome) => seed.diet <= CARNIVORE_DIET_THRESHOLD;
 
   it("is a herbivore that chases Food and flees carnivores, for a grazer or a darter", () => {

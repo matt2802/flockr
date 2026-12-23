@@ -1,6 +1,6 @@
-import { constrainGenome, spreadGenome, type Genome, type TraitShares } from "./genome";
+import { constrainGenome, isCarnivore, jitterGenome, type Genome } from "./genome";
 import type { Random } from "./random";
-import { CARNIVORE_DIET_THRESHOLD, TEMPLATES } from "./tunables";
+import { TEMPLATES } from "./tunables";
 
 /** The Templates there are, by name. */
 export type TemplateName = "grazer" | "darter" | "hunter" | "scavenger";
@@ -13,17 +13,17 @@ export interface Template {
   readonly name: TemplateName;
   /** The Seed draws vary around; the Traits it leaves out come from the default Seed. */
   readonly centre: Partial<Genome>;
-  /** How far a draw varies each Trait from the centre, as a share of the Trait's range. */
-  readonly jitter: TraitShares;
+  /** How far a draw varies every Trait from the centre, as a share of the Trait's range. */
+  readonly jitter: number;
 }
 
 /** A fresh Seed drawn from `template`, within Trait bounds. */
 export function seedFrom(template: Template, random: Random): Genome {
-  return spreadGenome(constrainGenome(template.centre), template.jitter, random);
+  return jitterGenome(constrainGenome(template.centre), template.jitter, random);
 }
 
 /** The Template called `name`. */
-export function templateNamed(name: TemplateName): Template {
+function templateNamed(name: TemplateName): Template {
   const template = TEMPLATES.find((candidate) => candidate.name === name);
   if (!template) throw new Error(`No Template is called ${name}`);
   return template;
@@ -40,7 +40,7 @@ export function templateChosen(choice: TemplateChoice, random: Random): Template
   if (choice !== "randomHerbivore" && choice !== "randomCarnivore") return templateNamed(choice);
   const carnivorous = choice === "randomCarnivore";
   const kind = TEMPLATES.filter(
-    (template) => constrainGenome(template.centre).diet > CARNIVORE_DIET_THRESHOLD === carnivorous,
+    (template) => isCarnivore(constrainGenome(template.centre).diet) === carnivorous,
   );
   const template = kind[Math.floor(random() * kind.length)];
   if (!template) throw new Error(`No Template fits ${choice}`);
