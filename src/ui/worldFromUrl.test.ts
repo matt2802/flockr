@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LANDSCAPES, landscapeConditions, landscapeNamed } from "../core";
-import { LANDSCAPE_CHOICES, newWorld, replaySearchOf, worldFromUrl } from "./worldFromUrl";
+import {
+  LANDSCAPE_CHOICES,
+  landscapeChoiceIndex,
+  landscapeChoiceOf,
+  newWorld,
+  replaySearchOf,
+  worldFromUrl,
+} from "./worldFromUrl";
 
 const classic = landscapeNamed("classic");
 if (!classic) throw new Error("Classic is missing from the Landscapes");
@@ -87,6 +94,18 @@ describe("the Landscape picker", () => {
       LANDSCAPES.map((landscape) => ({ landscape, label: landscape.label })),
     );
     expect(LANDSCAPE_CHOICES.slice(1)).toContainEqual({ landscape: classic, label: "Classic" });
+  });
+
+  it("starts on the Landscape the URL names, so a shared URL's New World stays on it", () => {
+    expect(landscapeChoiceOf("?landscape=classic&seed=123")).toBe(classic);
+    expect(landscapeChoiceIndex(landscapeChoiceOf("?landscape=classic"))).toBeGreaterThan(0);
+  });
+
+  it("starts on Random when the URL names no Landscape there is", () => {
+    for (const search of ["", "?seed=123", "?landscape=atlantis", "?landscape="]) {
+      expect(landscapeChoiceOf(search)).toBeUndefined();
+      expect(landscapeChoiceIndex(landscapeChoiceOf(search))).toBe(0);
+    }
   });
 
   it("makes Random a New World on any Landscape, whichever is running", () => {

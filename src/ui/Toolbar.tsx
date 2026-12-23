@@ -1,5 +1,6 @@
+import type { CSSProperties } from "react";
 import { buttonStyle, panelStyle } from "./styles";
-import { LANDSCAPE_CHOICES, type LandscapeChoice } from "./worldFromUrl";
+import { LANDSCAPE_CHOICES, landscapeChoiceIndex, type LandscapeChoice } from "./worldFromUrl";
 
 /** Multiplier on the normal tick rate: 0 pauses, below 1 is slow motion, above 1 fast-forwards. */
 export type TimeSpeed = 0 | 0.25 | 1 | 4;
@@ -11,35 +12,60 @@ const SPEEDS: readonly { readonly speed: TimeSpeed; readonly label: string }[] =
   { speed: 4, label: "Fast" },
 ];
 
-interface ControlPanelProps {
+const toolbarStyle: CSSProperties = {
+  ...panelStyle,
+  // On a narrow page the Toolbar wraps onto more lines, and the Docks start below however many.
+  flexWrap: "wrap",
+  rowGap: 8,
+  alignSelf: "flex-start",
+  pointerEvents: "auto",
+};
+
+// Small and muted, as a reading for convenience rather than a control. Tabular figures and a minimum
+// width keep the Toolbar from shifting as the number changes.
+const frameRateStyle: CSSProperties = {
+  fontSize: 11,
+  opacity: 0.6,
+  fontVariantNumeric: "tabular-nums",
+  minWidth: "6ch",
+  whiteSpace: "nowrap",
+};
+
+interface ToolbarProps {
   readonly speed: TimeSpeed;
   readonly onSpeedChange: (speed: TimeSpeed) => void;
   readonly wraparound: boolean;
   readonly onWraparoundToggle: () => void;
   readonly trails: boolean;
   readonly onTrailsToggle: () => void;
-  /** The label of the Landscape the running World was laid out from, once there is one. */
-  readonly landscapeLabel: string | undefined;
-  /** The Landscape New World lays out next, or undefined for Random. */
+  /**
+   * The Landscape New World lays out next, or undefined for Random. Only the user changes it, so
+   * it stays put across New Worlds.
+   */
   readonly landscapeChoice: LandscapeChoice;
   readonly onLandscapeChoiceChange: (landscape: LandscapeChoice) => void;
   readonly onNewWorld: () => void;
+  readonly onLayoutReset: () => void;
+  /** Display frames the renderer draws per second, whole, or undefined before it has a reading. */
+  readonly framesPerSecond: number | undefined;
 }
 
-export function ControlPanel({
+/** The strip of buttons at the top left. It is not a Panel, so it never collapses. */
+export function Toolbar({
   speed,
   onSpeedChange,
   wraparound,
   onWraparoundToggle,
   trails,
   onTrailsToggle,
-  landscapeLabel,
   landscapeChoice,
   onLandscapeChoiceChange,
   onNewWorld,
-}: ControlPanelProps) {
+  onLayoutReset,
+  framesPerSecond,
+}: ToolbarProps) {
   return (
-    <div style={panelStyle}>
+    <div style={toolbarStyle}>
       <div role="group" aria-label="Time speed" style={{ display: "flex", gap: 4 }}>
         {SPEEDS.map((option) => (
           <button
@@ -73,15 +99,12 @@ export function ControlPanel({
       >
         Trails: {trails ? "On" : "Off"}
       </button>
-      <span title="The Landscape the running World was laid out from">
-        Landscape: <strong>{landscapeLabel ?? "…"}</strong>
-      </span>
       <div role="group" aria-label="New World" style={{ display: "flex", gap: 4 }}>
         <select
           aria-label="Landscape for New World"
-          title="The Landscape New World lays out: Random picks one"
+          title="The Landscape New World lays out: Random picks one each time"
           // Each option's value is its place in LANDSCAPE_CHOICES: the strings stay in this select.
-          value={LANDSCAPE_CHOICES.findIndex((choice) => choice.landscape === landscapeChoice)}
+          value={landscapeChoiceIndex(landscapeChoice)}
           style={buttonStyle(false)}
           onChange={(event) => {
             onLandscapeChoiceChange(LANDSCAPE_CHOICES[Number(event.target.value)]?.landscape);
@@ -102,6 +125,20 @@ export function ControlPanel({
           New World
         </button>
       </div>
+      <button
+        type="button"
+        style={buttonStyle(false)}
+        onClick={onLayoutReset}
+        title="Put back the default Layout: every Panel Docked in its default place, expanded"
+      >
+        Reset layout
+      </button>
+      <span
+        style={frameRateStyle}
+        title="Display frames drawn per second, over the last second: how smoothly this page runs. The World runs the same Ticks a second whatever it reads."
+      >
+        {framesPerSecond ?? "–"} fps
+      </span>
     </div>
   );
 }

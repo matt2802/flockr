@@ -37,6 +37,10 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   { text: /\bMap(?=\s*[<(])|(?<=\.)map\b/g, reason: "JavaScript's Map and an array's map()" },
   {
+    text: /\bwindow(?=\.)/g,
+    reason: "the DOM's window global; avoided only for a Panel",
+  },
+  {
     text: /(?<=document\.)body\b/g,
     files: ["tests/lint-boundaries.test.ts"],
     reason: "the DOM's document.body",
@@ -51,10 +55,14 @@ const ALLOWLIST: readonly Allowance[] = [
   { text: /\bquality(?=:)/g, files: [RENDERER], reason: "an option of PixiJS's BlurFilter" },
   { text: /(?<=\.)create\b/g, files: [RENDERER], reason: "PixiJS's create()" },
   { text: /(?<=\.)add\b|"add"/g, files: [RENDERER], reason: "PixiJS's add() and add blend mode" },
-  { text: /\bcursor(?=:)/g, files: ["src/ui/styles.ts"], reason: "CSS's cursor property" },
+  {
+    text: /\bcursor(?=:)/g,
+    files: ["src/ui/styles.ts", "src/ui/Panel.tsx"],
+    reason: "CSS's cursor property",
+  },
   {
     text: /\bstep\b/g,
-    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/SpeciesPanel.tsx"],
+    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/ToolsPanel.tsx"],
     reason: "a range input's step attribute",
   },
   // Words the Glossary avoids in one sense only, used here in another.
@@ -72,7 +80,12 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bframe\b/gi,
-    files: [RENDERER, "src/ui/App.tsx"],
+    files: [
+      RENDERER,
+      "src/renderer/frameRate.ts",
+      "src/renderer/frameRate.test.ts",
+      "src/ui/App.tsx",
+    ],
     reason: "outside the core every frame is a display frame (ADR 0002); avoided only for a Tick",
   },
   {
@@ -161,6 +174,7 @@ describe("The allowlist", () => {
     ["// The range of Diet among its Boids.", "range", "Spread"],
     ["// Each frame the World advances.", "frame", "Tick"],
     ["// Hunger is a state.", "state", "Drive"],
+    ["// Collapse the window to its title bar.", "window", "Panel"],
   ])("still catches the avoided sense: %s", (source, word, term) => {
     expect(findAvoidWords(source, words, allowancesFor("src/core/example.ts"))).toEqual([
       { line: 1, word, term },

@@ -19,6 +19,7 @@ import {
   type WorldSnapshot,
 } from "../core";
 import { foodPatchOutline, type FoodPatchShape } from "./foodPatchOutline";
+import { createFrameRateMeter } from "./frameRate";
 
 const BACKGROUND_COLOUR = 0x05070d;
 const WALL_COLOUR = 0x1c2433;
@@ -133,6 +134,8 @@ export interface Renderer {
   setBrushRadius(radius: number | undefined): void;
   /** Shows or hides fading trails behind every Boid. */
   setTrails(on: boolean): void;
+  /** Display frames drawn per second over about the last second, or undefined before the first. */
+  framesPerSecond(): number | undefined;
   draw(snapshot: WorldSnapshot): void;
   destroy(): void;
 }
@@ -149,6 +152,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const app = new Application();
   await app.init({ resizeTo: host, background: BACKGROUND_COLOUR, antialias: true });
   host.appendChild(app.canvas);
+
+  // The application renders each time its ticker calls back, so each call is a display frame. It is
+  // timed by the raw elapsedMS, not deltaMS, which PixiJS caps at a tenth of a second and so would
+  // hide a slow page.
+  const frameRate = createFrameRateMeter();
+  app.ticker.add((ticker) => {
+    frameRate.countFrame(ticker.elapsedMS);
+  });
 
   const walls = new Graphics();
   const obstacles = new Graphics();
@@ -235,19 +246,36 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     emit(kind, event.global.x, event.global.y);
   }
 
+  // Whether the press still held began on the World. One that began elsewhere, such as on a Panel's
+  // title bar to drag it, is not the World's, wherever the pointer goes before it is released.
+  let pressedOnWorld = false;
+
+  /**
+   * Whether a move is the pointer's over the World. PixiJS hears every move on the page, including
+   * over Panels laid on top of the canvas and its own still-pointer repeats, so only a move whose
+   * target is the canvas itself counts.
+   */
+  function movesOverWorld(event: FederatedPointerEvent): boolean {
+    return event.nativeEvent.target === app.canvas && (event.buttons === 0 || pressedOnWorld);
+  }
+
   app.stage.eventMode = "static";
   app.stage.hitArea = app.screen;
   app.stage.on("pointermove", (event) => {
+    if (!movesOverWorld(event)) return;
     pointer = { x: event.global.x, y: event.global.y };
     emitEvent("move", event);
   });
   app.stage.on("pointerdown", (event) => {
+    pressedOnWorld = true;
     emitEvent("down", event);
   });
   app.stage.on("pointerup", (event) => {
+    pressedOnWorld = false;
     emitEvent("up", event);
   });
   app.stage.on("pointerupoutside", (event) => {
+    pressedOnWorld = false;
     emitEvent("up", event);
   });
   app.canvas.addEventListener("pointerleave", (event) => {
@@ -314,6 +342,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         trailTexture = undefined;
       }
     },
+
+    framesPerSecond: () => frameRate.framesPerSecond(),
 
     draw(snapshot) {
       // Fit the whole World on screen, centred, keeping its aspect ratio.

@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
-import { PANEL_MARGIN, panelStyle } from "./styles";
+import { iconButtonStyle, PANEL_GAP } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
 /** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
@@ -124,29 +124,27 @@ const TRAIT_DISPLAY: {
   },
 };
 
-/** The Species Card's content width, in pixels; the Population Graph sits just left of it. */
-export const SPECIES_CARD_WIDTH = 320;
-
-const cardStyle: CSSProperties = {
-  ...panelStyle,
-  // Bottom right, clear of the Species panel down the left.
-  top: "auto",
-  left: "auto",
-  bottom: PANEL_MARGIN,
-  right: PANEL_MARGIN,
-  flexDirection: "column",
-  alignItems: "stretch",
-  width: SPECIES_CARD_WIDTH,
-};
-
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };
 const mutedStyle: CSSProperties = { opacity: 0.6 };
 const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", paddingTop: 6 };
+
+// Set off by a rule from the Species list above it, in the same Panel.
+const cardStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: PANEL_GAP,
+  paddingTop: PANEL_GAP,
+  borderTop: "1px solid #1c2433",
+};
+
+const headingStyle: CSSProperties = { display: "flex", gap: 8, alignItems: "center" };
 
 interface SpeciesCardProps {
   readonly species: SpeciesSnapshot;
   /** The Species it split from by Speciation, if it did. */
   readonly parentSpecies?: SpeciesSnapshot | undefined;
+  /** Clears the selected Species, which hides the card. */
+  readonly onClose: () => void;
 }
 
 /** A tick count as the time it takes at normal speed: "45 s", "12 min 5 s". */
@@ -157,17 +155,17 @@ function formatTicks(ticks: number): string {
 }
 
 /**
- * A live summary of one Species: where it split from, its population, its average Traits with
- * their Spread beside its Seed, its average Mass, Health, Energy Capacity and Gut fill, and how far its
- * deepest line has evolved.
+ * A live summary of one Species, shown in the Species Panel: where it split from, its population,
+ * its average Traits with their Spread beside its Seed, its average Mass, Health, Energy Capacity
+ * and Gut fill, and how far its deepest line has evolved.
  */
-export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
+export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
   const spread: Genome | null = species.traitSpread;
   const { averages } = species;
   return (
-    <section style={cardStyle} aria-label={`${species.name} Species Card`}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+    <section aria-label={`${species.name} Species Card`} style={cardStyle}>
+      <div style={headingStyle}>
         <span
           style={{
             width: 12,
@@ -183,6 +181,15 @@ export function SpeciesCard({ species, parentSpecies }: SpeciesCardProps) {
             ? "Extinct"
             : `${species.population} ${species.population === 1 ? "Boid" : "Boids"}`}
         </span>
+        <button
+          type="button"
+          aria-label={`Close the ${species.name} Species Card`}
+          title="Close, clearing the selected Species"
+          style={iconButtonStyle}
+          onClick={onClose}
+        >
+          ×
+        </button>
       </div>
       {parentSpecies && (
         <div

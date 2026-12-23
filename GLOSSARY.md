@@ -247,6 +247,10 @@ The **Player** mode in which **Boids** touching the Player die, applying real se
 The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**.
 _Avoid_: Create, add
 
+**Tool**:
+What pressing and dragging on the **World** does, of which the user picks one at a time in the Tools **Panel**, or none: pressing the selected Tool again puts it down, and pressing and dragging on the World then does nothing. The Tools are steering the **Player**, **Spawning** one **Boid** or a brushful, removing Boids, drawing and removing **Obstacles**, and painting and erasing **Food Patches**, painting at a chosen **Food Richness**. A Tool that works as it is dragged is a brush, and shows its reach as an outline around the pointer.
+_Avoid_: pointer mode, cursor mode
+
 **Seed**:
 The starting **Genome** given to a **Species** when it is created, from which evolution proceeds.
 _Avoid_: Starting stats, preset
@@ -274,7 +278,7 @@ The measured picture of where each **Species'** **Energy** has recently come fro
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
-A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any.
+A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
 
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
@@ -301,3 +305,43 @@ The running log of **Events**, so that cause and effect can be read side by side
 **Trails**:
 Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
 _Avoid_: Tails, motion blur
+
+### On screen
+
+**Panel**:
+A box of the user interface that sits over the **World**: the **Tools**, the **Environment**, the Species Panel (the Species list, with a form for creating a new **Species**, above the **Species Card** of the selected one) and the **Population Graph**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
+_Avoid_: window, pane, widget, popup
+
+**Toolbar**:
+The strip of buttons fixed at the top left of the page: time speed, the **World's** edges, **Trails**, New World with the **Landscape** it lays out (the one the page's URL named, or Random, until the user picks another; New World never changes it, so Random picks afresh each time), Reset layout, and last the **Frame rate**. It never collapses, and wraps onto more lines when the page is narrow.
+_Avoid_: menu bar, control panel
+
+**Frame rate**:
+How many display frames the page draws per second, read over about the last second and shown, small, at the end of the **Toolbar**. It tells how smoothly the page runs on the user's machine, not anything about the **World**: the World runs the same **Ticks** a second whatever it reads, running several Ticks between display frames when they come slowly.
+
+**Dock**:
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the **Tools**, then the **Environment**) and the **Right Dock** (by default the **Population Graph**, then the Species Panel). By convention the Left Dock holds the controls the user steers the World with, and the Right Dock what tells them about its **Species**, so a new Panel starts in the Dock its kind belongs to. A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the **Tools** work there.
+_Avoid_: sidebar, drawer, tray
+
+**Docked**:
+Said of a **Panel** that sits in a **Dock**, in its place in the Dock's order.
+_Avoid_: pinned, attached
+
+**Floating**:
+Said of a **Panel** taken out of its **Dock**, by dragging its title bar or pressing its float button, that sits wherever the user puts it over the **World**. Floating Panels may overlap each other and **Docked** Panels; which is in front follows the **Stacking order**. A Floating Panel is kept fully on the page, scrolling its content below its title bar when taller than it, and its dock button returns it to the place it last had in a Dock.
+_Avoid_: undocked, detached
+
+**Drop area**:
+The part of the page over which a dragged **Panel** lands in a **Dock**: the Dock itself, reaching a little past its foot and out from the page's edge, so that a short or empty Dock is still easy to drop on.
+_Avoid_: drop zone
+
+**Drop line**:
+The line across a **Dock** that shows, while a **Panel** is dragged over its **Drop area**, the spot among the Dock's Panels where the Panel will be **Docked** if dropped. A Panel dropped where no Drop line shows stays **Floating** where it was dropped.
+_Avoid_: drop indicator, insertion marker
+
+**Stacking order**:
+The order of the **Panels** from back to front, which decides which is drawn in front where they overlap, as a **Floating** Panel may over another or over a **Docked** one. Pressing a Panel, Docked or Floating, brings it to the front.
+_Avoid_: z-order
+
+**Layout**:
+How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits, the **Stacking order**, and which Panels are collapsed. The browser remembers it between visits; a part it cannot read back falls back to the default Layout, and Reset layout on the **Toolbar** restores the default Layout whole: every Panel **Docked** in its default place, and none collapsed. It is the user interface's alone, never part of the **World**, and unrelated to how a **Landscape** lays out a World.
