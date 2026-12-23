@@ -277,6 +277,7 @@ describe("Starting Spread", () => {
     foodAttitude: 1,
     carcassAttitude: 0,
     playerAttitude: -2,
+    thicketAttitude: 0,
   };
   const many = 300;
   const crowded = { ...roomy, width: 1000, height: 1000 };

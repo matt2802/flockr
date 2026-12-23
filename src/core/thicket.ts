@@ -1,4 +1,6 @@
+import type { WorldBounds } from "./bounds";
 import { discsOverlap, type Disc } from "./geometry";
+import type { Sighting, Viewer } from "./sight";
 import { THICKET_SIGHT_RANGE_FRACTION } from "./tunables";
 
 /**
@@ -96,6 +98,81 @@ export function isInThicket(thickets: Thickets, x: number, y: number): boolean {
   // A point on the far edge of the World belongs to the last cell.
   if (column > columns || row > rows) return false;
   return cells[Math.min(row, rows - 1) * columns + Math.min(column, columns - 1)] === 1;
+}
+
+/**
+ * How many rays, spread evenly across a Boid's Sight cone, it looks along for Thicket, and at how
+ * many distances, evenly spaced out to its Sight range, it looks along each: rings of points.
+ * Enough that the points sit closer together than a dab of the Thicket brush is across, at any
+ * Sight the Sight area allows, so a Boid doesn't miss a dab it can see.
+ */
+const THICKET_SIGHT_RAYS = 9;
+const THICKET_SIGHT_RINGS = 4;
+
+/**
+ * Finds the nearest point in `viewer`'s Sight that lies across a Thicket's edge from it: in Thicket
+ * when `inThicket` is false, open ground when it is true. Writes where it is to `sighting`, and
+ * returns false, leaving `sighting` alone, when it sees none. Thicket fills cells of all shapes, so
+ * rather than measure to every disc, a Boid looks at a fixed fan of points over its Sight, nearest
+ * first and, at each distance, the most nearly ahead first. Allocates nothing, for the hot path.
+ */
+export function findThicketEdgeInSight(
+  thickets: Thickets,
+  viewer: Viewer,
+  bounds: WorldBounds,
+  inThicket: boolean,
+  sighting: Sighting,
+): boolean {
+  if (!thickets.cells) return false;
+  const { x, y, forwardX, forwardY, sightRange } = viewer;
+  const { width, height, wraparound } = bounds;
+  const halfConeRadians = Math.acos(viewer.sightConeMinCosine);
+  const rayGapRadians = (2 * halfConeRadians) / (THICKET_SIGHT_RAYS - 1);
+  const gapCos = Math.cos(rayGapRadians);
+  const gapSin = Math.sin(rayGapRadians);
+  for (let ring = 1; ring <= THICKET_SIGHT_RINGS; ring++) {
+    const distance = (sightRange * ring) / THICKET_SIGHT_RINGS;
+    // Rays fan out from straight ahead, turning each way in turn a ray gap at a time.
+    let onePlusX = forwardX;
+    let onePlusY = forwardY;
+    let oneMinusX = forwardX;
+    let oneMinusY = forwardY;
+    for (let ray = 0; ray < THICKET_SIGHT_RAYS; ray++) {
+      let rayX: number;
+      let rayY: number;
+      if (ray === 0) {
+        rayX = forwardX;
+        rayY = forwardY;
+      } else if (ray % 2 === 1) {
+        const turnedX = onePlusX * gapCos - onePlusY * gapSin;
+        onePlusY = onePlusX * gapSin + onePlusY * gapCos;
+        onePlusX = turnedX;
+        rayX = onePlusX;
+        rayY = onePlusY;
+      } else {
+        const turnedX = oneMinusX * gapCos + oneMinusY * gapSin;
+        oneMinusY = -oneMinusX * gapSin + oneMinusY * gapCos;
+        oneMinusX = turnedX;
+        rayX = oneMinusX;
+        rayY = oneMinusY;
+      }
+      let pointX = x + rayX * distance;
+      let pointY = y + rayY * distance;
+      if (wraparound) {
+        pointX -= Math.floor(pointX / width) * width;
+        pointY -= Math.floor(pointY / height) * height;
+      } else if (pointX < 0 || pointX > width || pointY < 0 || pointY > height) {
+        // Beyond a Wall is neither Thicket nor open ground.
+        continue;
+      }
+      if (isInThicket(thickets, pointX, pointY) === inThicket) continue;
+      sighting.dx = rayX * distance;
+      sighting.dy = rayY * distance;
+      sighting.distance = distance;
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

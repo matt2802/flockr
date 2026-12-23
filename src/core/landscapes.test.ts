@@ -70,6 +70,16 @@ describe("every Landscape", () => {
     },
   );
 
+  it.each(LANDSCAPES.map((landscape) => [landscape.label, landscape] as const))(
+    "%s starts every Species' Seed ignoring Thicket",
+    (_label, landscape) => {
+      for (const randomSeed of [1, 2, 3]) {
+        const { species } = createWorld(landscapeConditions(landscape, randomSeed)).snapshot();
+        for (const { seed } of species) expect(seed.thicketAttitude).toBe(0);
+      }
+    },
+  );
+
   it("lays out from the Random Seed it is given", () => {
     const scattered: Landscape = {
       name: "scattered",

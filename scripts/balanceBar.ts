@@ -27,6 +27,7 @@ export interface EndingAverages {
   readonly speed: number;
   readonly mass: number;
   readonly diet: number;
+  readonly thicketAttitude: number;
 }
 
 /** A Species as a run left it: every Species the World has had, Extinct ones included. */

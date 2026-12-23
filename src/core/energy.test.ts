@@ -167,10 +167,12 @@ describe("Energy", () => {
 
 describe("Death", () => {
   it("removes a Boid when its Energy runs out, and leaves the rest", () => {
-    // Learn the Upkeep per tick of a default Boid from the World itself.
-    const [perTick = NaN] = spentOver({ ...roomy, boids: [boidAt(500, 500)] }, 1);
+    // Learn the Upkeep per tick of a default Boid from the World itself. With no Mutation, both
+    // Worlds' Boids take the default Seed exactly, rather than each its own starting jitter.
+    const unvaried = { ...roomy, environment: { mutationRate: 0 } };
+    const [perTick = NaN] = spentOver({ ...unvaried, boids: [boidAt(500, 500)] }, 1);
     const world = createWorld({
-      ...roomy,
+      ...unvaried,
       boids: [boidAt(200, 200), { ...boidAt(500, 500), energy: perTick * 2.5 }],
     });
 

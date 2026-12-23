@@ -7,7 +7,8 @@
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
 // in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
 // PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
-// and the average speed, Mass and Diet each of their surviving Species ended with. It exits non-zero when the bar fails.
+// and the average speed, Mass, Diet and Thicket Attitude each of their surviving Species ended
+// with. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -146,7 +147,7 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
   every: 3_000,
   mutation: undefined,
   threshold: undefined,
-  traits: ["diet", "foodAttitude", "bite", "toughness", "speed", "size"],
+  traits: ["diet", "foodAttitude", "bite", "toughness", "speed", "size", "thicketAttitude"],
   sample: 300,
 };
 
@@ -252,7 +253,12 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
         averages:
           averageTraits === null || averages === null
             ? null
-            : { speed: averageTraits.speed, mass: averages.mass, diet: averageTraits.diet },
+            : {
+                speed: averageTraits.speed,
+                mass: averages.mass,
+                diet: averageTraits.diet,
+                thicketAttitude: averageTraits.thicketAttitude,
+              },
       }),
     ),
     speciesNames: end.species.map((species) => species.name),
@@ -507,11 +513,13 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
 
 /**
  * How each seed ended at the default Food regrowth rate: which Species Families survived, and each
- * surviving Species' average speed, Mass and Diet. Reported, not judged: seeds and Landscapes may
- * end differently.
+ * surviving Species' average speed, Mass, Diet and Thicket Attitude. Reported, not judged: seeds
+ * and Landscapes may end differently.
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
-  console.log(`How each seed ended at Food regrowth ${rate}×, average speed / Mass / Diet`);
+  console.log(
+    `How each seed ended at Food regrowth ${rate}×, average speed / Mass / Diet / Thicket Attitude`,
+  );
   for (const run of runs) {
     const endings = familyEndings(run.species);
     const families = endings.map(({ family }) => family).join(", ");
@@ -520,10 +528,11 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { speed, mass, diet } = averages;
+        const { speed, mass, diet, thicketAttitude } = averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
-            `${formatValue(speed)} / ${formatValue(mass)} / ${formatValue(diet)}`,
+            `${formatValue(speed)} / ${formatValue(mass)} / ${formatValue(diet)}` +
+            ` / ${formatValue(thicketAttitude)}`,
         );
       }
     }
