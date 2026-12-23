@@ -55,16 +55,20 @@ describe("the population history", () => {
     // One sample in: an odd place in the run, so thinning the samples must keep the right ones.
     const createdTick = interval + 1;
     world.submit({ type: "createSpecies", tick: createdTick, ...coral });
-    // Twin Boids of both Species, with no Food, so both populations rise and fall together.
+    // Twin Boids of both Species, with no Food, so both populations rise and fall together. They
+    // are removed before they can starve, so that no Carcass leaves Fertile Ground whose Food
+    // could tell them apart.
     for (let tick = createdTick; tick < 45_000; tick += 1_300) {
       for (const speciesId of [0, 1]) {
         world.submit({ type: "spawn", tick, speciesId, x: 500, y: 500 });
       }
+      world.submit({ type: "removeBoids", tick: tick + 500, x: 500, y: 500, radius: 1_000 });
     }
 
     world.advance(45_000);
 
     const snapshot = world.snapshot();
+    expect(snapshot.tallies.starvations).toBe(0);
     const now = snapshot.populationSampleIntervalTicks;
     expect(now).toBeGreaterThan(interval);
     const [blueHistory = [], coralHistory = []] = snapshot.species.map(

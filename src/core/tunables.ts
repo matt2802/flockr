@@ -376,6 +376,12 @@ const BUSH_RICHNESS_MOUTHFULS = 10;
 /** A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a Mouthful for a small Boid. */
 const CRUMB_RICHNESS_MOUTHFULS = 0.5;
 
+/**
+ * Fertile Ground's Food, in a Mass 1 Boid's Mouthfuls: crumbs, as a poor Patch grows, so that the
+ * Energy a Carcass faded away comes back scattered for searchers to find rather than as one bush.
+ */
+export const FERTILE_GROUND_RICHNESS_MOUTHFULS = CRUMB_RICHNESS_MOUTHFULS;
+
 /** A Food Patch with its Food richness counted in a Mass 1 Boid's Mouthfuls. */
 interface FoodPatchInMouthfuls extends Disc {
   readonly richnessMouthfuls: number;

@@ -206,4 +206,24 @@ describe("Tallies", () => {
       0,
     );
   });
+
+  it("count the Fertile Ground faded Carcasses leave, and the Energy it holds", () => {
+    const world = createWorld({
+      ...roomy,
+      environment: { ...roomy.environment, carcassFadeTicks: 300 },
+      boids: [
+        placed(200, 500, { foodAttitude: 0 }, { energy: 0.001 }),
+        placed(800, 500, { foodAttitude: 0 }, { energy: 0.001 }),
+      ],
+    });
+    world.advance(1);
+    const faded = world.snapshot().carcasses.reduce((total, c) => total + c.energyAtDeath, 0);
+    expect(world.snapshot().tallies.fertileGrounds).toBe(0);
+
+    world.advance(400);
+
+    const { tallies } = world.snapshot();
+    expect(tallies.fertileGrounds).toBe(2);
+    expect(tallies.fertileGroundEnergy).toBeCloseTo(faded, 9);
+  });
 });

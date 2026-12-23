@@ -11,6 +11,7 @@ import {
   fillFoodPatch,
   FOOD_SOURCE,
   hasPositiveDiscs,
+  isFertileGround,
   paintFoodPatch,
   type FoodGround,
   type FoodPatch,
@@ -200,7 +201,10 @@ export type Action =
       readonly richness?: number;
     }
   | {
-      /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
+      /**
+       * Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food,
+       * but never Fertile Ground.
+       */
       readonly type: "eraseFoodPatches";
       readonly tick: number;
       readonly x: number;
@@ -340,6 +344,21 @@ export interface FoodPatchSnapshot extends FoodPatch {
   readonly foodCap: number;
 }
 
+/**
+ * Fertile Ground: a small, temporary Food Patch of crumbs on the spot where a Carcass faded away,
+ * which grows Food holding the Energy the Carcass faded and goes once that has all been grown and
+ * eaten. It is never one of `foodPatches`, and the Food it grows is among `food`.
+ */
+export interface FertileGroundSnapshot extends Disc {
+  /** The Energy it has still to grow, and what its Food still holds: none left, and it goes. */
+  readonly energy: number;
+  /**
+   * The Energy its Carcass faded away, all of which it grows, so `energy / energyFaded` is how much
+   * of it is left.
+   */
+  readonly energyFaded: number;
+}
+
 /** One Food, a stationary resource a Boid eats in Mouthfuls for Energy. */
 export interface FoodSnapshot {
   readonly x: number;
@@ -385,7 +404,9 @@ export interface WorldSnapshot {
   readonly populationSampleIntervalTicks: number;
   readonly boids: readonly BoidSnapshot[];
   readonly obstacles: readonly Obstacle[];
+  /** The Food Patches painted or laid out: never Fertile Ground, which `fertileGround` holds. */
   readonly foodPatches: readonly FoodPatchSnapshot[];
+  readonly fertileGround: readonly FertileGroundSnapshot[];
   readonly food: readonly FoodSnapshot[];
   readonly carcasses: readonly CarcassSnapshot[];
   /**
@@ -451,7 +472,7 @@ export function createWorld(conditions: InitialConditions): World {
   };
   // The World only changes when a tick runs, so a snapshot holds until the next one.
   let latestSnapshot: WorldSnapshot | undefined;
-  // Food Patches change only when painted or erased, so their snapshots last until then.
+  // Painted Food Patches change only when painted or erased, so their snapshots last until then.
   let foodPatchSnapshots: readonly FoodPatchSnapshot[] | undefined;
   const snapshotTraitStatistics = createTraitStatistics();
 
@@ -726,16 +747,23 @@ export function createWorld(conditions: InitialConditions): World {
       populationSampleIntervalTicks: registry.populationSampleIntervalTicks,
       boids: snapshotBoids,
       obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-      foodPatches: (foodPatchSnapshots ??= food.patches.map(
-        ({ x, y, radius, moreDiscs, richness, foodCap }) => ({
+      foodPatches: (foodPatchSnapshots ??= food.patches
+        .filter((patch) => !isFertileGround(patch))
+        .map(({ x, y, radius, moreDiscs, richness, foodCap }) => ({
           x,
           y,
           radius,
           moreDiscs,
           richness,
           foodCap,
-        }),
-      )),
+        }))),
+      fertileGround: food.patches.filter(isFertileGround).map((ground) => ({
+        x: ground.x,
+        y: ground.y,
+        radius: ground.radius,
+        energy: ground.energyToGrow + ground.energy,
+        energyFaded: ground.energyFaded,
+      })),
       food: snapshotFood,
       carcasses: snapshotCarcasses,
       tallies: tallySnapshotOf(tallies),
