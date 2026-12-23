@@ -1,6 +1,12 @@
 import { clamp } from "./geometry";
 import type { Random } from "./random";
-import { DEFAULT_SEED, DIET_CURVE_EXPONENT, MAX_SIGHT_AREA, TRAIT_BOUNDS } from "./tunables";
+import {
+  CARNIVORE_DIET_THRESHOLD,
+  DEFAULT_SEED,
+  DIET_CURVE_EXPONENT,
+  MAX_SIGHT_AREA,
+  TRAIT_BOUNDS,
+} from "./tunables";
 
 /**
  * Every Trait a Genome holds, in a fixed order. A Genome is a flat record of numbers keyed by
@@ -176,6 +182,11 @@ export function readGenome(traits: Float64Array, base: number): Genome {
     if (name !== undefined) genome[name] = traits[base + t] ?? 0;
   }
   return genome;
+}
+
+/** Whether a Boid or Seed of this Diet is a carnivore; at or below the threshold, a herbivore. */
+export function isCarnivore(diet: number): boolean {
+  return diet > CARNIVORE_DIET_THRESHOLD;
 }
 
 /** The share of a Food's Energy a Boid of this Diet keeps: all of it for a pure herbivore. */

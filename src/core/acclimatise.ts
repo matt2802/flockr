@@ -1,8 +1,15 @@
 import type { BoidBuffers } from "./boids";
-import { jitterGenome, TRAIT_COUNT, TRAIT_INDEX, type Genome, type TraitName } from "./genome";
+import {
+  isCarnivore,
+  jitterGenome,
+  TRAIT_COUNT,
+  TRAIT_INDEX,
+  type Genome,
+  type TraitName,
+} from "./genome";
 import type { Random } from "./random";
 import { seedFrom, templateChosen, type TemplateChoice } from "./templates";
-import { ACCLIMATISED_JITTER, CARNIVORE_DIET_THRESHOLD } from "./tunables";
+import { ACCLIMATISED_JITTER } from "./tunables";
 
 /**
  * The Traits an acclimatised Seed takes from the living Boids of its kind: how it keeps pace with
@@ -55,7 +62,7 @@ export function newSpeciesSeed(
  * living Boid of its kind it is `seed` unchanged, and draws nothing.
  */
 function acclimatise(seed: Genome, living: LivingAverages, random: Random): Genome {
-  const averages = seed.diet > CARNIVORE_DIET_THRESHOLD ? living.carnivores : living.herbivores;
+  const averages = isCarnivore(seed.diet) ? living.carnivores : living.herbivores;
   if (!averages) return seed;
   return jitterGenome({ ...seed, ...averages }, ACCLIMATISED_SHARES, random);
 }
@@ -68,12 +75,11 @@ export function livingAveragesOf(boids: BoidBuffers): LivingAverages {
   let carnivoreCount = 0;
   for (let i = 0; i < boids.count; i++) {
     const base = i * TRAIT_COUNT;
-    const carnivorous = (boids.traits[base + TRAIT_INDEX.diet] ?? 0) > CARNIVORE_DIET_THRESHOLD;
+    const carnivorous = isCarnivore(boids.traits[base + TRAIT_INDEX.diet] ?? 0);
     const sums = carnivorous ? carnivores : herbivores;
     if (carnivorous) carnivoreCount++;
     else herbivoreCount++;
-    for (let t = 0; t < ACCLIMATISED_TRAITS.length; t++) {
-      const name = ACCLIMATISED_TRAITS[t] ?? "speed";
+    for (const [t, name] of ACCLIMATISED_TRAITS.entries()) {
       sums[t] = (sums[t] ?? 0) + (boids.traits[base + TRAIT_INDEX[name]] ?? 0);
     }
   }

@@ -1,6 +1,6 @@
-import { constrainGenome, jitterGenome, type Genome } from "./genome";
+import { constrainGenome, isCarnivore, jitterGenome, type Genome } from "./genome";
 import type { Random } from "./random";
-import { CARNIVORE_DIET_THRESHOLD, TEMPLATES } from "./tunables";
+import { TEMPLATES } from "./tunables";
 
 /** The Templates there are, by name. */
 export type TemplateName = "grazer" | "darter" | "hunter" | "scavenger";
@@ -40,7 +40,7 @@ export function templateChosen(choice: TemplateChoice, random: Random): Template
   if (choice !== "randomHerbivore" && choice !== "randomCarnivore") return templateNamed(choice);
   const carnivorous = choice === "randomCarnivore";
   const kind = TEMPLATES.filter(
-    (template) => constrainGenome(template.centre).diet > CARNIVORE_DIET_THRESHOLD === carnivorous,
+    (template) => isCarnivore(constrainGenome(template.centre).diet) === carnivorous,
   );
   const template = kind[Math.floor(random() * kind.length)];
   if (!template) throw new Error(`No Template fits ${choice}`);
