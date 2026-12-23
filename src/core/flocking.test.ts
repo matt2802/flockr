@@ -26,6 +26,8 @@ function turnFrom(
       width: 400,
       height: 400,
       wraparound,
+      // No Mutation, so the other Boid starts as an exact copy of its Seed, drawing nothing.
+      environment: { mutationRate: 0 },
       species: [
         { name: "Blue", colour: "#7fd4ff" },
         { name: "Coral", colour: "#ff8a7a" },
@@ -40,7 +42,13 @@ function turnFrom(
 
 /** The watcher as the World reports it before any tick. */
 function watcherSnapshot(): BoidSnapshot | undefined {
-  const world = createWorld({ randomSeed: 1, width: 400, height: 400, boids: [watcher] });
+  const world = createWorld({
+    randomSeed: 1,
+    width: 400,
+    height: 400,
+    environment: { mutationRate: 0 },
+    boids: [watcher],
+  });
   return world.snapshot().boids[0];
 }
 

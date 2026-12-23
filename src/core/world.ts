@@ -97,7 +97,10 @@ export interface BoidPlacement {
   readonly headingRadians: number;
   /** Defaults to the first Species. */
   readonly speciesId?: number;
-  /** The Boid's own Genome. Traits it leaves out, or all of them, come from its Species' Seed. */
+  /**
+   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed. Left out
+   * altogether, the Boid is Spawned like a scattered one, its Species' Seed with a starting Spread.
+   */
   readonly genome?: Partial<Genome>;
   /**
    * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
@@ -457,8 +460,9 @@ export function createWorld(conditions: InitialConditions): World {
     if (!registry.has(speciesId)) {
       throw new RangeError(`A Boid was placed in Species ${speciesId}, which the World lacks`);
     }
-    const seed = registry.seedOf(speciesId);
-    const genome = placement.genome ? constrainGenome({ ...seed, ...placement.genome }) : seed;
+    const genome = placement.genome
+      ? constrainGenome({ ...registry.seedOf(speciesId), ...placement.genome })
+      : spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,
       genome,
@@ -504,12 +508,15 @@ export function createWorld(conditions: InitialConditions): World {
 
   /**
    * A Genome for a Spawned Boid: its Species' Seed with a starting Spread as wide as a couple of
-   * Mutations, so that selection has variation to work on before Reproduction makes any. A placed
-   * Boid skips this and keeps its Genome.
+   * Mutations, so that selection has variation to work on before Reproduction makes any. A Boid
+   * placed without a Genome gets one too; a Boid placed with a Genome skips this and keeps it.
+   * With no Mutation there is no Spread to draw, so the Boid takes the Seed without moving the
+   * random generator on, and Boids placed in such a World leave every other draw where it was.
    */
   function spawnedGenome(speciesId: number): Genome {
+    const seed = registry.seedOf(speciesId);
     const spread = STARTING_SPREAD_IN_MUTATIONS * tickWorld.environment.mutationRate;
-    return spreadGenome(registry.seedOf(speciesId), spread, random);
+    return spread === 0 ? seed : spreadGenome(seed, spread, random);
   }
 
   /**

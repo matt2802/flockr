@@ -9,11 +9,13 @@ import {
 } from ".";
 
 const roomy = { randomSeed: 1, width: 400, height: 400 };
+// No Mutation, so Boids placed without a Genome start as exact copies of their Species' Seed.
+const unvaried = { ...roomy, environment: { mutationRate: 0 } };
 
 /** How far a lone Boid grown from `seed` gets from where it started in `ticks`. */
 function distanceCovered(seed: Partial<Genome>, ticks: number): number {
   const world = createWorld({
-    ...roomy,
+    ...unvaried,
     species: [{ name: "Blue", colour: "#7fd4ff", seed }],
     boids: [{ x: 100, y: 200, headingRadians: 0 }],
   });
@@ -29,7 +31,7 @@ function distanceCovered(seed: Partial<Genome>, ticks: number): number {
 function turnFrom(seed: Partial<Genome>, other: BoidPlacement): number {
   const heading = (boids: readonly BoidPlacement[]) => {
     const world = createWorld({
-      ...roomy,
+      ...unvaried,
       species: [{ name: "Blue", colour: "#7fd4ff", seed }],
       boids,
     });
@@ -161,7 +163,7 @@ describe("Genome", () => {
 describe("Species statistics", () => {
   it("average each Trait over the Species' living Boids", () => {
     const world = createWorld({
-      ...roomy,
+      ...unvaried,
       species: [
         { name: "Blue", colour: "#7fd4ff", seed: { speed: 1, size: 4 } },
         { name: "Coral", colour: "#ff8a7a" },
@@ -186,7 +188,7 @@ describe("Species statistics", () => {
     // Values that don't divide back exactly after summing, so only a careful Spread is exactly 0.
     const shared = { speed: 0.1, size: 3.3, diet: 0.7, cohesionWeight: 1.1 };
     const world = createWorld({
-      ...roomy,
+      ...unvaried,
       species: [
         { name: "Blue", colour: "#7fd4ff", seed: shared },
         { name: "Coral", colour: "#ff8a7a" },
@@ -317,6 +319,22 @@ describe("Starting Spread", () => {
     expectSpreadAroundSeed(world.snapshot().species[0]);
   });
 
+  it("starts Boids placed without a Genome with a Spread on every Trait, around their Seed", () => {
+    // In rows 30 apart, so that none starts on top of another.
+    const boids: BoidPlacement[] = Array.from({ length: many }, (_, i) => ({
+      x: 15 + (i % 30) * 30,
+      y: 15 + Math.floor(i / 30) * 30,
+      headingRadians: 0,
+    }));
+    const world = createWorld({
+      ...crowded,
+      species: [{ name: "Blue", colour: "#7fd4ff", seed }],
+      boids,
+    });
+
+    expectSpreadAroundSeed(world.snapshot().species[0]);
+  });
+
   it("Spawns exact copies of the Seed in an Environment with no Mutation", () => {
     const world = createWorld({
       ...roomy,
@@ -357,6 +375,24 @@ describe("Starting Spread", () => {
 
     expect(startingGenomes(7)).toEqual(startingGenomes(7));
     expect(startingGenomes(7)).not.toEqual(startingGenomes(8));
+  });
+
+  it("draws placed Boids' starting Genomes from the World's Random Seed, so the same one replays them", () => {
+    const placedGenomes = (randomSeed: number) =>
+      createWorld({
+        ...roomy,
+        randomSeed,
+        species: [{ name: "Blue", colour: "#7fd4ff", seed }],
+        boids: [
+          { x: 100, y: 100, headingRadians: 0 },
+          { x: 300, y: 300, headingRadians: 0 },
+        ],
+      })
+        .snapshot()
+        .boids.map((boid) => boid.genome);
+
+    expect(placedGenomes(7)).toEqual(placedGenomes(7));
+    expect(placedGenomes(7)).not.toEqual(placedGenomes(8));
   });
 
   it("keeps exactly the Genome a placed Boid is given", () => {

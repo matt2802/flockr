@@ -214,6 +214,8 @@ describe("Attitude Traits", () => {
       width: 400,
       height: 400,
       species: [{ ...blue, seed: attitudes }],
+      // No Mutation, so the Boid placed without a Genome starts as an exact copy of the Seed.
+      environment: { mutationRate: 0 },
       boids: [
         { x: 100, y: 100, headingRadians: EAST },
         { x: 300, y: 300, headingRadians: EAST, genome: { sizeAttitude: 3 } },

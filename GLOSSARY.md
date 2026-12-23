@@ -248,7 +248,7 @@ The **Player** mode (the default) in which **Boids** react to the Player but non
 The **Player** mode in which **Boids** touching the Player die, applying real selection pressure.
 
 **Spawn**:
-The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**. A **World's** starting Boids are Spawned too. Each Spawned Boid's **Genome** is its Species' **Seed** with a small random change to every **Trait**, kept within the Trait's bounds: its starting **Spread**, as wide as a couple of **Mutations** at the **Environment's** rate, so that selection has variation to work on from the start. A Boid placed with a given Genome keeps it exactly.
+The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**. A **World's** starting Boids are Spawned too, both those scattered at random and those placed at a given point without a Genome. Each Spawned Boid's **Genome** is its Species' **Seed** with a small random change to every **Trait**, kept within the Trait's bounds: its starting **Spread**, as wide as a couple of **Mutations** at the **Environment's** rate, so that selection has variation to work on from the start. With no Mutation, a Spawned Boid is an exact copy of its Seed. A Boid placed with a given Genome, even one giving only some Traits, keeps it exactly.
 _Avoid_: Create, add
 
 **Tool**:
