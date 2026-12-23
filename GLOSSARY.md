@@ -305,7 +305,7 @@ _Avoid_: Tails, motion blur
 ### On screen
 
 **Panel**:
-A box of the user interface that sits over the **World**: the Species list, the **Environment**, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again. The **Toolbar** is not a Panel.
+A box of the user interface that sits over the **World**: the Species list, the **Environment**, the **Population Graph** and the **Species Card**. Each has a slim title bar, made from its heading, that collapses it to just that bar and expands it again, and by which it is dragged. The **Toolbar** is not a Panel.
 _Avoid_: window, pane, widget, popup
 
 **Toolbar**:
@@ -320,5 +320,9 @@ _Avoid_: sidebar, drawer, tray
 Said of a **Panel** that sits in a **Dock**, in its place in the Dock's order.
 _Avoid_: pinned, attached
 
+**Floating**:
+Said of a **Panel** taken out of its **Dock**, by dragging its title bar or pressing its float button, that sits wherever the user puts it over the **World**. Floating Panels may overlap each other and **Docked** Panels; the one last clicked is in front. A Floating Panel is kept fully on the page, scrolling inside itself when taller than it, and its dock button returns it to the place it last had in a Dock.
+_Avoid_: undocked, detached
+
 **Layout**:
-How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, and which Panels are collapsed. It is the user interface's alone, and unrelated to how a **Landscape** lays out a World.
+How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits and which is in front, and which Panels are collapsed. It is the user interface's alone, and unrelated to how a **Landscape** lays out a World.

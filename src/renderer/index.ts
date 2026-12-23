@@ -235,19 +235,36 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     emit(kind, event.global.x, event.global.y);
   }
 
+  // Whether the press still held began on the World. One that began elsewhere, such as on a Panel's
+  // title bar to drag it, is not the World's, wherever the pointer goes before it is released.
+  let pressedOnWorld = false;
+
+  /**
+   * Whether a move is the pointer's over the World. PixiJS hears every move on the page, including
+   * over Panels laid on top of the canvas and its own still-pointer repeats, so only a move whose
+   * target is the canvas itself counts.
+   */
+  function movesOverWorld(event: FederatedPointerEvent): boolean {
+    return event.nativeEvent.target === app.canvas && (event.buttons === 0 || pressedOnWorld);
+  }
+
   app.stage.eventMode = "static";
   app.stage.hitArea = app.screen;
   app.stage.on("pointermove", (event) => {
+    if (!movesOverWorld(event)) return;
     pointer = { x: event.global.x, y: event.global.y };
     emitEvent("move", event);
   });
   app.stage.on("pointerdown", (event) => {
+    pressedOnWorld = true;
     emitEvent("down", event);
   });
   app.stage.on("pointerup", (event) => {
+    pressedOnWorld = false;
     emitEvent("up", event);
   });
   app.stage.on("pointerupoutside", (event) => {
+    pressedOnWorld = false;
     emitEvent("up", event);
   });
   app.canvas.addEventListener("pointerleave", (event) => {
