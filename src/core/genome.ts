@@ -135,22 +135,25 @@ export function mutateTraits(
 }
 
 /**
- * A Genome varied around `seed`: each Trait moved by a uniformly random amount of up to its share
- * of the Trait's range in `spread` (one share for every Trait, or one per Trait, a Trait left out
- * staying put), then constrained like any Genome. It draws once per Trait, whatever the shares,
- * so the same random generator always moves on by the same amount.
+ * How far to vary each Trait of a Genome, as a share of the Trait's range: one share for every
+ * Trait, or a share per Trait, those left out kept as they are.
  */
-export function spreadGenome(
-  seed: Genome,
-  spread: number | Partial<Record<TraitName, number>>,
-  random: Random,
-): Genome {
+export type TraitShares = number | Partial<Record<TraitName, number>>;
+
+/**
+ * A Genome around `seed`: each Trait moved by a uniformly random change of up to its share of
+ * `spread` times the Trait's range, then constrained like any Genome. The same change a Mutation
+ * makes, applied to a whole Genome at once, outside the hot path.
+ */
+export function spreadGenome(seed: Genome, spread: TraitShares, random: Random): Genome {
   const varied: Partial<Record<TraitName, number>> = {};
-  TRAIT_NAMES.forEach((name, t) => {
+  for (let t = 0; t < TRAIT_COUNT; t++) {
+    const name = TRAIT_NAMES[t];
+    if (name === undefined) continue;
     const share = typeof spread === "number" ? spread : (spread[name] ?? 0);
     const range = (TRAIT_MAX[t] ?? 0) - (TRAIT_MIN[t] ?? 0);
     varied[name] = seed[name] + (random() * 2 - 1) * share * range;
-  });
+  }
   return constrainGenome(varied);
 }
 
