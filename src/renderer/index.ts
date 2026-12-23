@@ -29,6 +29,14 @@ const OBSTACLE_COLOUR = 0x3a4458;
 // the wash doesn't build up into a darker seam.
 const FOOD_PATCH_COLOUR = blendColours(0x4caf50, BACKGROUND_COLOUR, 0.08);
 const FOOD_COLOUR = 0x9be564;
+// Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
+// the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
+// temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
+const FERTILE_GROUND_COLOUR = 0xb07a45;
+const FERTILE_GROUND_FILL_ALPHA = 0.18;
+const FERTILE_GROUND_EDGE_ALPHA = 0.55;
+const FERTILE_GROUND_EDGE_WIDTH_PIXELS = 1;
+const FERTILE_GROUND_MIN_FRESHNESS = 0.2;
 // The radius of a whole Food of the default richness. A Food's area is in proportion to the Energy
 // it holds, so rich Food is drawn bigger and a partly eaten one shrinks, down to a speck that stays
 // visible until it is gone.
@@ -170,6 +178,10 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // Food Patches, like Obstacles, may reach past the World's edges.
   const foodPatchMask = new Graphics();
   foodPatches.mask = foodPatchMask;
+  const fertileGround = new Graphics();
+  // Fertile Ground may reach past the World's edges too; a mask serves one Graphics only.
+  const fertileGroundMask = new Graphics();
+  fertileGround.mask = fertileGroundMask;
   const food = new Graphics();
   const carcasses = new Graphics();
   const eatingRings = new Graphics();
@@ -206,6 +218,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   app.stage.addChild(
     foodPatchMask,
     foodPatches,
+    fertileGroundMask,
+    fertileGround,
     walls,
     food,
     carcasses,
@@ -374,6 +388,26 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       if (snapshot.foodPatches !== drawnFoodPatches) {
         drawnFoodPatches = snapshot.foodPatches;
         drawFoodPatches(foodPatches, snapshot.foodPatches, foodPatchOutlines);
+      }
+      fertileGroundMask
+        .clear()
+        .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
+        .fill(0xffffff);
+      fertileGround.clear();
+      for (const ground of snapshot.fertileGround) {
+        // How much of it is left to grow and eat, so it wears away as it is used up.
+        const freshness = Math.max(
+          FERTILE_GROUND_MIN_FRESHNESS,
+          ground.energyFaded > 0 ? ground.energy / ground.energyFaded : 0,
+        );
+        fertileGround
+          .circle(offsetX + ground.x * scale, offsetY + ground.y * scale, ground.radius * scale)
+          .fill({ color: FERTILE_GROUND_COLOUR, alpha: FERTILE_GROUND_FILL_ALPHA * freshness })
+          .stroke({
+            color: FERTILE_GROUND_COLOUR,
+            width: FERTILE_GROUND_EDGE_WIDTH_PIXELS,
+            alpha: FERTILE_GROUND_EDGE_ALPHA * freshness,
+          });
       }
       food.clear();
       for (const { x, y, energy } of snapshot.food) {
