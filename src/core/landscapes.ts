@@ -11,12 +11,12 @@ import {
   STARTING_HERBIVORES_PER_CARNIVORE,
 } from "./tunables";
 import type { FoodPatch } from "./food";
-import type { InitialConditions, Obstacle, SpeciesDefinition } from "./world";
+import type { InitialConditions, Obstacle, SpeciesDefinition, Thicket } from "./world";
 
 /**
- * A named recipe for a World: it lays out the World's Food Patches, Obstacles and Species line-up
- * from its Random Seed, so the Landscape and Random Seed together replay the whole World, layout
- * and all (ADR 0007). To add one, write its recipe and list it in LANDSCAPES.
+ * A named recipe for a World: it lays out the World's Food Patches, Obstacles, Thicket and Species
+ * line-up from its Random Seed, so the Landscape and Random Seed together replay the whole World,
+ * layout and all (ADR 0007). To add one, write its recipe and list it in LANDSCAPES.
  */
 export interface Landscape {
   /** What URLs call it, in lower case: `?landscape=classic`. */
@@ -37,10 +37,11 @@ export interface Landscape {
   lineUp(random: Random): readonly SpeciesDefinition[];
 }
 
-/** What a Landscape lays out: the World's Food Patches and Obstacles. */
+/** What a Landscape lays out: the World's Food Patches, Obstacles and Thickets. */
 export interface LandscapeLayout {
   readonly foodPatches?: readonly FoodPatch[];
   readonly obstacles?: readonly Obstacle[];
+  readonly thickets?: readonly Thicket[];
 }
 
 /** Every Landscape the page can open on. */
