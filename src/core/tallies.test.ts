@@ -196,6 +196,21 @@ describe("Tallies", () => {
     expect(after([placed(500, 500)], 5).tallies.turnsCutShort).toBe(0);
   });
 
+  it("count the Boid-ticks spent in Thicket", () => {
+    // Two Boids heading east, one deep in Thicket and one in open ground, neither leaving where it
+    // starts in the ticks counted.
+    const still = { foodAttitude: 0, playerAttitude: 0, speed: 1 };
+    const world = createWorld({
+      ...roomy,
+      boids: [placed(200, 200, still), placed(200, 800, still)],
+      thickets: [{ x: 200, y: 200, radius: 100 }],
+    });
+
+    world.advance(5);
+
+    expect(world.snapshot().tallies.boidTicksInThicket).toBe(5);
+  });
+
   it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {
     const { energyCapacity } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
     const pile = { x: 500, y: 500, radius: 0.01 };

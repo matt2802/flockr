@@ -52,11 +52,12 @@ describe("the World a page URL opens", () => {
 
 describe("the URL of the running World", () => {
   it("names its Landscape and Random Seed, so that reloading it replays the World", () => {
-    // Low enough to pick the first Landscape, Classic, however many more Landscapes join it.
-    const world = worldFromUrl("", always(2 ** -4));
+    const world = worldFromUrl("", always(0.25));
     const search = replaySearchOf(world, "");
+    // Picked at random, a quarter of the way along the Landscapes.
+    const picked = LANDSCAPES[Math.floor(0.25 * LANDSCAPES.length)]?.name ?? "";
 
-    expect(search).toBe(`?landscape=classic&seed=${String(2 ** 28)}`);
+    expect(search).toBe(`?landscape=${picked}&seed=${String(2 ** 30)}`);
     expect(worldFromUrl(search, always(0.75)).conditions).toEqual(world.conditions);
   });
 

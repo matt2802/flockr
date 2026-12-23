@@ -5,6 +5,7 @@ import { foodBudgetShareOf } from "./foodBudget";
 import { RIVERLANDS } from "./riverlands";
 import { createRandom, type Random } from "./random";
 import { isCarnivore } from "./genome";
+import { OASIS } from "./oasis";
 import {
   DEFAULT_SEED,
   LANDSCAPE_WORLD_SIZE,
@@ -46,7 +47,7 @@ export interface LandscapeLayout {
 }
 
 /** Every Landscape the page can open on. */
-export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS, RIVERLANDS];
+export const LANDSCAPES: readonly Landscape[] = [CLASSIC, ARCHIPELAGO, CANYONS, OASIS, RIVERLANDS];
 
 // Mixed into the Random Seed for a Landscape's own generators, so that their draws don't repeat the
 // World's, which scatter the Boids, or each other's: otherwise the first Food Patch would sit where

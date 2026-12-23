@@ -5,9 +5,12 @@ import {
   FOOD_BUDGET_PER_TICK,
   foodBudgetShareOf,
   CARNIVORE_DIET_THRESHOLD,
+  discsOf,
   LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
+  TRAIT_BOUNDS,
+  type Disc,
   type FoodPatch,
   type Landscape,
   type SpeciesDefinition,
@@ -206,9 +209,45 @@ describe("Classic", () => {
     expect(foodBudgetShareOf(landscapeConditions(classic, 1))).toBe(1);
   });
 
-  it("lays out the same Food Patches whatever the Random Seed", () => {
-    expect(landscapeConditions(classic, 1).foodPatches).toEqual(
-      landscapeConditions(classic, 2).foodPatches,
+  it("lays out the same Food Patches, Thicket and Obstacles whatever the Random Seed", () => {
+    const layoutOf = (randomSeed: number) => {
+      const { foodPatches, thickets, obstacles } = landscapeConditions(classic, randomSeed);
+      return { foodPatches, thickets, obstacles };
+    };
+
+    expect(layoutOf(1)).toEqual(layoutOf(2));
+  });
+
+  it("lays out Thicket hugging one of its bushes, and none of its other Food Patches", () => {
+    const { foodPatches = [], thickets = [] } = landscapeConditions(classic, 1);
+    const richest = Math.max(...foodPatches.map(({ richness }) => richness ?? 0));
+    const touched = foodPatches.filter((patch) =>
+      thickets.some((thicket) => discsOverlapAny(discsOf(thicket), discsOf(patch))),
     );
+
+    expect(thickets.length).toBeGreaterThan(0);
+    expect(touched).toHaveLength(1);
+    expect(touched[0]?.richness).toBe(richest);
+  });
+
+  it("lays out two or three Obstacles, each clear of every Food Patch", () => {
+    const { foodPatches = [], obstacles = [] } = landscapeConditions(classic, 1);
+
+    expect(obstacles.length).toBeGreaterThanOrEqual(2);
+    expect(obstacles.length).toBeLessThanOrEqual(3);
+    for (const patch of foodPatches) {
+      // Room for the biggest Boid between an Obstacle and the Food at a Patch's edge.
+      const gap = 2 * TRAIT_BOUNDS.size.max;
+      expect(discsOverlapAny(obstacles, discsOf(patch), gap)).toBe(false);
+    }
   });
 });
+
+/** Whether any disc of `some` comes within `gap` of any disc of `others`. */
+function discsOverlapAny(some: readonly Disc[], others: readonly Disc[], gap = 0): boolean {
+  return some.some((disc) =>
+    others.some(
+      (other) => Math.hypot(disc.x - other.x, disc.y - other.y) < disc.radius + other.radius + gap,
+    ),
+  );
+}

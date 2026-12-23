@@ -4,7 +4,7 @@ import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { LineUpRecipe } from "./lineUps";
 import type { Template } from "./templates";
-import type { SpeciesDefinition } from "./world";
+import type { Obstacle, SpeciesDefinition, Thicket } from "./world";
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
@@ -495,6 +495,8 @@ const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 export const CLASSIC_IN_MOUTHFULS: {
   readonly species: readonly Omit<SpeciesDefinition, "boidCount">[];
   readonly foodPatches: readonly FoodPatchInMouthfuls[];
+  readonly thickets: readonly Thicket[];
+  readonly obstacles: readonly Obstacle[];
 } = {
   species: [
     { ...CORAL, seed: GRAZER_CENTRE },
@@ -515,6 +517,31 @@ export const CLASSIC_IN_MOUTHFULS: {
     { x: 1450, y: 750, radius: 60, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 150, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
     { x: 1450, y: 450, radius: 50, richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS },
+  ],
+  // A crescent of Thicket hugging the left bush's outer side, over its rim and the ground beyond:
+  // small Boids can graze the rim in it, out of reach of a big hunter, which bogs down there, while
+  // the right bush stays open ground, so the two bushes reward different sizes.
+  thickets: [
+    {
+      x: 400,
+      y: 623,
+      radius: 50,
+      moreDiscs: [
+        { x: 338, y: 568, radius: 60 },
+        { x: 304, y: 492, radius: 70 },
+        { x: 304, y: 408, radius: 70 },
+        { x: 338, y: 332, radius: 60 },
+        { x: 400, y: 277, radius: 50 },
+      ],
+    },
+  ],
+  // Three Obstacles in the open ground between the Patches, each clear of every Patch's Food by
+  // more than the biggest Boid, so all of it can still be reached: one between the bushes, one
+  // beyond each bush, to break up the open ground without walling any of it off.
+  obstacles: [
+    { x: 800, y: 290, radius: 40 },
+    { x: 300, y: 200, radius: 35 },
+    { x: 1280, y: 690, radius: 45 },
   ],
 };
 
@@ -630,6 +657,89 @@ export const ARCHIPELAGO_LAYOUT = {
   edgeClearance: AVOIDANCE_LOOKAHEAD,
   /** How many places a Patch tries before its share of the budget passes to the next Patch. */
   placementTries: 200,
+} as const;
+
+/**
+ * Oasis' layout, in World units of a LANDSCAPE_WORLD_SIZE World: one big, rich bush near the middle
+ * of the World, holding most of the Food Budget, so the herbivores crowd into one hub, ringed by
+ * Thicket broken by a few gaps, where a hunter can wait for the herbivores coming and going, and
+ * a few sparse crumbs out by the Walls for the searchers.
+ */
+export const OASIS_LAYOUT = {
+  /**
+   * The line-up: mostly grazers, to stand and eat at the one big bush, and a hunter to wait for them
+   * at the Thicket's edge.
+   */
+  lineUp: {
+    herbivoreSpecies: { min: 1, max: 2 },
+    herbivoreTemplates: { grazer: 2, darter: 1 },
+    carnivoreTemplates: { hunter: 1 },
+    scavengerChance: 0.25,
+  } satisfies LineUpRecipe,
+  /** The bush's Food: as rich as Classic's bushes, a meal a big Boid stands at. */
+  bushRichnessMouthfuls: BUSH_RICHNESS_MOUTHFULS,
+  /** The crumbs' Food: as poor as Classic's crumbs, a Mouthful for a small Boid. */
+  crumbRichnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  /**
+   * The share of the Food Budget the crumbs regrow between them: less than Classic's crumbs do,
+   * so they are sparse and the bush is the hub. The bush regrows the rest.
+   */
+  crumbsShareOfBudget: { min: 0.1, max: 0.2 } satisfies Range,
+  /** How many crumbs share it. */
+  crumbs: { min: 4, max: 7 } satisfies Range,
+  /** How much bigger or smaller a crumb is than an even share of the crumbs' Food. */
+  crumbShareOfEvenShare: { min: 0.6, max: 1.4 } satisfies Range,
+  /**
+   * How far every crumb stays from the World's edges: a Boid's lookahead for Walls, so the Wall
+   * doesn't steer Boids off the Food it grows. Each crumb is pressed out against it.
+   */
+  crumbEdgeClearance: AVOIDANCE_LOOKAHEAD,
+  /**
+   * The open ground a crumb keeps from the ring, and from other crumbs: a default Boid's Sight
+   * range, so it is found by searching, not seen from the ring.
+   */
+  crumbGap: DEFAULT_SEED.sightRange,
+  /** The open ground a crumb keeps from the bush: out of sight of Boids grazing it. */
+  crumbGapFromBush: 2 * DEFAULT_SEED.sightRange,
+  /** How many places a crumb tries before its share passes to the next crumb. */
+  crumbPlacementTries: 200,
+  /**
+   * How many overlapping discs the bush is strung from, along a line through its middle: from a
+   * rounded bush to a long one, which fits the World's width better than its height.
+   */
+  bushDiscs: { min: 2, max: 4 } satisfies Range,
+  /** How far apart neighbouring discs sit along the bush, in the radius of the biggest. */
+  bushDiscSpacingRadii: { min: 0.6, max: 0.9 } satisfies Range,
+  /** Each disc's radius, as a share of the biggest's. */
+  bushDiscRadiusShare: { min: 0.75, max: 1 } satisfies Range,
+  /** How far the bush's line may tilt either way from straight across the World. */
+  bushMostTiltRadians: 0.25,
+  /** How far the bush's middle may sit from the World's middle, as a share of each side. */
+  bushMostShiftShare: 0.04,
+  /**
+   * The open ground between the bush's edge and the ring of Thicket, from none to half a default
+   * Boid's Sight range: narrow, so a Boid at the bush sees the ring's edge.
+   */
+  ringGapFromBush: { min: 0, max: DEFAULT_SEED.sightRange / 2 } satisfies Range,
+  /**
+   * How thick the ring is: at least a default Boid's Sight range, so that one in its middle, its
+   * Sight cut, sees open ground on neither side; at most twice that.
+   */
+  ringThickness: { min: DEFAULT_SEED.sightRange, max: 2 * DEFAULT_SEED.sightRange } satisfies Range,
+  /** Each of the ring's discs' radius, as a share of half its thickness, so its edges are ragged. */
+  ringDiscRadiusShare: { min: 0.85, max: 1.15 } satisfies Range,
+  /**
+   * How far apart the ring's discs sit along it, in half its thickness: close enough that each
+   * overlaps the next well, so that the ring is solid between its gaps.
+   */
+  ringDiscSpacing: 1,
+  /** How many gaps break the ring, so the herbivores can come and go at full speed. */
+  ringGaps: { min: 1, max: 3 } satisfies Range,
+  /**
+   * How wide a gap is, between the discs either side of it: as Canyons' gaps are, from a choke
+   * point that only a few of the biggest Boids pass at once to a wider way through.
+   */
+  ringGapWidth: { min: 1.5 * BIGGEST_BOID_PASSAGE, max: 3 * BIGGEST_BOID_PASSAGE } satisfies Range,
 } as const;
 
 /**
