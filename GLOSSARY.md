@@ -313,7 +313,7 @@ The strip of buttons fixed at the top left of the page: time speed, the **World'
 _Avoid_: menu bar, control panel
 
 **Dock**:
-One of two stacks of **Panels** that float over the **World** below the **Toolbar**: the **Left Dock** (by default the Species list, then **Population Graph**) and the **Right Dock** (by default the **Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**.
+One of two columns of **Panels** that sit over the **World** below the **Toolbar**: the **Left Dock** (by default the Species list, then **Population Graph**) and the **Right Dock** (by default the **Environment**, then **Species Card**). A Dock's Panels never overlap, and a Dock taller than the page scrolls as a whole. A Panel dragged by its title bar and dropped on a Dock's **Drop area** is Docked there, at the **Drop line**, whichever Dock it came from or if it was **Floating**. Between and beside its Panels the pointer reaches the **World**, so the Tools work there.
 _Avoid_: sidebar, drawer, tray
 
 **Docked**:
@@ -321,11 +321,20 @@ Said of a **Panel** that sits in a **Dock**, in its place in the Dock's order.
 _Avoid_: pinned, attached
 
 **Floating**:
-Said of a **Panel** taken out of its **Dock**, by dragging its title bar or pressing its float button, that sits wherever the user puts it over the **World**. Floating Panels may overlap each other and **Docked** Panels; the one last clicked is in front. A Floating Panel is kept fully on the page, scrolling inside itself when taller than it, and its dock button returns it to the place it last had in a Dock.
+Said of a **Panel** taken out of its **Dock**, by dragging its title bar or pressing its float button, that sits wherever the user puts it over the **World**. Floating Panels may overlap each other and **Docked** Panels; which is in front follows the **Stacking order**. A Floating Panel is kept fully on the page, scrolling its content below its title bar when taller than it, and its dock button returns it to the place it last had in a Dock.
 _Avoid_: undocked, detached
 
+**Drop area**:
+The part of the page over which a dragged **Panel** lands in a **Dock**: the Dock itself, reaching a little past its foot and out from the page's edge, so that a short or empty Dock is still easy to drop on.
+_Avoid_: drop zone
+
 **Drop line**:
-The line across a **Dock** that shows, while a **Panel** is dragged over it, the spot among the Dock's Panels where the Panel will be **Docked** if dropped. A Panel dropped where no Drop line shows stays **Floating** where it was dropped.
+The line across a **Dock** that shows, while a **Panel** is dragged over its **Drop area**, the spot among the Dock's Panels where the Panel will be **Docked** if dropped. A Panel dropped where no Drop line shows stays **Floating** where it was dropped.
+_Avoid_: drop indicator, insertion marker
+
+**Stacking order**:
+The order of the **Panels** from back to front, which decides which is drawn in front where they overlap, as a **Floating** Panel may over another or over a **Docked** one. Pressing a Panel, Docked or Floating, brings it to the front.
+_Avoid_: z-order
 
 **Layout**:
-How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits and which is in front, and which Panels are collapsed. The browser remembers it between visits; a part it cannot read back falls back to the default Layout, and Reset layout on the **Toolbar** restores the default Layout whole: every Panel **Docked** in its default place, and none collapsed. It is the user interface's alone, never part of the **World**, and unrelated to how a **Landscape** lays out a World.
+How the **Panels** are arranged over the **World**: each **Dock's** Panels in order, where each **Floating** Panel sits, the **Stacking order**, and which Panels are collapsed. The browser remembers it between visits; a part it cannot read back falls back to the default Layout, and Reset layout on the **Toolbar** restores the default Layout whole: every Panel **Docked** in its default place, and none collapsed. It is the user interface's alone, never part of the **World**, and unrelated to how a **Landscape** lays out a World.

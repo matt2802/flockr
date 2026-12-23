@@ -9,7 +9,7 @@ export interface PanelLayout {
   /** Where the Panel sits on the page while Floating; undefined while it is Docked. */
   readonly floatingPosition: PagePoint | undefined;
   /** How far in front of the other Panels it is drawn: the higher, the further in front. */
-  readonly stackLevel: number;
+  readonly stackingIndex: number;
   /** Floats a Docked Panel where it sits, or returns a Floating one to its Dock. */
   readonly onFloatToggle: () => void;
   /** The user pressed somewhere on the Panel. */
@@ -82,8 +82,8 @@ export function Panel({
     ...(floating
       ? // Shrinks to the height of the page, set by its holder, and scrolls inside itself.
         { flexShrink: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }
-      : // A Dock stacks its Panels at full height and scrolls instead, so none may squash.
-        { flexShrink: 0, position: "relative", zIndex: layout.stackLevel }),
+      : // A Dock lines its Panels up at full height and scrolls instead, so none may squash.
+        { flexShrink: 0, position: "relative", zIndex: layout.stackingIndex }),
   };
   const section = (
     <section
@@ -144,7 +144,7 @@ export function Panel({
         position: "absolute",
         left: floatingPosition.xPx,
         top: floatingPosition.yPx,
-        zIndex: layout.stackLevel,
+        zIndex: layout.stackingIndex,
         // No taller than the page: the Panel inside scrolls past that.
         maxHeight: "100%",
         display: "flex",

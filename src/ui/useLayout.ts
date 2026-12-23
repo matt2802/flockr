@@ -8,7 +8,7 @@ import {
   layoutReducer,
   parseLayout,
   serialiseLayout,
-  stackLevel,
+  stackingIndex,
   type DockSide,
   type DropTarget,
   type Layout,
@@ -213,7 +213,7 @@ export function useLayout(pageRef: RefObject<HTMLElement | null>): {
         changeLayout({ type: "toggleCollapsed", panel });
       },
       floatingPosition: position,
-      stackLevel: stackLevel(layout, panel),
+      stackingIndex: stackingIndex(layout, panel),
       onFloatToggle: () => {
         if (position) {
           changeLayout({ type: "returnToDock", panel });

@@ -4,19 +4,19 @@
  * tested on its own; App renders it.
  */
 
-export type PanelId = "species" | "population" | "environment" | "speciesCard";
+export type PanelId = "speciesList" | "population" | "environment" | "speciesCard";
 
 export type DockSide = "left" | "right";
 
 export const DOCK_SIDES: readonly DockSide[] = ["left", "right"];
 
-const PANEL_IDS: readonly PanelId[] = ["species", "population", "environment", "speciesCard"];
+const PANEL_IDS: readonly PanelId[] = ["speciesList", "population", "environment", "speciesCard"];
 
-// A Dock takes drops a little past its foot, about a collapsed Panel's height, so that a short or
+// A Dock's Drop area reaches a little past its foot, about a collapsed Panel's height, so that a short or
 // empty Dock is still easy to reach.
-const DOCK_DROP_REACH_PX = 48;
+const DROP_AREA_REACH_PX = 48;
 // And at least this wide, out from the page's edge, though an empty Dock has no width at all.
-const DOCK_DROP_MIN_WIDTH_PX = 160;
+const DROP_AREA_MIN_WIDTH_PX = 160;
 
 /** A point on the page, in pixels from its top-left corner. */
 export interface PagePoint {
@@ -55,15 +55,15 @@ export interface Layout {
    * Every Panel, back to front, for where Panels overlap: a Floating Panel may lie over another, or
    * over a Docked Panel.
    */
-  readonly stack: readonly PanelId[];
+  readonly stackingOrder: readonly PanelId[];
   /** The Panels shrunk to just their title bar. */
   readonly collapsed: readonly PanelId[];
 }
 
 export const DEFAULT_LAYOUT: Layout = {
-  docks: { left: ["species", "population"], right: ["environment", "speciesCard"] },
+  docks: { left: ["speciesList", "population"], right: ["environment", "speciesCard"] },
   floating: [],
-  stack: ["species", "population", "environment", "speciesCard"],
+  stackingOrder: ["speciesList", "population", "environment", "speciesCard"],
   collapsed: [],
 };
 
@@ -164,12 +164,15 @@ export function parseLayout(text: string | null): Layout {
     placed.add(parsed.panel);
     floating.push(parsed);
   }
-  const inFront = newPanels(saved.stack, new Set());
+  const inFront = newPanels(saved.stackingOrder, new Set());
   let layout: Layout = {
     docks,
     floating,
     // A Panel the saved order lacks goes behind the rest.
-    stack: [...DEFAULT_LAYOUT.stack.filter((panel) => !inFront.includes(panel)), ...inFront],
+    stackingOrder: [
+      ...DEFAULT_LAYOUT.stackingOrder.filter((panel) => !inFront.includes(panel)),
+      ...inFront,
+    ],
     collapsed: newPanels(saved.collapsed, new Set()),
   };
   // A Panel the saved Layout has no usable place for goes back to its place in the default Layout.
@@ -205,8 +208,8 @@ export interface DropTarget {
  */
 export function dropTarget(layout: Layout, drag: DragOnPage): DropTarget | undefined {
   for (const side of DOCK_SIDES) {
-    const zonePx = dropZone(side, drag.docksPx[side]);
-    if (!isWithin(drag.pointer, zonePx)) continue;
+    const areaPx = dropArea(side, drag.docksPx[side]);
+    if (!isWithin(drag.pointer, areaPx)) continue;
     // The Dock's Panels as they will be once the dragged one has left it.
     const others = layout.docks[side].filter((panel) => panel !== drag.panel);
     let above: PageRect | undefined;
@@ -215,13 +218,13 @@ export function dropTarget(layout: Layout, drag: DragOnPage): DropTarget | undef
       if (!panelPx) continue;
       if (drag.pointer.yPx < panelPx.yPx + panelPx.heightPx / 2) {
         const lineYPx = above ? (bottom(above) + panelPx.yPx) / 2 : panelPx.yPx;
-        return { place: { side, index }, line: lineAcross(zonePx, lineYPx) };
+        return { place: { side, index }, line: lineAcross(areaPx, lineYPx) };
       }
       above = panelPx;
     }
     return {
       place: { side, index: others.length },
-      line: lineAcross(zonePx, above ? bottom(above) : zonePx.yPx),
+      line: lineAcross(areaPx, above ? bottom(above) : areaPx.yPx),
     };
   }
   return undefined;
@@ -237,13 +240,16 @@ export function floatingPosition(layout: Layout, panel: PanelId): PagePoint | un
 }
 
 /** How far in front a Panel is: of two that overlap, the one in front has the higher number. */
-export function stackLevel(layout: Layout, panel: PanelId): number {
-  return layout.stack.indexOf(panel);
+export function stackingIndex(layout: Layout, panel: PanelId): number {
+  return layout.stackingOrder.indexOf(panel);
 }
 
 function bringToFront(layout: Layout, panel: PanelId): Layout {
-  if (layout.stack.at(-1) === panel) return layout;
-  return { ...layout, stack: [...layout.stack.filter((other) => other !== panel), panel] };
+  if (layout.stackingOrder.at(-1) === panel) return layout;
+  return {
+    ...layout,
+    stackingOrder: [...layout.stackingOrder.filter((other) => other !== panel), panel],
+  };
 }
 
 function dockPlace(layout: Layout, panel: PanelId): DockPlace | undefined {
@@ -319,15 +325,15 @@ function withoutPanel(docks: Layout["docks"], panel: PanelId): Layout["docks"] {
   };
 }
 
-/** The part of the page over which a dragged Panel lands in the Dock at `dockPx`. */
-function dropZone(side: DockSide, dockPx: PageRect): PageRect {
-  const widthPx = Math.max(dockPx.widthPx, DOCK_DROP_MIN_WIDTH_PX);
+/** The Drop area of the Dock at `dockPx`. */
+function dropArea(side: DockSide, dockPx: PageRect): PageRect {
+  const widthPx = Math.max(dockPx.widthPx, DROP_AREA_MIN_WIDTH_PX);
   return {
     // A Dock lines its Panels up along the page's edge, so it grows away from that edge.
     xPx: side === "left" ? dockPx.xPx : dockPx.xPx + dockPx.widthPx - widthPx,
     yPx: dockPx.yPx,
     widthPx,
-    heightPx: dockPx.heightPx + DOCK_DROP_REACH_PX,
+    heightPx: dockPx.heightPx + DROP_AREA_REACH_PX,
   };
 }
 
@@ -344,8 +350,8 @@ function bottom(rect: PageRect): number {
   return rect.yPx + rect.heightPx;
 }
 
-function lineAcross(zonePx: PageRect, yPx: number): DropTarget["line"] {
-  return { xPx: zonePx.xPx, yPx, widthPx: zonePx.widthPx };
+function lineAcross(areaPx: PageRect, yPx: number): DropTarget["line"] {
+  return { xPx: areaPx.xPx, yPx, widthPx: areaPx.widthPx };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

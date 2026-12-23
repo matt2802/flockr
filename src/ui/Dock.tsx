@@ -35,7 +35,7 @@ interface DockProps {
   readonly children: ReactNode;
 }
 
-/** A stack of Panels floating over the World, from the top of the space below the Toolbar. */
+/** A column of Panels over the World, from the top of the space below the Toolbar. */
 export function Dock({ side, ref, children }: DockProps) {
   return (
     <div ref={ref} role="region" aria-label={DOCK_LABELS[side]} style={dockStyle(side)}>
@@ -62,8 +62,8 @@ export function DropLine({ line }: { readonly line: DropTarget["line"] }) {
         height: DROP_LINE_THICKNESS_PX,
         borderRadius: DROP_LINE_THICKNESS_PX,
         background: "#7fd4ff",
-        // In front of every Panel: past the highest stackLevel, which counts from 0.
-        zIndex: DEFAULT_LAYOUT.stack.length,
+        // In front of every Panel: past the highest stackingIndex, which counts from 0.
+        zIndex: DEFAULT_LAYOUT.stackingOrder.length,
         pointerEvents: "none",
       }}
     />
