@@ -34,6 +34,8 @@ export const DEFAULT_SEED: Genome = {
   carcassAttitude: 0,
   // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
   playerAttitude: -2,
+  // Boids start indifferent to Thicket, so evolution discovers whether to seek it out.
+  thicketAttitude: 0,
 };
 
 /** The bounds of every Attitude, from chasing hard to fleeing hard. */
@@ -58,6 +60,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   foodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
+  thicketAttitude: ATTITUDE_BOUNDS,
 };
 
 /**

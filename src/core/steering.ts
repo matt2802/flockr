@@ -18,7 +18,7 @@ import {
   type Sighting,
 } from "./sight";
 import type { RunningTallies } from "./tallies";
-import { isInThicket, type Thickets } from "./thicket";
+import { findThicketEdgeInSight, isInThicket, type Thickets } from "./thicket";
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
@@ -57,15 +57,16 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
- * nearest Food, the nearest Carcass and the Player it sees, pushed away from nearby Walls, and
- * overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at the start
- * of the tick, so the order Boids are visited in never changes the outcome. Counts in `tally` the
- * Boids that wanted to turn further than their Turning Circle let them.
+ * nearest Food, the nearest Carcass, the Player and the Thicket it sees, pushed away from nearby
+ * Walls, and overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at
+ * the start of the tick, so the order Boids are visited in never changes the outcome. Counts in
+ * `tally` the Boids that wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(
   boids: BoidBuffers,
   grid: NeighbourGrid,
   obstacles: readonly Obstacle[],
+  thickets: Thickets,
   food: FoodSupply,
   carcasses: CarcassSupply,
   player: Readonly<PlayerState>,
@@ -218,6 +219,15 @@ export function steerBoids(
         seesPoint(viewer, player.x, player.y, bounds, sighting)
       ) {
         pull(desire, playerAttitude, sighting);
+      }
+      const thicketAttitude = traits[traitBase + TRAIT_INDEX.thicketAttitude] ?? 0;
+      if (thicketAttitude !== 0 && thickets.shapes.length > 0) {
+        // Outside, the Attitude pulls towards the Thicket it sees; inside, it pushes away from the
+        // open ground it sees, so a Boid that chases Thicket stays in and one that flees heads out.
+        const inThicket = isInThicket(thickets, x, y);
+        if (findThicketEdgeInSight(thickets, viewer, bounds, inThicket, sighting)) {
+          pull(desire, inThicket ? -thicketAttitude : thicketAttitude, sighting);
+        }
       }
       if (!wraparound) {
         // Each Wall within the lookahead pushes inwards, harder the closer it is.

@@ -122,6 +122,12 @@ const TRAIT_DISPLAY: {
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
+  thicketAttitude: {
+    section: "Diet and Attitudes",
+    label: "Thicket",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
 };
 
 const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };

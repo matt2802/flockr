@@ -79,6 +79,13 @@ describe("every Seed a Template gives", () => {
     }
   });
 
+  it.each(TEMPLATES.map(({ name }) => name))(
+    "ignores Thicket, for a %s, so that evolution finds what Thicket is good for",
+    (name) => {
+      for (const seed of draws(name)) expect(seed.thicketAttitude).toBe(0);
+    },
+  );
+
   it("is a carnivore that chases Carcasses more than Boids, for a scavenger", () => {
     for (const seed of draws("scavenger")) {
       expect(herbivorous(seed)).toBe(false);

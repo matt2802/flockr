@@ -166,7 +166,7 @@ One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule
 _Avoid_: Stat, attribute, parameter
 
 **Attitude**:
-A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Hazards**, **Shelter** and the **Player**.
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
@@ -271,7 +271,7 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Template**:
-A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
+A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. It leaves the **Thicket** **Attitude** at ignore, where every Seed starts it. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
 _Avoid_: Preset, archetype
 
 **Newcomer**:
@@ -316,7 +316,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass** and **Diet** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome } from ".";
+import { createWorld, type BoidPlacement, type Genome, type Thicket } from ".";
 
 const EAST = 0;
 const WEST = Math.PI;
@@ -208,6 +208,7 @@ describe("Attitude Traits", () => {
       foodAttitude: 2,
       carcassAttitude: 1.5,
       playerAttitude: 1,
+      thicketAttitude: -0.5,
     };
     const world = createWorld({
       randomSeed: 1,
@@ -226,5 +227,83 @@ describe("Attitude Traits", () => {
     expect(boids[0]?.genome).toMatchObject(attitudes);
     expect(species[0]?.seed).toMatchObject(attitudes);
     expect(species[0]?.averageTraits).toMatchObject({ ...attitudes, sizeAttitude: 1 });
+  });
+});
+
+describe("the Thicket Attitude", () => {
+  // A small Thicket ahead of the watcher and to the north, within its Sight but clear of it.
+  const thicketAheadNorth: Thicket = { x: watcher.x + 30, y: watcher.y - 25, radius: 12 };
+
+  /**
+   * How far `thickets` turn a Boid placed at `placement` with `genome` in one tick: its heading
+   * with its Thicket Attitude minus its heading with none, so the wander it draws is the same.
+   */
+  function turnByThicketAttitude(
+    thicketAttitude: number,
+    thickets: readonly Thicket[],
+    { placement = watcher, wraparound = false } = {},
+  ): number {
+    return (
+      thicketWatcherHeading(thicketAttitude, thickets, { placement, wraparound }) -
+      thicketWatcherHeading(0, thickets, { placement, wraparound })
+    );
+  }
+
+  function thicketWatcherHeading(
+    thicketAttitude: number,
+    thickets: readonly Thicket[],
+    { placement = watcher, wraparound = false } = {},
+  ): number {
+    const world = createWorld({
+      randomSeed: 1,
+      width: 400,
+      height: 400,
+      wraparound,
+      species: [blue],
+      boids: [{ ...placement, genome: { thicketAttitude } }],
+      thickets,
+    });
+    world.advance(1);
+    return world.snapshot().boids[0]?.headingRadians ?? NaN;
+  }
+
+  it("makes a Boid that chases Thicket steer towards Thicket in its Sight", () => {
+    expect(turnByThicketAttitude(3, [thicketAheadNorth])).toBeLessThan(0);
+  });
+
+  it("makes a Boid that flees Thicket steer away from Thicket in its Sight", () => {
+    expect(turnByThicketAttitude(-3, [thicketAheadNorth])).toBeGreaterThan(0);
+  });
+
+  it("leaves a Boid that ignores Thicket steering as if there were none", () => {
+    expect(thicketWatcherHeading(0, [thicketAheadNorth])).toBe(thicketWatcherHeading(0, []));
+  });
+
+  it("ignores Thicket outside the Boid's Sight", () => {
+    const behind: Thicket = { x: watcher.x - 40, y: watcher.y, radius: 10 };
+    // Its nearest edge lies a little beyond the watcher's Sight range, off to one side.
+    const beyondRange: Thicket = { x: watcher.x + 60, y: watcher.y - 35, radius: 10 };
+
+    expect(turnByThicketAttitude(3, [behind])).toBe(0);
+    expect(turnByThicketAttitude(3, [beyondRange])).toBe(0);
+  });
+
+  it("sees Thicket across a wrapping edge of the World", () => {
+    const nearEastEdge: BoidPlacement = { ...watcher, x: 390 };
+    const acrossEdge: Thicket = { x: 20, y: watcher.y - 25, radius: 12 };
+
+    expect(
+      turnByThicketAttitude(3, [acrossEdge], { placement: nearEastEdge, wraparound: true }),
+    ).toBeLessThan(0);
+  });
+
+  it("keeps a Boid in Thicket that chases it away from the open ground it sees, and heads one that flees it out", () => {
+    // Deep in a Thicket's west side, heading north, with open ground near on its right.
+    const thicket: Thicket = { x: 150, y: 200, radius: 60 };
+    const nearEastEdge: BoidPlacement = { x: 195, y: 200, headingRadians: -Math.PI / 2 };
+
+    // A turn to the right, towards the open ground, is positive.
+    expect(turnByThicketAttitude(3, [thicket], { placement: nearEastEdge })).toBeLessThan(0);
+    expect(turnByThicketAttitude(-3, [thicket], { placement: nearEastEdge })).toBeGreaterThan(0);
   });
 });
