@@ -1,9 +1,10 @@
 import type { CSSProperties, FormEvent } from "react";
-import type { SpeciesDefinition, SpeciesSnapshot } from "../core";
+import type { SpeciesSnapshot, TemplateChoice } from "../core";
 import { Panel, type PanelLayout } from "./Panel";
 import { SpeciesCard } from "./SpeciesCard";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
 import { buttonStyle } from "./styles";
+import { DEFAULT_TEMPLATE_CHOICE, TEMPLATE_CHOICES } from "./templateChoices";
 
 /**
  * What the user has set in the Species Panel that the World knows nothing of. Its holder keeps it,
@@ -11,17 +12,29 @@ import { buttonStyle } from "./styles";
  * the Docks and Floating, which would lose a half-typed name.
  */
 export interface SpeciesPanelInput {
-  /** The name and colour typed so far for a new Species. */
+  /** The name, colour and Template picked so far for a new Species. */
   readonly newName: string;
   readonly newColour: string;
+  readonly newTemplate: TemplateChoice;
   readonly extinctShown: boolean;
 }
 
 export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
   newName: "",
   newColour: "#ffd166",
+  newTemplate: DEFAULT_TEMPLATE_CHOICE,
   extinctShown: false,
 };
+
+/**
+ * A Species the user asks for: its Seed is drawn from the Template and acclimatised to the World it
+ * joins (ADR 0008).
+ */
+export interface NewSpecies {
+  readonly name: string;
+  readonly colour: string;
+  readonly template: TemplateChoice;
+}
 
 // How far a Species nests under the Species it split from, within its Species Family.
 const FAMILY_INDENT_PX = 12;
@@ -73,7 +86,7 @@ interface SpeciesPanelProps {
   readonly species: readonly SpeciesSnapshot[];
   readonly selectedSpeciesId: number | undefined;
   readonly onSelectSpecies: (speciesId: number | undefined) => void;
-  readonly onCreateSpecies: (definition: SpeciesDefinition) => void;
+  readonly onCreateSpecies: (newSpecies: NewSpecies) => void;
   readonly input: SpeciesPanelInput;
   readonly onInputChange: (input: SpeciesPanelInput) => void;
   readonly layout: PanelLayout;
@@ -92,7 +105,7 @@ export function SpeciesPanel({
   onInputChange,
   layout,
 }: SpeciesPanelProps) {
-  const { newName, newColour, extinctShown } = input;
+  const { newName, newColour, newTemplate, extinctShown } = input;
   const selected = species.find((entry) => entry.id === selectedSpeciesId);
   const selectedParent = species.find((entry) => entry.id === selected?.parentSpeciesId);
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
@@ -132,7 +145,7 @@ export function SpeciesPanel({
     event.preventDefault();
     const trimmed = newName.trim();
     if (trimmed === "") return;
-    onCreateSpecies({ name: trimmed, colour: newColour });
+    onCreateSpecies({ name: trimmed, colour: newColour, template: newTemplate });
     onInputChange({ ...input, newName: "" });
   }
 
@@ -171,7 +184,22 @@ export function SpeciesPanel({
           )}
         </>
       )}
-      <form onSubmit={create} style={{ display: "flex", gap: 4 }}>
+      <form onSubmit={create} style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+        <select
+          aria-label="New Species Template"
+          value={newTemplate}
+          onChange={(event) => {
+            const picked = TEMPLATE_CHOICES.find(({ choice }) => choice === event.target.value);
+            if (picked) onInputChange({ ...input, newTemplate: picked.choice });
+          }}
+          style={{ ...inputStyle, flexBasis: "100%" }}
+        >
+          {TEMPLATE_CHOICES.map(({ choice, label }) => (
+            <option key={choice} value={choice}>
+              {label}
+            </option>
+          ))}
+        </select>
         <input
           aria-label="New Species name"
           placeholder="New Species"

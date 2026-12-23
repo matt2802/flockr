@@ -3,7 +3,6 @@ import {
   createWorld,
   DEFAULT_FOOD_RICHNESS,
   type Environment,
-  type SpeciesDefinition,
   type World,
   type WorldSnapshot,
 } from "../core";
@@ -12,7 +11,12 @@ import { Dock, DropLine } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
 import { PopulationGraph } from "./PopulationGraph";
-import { INITIAL_SPECIES_PANEL_INPUT, SpeciesPanel, type SpeciesPanelInput } from "./SpeciesPanel";
+import {
+  INITIAL_SPECIES_PANEL_INPUT,
+  SpeciesPanel,
+  type NewSpecies,
+  type SpeciesPanelInput,
+} from "./SpeciesPanel";
 import { PANEL_MARGIN } from "./styles";
 import { Toolbar, type TimeSpeed } from "./Toolbar";
 import { BRUSH_SPACING, TOOLS, type Tool } from "./tools";
@@ -288,11 +292,11 @@ export function App() {
     setPendingEnvironment({ tick, value: { ...environment, ...changes } });
   }
 
-  function createSpecies(definition: SpeciesDefinition): void {
+  function createSpecies(newSpecies: NewSpecies): void {
     const latest = latestSnapshotRef.current;
     if (!world || !latest) return;
     const { tick } = latest;
-    world.submit({ type: "createSpecies", tick, ...definition });
+    world.submit({ type: "createSpecies", tick, ...newSpecies });
     // The core numbers Species in the order they are added. Speciation adds them too, but only
     // after a tick's actions, so this one's id is the count now plus those created before it on
     // the same tick.
