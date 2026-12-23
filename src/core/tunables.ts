@@ -84,12 +84,13 @@ export const DEFAULT_ENVIRONMENT: Environment = {
 
 /**
  * How far each Trait of a Spawned Boid may start from its Species' Seed, in Mutations at the
- * Environment's rate: its starting Spread is this many times the Mutation rate, as a share of each
- * Trait's range. A couple of Mutations gives selection variation to work on from the first tick,
- * yet stays far short of the Speciation threshold, so no Boid starts out Divergent enough to found
- * a Species. With no Mutation, Spawned Boids start as exact copies of the Seed.
+ * Environment's rate: its jitter, the most a Trait may move either way as a share of the Trait's
+ * range, is this many times the Mutation rate. That jitter is what gives a Species its starting
+ * Spread. A couple of Mutations gives selection variation to work on from the first tick, yet stays
+ * far short of the Speciation threshold, so no Boid starts out Divergent enough to found a Species.
+ * With no Mutation, Spawned Boids start as exact copies of the Seed.
  */
-export const STARTING_SPREAD_IN_MUTATIONS = 2;
+export const STARTING_JITTER_IN_MUTATIONS = 2;
 
 /** The lowest and highest value each part of the Environment can take, whatever the user asks for. */
 export const ENVIRONMENT_BOUNDS: {

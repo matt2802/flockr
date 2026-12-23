@@ -1,4 +1,4 @@
-import { constrainGenome, spreadGenome, type Genome, type TraitShares } from "./genome";
+import { constrainGenome, jitterGenome, type Genome, type TraitShares } from "./genome";
 import type { Random } from "./random";
 import { CARNIVORE_DIET_THRESHOLD, TEMPLATES } from "./tunables";
 
@@ -19,7 +19,7 @@ export interface Template {
 
 /** A fresh Seed drawn from `template`, within Trait bounds. */
 export function seedFrom(template: Template, random: Random): Genome {
-  return spreadGenome(constrainGenome(template.centre), template.jitter, random);
+  return jitterGenome(constrainGenome(template.centre), template.jitter, random);
 }
 
 /** The Template called `name`. */

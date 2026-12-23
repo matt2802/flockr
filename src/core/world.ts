@@ -15,7 +15,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, spreadGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isHeld, isSated } from "./eating";
@@ -43,7 +43,7 @@ import {
   traitSpreadOf,
   type SpeciesAverages,
 } from "./traitStatistics";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_SPREAD_IN_MUTATIONS } from "./tunables";
+import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_JITTER_IN_MUTATIONS } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 export type { SpeciesAverages } from "./traitStatistics";
@@ -101,7 +101,7 @@ export interface BoidPlacement {
   readonly speciesId?: number;
   /**
    * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed. Left out
-   * altogether, the Boid is Spawned like a scattered one, its Species' Seed with a starting Spread.
+   * altogether, the Boid is Spawned like a scattered one: its Species' Seed, jittered.
    */
   readonly genome?: Partial<Genome>;
   /**
@@ -514,16 +514,16 @@ export function createWorld(conditions: InitialConditions): World {
   }
 
   /**
-   * A Genome for a Spawned Boid: its Species' Seed with a starting Spread as wide as a couple of
-   * Mutations, so that selection has variation to work on before Reproduction makes any. A Boid
-   * placed without a Genome gets one too; a Boid placed with a Genome skips this and keeps it.
-   * With no Mutation there is no Spread to draw, so the Boid takes the Seed without moving the
-   * random generator on, and Boids placed in such a World leave every other draw where it was.
+   * A Genome for a Spawned Boid: its Species' Seed jittered as far as a couple of Mutations, which
+   * gives its Species a starting Spread, so that selection has variation to work on before
+   * Reproduction makes any. A Boid placed without a Genome gets one too; a Boid placed with a Genome
+   * skips this and keeps it. With no Mutation there is nothing to jitter, so the Boid takes the Seed
+   * without moving the random generator on, and Boids placed in such a World leave every other draw
+   * where it was.
    */
   function spawnedGenome(speciesId: number): Genome {
-    const seed = registry.seedOf(speciesId);
-    const spread = STARTING_SPREAD_IN_MUTATIONS * tickWorld.environment.mutationRate;
-    return spread === 0 ? seed : spreadGenome(seed, spread, random);
+    const jitter = STARTING_JITTER_IN_MUTATIONS * tickWorld.environment.mutationRate;
+    return jitterGenome(registry.seedOf(speciesId), jitter, random);
   }
 
   /**

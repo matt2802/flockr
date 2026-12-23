@@ -127,34 +127,37 @@ export function mutateTraits(
     return;
   }
   for (let t = 0; t < TRAIT_COUNT; t++) {
-    const range = (TRAIT_MAX[t] ?? 0) - (TRAIT_MIN[t] ?? 0);
-    traits[childBase + t] =
-      (traits[parentBase + t] ?? 0) + (random() * 2 - 1) * mutationRate * range;
+    traits[childBase + t] = jittered(traits[parentBase + t] ?? 0, t, mutationRate, random);
   }
   constrainTraits(traits, childBase);
 }
 
 /**
- * How far to vary each Trait of a Genome, as a share of the Trait's range: one share for every
+ * How far to jitter each Trait of a Genome, as a share of the Trait's range: one share for every
  * Trait, or a share per Trait, those left out kept as they are.
  */
 export type TraitShares = number | Partial<Record<TraitName, number>>;
 
 /**
- * A Genome around `seed`: each Trait moved by a uniformly random change of up to its share of
- * `spread` times the Trait's range, then constrained like any Genome. The same change a Mutation
- * makes, applied to a whole Genome at once, outside the hot path.
+ * A Genome jittered around `seed`: each Trait moved by a uniformly random change of up to its share
+ * of `jitter` times the Trait's range, then constrained like any Genome. The same change a Mutation
+ * makes, applied to a whole Genome at once, outside the hot path. At a jitter of zero it is `seed`
+ * itself, and draws nothing from `random`.
  */
-export function spreadGenome(seed: Genome, spread: TraitShares, random: Random): Genome {
+export function jitterGenome(seed: Genome, jitter: TraitShares, random: Random): Genome {
+  if (jitter === 0) return seed;
   const varied: Partial<Record<TraitName, number>> = {};
-  for (let t = 0; t < TRAIT_COUNT; t++) {
-    const name = TRAIT_NAMES[t];
-    if (name === undefined) continue;
-    const share = typeof spread === "number" ? spread : (spread[name] ?? 0);
-    const range = (TRAIT_MAX[t] ?? 0) - (TRAIT_MIN[t] ?? 0);
-    varied[name] = seed[name] + (random() * 2 - 1) * share * range;
-  }
+  TRAIT_NAMES.forEach((name, t) => {
+    const share = typeof jitter === "number" ? jitter : (jitter[name] ?? 0);
+    varied[name] = jittered(seed[name], t, share, random);
+  });
   return constrainGenome(varied);
+}
+
+/** `value` of Trait `t` moved by a uniformly random change of up to `share` of the Trait's range. */
+function jittered(value: number, t: number, share: number, random: Random): number {
+  const range = (TRAIT_MAX[t] ?? 0) - (TRAIT_MIN[t] ?? 0);
+  return value + (random() * 2 - 1) * share * range;
 }
 
 /** Writes `genome` into `traits` at `base`, in TRAIT_NAMES order. */

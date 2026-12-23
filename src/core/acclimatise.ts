@@ -1,5 +1,5 @@
 import type { BoidBuffers } from "./boids";
-import { spreadGenome, TRAIT_COUNT, TRAIT_INDEX, type Genome, type TraitName } from "./genome";
+import { jitterGenome, TRAIT_COUNT, TRAIT_INDEX, type Genome, type TraitName } from "./genome";
 import type { Random } from "./random";
 import { seedFrom, templateChosen, type TemplateChoice } from "./templates";
 import { ACCLIMATISED_JITTER, CARNIVORE_DIET_THRESHOLD } from "./tunables";
@@ -57,7 +57,7 @@ export function newSpeciesSeed(
 function acclimatise(seed: Genome, living: LivingAverages, random: Random): Genome {
   const averages = seed.diet > CARNIVORE_DIET_THRESHOLD ? living.carnivores : living.herbivores;
   if (!averages) return seed;
-  return spreadGenome({ ...seed, ...averages }, ACCLIMATISED_SHARES, random);
+  return jitterGenome({ ...seed, ...averages }, ACCLIMATISED_SHARES, random);
 }
 
 /** The averages acclimatising draws near, read from the living Boids now. */
