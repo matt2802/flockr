@@ -62,7 +62,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bstep\b/g,
-    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/SpeciesList.tsx"],
+    files: ["src/ui/EnvironmentPanel.tsx", "src/ui/ToolsPanel.tsx"],
     reason: "a range input's step attribute",
   },
   // Words the Glossary avoids in one sense only, used here in another.
