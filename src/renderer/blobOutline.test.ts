@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foodPatchArea, type Disc } from "../core";
+import type { Disc } from "../core";
 import { blobOutline, type BlobShape } from "./blobOutline";
 
 /** The area inside a closed outline of flat [x0, y0, x1, y1, …] points, by the shoelace formula. */
@@ -44,7 +44,9 @@ describe("the outline of a Food Patch of several discs", () => {
     expect(shapes).toHaveLength(1);
     const [shape] = shapes;
     expect(shape?.holes).toEqual([]);
-    const area = foodPatchArea({ ...first, moreDiscs: [second] });
+    // Two discs of radius r, d apart, share a lens of 2r²·acos(d / 2r) − (d / 2)·√(4r² − d²).
+    const lens = 20_000 * Math.acos(0.75) - 75 * Math.sqrt(40_000 - 150 ** 2);
+    const area = 20_000 * Math.PI - lens;
     expect(areaOf(shape ?? { outline: [], holes: [] }) / area).toBeGreaterThan(0.99);
     expect(areaOf(shape ?? { outline: [], holes: [] }) / area).toBeLessThan(1.05);
   });

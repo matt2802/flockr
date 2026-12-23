@@ -166,7 +166,7 @@ export function discsOf(patch: FoodPatch): readonly Disc[] {
  * The area a Food Patch covers: all its discs together, counting each overlap once. Its cap and
  * its regrowth are in proportion to this, wherever it lies in the World.
  */
-export function foodPatchArea(patch: FoodPatch): number {
+function foodPatchArea(patch: FoodPatch): number {
   return areaOfDiscs(discsOf(patch));
 }
 

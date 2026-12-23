@@ -3,7 +3,6 @@ import {
   createWorld,
   foodBudgetShareOf,
   type BoidPlacement,
-  foodPatchArea,
   type FoodPatch,
   type Genome,
   type WorldSnapshot,
@@ -475,8 +474,14 @@ describe("Food Patches of several discs", () => {
   });
 });
 
-describe("the area of a Food Patch", () => {
+describe("the area of a Food Patch, as the Food budget measures it", () => {
   const disc = (x: number, y: number, radius: number) => ({ x, y, radius });
+  // The budget counts a Patch by its area alone, so a Patch's share of it against a lone disc's
+  // gives its area.
+  const unit = disc(0, 0, 100);
+  const foodPatchArea = (patch: FoodPatch) =>
+    (10_000 * Math.PI * foodBudgetShareOf({ foodPatches: [patch] })) /
+    foodBudgetShareOf({ foodPatches: [unit] });
 
   it("is a lone disc's area, and the sum of discs that don't overlap", () => {
     expect(foodPatchArea(disc(0, 0, 10))).toBeCloseTo(100 * Math.PI, 6);
