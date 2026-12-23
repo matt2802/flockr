@@ -201,7 +201,10 @@ export type Action =
       readonly richness?: number;
     }
   | {
-      /** Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food. */
+      /**
+       * Removes every Food Patch that overlaps the disc of `radius` around (x, y), with its Food,
+       * but never Fertile Ground.
+       */
       readonly type: "eraseFoodPatches";
       readonly tick: number;
       readonly x: number;

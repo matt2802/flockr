@@ -90,6 +90,56 @@ describe("Fertile Ground", () => {
     expect(foodEnergyOf(snapshot)).toBeCloseTo(faded, 9);
   });
 
+  it("grows at its own pace whatever the Food regrowth rate, so even with no regrowth it grows it all", () => {
+    function foodPartGrown(foodRegrowthRate: number): WorldSnapshot["food"] {
+      const world = createWorld({
+        ...bare,
+        environment: { ...bare.environment, foodRegrowthRate },
+        boids: [placed(DEAD, 500, 500, {}, LAST_GASP)],
+      });
+      world.advance(1 + QUICK_FADE_TICKS + GROWING_TICKS / 8);
+      return world.snapshot().food;
+    }
+
+    const atNoRegrowth = foodPartGrown(0);
+    expect(atNoRegrowth.length).toBeGreaterThan(0);
+    expect(foodPartGrown(3)).toEqual(atNoRegrowth);
+
+    const world = createWorld({
+      ...bare,
+      environment: { ...bare.environment, foodRegrowthRate: 0 },
+      boids: [placed(DEAD, 500, 500, {}, LAST_GASP)],
+    });
+    world.advance(1);
+    const faded = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
+    world.advance(QUICK_FADE_TICKS + GROWING_TICKS);
+    expect(foodEnergyOf(world.snapshot())).toBeCloseTo(faded, 9);
+  });
+
+  it("left wholly under an Obstacle, grows nothing and goes, as a painted Patch grows no Food there", () => {
+    const world = createWorld({ ...bare, boids: [placed(DEAD, 500, 500, {}, LAST_GASP)] });
+    // Placed over the Carcass before it fades away, and far wider than the ground it leaves.
+    world.submit({ type: "placeObstacle", tick: 10, x: 500, y: 500, radius: 100 });
+    world.advance(1 + QUICK_FADE_TICKS);
+    expect(world.snapshot().carcasses).toHaveLength(0);
+    expect(world.snapshot().fertileGround).toHaveLength(1);
+
+    world.advance(GROWING_TICKS);
+
+    expect(world.snapshot().fertileGround).toHaveLength(0);
+    expect(world.snapshot().food).toHaveLength(0);
+    // Taking the Obstacle away brings none of it back.
+    world.submit({
+      type: "removeObstacles",
+      tick: world.snapshot().tick,
+      x: 500,
+      y: 500,
+      radius: 1,
+    });
+    world.advance(GROWING_TICKS);
+    expect(world.snapshot().food).toHaveLength(0);
+  });
+
   it("gives back only the Energy a Carcass faded away, not the Energy eaten from it", () => {
     // A scavenger beside the Carcass eats from it for a while and is then taken away, so the rest
     // of the Carcass fades.
@@ -173,6 +223,29 @@ describe("Fertile Ground", () => {
     world.advance(5 * GROWING_TICKS);
 
     expect(world.snapshot().fertileGround).toHaveLength(1);
+  });
+
+  it("is left alone by the Food Patch eraser, which erases only the painted Patch it lies in", () => {
+    const world = createWorld({
+      ...bare,
+      foodPatches: [{ x: 500, y: 500, radius: 60 }],
+      boids: [placed(DEAD, 500, 500, {}, LAST_GASP)],
+    });
+    world.advance(1);
+    const faded = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
+    world.advance(QUICK_FADE_TICKS + GROWING_TICKS / 8);
+    const before = world.snapshot();
+    expect(before.fertileGround).toHaveLength(1);
+
+    world.submit({ type: "eraseFoodPatches", tick: before.tick, x: 500, y: 500, radius: 5 });
+    world.advance(1);
+
+    expect(world.snapshot().foodPatches).toHaveLength(0);
+    expect(world.snapshot().fertileGround).toEqual(before.fertileGround);
+    // With the painted Patch and its Food gone, all the Food left is the Fertile Ground's, which
+    // goes on to grow every bit of the Energy its Carcass faded away.
+    world.advance(GROWING_TICKS);
+    expect(foodEnergyOf(world.snapshot())).toBeCloseTo(faded, 9);
   });
 
   it("leaves painted Food Patches near it unchanged", () => {

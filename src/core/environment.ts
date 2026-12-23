@@ -13,7 +13,8 @@ export interface Environment {
   readonly movementCost: number;
   /**
    * A multiplier on how fast Food regrows in its Food Patches: 1 is normal, 0 stops regrowth, and
-   * higher values make a richer World that sustains more Boids.
+   * higher values make a richer World that sustains more Boids. Fertile Ground grows at its own
+   * pace, the normal one, whatever this is.
    */
   readonly foodRegrowthRate: number;
   /**
