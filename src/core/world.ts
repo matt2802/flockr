@@ -14,7 +14,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, spreadGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, TWO_PI, type Disc } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isHeld, isSated } from "./eating";
@@ -41,7 +41,7 @@ import {
   traitSpreadOf,
   type SpeciesAverages,
 } from "./traitStatistics";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES } from "./tunables";
+import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_SPREAD_IN_MUTATIONS } from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 export type { SpeciesAverages } from "./traitStatistics";
@@ -491,7 +491,7 @@ export function createWorld(conditions: InitialConditions): World {
    * at least its size outside each, so that it doesn't start wedged against one.
    */
   function scatterBoid(speciesId: number): void {
-    const genome = registry.seedOf(speciesId);
+    const genome = spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,
       genome,
@@ -500,6 +500,16 @@ export function createWorld(conditions: InitialConditions): World {
       random() * TWO_PI,
       genome.size,
     );
+  }
+
+  /**
+   * A Genome for a Spawned Boid: its Species' Seed with a starting Spread as wide as a couple of
+   * Mutations, so that selection has variation to work on before Reproduction makes any. A placed
+   * Boid skips this and keeps its Genome.
+   */
+  function spawnedGenome(speciesId: number): Genome {
+    const spread = STARTING_SPREAD_IN_MUTATIONS * tickWorld.environment.mutationRate;
+    return spreadGenome(registry.seedOf(speciesId), spread, random);
   }
 
   /**
@@ -576,12 +586,13 @@ export function createWorld(conditions: InitialConditions): World {
 
   function spawn({ speciesId, x, y, count = 1, radius = 0 }: SpawnAction): void {
     for (let i = 0; i < count; i++) {
+      const genome = spawnedGenome(speciesId);
       // Uniform over the brush's disc: the square root stops Boids bunching at its centre.
       const angle = random() * TWO_PI;
       const distance = radius * Math.sqrt(random());
       addBoidOutsideObstacles(
         speciesId,
-        registry.seedOf(speciesId),
+        genome,
         x + Math.cos(angle) * distance,
         y + Math.sin(angle) * distance,
         random() * TWO_PI,

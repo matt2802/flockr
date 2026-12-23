@@ -306,8 +306,11 @@ describe("World edges", () => {
   const small = { width: 30, height: 30, boidCount: 20 };
 
   // A Boid crossed an edge if it jumped from within one tick's travel of one edge to the other.
+  // Boids are matched by their place in the snapshot, which a Death shifts, so a tick with a Death
+  // is skipped: with their starting Spread, Boids starve at different ticks.
   function crossedAnEdge(before: WorldSnapshot, after: WorldSnapshot): boolean {
     const nearEdge = 3;
+    if (after.boids.length !== before.boids.length) return false;
     return before.boids.some((boid, i) => {
       const next = after.boids[i];
       if (!next) return false;

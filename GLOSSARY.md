@@ -217,7 +217,7 @@ How far a **Boid's** **Genome** lies from its **Species'** current average **Tra
 _Avoid_: Drift, genetic distance
 
 **Spread**:
-How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**, and grows as **Mutation** and selection pull them apart, so it shows a Species diverging inside itself.
+How widely one **Trait** varies among a **Species'** living **Boids**: the standard deviation of their values. It is 0 when they all share one **Genome**. **Spawned** Boids start with some Spread around their Seed, the starting Spread, and **Mutation** and selection change it from there, so it shows a Species diverging inside itself.
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
@@ -248,7 +248,7 @@ The **Player** mode (the default) in which **Boids** react to the Player but non
 The **Player** mode in which **Boids** touching the Player die, applying real selection pressure.
 
 **Spawn**:
-The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**.
+The user placing new **Boids** of a **Species** into the **World**. This is distinct from **Reproduction**. A **World's** starting Boids are Spawned too. Each Spawned Boid's **Genome** is its Species' **Seed** with a small random change to every **Trait**, kept within the Trait's bounds: its starting **Spread**, as wide as a couple of **Mutations** at the **Environment's** rate, so that selection has variation to work on from the start. A Boid placed with a given Genome keeps it exactly.
 _Avoid_: Create, add
 
 **Tool**:

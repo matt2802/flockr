@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, TRAIT_NAMES, type BoidPlacement, type Genome } from ".";
+import {
+  createWorld,
+  TRAIT_BOUNDS,
+  TRAIT_NAMES,
+  type BoidPlacement,
+  type Genome,
+  type SpeciesSnapshot,
+} from ".";
 
 const roomy = { randomSeed: 1, width: 400, height: 400 };
 
@@ -34,7 +41,7 @@ function turnFrom(seed: Partial<Genome>, other: BoidPlacement): number {
 }
 
 describe("Genome", () => {
-  it("is carried by every Boid, and a Spawned Boid's starts as its Species' Seed", () => {
+  it("is carried by every Boid, and a Species' Seed fills in the Traits it leaves out", () => {
     const world = createWorld({
       ...roomy,
       species: [
@@ -53,10 +60,10 @@ describe("Genome", () => {
     expect(coralSeed?.cohesionWeight).toBe(0.3);
     // Traits a Seed leaves out come from the default Seed, which every new Species starts from.
     expect(coralSeed?.sightRange).toBe(blueSeed?.sightRange);
-    for (const boid of snapshot.boids) {
-      expect(boid.genome).toEqual(boid.speciesId === 0 ? blueSeed : coralSeed);
-    }
     expect(snapshot.boids).toHaveLength(4);
+    for (const boid of snapshot.boids) {
+      for (const name of TRAIT_NAMES) expect(Number.isFinite(boid.genome[name])).toBe(true);
+    }
   });
 
   it("lets a faster Boid travel further", () => {
@@ -238,10 +245,132 @@ describe("Species statistics", () => {
 
     world.advance(1);
     expect(world.snapshot().species[0]?.population).toBe(5);
-    expect(world.snapshot().species[0]?.averageTraits?.speed).toBeCloseTo(2);
+    // Near the Seed's speed, give or take the Boids' starting Spread.
+    expect(world.snapshot().species[0]?.averageTraits?.speed).toBeCloseTo(2, 0);
 
     world.advance(10);
     expect(world.snapshot().species[0]?.population).toBe(0);
     expect(world.snapshot().species[0]?.averageTraits).toBeNull();
+  });
+});
+
+describe("Starting Spread", () => {
+  // Every Trait well inside its bounds, and Sight well inside its area, so that no constraint
+  // pulls the Spawned Boids' average off the Seed.
+  const seed: Genome = {
+    speed: 2,
+    size: 6,
+    sightRange: 40,
+    sightConeWidthRadians: Math.PI,
+    bite: 3,
+    toughness: 3,
+    separationWeight: 3,
+    alignmentWeight: 2,
+    cohesionWeight: 2,
+    diet: 0.5,
+    sizeAttitude: 0,
+    approachAttitude: -1,
+    dietAttitude: -2,
+    groupAttitude: 1,
+    foodAttitude: 1,
+    carcassAttitude: 0,
+    playerAttitude: -2,
+  };
+  const many = 300;
+  const crowded = { ...roomy, width: 1000, height: 1000 };
+
+  function expectSpreadAroundSeed(species: SpeciesSnapshot | undefined): void {
+    expect(species?.population).toBe(many);
+    for (const name of TRAIT_NAMES) {
+      const range = TRAIT_BOUNDS[name].max - TRAIT_BOUNDS[name].min;
+      const spread = species?.traitSpread?.[name] ?? NaN;
+      const average = species?.averageTraits?.[name] ?? NaN;
+      expect(spread, name).toBeGreaterThan(0);
+      expect(spread, name).toBeLessThan(range / 4);
+      expect(Math.abs(average - seed[name]), name).toBeLessThan(range / 50);
+    }
+  }
+
+  it("starts a World's Boids with a Spread on every Trait, around their Species' Seed", () => {
+    const world = createWorld({
+      ...crowded,
+      species: [{ name: "Blue", colour: "#7fd4ff", seed, boidCount: many }],
+    });
+
+    expectSpreadAroundSeed(world.snapshot().species[0]);
+  });
+
+  it("Spawns Boids with a Spread on every Trait, around their Species' Seed", () => {
+    const world = createWorld({ ...crowded, species: [{ name: "Blue", colour: "#7fd4ff", seed }] });
+    world.submit({
+      type: "spawn",
+      tick: 0,
+      speciesId: 0,
+      x: 500,
+      y: 500,
+      count: many,
+      radius: 300,
+    });
+
+    world.advance(1);
+
+    expectSpreadAroundSeed(world.snapshot().species[0]);
+  });
+
+  it("Spawns exact copies of the Seed in an Environment with no Mutation", () => {
+    const world = createWorld({
+      ...roomy,
+      environment: { mutationRate: 0 },
+      species: [{ name: "Blue", colour: "#7fd4ff", seed, boidCount: 5 }],
+    });
+    world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 200, y: 200, count: 5 });
+
+    world.advance(1);
+
+    const { boids } = world.snapshot();
+    expect(boids).toHaveLength(10);
+    for (const boid of boids) expect(boid.genome).toEqual(seed);
+  });
+
+  it("Spawns Boids with a wider Spread in an Environment with more Mutation", () => {
+    const speedSpreadAt = (mutationRate: number) =>
+      createWorld({
+        ...crowded,
+        environment: { mutationRate },
+        species: [{ name: "Blue", colour: "#7fd4ff", seed, boidCount: many }],
+      }).snapshot().species[0]?.traitSpread?.speed ?? NaN;
+
+    expect(speedSpreadAt(0.1)).toBeGreaterThan(speedSpreadAt(0.05) * 1.5);
+  });
+
+  it("draws starting Genomes from the World's Random Seed, so the same one replays them", () => {
+    const startingGenomes = (randomSeed: number) => {
+      const world = createWorld({
+        ...roomy,
+        randomSeed,
+        species: [{ name: "Blue", colour: "#7fd4ff", seed, boidCount: 5 }],
+      });
+      world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 200, y: 200, count: 5 });
+      world.advance(1);
+      return world.snapshot().boids.map((boid) => boid.genome);
+    };
+
+    expect(startingGenomes(7)).toEqual(startingGenomes(7));
+    expect(startingGenomes(7)).not.toEqual(startingGenomes(8));
+  });
+
+  it("keeps exactly the Genome a placed Boid is given", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [{ name: "Blue", colour: "#7fd4ff", seed }],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0, genome: { speed: 3, diet: 0.2 } },
+        { x: 300, y: 300, headingRadians: 0, genome: seed },
+      ],
+    });
+
+    const [given, asSeed] = world.snapshot().boids;
+    expect(given?.genome).toEqual({ ...seed, speed: 3, diet: 0.2 });
+    expect(asSeed?.genome).toEqual(seed);
   });
 });
