@@ -4,7 +4,7 @@
 import { BufferImageSource, Texture } from "pixi.js";
 import type { BakedTexture } from "./texels";
 
-/** Something that shows a texture, such as a Sprite. */
+/** Something that shows a texture, such as one of PixiJS's images. */
 interface ShowsTexture {
   texture: Texture;
 }

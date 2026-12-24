@@ -21,9 +21,7 @@ interface Allowance {
   readonly reason: string;
 }
 
-// Every renderer file, which may name what PixiJS and the DOM define, so that a new renderer
-// module needs no change here.
-const RENDERER = sourceFiles().filter((file) => file.startsWith("src/renderer/"));
+const RENDERER = "src/renderer/index.ts";
 
 // Words a few files use in another sense are allowed there; words used in many files are allowed
 // only in a context that rules the avoided sense out, so that the avoided sense is still caught.
@@ -52,11 +50,20 @@ const ALLOWLIST: readonly Allowance[] = [
     files: ["tests/lint-boundaries.test.ts"],
     reason: "an ESLint rule's name",
   },
-  { text: /\bSprite\b/g, files: RENDERER, reason: "PixiJS's Sprite" },
-  { text: /\bcanvas\b/g, files: RENDERER, reason: "the HTML canvas PixiJS draws on" },
-  { text: /\bquality(?=:)/g, files: RENDERER, reason: "an option of PixiJS's BlurFilter" },
-  { text: /(?<=\.)create\b/g, files: RENDERER, reason: "PixiJS's create()" },
-  { text: /(?<=\.)add\b|"add"/g, files: RENDERER, reason: "PixiJS's add() and add blend mode" },
+  {
+    text: /\bSprite\b/g,
+    files: [
+      RENDERER,
+      "src/renderer/ground.ts",
+      "src/renderer/obstacleLayer.ts",
+      "src/renderer/thicket.ts",
+    ],
+    reason: "PixiJS's Sprite, which shows the trails and each baked Decoration texture",
+  },
+  { text: /\bcanvas\b/g, files: [RENDERER], reason: "the HTML canvas PixiJS draws on" },
+  { text: /\bquality(?=:)/g, files: [RENDERER], reason: "an option of PixiJS's BlurFilter" },
+  { text: /(?<=\.)create\b/g, files: [RENDERER], reason: "PixiJS's create()" },
+  { text: /(?<=\.)add\b|"add"/g, files: [RENDERER], reason: "PixiJS's add() and add blend mode" },
   {
     text: /\bcursor(?=:)/g,
     files: ["src/ui/styles.ts", "src/ui/Panel.tsx"],
@@ -82,7 +89,12 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\bframe\b/gi,
-    files: [...RENDERER, "src/ui/App.tsx"],
+    files: [
+      RENDERER,
+      "src/renderer/frameRate.ts",
+      "src/renderer/frameRate.test.ts",
+      "src/ui/App.tsx",
+    ],
     reason: "outside the core every frame is a display frame (ADR 0002); avoided only for a Tick",
   },
   {
