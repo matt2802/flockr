@@ -196,11 +196,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const turf = createTurfLayer();
   const thickets = createThicketLayer();
   const fertileGround = new Graphics();
-  // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
-  // one mask over the layer that holds them all keeps them inside it.
+  // Food Patches, Thicket, Fertile Ground and Obstacles' shadows, like Obstacles, may reach past
+  // the World's edges, so one mask over the layer that holds them all keeps them inside it. The
+  // shadows fall on all of them, but beneath Food, Carcasses and trails, so they never hide those.
   const foodPatchMask = new Graphics();
   const foodPatchLayer = new Container({
-    children: [turf.image, thickets.image, fertileGround],
+    children: [turf.image, thickets.image, fertileGround, obstacles.shadows],
   });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();

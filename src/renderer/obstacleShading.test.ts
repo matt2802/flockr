@@ -25,14 +25,20 @@ describe("an Obstacle's shading", () => {
   });
 
   it("is solid over the Obstacle and leaves the Ground well away from it alone", () => {
-    const shading = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
+    const { shading } = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
     expect(texelAt(shading, 200, 150)[3]).toBe(255);
     expect(texelAt(shading, 50, 50)[3]).toBe(0);
     expect(texelAt(shading, 350, 250)[3]).toBe(0);
   });
 
+  it("is clear just beside the Obstacle where its shadow falls, so it never darkens Food there", () => {
+    const { shading } = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
+    const reach = (OBSTACLE.radius + 4) * Math.SQRT1_2;
+    expect(texelAt(shading, OBSTACLE.x + reach, OBSTACLE.y + reach)[3]).toBe(0);
+  });
+
   it("is lit on the side facing the light, up and to the left, and shaded on the far side", () => {
-    const shading = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
+    const { shading } = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
     const reach = OBSTACLE.radius * 0.6 * Math.SQRT1_2;
     const lit = texelAt(shading, OBSTACLE.x - reach, OBSTACLE.y - reach);
     const shaded = texelAt(shading, OBSTACLE.x + reach, OBSTACLE.y + reach);
@@ -40,17 +46,17 @@ describe("an Obstacle's shading", () => {
   });
 
   it("casts a translucent shadow on the Ground on the far side from the light, and none on the near side", () => {
-    const shading = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
+    const { shadows } = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
     const reach = (OBSTACLE.radius + 4) * Math.SQRT1_2;
-    const [red, green, blue, alpha] = texelAt(shading, OBSTACLE.x + reach, OBSTACLE.y + reach);
+    const [red, green, blue, alpha] = texelAt(shadows, OBSTACLE.x + reach, OBSTACLE.y + reach);
     expect([red, green, blue]).toEqual([0, 0, 0]);
     expect(alpha).toBeGreaterThan(0);
     expect(alpha).toBeLessThan(255);
-    expect(texelAt(shading, OBSTACLE.x - reach, OBSTACLE.y - reach)[3]).toBe(0);
+    expect(texelAt(shadows, OBSTACLE.x - reach, OBSTACLE.y - reach)[3]).toBe(0);
   });
 
   it("is drawn only in the Palette's Obstacle tones", () => {
-    const shading = obstacleShading(
+    const { shading } = obstacleShading(
       CANYONS,
       42,
       [OBSTACLE, { x: 230, y: 160, radius: 25 }],
@@ -73,14 +79,14 @@ describe("an Obstacle's shading", () => {
   });
 
   it("differs for another Random Seed", () => {
-    expect(obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT).pixels).not.toEqual(
-      obstacleShading(CANYONS, 43, [OBSTACLE], WIDTH, HEIGHT).pixels,
+    expect(obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT).shading.pixels).not.toEqual(
+      obstacleShading(CANYONS, 43, [OBSTACLE], WIDTH, HEIGHT).shading.pixels,
     );
   });
 
   it("varies from one Obstacle to the next, so no two Obstacles of one size are shaded alike", () => {
     const obstacles = [60, 140, 220, 300].map((x) => ({ x, y: 150, radius: 30 }));
-    const shading = obstacleShading(CANYONS, 42, obstacles, WIDTH, HEIGHT);
+    const { shading } = obstacleShading(CANYONS, 42, obstacles, WIDTH, HEIGHT);
     const averages = obstacles.map(({ x, y, radius }) => {
       let sum = 0;
       let count = 0;
@@ -98,8 +104,8 @@ describe("an Obstacle's shading", () => {
 
   it("keeps an Obstacle's looks when another, well apart, is removed", () => {
     const other: Obstacle = { x: 60, y: 60, radius: 20 };
-    const withOther = obstacleShading(CANYONS, 42, [other, OBSTACLE], WIDTH, HEIGHT);
-    const alone = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT);
+    const withOther = obstacleShading(CANYONS, 42, [other, OBSTACLE], WIDTH, HEIGHT).shading;
+    const alone = obstacleShading(CANYONS, 42, [OBSTACLE], WIDTH, HEIGHT).shading;
     const changed: string[] = [];
     for (let y = OBSTACLE.y - 60; y < OBSTACLE.y + 60; y += 2) {
       for (let x = OBSTACLE.x - 60; x < OBSTACLE.x + 60; x += 2) {

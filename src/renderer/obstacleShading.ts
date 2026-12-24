@@ -1,5 +1,6 @@
 // Obstacles shaded as stony mounds in the Landscape's Palette, lit from the upper left and casting
-// a soft shadow down and to the right. Each Obstacle is a dome; where Obstacles overlap their domes
+// a soft shadow down and to the right. The shadows are kept apart from the shading so the renderer
+// can lay them on the Ground beneath Food, Carcasses and trails, and the Obstacles above them. Each Obstacle is a dome; where Obstacles overlap their domes
 // merge smoothly, so a Ridge of many discs reads as one mass. Kept free of PixiJS so it can be
 // tested on its own; the renderer bakes it into a texture whenever the Obstacles change.
 
@@ -41,11 +42,18 @@ const SHADOW_SOFTNESS_WORLD_UNITS = 6;
 // Mixed into the seed for each Obstacle's second hash, so its height and tone vary apart.
 const TONE_SEED_MIX = 0x70e5;
 
+/** The Obstacles' looks, each laid over the World. */
+export interface ObstacleShading {
+  /** Opaque over the Obstacles, in the Palette's Obstacle tones, and clear everywhere else. */
+  readonly shading: BakedTexture;
+  /** Translucent black where the Obstacles cast their shadows, and clear everywhere else. */
+  readonly shadows: BakedTexture;
+}
+
 /**
- * Every Obstacle's shading in a World `widthWorldUnits` by `heightWorldUnits`, the same each time
- * for the same `obstacles` and `randomSeed`: opaque over the Obstacles, in the Palette's Obstacle
- * tones, translucent black where they cast their shadows, and clear everywhere else. Each
- * Obstacle's looks are keyed on where it stands, so adding or removing one never changes another's.
+ * Every Obstacle's shading and shadow in a World `widthWorldUnits` by `heightWorldUnits`, the same
+ * each time for the same `obstacles` and `randomSeed`. Each Obstacle's looks are keyed on where it
+ * stands, so adding or removing one never changes another's.
  */
 export function obstacleShading(
   palette: Palette,
@@ -53,11 +61,12 @@ export function obstacleShading(
   obstacles: readonly Obstacle[],
   widthWorldUnits: number,
   heightWorldUnits: number,
-): BakedTexture {
+): ObstacleShading {
   const seed = decorationSeed(randomSeed, "obstacles");
   const worldUnitsPerTexel = OBSTACLE_WORLD_UNITS_PER_TEXEL;
-  const baked = clearTexels(widthWorldUnits, heightWorldUnits, worldUnitsPerTexel);
-  const { width, height } = baked;
+  const shading = clearTexels(widthWorldUnits, heightWorldUnits, worldUnitsPerTexel);
+  const shadowTexels = clearTexels(widthWorldUnits, heightWorldUnits, worldUnitsPerTexel);
+  const { width, height } = shading;
   const texels = width * height;
   // Each texel's domes, summed as a smooth maximum: the sum of e^(height / MERGE_WORLD_UNITS).
   const domes = new Float64Array(texels);
@@ -102,12 +111,10 @@ export function obstacleShading(
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const texel = row * width + column;
+      // Black, so the shadow only darkens what lies beneath.
+      setTexel(shadowTexels, texel, 0x000000, SHADOW_ALPHA * (shadows[texel] ?? 0));
       const sum = domes[texel] ?? 0;
-      if (sum <= 0) {
-        // Black, so the shadow only darkens what lies beneath.
-        setTexel(baked, texel, 0x000000, SHADOW_ALPHA * (shadows[texel] ?? 0));
-        continue;
-      }
+      if (sum <= 0) continue;
       const slopeX =
         (heightAt(column + 1, row) - heightAt(column - 1, row)) / (2 * worldUnitsPerTexel);
       const slopeY =
@@ -129,10 +136,10 @@ export function obstacleShading(
         GRAIN_STRENGTH;
       const grit = (hashUnit(seed, column, row) - 0.5) * 2 * GRIT_STRENGTH;
       const tone = clamp01((lit + (tones[texel] ?? 0) / sum + grain + grit) / 2);
-      setTexel(baked, texel, rampColour(shaded, base, highlight, tone));
+      setTexel(shading, texel, rampColour(shaded, base, highlight, tone));
     }
   }
-  return baked;
+  return { shading, shadows: shadowTexels };
 
   /** Calls `visit` for each texel whose centre lies within `reach` of (x, y), with its distance². */
   function forTexelsNear(
