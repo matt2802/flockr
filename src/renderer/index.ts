@@ -27,6 +27,7 @@ import { decorationOf, type Decoration, type View } from "./decoration";
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { FOOD_COLOUR } from "./palette";
+import { createSpeckLayer } from "./speckLayer";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
@@ -182,8 +183,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let decoration: Decoration = DEFAULT_DECORATION;
   // The Ground, beneath everything.
   const ground = createGroundLayer();
-  // Specks (#83) lie on the Ground, beneath Food Patches, Thicket and everything else.
-  const specks = new Container();
+  // Specks lie on the Ground, beneath Food Patches, Thicket and everything else.
+  const specks = createSpeckLayer();
   const walls = new Graphics();
   const obstacles = new Graphics();
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
@@ -233,7 +234,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // The Walls go over the Food Patches, whose opaque wash would hide the inner half of the edge.
   app.stage.addChild(
     ground.image,
-    specks,
+    specks.image,
     foodPatchMask,
     foodPatchLayer,
     walls,
@@ -396,6 +397,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       view = { scale, offsetX, offsetY };
       const { palette } = decoration;
       ground.update(decoration, snapshot.width, snapshot.height, view);
+      specks.update(decoration, snapshot.width, snapshot.height, snapshot.obstacles, view);
 
       walls
         .clear()
@@ -551,6 +553,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     destroy() {
       ground.destroy();
+      specks.destroy();
       trailTexture?.destroy(true);
       trailStampRoot.destroy({ children: true });
       trailFadeRoot.destroy({ children: true });

@@ -344,6 +344,10 @@ The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patc
 **Ground**:
 The floor of the **World**, drawn beneath everything else in its **Landscape's** **Palette** with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
 
+**Speck**:
+A pebble or grass tuft lying on the **Ground**, drawn in its **Landscape's** **Palette**. Specks gather in loose clumps with bare Ground between, laid out by the **Random Seed** so the same World always has the same ones, and never lie on an **Obstacle**: one put down hides the Specks under it, and one taken away shows them again, while the rest stay where they were. A way of viewing the **World**, not part of it: nothing in the World reacts to them, and **Food Patches** and everything else are drawn over them.
+_Avoid_: debris
+
 ### On screen
 
 **Panel**:
