@@ -24,10 +24,13 @@ export interface Palette {
 /** Food's colour, whatever the Landscape: Food must stand out on every Ground. */
 export const FOOD_COLOUR = 0x9be564;
 
-// A Food Patch is a wash of green laid over the Ground, opaque so that where Patches overlap the
-// wash doesn't build up into a darker seam. A rich Patch's wash is stronger than a poor one's.
-const FOOD_GROUND_GREEN = 0x4caf50;
-const POOR_FOOD_GROUND_ALPHA = 0.08;
+// A Food Patch's ground is the Ground grown over, opaque so that where Patches overlap no seam
+// builds up. A poor Patch is sparse, dry olive scrub; a rich one is lush green and grown over
+// nearly twice as thickly, so the two read apart by hue as well as by strength. Both stay dark
+// enough that Food stands out on them as it does on the Ground.
+const POOR_FOOD_GROUND_GREEN = 0x8f9a4a;
+const RICH_FOOD_GROUND_GREEN = 0x3fae4f;
+const POOR_FOOD_GROUND_ALPHA = 0.18;
 const RICH_FOOD_GROUND_ALPHA = POOR_FOOD_GROUND_ALPHA * 1.75;
 // The Ground texture is quiet: its light tone is only a touch lighter than the base, and its dark
 // tone only somewhat darker, so Boids, Food and Carcasses stay the clearest things on screen.
@@ -50,8 +53,8 @@ function groundTones(base: number): Palette["ground"] {
 /** A Food Patch's ground over a Ground of `base`. */
 function foodGroundTints(base: number): Palette["foodGround"] {
   return {
-    poor: blendColours(FOOD_GROUND_GREEN, base, POOR_FOOD_GROUND_ALPHA),
-    rich: blendColours(FOOD_GROUND_GREEN, base, RICH_FOOD_GROUND_ALPHA),
+    poor: blendColours(POOR_FOOD_GROUND_GREEN, base, POOR_FOOD_GROUND_ALPHA),
+    rich: blendColours(RICH_FOOD_GROUND_GREEN, base, RICH_FOOD_GROUND_ALPHA),
   };
 }
 

@@ -16,7 +16,6 @@ import {
   TRAIT_BOUNDS,
   type BoidSnapshot,
   type Disc,
-  type FoodPatchSnapshot,
   type KeptBlob,
   type Landscape,
   type ThicketSnapshot,
@@ -24,8 +23,10 @@ import {
 } from "../core";
 import { blobOutline, type BlobPiece } from "./blobOutline";
 import { decorationOf, type Decoration, type View } from "./decoration";
+import { createFoodGroundLayer } from "./foodGroundLayer";
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
+import { createObstacleLayer } from "./obstacleLayer";
 import { FOOD_COLOUR } from "./palette";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
@@ -185,11 +186,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // Specks (#83) lie on the Ground, beneath Food Patches, Thicket and everything else.
   const specks = new Container();
   const walls = new Graphics();
-  const obstacles = new Graphics();
+  const obstacles = createObstacleLayer();
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
   const obstacleMask = new Graphics();
-  obstacles.mask = obstacleMask;
+  obstacles.view.mask = obstacleMask;
   const foodPatches = new Graphics();
+  const foodGround = createFoodGroundLayer(foodPatches);
   const thickets = new Graphics();
   thickets.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
   const fertileGround = new Graphics();
@@ -241,7 +243,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     carcasses,
     trails,
     obstacleMask,
-    obstacles,
+    obstacles.view,
     hoverOverlay,
     eatingRings,
     glow,
@@ -256,11 +258,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let pointer: { x: number; y: number } | undefined;
   let view: View = { scale: 1, offsetX: 0, offsetY: 0 };
   let brushRadius: number | undefined;
-  // The Food Patches last drawn, which the core keeps as one array until one is painted or erased.
-  let drawnFoodPatches: readonly FoodPatchSnapshot[] | undefined;
   // The Thickets last drawn, which the core keeps as one array until one is painted or erased.
   let drawnThickets: readonly ThicketSnapshot[] | undefined;
-  // Each Food Patch's and Thicket's outline, kept for as long as the core keeps its discs.
+  // Each Thicket's outline, kept for as long as the core keeps its discs.
   const outlines = new WeakMap<readonly Disc[], BlobPiece[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
@@ -381,7 +381,6 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       decoration = decorationOf(landscape.name, randomSeed);
       app.renderer.background.color = decoration.palette.letterbox;
       // Redrawn in the new Palette at the next display frame.
-      drawnFoodPatches = undefined;
       drawnThickets = undefined;
     },
 
@@ -412,13 +411,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .fill(0xffffff);
       // Drawn in World units, so the Patches and Thickets are traced only when they change, not
       // each time.
-      foodPatches.position.set(offsetX, offsetY);
-      foodPatches.scale.set(scale);
-      if (snapshot.foodPatches !== drawnFoodPatches) {
-        drawnFoodPatches = snapshot.foodPatches;
-        // Opaque, so that where Patches overlap the wash doesn't build up into a darker seam.
-        drawBlobs(foodPatches, snapshot.foodPatches, outlines, palette.foodGround.poor);
-      }
+      foodGround.update(decoration, snapshot.foodPatches, snapshot.width, snapshot.height, view);
       thickets.position.set(offsetX, offsetY);
       thickets.scale.set(scale);
       if (snapshot.thickets !== drawnThickets) {
@@ -475,16 +468,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .fill(0xffffff);
-      obstacles.clear();
-      for (const obstacle of snapshot.obstacles) {
-        obstacles.circle(
-          offsetX + obstacle.x * scale,
-          offsetY + obstacle.y * scale,
-          obstacle.radius * scale,
-        );
-      }
-      // One fill for every Obstacle, so overlapping ones read as a single shape.
-      if (snapshot.obstacles.length > 0) obstacles.fill(palette.obstacle.base);
+      obstacles.update(decoration, snapshot.obstacles, snapshot.width, snapshot.height, view);
 
       // One fill per Species, so each is tinted by its colour without a fill call per Boid.
       const boidsBySpecies = snapshot.species.map((): BoidSnapshot[] => []);
@@ -551,6 +535,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     destroy() {
       ground.destroy();
+      foodGround.destroy();
+      obstacles.destroy();
       trailTexture?.destroy(true);
       trailStampRoot.destroy({ children: true });
       trailFadeRoot.destroy({ children: true });
