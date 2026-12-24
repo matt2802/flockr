@@ -1,4 +1,4 @@
-// Thicket (GLOSSARY), drawn as scrub in its Landscape's Palette: a scrub texture over the whole
+// Thicket (GLOSSARY), drawn as overgrown grass in its Landscape's Palette: a grass texture over the whole
 // World, baked once per World and shown only inside Thicket's outline, so drawing it costs about
 // nothing per display frame, even with thousands of Boids. It sits beneath Food, Carcasses and
 // Boids, so Boids inside Thicket stay in plain sight.
@@ -8,14 +8,14 @@ import type { ThicketSnapshot } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
 import { drawBlobs } from "./blobs";
 import type { DecoratedWorld, OnScreen } from "./decoration";
-import { THICKET_ALPHA, thicketScrubTexture } from "./thicketScrub";
+import { THICKET_ALPHA, thicketGrassTexture } from "./thicketGrass";
 
 export interface ThicketLayer {
   /** Thicket, to sit above the Food Patches. */
   readonly image: Container;
   /**
    * Fits Thicket to the World on screen. Its outline is traced only when the core hands over a new
-   * array of Thickets, or for a newly decorated World; its scrub is baked only for the latter, and
+   * array of Thickets, or for a newly decorated World; its grass is baked only for the latter, and
    * not at all while the World has no Thicket.
    */
   update(onScreen: OnScreen, thickets: readonly ThicketSnapshot[]): void;
@@ -23,11 +23,11 @@ export interface ThicketLayer {
 }
 
 export function createThicketLayer(): ThicketLayer {
-  // Thicket's outline, which the scrub shows through, in World units.
+  // Thicket's outline, which the grass shows through, in World units.
   const outline = new Graphics();
-  const scrub = new Sprite();
-  scrub.mask = outline;
-  const image = new Container({ children: [outline, scrub] });
+  const grass = new Sprite();
+  grass.mask = outline;
+  const image = new Container({ children: [outline, grass] });
   // The whole layer is drawn opaque and faded at once, so where Thickets overlap no seam builds up.
   image.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
   let bakedFor: DecoratedWorld | undefined;
@@ -44,8 +44,8 @@ export function createThicketLayer(): ThicketLayer {
       if (world !== bakedFor) {
         const { palette, randomSeed } = decoration;
         showBaked(
-          scrub,
-          thicketScrubTexture(palette, randomSeed, widthWorldUnits, heightWorldUnits),
+          grass,
+          thicketGrassTexture(palette, randomSeed, widthWorldUnits, heightWorldUnits),
         );
         bakedFor = world;
       }
@@ -54,16 +54,16 @@ export function createThicketLayer(): ThicketLayer {
         tracedFor = world;
         tracedThickets = thickets;
       }
-      // The outline and scrub are both in World units, so the layer alone is fitted to the screen.
+      // The outline and grass are both in World units, so the layer alone is fitted to the screen.
       image.position.set(view.offsetX, view.offsetY);
       image.scale.set(view.scale);
       // Stretched to the World's exact size: the texture may overhang it by part of a texel.
-      scrub.width = widthWorldUnits;
-      scrub.height = heightWorldUnits;
+      grass.width = widthWorldUnits;
+      grass.height = heightWorldUnits;
     },
 
     destroy() {
-      freeTexture(scrub.texture);
+      freeTexture(grass.texture);
       image.destroy({ children: true });
     },
   };

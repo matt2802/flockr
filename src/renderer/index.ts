@@ -35,7 +35,6 @@ import { createTurfLayer } from "./turfLayer";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
-const WALL_COLOUR = 0x1c2433;
 // Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
 // the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
 // temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
@@ -406,7 +405,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .stroke({
-          color: WALL_COLOUR,
+          color: decoration.palette.wall,
           width: 2,
           alpha: snapshot.wraparound ? WRAPPING_EDGE_ALPHA : 1,
         });

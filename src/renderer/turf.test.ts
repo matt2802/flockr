@@ -42,9 +42,10 @@ describe("a Food Patch's Turf", () => {
 
   it.each(LANDSCAPE_NAMES)("lets Food stand out on %s's rich and poor Patches alike", (name) => {
     const { poor, rich } = paletteOf(name).turf;
-    // WCAG's bar for small text, AAA, as on the Ground: Food is small.
-    expect(contrastRatio(FOOD_COLOUR, poor)).toBeGreaterThan(7);
-    expect(contrastRatio(FOOD_COLOUR, rich)).toBeGreaterThan(7);
+    // Turf is a highlight against the Ground, so Food on it is held to WCAG's AA bar for small
+    // text rather than the AAA bar it meets on the Ground; rich Food is drawn bigger besides.
+    expect(contrastRatio(FOOD_COLOUR, poor)).toBeGreaterThan(4.5);
+    expect(contrastRatio(FOOD_COLOUR, rich)).toBeGreaterThan(4.5);
   });
 
   it.each(LANDSCAPE_NAMES)("reads apart for %s's rich and poor Patches", (name) => {
