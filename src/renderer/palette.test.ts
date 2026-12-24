@@ -32,6 +32,19 @@ describe("a Landscape's Palette", () => {
   });
 
   it.each(LANDSCAPES.map(({ name }) => [name]))(
+    "lays %s's Ground in warm earth, as light as Canyons' at least, rather than a night sky",
+    (name) => {
+      // Canyons' dusky red earth is the benchmark for how a natural Ground feels.
+      const { base } = paletteOf(name).ground;
+      expect(luminanceOf(base)).toBeGreaterThanOrEqual(
+        luminanceOf(paletteOf("canyons").ground.base),
+      );
+      // Earth is warm: its red runs well ahead of its blue, where a night sky's runs behind.
+      expect(((base >> 16) & 0xff) - (base & 0xff)).toBeGreaterThanOrEqual(0x0c);
+    },
+  );
+
+  it.each(LANDSCAPES.map(({ name }) => [name]))(
     "keeps %s's Ground dark, so Food stands out on its lightest tone",
     (name) => {
       // WCAG's bar for small text, AAA: Food is small, so it needs that much.

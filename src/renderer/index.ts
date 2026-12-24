@@ -28,21 +28,14 @@ import {
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { createObstacleLayer } from "./obstacleLayer";
-import { FOOD_COLOUR } from "./palette";
+import { freshnessOf } from "./freshness";
+import { BOID_EDGE_COLOUR, FOOD_COLOUR } from "./palette";
 import { createSpeckLayer } from "./speckLayer";
 import { createThicketLayer } from "./thicket";
 import { createTurfLayer } from "./turfLayer";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
-// Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
-// the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
-// temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
-const FERTILE_GROUND_COLOUR = 0xb07a45;
-const FERTILE_GROUND_FILL_ALPHA = 0.18;
-const FERTILE_GROUND_EDGE_ALPHA = 0.55;
-const FERTILE_GROUND_EDGE_WIDTH_PIXELS = 1;
-const FERTILE_GROUND_MIN_FRESHNESS = 0.2;
 // The radius of a whole Food of the default richness. A Food's area is in proportion to the Energy
 // it holds, so rich Food is drawn bigger and a partly eaten one shrinks, down to a speck that stays
 // visible until it is gone.
@@ -99,12 +92,18 @@ const EYE_MIN_BOID_RADIUS_PIXELS = 3;
 // Eyes smaller than this on screen are drawn as squares, which pass for circles at that size and
 // take PixiJS half the time of circles to build; there are two per Boid every frame.
 const EYE_ROUND_MIN_RADIUS_PIXELS = 1.5;
-// The glow is the Boids' outlines again, blurred and added on top of what lies beneath. It blurs at
-// half resolution, which looks the same for something this soft and costs a quarter as much.
-const GLOW_ALPHA = 0.55;
-const GLOW_BLUR_STRENGTH = 6;
-const GLOW_BLUR_QUALITY = 2;
-const GLOW_RESOLUTION = 0.5;
+// Every Boid wears a thin dark edge just outside its outline, so it reads as a solid creature on the
+// ground rather than a light in the dark, and a pale one still stands out on lighter Turf.
+const BOID_EDGE_WIDTH_PIXELS = 1;
+// Each Boid casts a soft shadow on the ground beneath it, away from the light, which falls from the
+// upper left as it does on Obstacles, rather than glowing as a light would: the Boids' outlines
+// again, darkened, blurred and shifted. It blurs at half resolution, which looks the same for
+// something this soft and costs a quarter as much.
+const BOID_SHADOW_ALPHA = 0.35;
+const BOID_SHADOW_OFFSET_PIXELS = 2;
+const BOID_SHADOW_BLUR_STRENGTH = 3;
+const BOID_SHADOW_BLUR_QUALITY = 2;
+const BOID_SHADOW_RESOLUTION = 0.5;
 // Trails: each frame the trail layer fades by this much, then the Boids are stamped onto it.
 const TRAIL_FADE_ALPHA = 0.08;
 const TRAIL_STAMP_ALPHA = 0.35;
@@ -194,13 +193,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   obstacles.image.mask = obstacleMask;
   const turf = createTurfLayer();
   const thickets = createThicketLayer();
-  const fertileGround = new Graphics();
   // Food Patches, Thicket, Fertile Ground and Obstacles' shadows, like Obstacles, may reach past
   // the World's edges, so one mask over the layer that holds them all keeps them inside it. The
   // shadows fall on all of them, but beneath Food, Carcasses and trails, so they never hide those.
   const foodPatchMask = new Graphics();
   const foodPatchLayer = new Container({
-    children: [turf.image, thickets.image, fertileGround, obstacles.shadows],
+    children: [turf.image, thickets.image, obstacles.shadows],
   });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
@@ -210,15 +208,16 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const hoverOverlay = new Graphics();
   const boids = new Graphics();
   const eyes = new Graphics();
-  // The glow and the trail stamp share the outlines' geometry, so it is built once per frame.
-  const glow = new Graphics(boids.context);
-  glow.alpha = GLOW_ALPHA;
-  glow.filters = [
+  // The shadow and the trail stamp share the outlines' geometry, so it is built once per frame.
+  const boidShadows = new Graphics(boids.context);
+  boidShadows.tint = 0x000000;
+  boidShadows.alpha = BOID_SHADOW_ALPHA;
+  boidShadows.position.set(BOID_SHADOW_OFFSET_PIXELS, BOID_SHADOW_OFFSET_PIXELS);
+  boidShadows.filters = [
     new BlurFilter({
-      strength: GLOW_BLUR_STRENGTH,
-      quality: GLOW_BLUR_QUALITY,
-      resolution: GLOW_RESOLUTION,
-      blendMode: "add",
+      strength: BOID_SHADOW_BLUR_STRENGTH,
+      quality: BOID_SHADOW_BLUR_QUALITY,
+      resolution: BOID_SHADOW_RESOLUTION,
     }),
   ];
   const trails = new Sprite();
@@ -249,7 +248,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     obstacles.image,
     hoverOverlay,
     eatingRings,
-    glow,
+    boidShadows,
     boids,
     eyes,
     player,
@@ -415,26 +414,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .fill(0xffffff);
       // Drawn in World units, so the Patches and Thickets are traced only when they change, not
-      // each time.
-      turf.update(onScreen, snapshot.foodPatches);
+      // each time; only Fertile Ground, which comes and goes, is traced every display frame.
+      turf.update(onScreen, snapshot.foodPatches, snapshot.fertileGround);
       thickets.update(onScreen, snapshot.thickets);
-      fertileGround.clear();
-      for (const fertile of snapshot.fertileGround) {
-        // How much of it is left to grow and eat, so it wears away as it is used up.
-        const freshness = freshnessOf(
-          fertile.energy,
-          fertile.energyFaded,
-          FERTILE_GROUND_MIN_FRESHNESS,
-        );
-        fertileGround
-          .circle(offsetX + fertile.x * scale, offsetY + fertile.y * scale, fertile.radius * scale)
-          .fill({ color: FERTILE_GROUND_COLOUR, alpha: FERTILE_GROUND_FILL_ALPHA * freshness })
-          .stroke({
-            color: FERTILE_GROUND_COLOUR,
-            width: FERTILE_GROUND_EDGE_WIDTH_PIXELS,
-            alpha: FERTILE_GROUND_EDGE_ALPHA * freshness,
-          });
-      }
       food.clear();
       for (const { x, y, energy } of snapshot.food) {
         const radius = Math.max(
@@ -479,7 +461,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         const members = boidsBySpecies[species.id] ?? [];
         if (members.length === 0) continue;
         for (const boid of members) drawBoid(boids, eyes, boid, view);
-        boids.fill(species.colour);
+        boids
+          .fill(species.colour)
+          .stroke({ color: BOID_EDGE_COLOUR, width: BOID_EDGE_WIDTH_PIXELS, alignment: 0 });
       }
       if (snapshot.boids.length > 0) eyes.fill({ color: EYE_COLOUR, alpha: EYE_ALPHA });
       eatingRings.clear();
@@ -545,14 +529,6 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       app.destroy({ removeView: true }, { children: true });
     },
   };
-}
-
-/**
- * How much is left of something that wears away, `left` of `whole`, for dimming it as it does, but
- * never below `min`, so that even nearly gone it stays visible.
- */
-function freshnessOf(left: number, whole: number, min: number): number {
-  return Math.max(min, whole > 0 ? left / whole : 0);
 }
 
 /**

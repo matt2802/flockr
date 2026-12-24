@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDSCAPES, landscapeConditions } from "../core";
 import { mixColours } from "./colours";
-import { paletteOf } from "./palette";
+import { BOID_EDGE_COLOUR, paletteOf } from "./palette";
 import { THICKET_ALPHA, thicketGrassTexture } from "./thicketGrass";
 
 const OASIS = paletteOf("oasis");
@@ -116,23 +116,36 @@ describe("Thicket's grass", () => {
   });
 
   it.each(LANDSCAPES.map(({ name }) => [name]))(
-    "keeps Boids of every Species in sight inside %s's Thicket, even over lit blades",
+    "keeps Boids of every Species in sight on %s's Ground and Turf, and inside its Thicket",
     (name) => {
       const { ground, turf, thicket } = paletteOf(name);
       const colours = lineUpColours();
       expect(colours.length).toBeGreaterThan(4);
       // Thicket is drawn faded over the Ground or a Food Patch's Turf; Boids are drawn over it.
+      const overThicket = (under: number): number[] =>
+        [thicket.dark, thicket.light].map((blade) => mixColours(under, blade, THICKET_ALPHA));
+      const onGround = [
+        ground.dark,
+        ground.light,
+        ...overThicket(ground.dark),
+        ...overThicket(ground.light),
+      ];
+      const onTurf = [turf.poor, turf.rich, ...overThicket(turf.poor), ...overThicket(turf.rich)];
       for (const colour of colours) {
-        const label = `#${colour.toString(16)}`;
+        // A pale Boid stands out on a dark background by its fill, and on a lighter one by its
+        // dark edge.
+        const standsOut = (background: number): number =>
+          Math.max(contrastRatio(colour, background), contrastRatio(BOID_EDGE_COLOUR, background));
+        const label = (background: number): string =>
+          `#${colour.toString(16)} on #${background.toString(16)}`;
         // On the Ground, WCAG's bar for shapes that must be made out, as a Boid must.
-        const overGround = mixColours(ground.light, thicket.light, THICKET_ALPHA);
-        expect(contrastRatio(colour, overGround), label).toBeGreaterThan(3);
-        // A rich Patch's Turf is a highlight, so a Boid stands out less on it to begin with;
-        // Thicket over it takes little more away.
-        const overTurf = mixColours(turf.rich, thicket.light, THICKET_ALPHA);
-        expect(contrastRatio(colour, overTurf), label).toBeGreaterThan(
-          0.75 * contrastRatio(colour, turf.rich),
-        );
+        for (const background of onGround) {
+          expect(standsOut(background), label(background)).toBeGreaterThan(3);
+        }
+        // Turf is a highlight, so a Boid stands out a little less on it, though still plainly.
+        for (const background of onTurf) {
+          expect(standsOut(background), label(background)).toBeGreaterThan(2.5);
+        }
       }
     },
   );

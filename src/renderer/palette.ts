@@ -27,19 +27,27 @@ export interface Palette {
 
 /** Food's colour, whatever the Landscape: Food must stand out on every Ground. */
 export const FOOD_COLOUR = 0x9be564;
+/**
+ * The thin, dark edge every Boid is drawn with, whatever its Species colour, so a Boid reads as a
+ * solid creature on the ground rather than a light in the dark, and a pale one still stands out on
+ * the lightest Turf or Thicket.
+ */
+export const BOID_EDGE_COLOUR = 0x14120e;
 
 // Every Landscape is drawn in natural, earthy colours, muted and dark so Boids, Food and Carcasses
-// stay the clearest things on screen. Each Palette grows from three colours of its own: its Ground,
-// the ochre of its Obstacles and the grass of its Thicket. The rest are worked out from those.
+// stay the clearest things on screen, but warm, as soil is, so the World never reads as a night
+// sky. Canyons' dusky red earth sets how deep and how warm a Ground is. Each Palette grows from
+// three colours of its own: its Ground, the greyish ochre of its Obstacles' stone and the grass of
+// its Thicket. The rest are worked out from those.
 
-// A Food Patch's Turf is the Ground grown over with fresh green, a highlight against the Ground,
-// opaque so that where Patches overlap no seam builds up. A poor Patch is sparse, dry olive; a rich
-// one is lush green and grown over nearly twice as thickly, so the two read apart by hue as well as
-// by strength.
-const POOR_TURF_GREEN = 0xa0a050;
-const RICH_TURF_GREEN = 0x4fd860;
+// A Food Patch's Turf is the Ground grown over with green, a soft, muted highlight against the
+// Ground, opaque so that where Patches overlap no seam builds up. A poor Patch is sparse, dry
+// olive; a rich one is a deeper grass green, grown over more thickly, so the two read apart by hue
+// as well as by strength.
+const POOR_TURF_GREEN = 0x98a058;
+const RICH_TURF_GREEN = 0x70a858;
 const POOR_TURF_ALPHA = 0.16;
-const RICH_TURF_ALPHA = POOR_TURF_ALPHA * 1.75;
+const RICH_TURF_ALPHA = POOR_TURF_ALPHA * 2;
 // The Ground texture is quiet: its light tone is only a touch lighter than the base, and its dark
 // tone only somewhat darker.
 const GROUND_LIGHTEN = 0.035;
@@ -48,14 +56,14 @@ const GROUND_DARKEN = 0.35;
 const LETTERBOX_DARKEN = 0.5;
 // Walls are a little lighter than the Ground, so they show against it and the letterbox alike.
 const WALL_LIGHTEN = 0.12;
-// An Obstacle's ochre falls well into shadow on its far flank and lightens on its lit one.
+// An Obstacle's stone falls well into shadow on its far flank and lightens on its lit one.
 const OBSTACLE_SHADOW_DARKEN = 0.45;
 const OBSTACLE_HIGHLIGHT_LIGHTEN = 0.25;
 // Thicket's grass is darker than the Turf it may overgrow, so bright Boids stand out in it. It
-// shades from dark stems in its depths to tips only a little paler, catching the sun.
-const GRASS_DEPTHS_DARKEN = 0.5;
-const GRASS_TIPS_STRAW = 0xe8dc9a;
-const GRASS_TIPS_SHARE = 0.2;
+// shades from dark stems in its depths to green-gold tips catching the sun.
+const GRASS_DEPTHS_DARKEN = 0.55;
+const GRASS_TIPS_STRAW = 0xc8b468;
+const GRASS_TIPS_SHARE = 0.35;
 // Specks lie on the Ground, so each is the Ground with a little of a pebble's grey, sand, or dry
 // grass mixed in: enough to show up close, never enough to draw the eye from Boids.
 const SPECK_TONES = [0x8c8a80, 0xb09a6a, 0x8a9a48];
@@ -65,15 +73,15 @@ const BLACK = 0x000000;
 
 /** A Landscape's own colours, from which the rest of its Palette is worked out. */
 interface PaletteSource {
-  /** Its Ground: a muted, dark, earthy colour. */
+  /** Its Ground: a muted, dark, warm, earthy colour. */
   readonly ground: number;
-  /** Its Obstacles' ochre. */
-  readonly ochre: number;
+  /** Its Obstacles' stone: a greyish ochre. */
+  readonly stone: number;
   /** Its Thicket's grass. */
   readonly grass: number;
 }
 
-function paletteFrom({ ground, ochre, grass }: PaletteSource): Palette {
+function paletteFrom({ ground, stone, grass }: PaletteSource): Palette {
   return {
     letterbox: mixColours(ground, BLACK, LETTERBOX_DARKEN),
     wall: mixColours(ground, WHITE, WALL_LIGHTEN),
@@ -87,9 +95,9 @@ function paletteFrom({ ground, ochre, grass }: PaletteSource): Palette {
       rich: mixColours(ground, RICH_TURF_GREEN, RICH_TURF_ALPHA),
     },
     obstacle: {
-      shadow: mixColours(ochre, BLACK, OBSTACLE_SHADOW_DARKEN),
-      base: ochre,
-      highlight: mixColours(ochre, WHITE, OBSTACLE_HIGHLIGHT_LIGHTEN),
+      shadow: mixColours(stone, BLACK, OBSTACLE_SHADOW_DARKEN),
+      base: stone,
+      highlight: mixColours(stone, WHITE, OBSTACLE_HIGHLIGHT_LIGHTEN),
     },
     thicket: {
       base: grass,
@@ -100,16 +108,16 @@ function paletteFrom({ ground, ochre, grass }: PaletteSource): Palette {
   };
 }
 
-// Classic is dark loam, with weathered ochre Obstacles and meadow grass.
-const CLASSIC = paletteFrom({ ground: 0x2a251a, ochre: 0x8a6a35, grass: 0x445426 });
-// Archipelago's islands are dark, grey shore sand, with sea-worn ochre and coastal grass.
-const ARCHIPELAGO = paletteFrom({ ground: 0x2a2822, ochre: 0x7d6a45, grass: 0x3c5430 });
-// Canyons' Ridges of red ochre rise from dusky red earth, tufted with dry grass.
-const CANYONS = paletteFrom({ ground: 0x33221a, ochre: 0x9a5e32, grass: 0x524e24 });
-// Oasis is dark sand around its green, with yellow ochre and reedy grass.
-const OASIS = paletteFrom({ ground: 0x342b1d, ochre: 0xa07c3c, grass: 0x4e5626 });
-// Riverlands is dark, peaty soil along its River, with mossy ochre and lush grass.
-const RIVERLANDS = paletteFrom({ ground: 0x221e17, ochre: 0x7e6834, grass: 0x3a5424 });
+// Classic is olive earth, with weathered, greyish ochre stone and meadow grass.
+const CLASSIC = paletteFrom({ ground: 0x34301a, stone: 0x8a7a5c, grass: 0x4a5424 });
+// Archipelago's islands are grey shore sand, with sea-worn grey stone and coastal grass.
+const ARCHIPELAGO = paletteFrom({ ground: 0x38322a, stone: 0x84786a, grass: 0x40542c });
+// Canyons' Ridges of reddish, greyish ochre stone rise from dusky red earth, tufted with dry grass.
+const CANYONS = paletteFrom({ ground: 0x33221a, stone: 0x8f7656, grass: 0x58522a });
+// Oasis is dark sand around its green, with pale, greyish ochre stone and reedy grass.
+const OASIS = paletteFrom({ ground: 0x3e3220, stone: 0x908068, grass: 0x525a28 });
+// Riverlands is dark, loamy soil along its River, with mossy grey stone and lush grass.
+const RIVERLANDS = paletteFrom({ ground: 0x30291a, stone: 0x80785e, grass: 0x3e5626 });
 
 // Keyed by each Landscape's name. A Landscape added without a Palette is caught by the tests, and
 // throws when shown, rather than quietly borrowing another Landscape's colours.

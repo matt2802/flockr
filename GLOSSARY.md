@@ -118,7 +118,7 @@ The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in p
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
-A small, temporary **Food Patch** of crumbs that a **Carcass** leaves where it lay once it has faded away, growing **Food** that holds exactly the **Energy** the Carcass lost by fading. What was eaten of the Carcass doesn't come back, so a Carcass eaten before it faded leaves none. It grows that Energy at its own pace, whatever the **Environment's** regrowth rate: as fast as an emptied Patch of its area regrows at the usual rate, its area being what holds it when full, so a bigger Carcass leaves wider ground. It goes once all of it has been grown and eaten. Food that can't grow at a point under an **Obstacle** is tried again elsewhere in it, so no Energy is lost or made, unless an Obstacle covers it all over: then what it has still to grow is lost, as a painted Patch's Food is there, and it goes once the Food it grew is eaten. It is a Patch of its own: it never changes or joins a painted Patch, and erasing Patches leaves it alone. Since it recycles Energy rather than adding any, it sits outside the **Food Budget**. How fast Carcasses fade is its only dial.
+A small, temporary **Food Patch** of crumbs that a **Carcass** leaves where it lay once it has faded away, growing **Food** that holds exactly the **Energy** the Carcass lost by fading. What was eaten of the Carcass doesn't come back, so a Carcass eaten before it faded leaves none. It grows that Energy at its own pace, whatever the **Environment's** regrowth rate: as fast as an emptied Patch of its area regrows at the usual rate, its area being what holds it when full, so a bigger Carcass leaves wider ground. It goes once all of it has been grown and eaten. Food that can't grow at a point under an **Obstacle** is tried again elsewhere in it, so no Energy is lost or made, unless an Obstacle covers it all over: then what it has still to grow is lost, as a painted Patch's Food is there, and it goes once the Food it grew is eaten. It is a Patch of its own: it never changes or joins a painted Patch, and erasing Patches leaves it alone. It is drawn as **Turf**, as a painted Patch is, fading as it is used up. Since it recycles Energy rather than adding any, it sits outside the **Food Budget**. How fast Carcasses fade is its only dial.
 _Avoid_: Compost, decay
 
 ### Evolution
@@ -339,7 +339,7 @@ Fading streaks left behind moving **Boids**, which the user can switch on to see
 _Avoid_: Tails, motion blur
 
 **Palette**:
-The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, in natural colours: earthy Ground, **Food Patches** a fresher green against it, ochre Obstacles and grassy Thicket, all muted and dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
+The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, in natural colours: warm, earthy Ground as deep as Canyons' dusky red earth, **Food Patches** a soft, muted green against it, Obstacles of greyish ochre stone and overgrown, green-gold Thicket, all muted and dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
 
 **Ground**:
 The floor of the **World**, drawn beneath everything else in an earthy colour of its **Landscape's** **Palette**, with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
@@ -349,7 +349,7 @@ A pebble or grass tuft lying on the **Ground**, drawn in its **Landscape's** **P
 _Avoid_: debris
 
 **Turf**:
-The grown-over ground a **Food Patch** is drawn as: mottled growth in its **Landscape's** **Palette**, tinted from a sparse, dry olive for the poorest **Food Richness** to a lush green for the richest, so rich and poor Patches read apart. One grain runs under every Patch, so where Patches overlap no seam shows. It is neither the **Ground** it lies on nor **Fertile Ground**, which a **Carcass** leaves. A way of viewing the **World**, not part of it.
+The grown-over ground a **Food Patch** is drawn as: mottled growth in its **Landscape's** **Palette**, tinted from a sparse, dry olive for the poorest **Food Richness** to a lush green for the richest, so rich and poor Patches read apart. One grain runs under every Patch, so where Patches overlap no seam shows. **Fertile Ground** is drawn as Turf too, fading into the Ground as it is used up, with a faint, darker rim. It is not the **Ground** it lies on. A way of viewing the **World**, not part of it.
 _Avoid_: Food ground
 
 **Decoration**:

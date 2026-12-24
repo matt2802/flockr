@@ -11,10 +11,10 @@ import { decorationRandom, decorationSeed, fractalNoise } from "./seededNoise";
 import { opaqueTexels, type BakedTexture } from "./texels";
 
 /**
- * How opaque Thicket is drawn over the Food Patches beneath it, so a Patch inside Thicket still
- * shows through.
+ * How opaque Thicket is drawn over the Ground and Food Patches beneath it: thick enough to read as
+ * overgrown grass, while a Patch inside Thicket still shows faintly through.
  */
-export const THICKET_ALPHA = 0.34;
+export const THICKET_ALPHA = 0.8;
 
 // Blades are about a texel thick, so the grass is baked as fine as the World, unlike the soft
 // Ground, and still shows its blades when stretched to the screen.
@@ -24,13 +24,13 @@ const GRASS_WORLD_UNITS_PER_TEXEL = 1;
 const CLUMP_FEATURE_SIZE_WORLD_UNITS = 36;
 const CLUMP_OCTAVES = 2;
 const CLUMP_DARKEST_TONE = 0;
-const CLUMP_LIGHTEST_TONE = 0.3;
+const CLUMP_LIGHTEST_TONE = 0.2;
 // Tufts sit so close that each one's blades cross its neighbours', which is what makes the grass
 // read as overgrown.
-const SQUARE_WORLD_UNITS_PER_TUFT = 45;
-const BLADES_PER_TUFT = { min: 5, max: 9 };
+const SQUARE_WORLD_UNITS_PER_TUFT = 36;
+const BLADES_PER_TUFT = { min: 6, max: 11 };
 // A blade is tall beside a Boid, many times as long as it is thick.
-const BLADE_LENGTH_WORLD_UNITS = { min: 6, max: 14 };
+const BLADE_LENGTH_WORLD_UNITS = { min: 10, max: 22 };
 // A tuft's blades fan out from straight up, the whole tuft leaning a little one way, and each blade
 // bends further that way towards its tip, as long grass droops.
 const BLADE_FAN_RADIANS = 0.5;
