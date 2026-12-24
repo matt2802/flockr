@@ -5,7 +5,7 @@
 import { Graphics } from "pixi.js";
 import type { Obstacle } from "../core";
 import type { DecoratedWorld, OnScreen } from "./decoration";
-import { specksOf, type Speck } from "./specks";
+import { specksOf, TUFT_BLADE_WIDTH_WORLD_UNITS, type Speck } from "./specks";
 
 // A pebble is a little longer than it is wide, drawn as a polygon with this many corners.
 const PEBBLE_WIDTH_SHARE = 0.7;
@@ -14,7 +14,6 @@ const PEBBLE_CORNERS = 7;
 const TUFT_BLADES = 3;
 const TUFT_SPREAD_RADIANS = 0.5;
 const TUFT_MAX_LEAN_RADIANS = 0.35;
-const TUFT_BLADE_WIDTH_WORLD_UNITS = 1;
 
 export interface SpeckLayer {
   /** The Specks, to sit just above the Ground. */
