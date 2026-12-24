@@ -3,12 +3,20 @@
 // Food, Carcasses and trails, so they never darken them. Each Obstacle's crisp edge is drawn above
 // those, filled with the shading; one fill serves every Obstacle, so overlapping ones, such as a
 // Ridge's, read as one mass.
+//
+// While the user paints or erases Obstacles they change every few display frames, and baking their
+// shading afresh each time would stutter the brush. So each Obstacle's edge is traced at once, flat
+// in the Palette's Obstacle tone wherever the last shading doesn't reach, and the shading is baked
+// again only once the Obstacles have stood still a moment.
 
 import { Graphics, Matrix, Sprite, Texture } from "pixi.js";
 import type { Obstacle } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
 import type { DecoratedWorld, OnScreen } from "./decoration";
 import { obstacleShading } from "./obstacleShading";
+
+// About a sixth of a second at a usual display rate: longer than the gap between brush dabs.
+const SETTLE_DISPLAY_FRAMES = 10;
 
 export interface ObstacleLayer {
   /** The Obstacles' shadows, to sit on the Ground beneath Food, Carcasses and trails. */
@@ -17,7 +25,7 @@ export interface ObstacleLayer {
   readonly image: Graphics;
   /**
    * Fits the Obstacles to the World on screen, shading them afresh first for a newly decorated
-   * World or once `obstacles`, kept by keptObstacles, change.
+   * World, or once `obstacles`, kept by keptObstacles, have changed and then stood still.
    */
   update(onScreen: OnScreen, obstacles: readonly Obstacle[]): void;
   destroy(): void;
@@ -33,6 +41,9 @@ export function createObstacleLayer(): ObstacleLayer {
   let worldUnitsPerTexel = 1;
   let shadedFor: DecoratedWorld | undefined;
   let shadedAround: readonly Obstacle[] | undefined;
+  let tracedAround: readonly Obstacle[] | undefined;
+  // How many display frames the Obstacles have stood still since they were last traced.
+  let stillFor = 0;
 
   function shade(world: DecoratedWorld, obstacles: readonly Obstacle[]): void {
     const { decoration, widthWorldUnits, heightWorldUnits } = world;
@@ -47,13 +58,26 @@ export function createObstacleLayer(): ObstacleLayer {
     showBaked(shading, baked.shading);
     worldUnitsPerTexel = baked.shading.worldUnitsPerTexel;
     shadingMatrix.identity().scale(worldUnitsPerTexel, worldUnitsPerTexel);
-    image.clear();
-    for (const { x, y, radius } of obstacles) image.circle(x, y, radius);
-    if (obstacles.length > 0) {
-      image.fill({ texture: shading.texture, matrix: shadingMatrix, textureSpace: "global" });
-    }
     shadedFor = world;
     shadedAround = obstacles;
+    trace(world, obstacles);
+  }
+
+  /**
+   * Traces every Obstacle's edge, filled flat in the Palette's Obstacle tone and then with the
+   * shading, which covers every Obstacle it was baked for. The flat fill shows only on Obstacles put
+   * down since, and in the soft rim where the shading is smoothed into the clear texels around it.
+   */
+  function trace(world: DecoratedWorld, obstacles: readonly Obstacle[]): void {
+    image.clear();
+    if (obstacles.length > 0) {
+      for (const { x, y, radius } of obstacles) image.circle(x, y, radius);
+      image.fill(world.decoration.palette.obstacle.base);
+      for (const { x, y, radius } of obstacles) image.circle(x, y, radius);
+      image.fill({ texture: shading.texture, matrix: shadingMatrix, textureSpace: "global" });
+    }
+    tracedAround = obstacles;
+    stillFor = 0;
   }
 
   return {
@@ -61,7 +85,13 @@ export function createObstacleLayer(): ObstacleLayer {
     image,
 
     update({ world, view }, obstacles) {
-      if (world !== shadedFor || obstacles !== shadedAround) shade(world, obstacles);
+      if (world !== shadedFor) {
+        shade(world, obstacles);
+      } else if (obstacles !== tracedAround) {
+        trace(world, obstacles);
+      } else if (obstacles !== shadedAround && ++stillFor >= SETTLE_DISPLAY_FRAMES) {
+        shade(world, obstacles);
+      }
       shadows.position.set(view.offsetX, view.offsetY);
       shadows.scale.set(view.scale * worldUnitsPerTexel);
       image.position.set(view.offsetX, view.offsetY);
