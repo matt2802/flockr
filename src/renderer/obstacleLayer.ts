@@ -6,23 +6,17 @@
 import { Container, Graphics, Matrix, Sprite } from "pixi.js";
 import type { Obstacle } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
-import type { Decoration, View } from "./decoration";
+import type { DecoratedWorld, OnScreen } from "./decoration";
 import { obstacleShading } from "./obstacleShading";
 
 export interface ObstacleLayer {
   /** The Obstacles and their shadows, to sit above Food and Carcasses. */
-  readonly view: Container;
+  readonly image: Container;
   /**
-   * Fits the Obstacles to the World on screen, shading them afresh first if they, the World's
-   * decoration or its size have changed since they were last shaded.
+   * Fits the Obstacles to the World on screen, shading them afresh first for a newly decorated
+   * World or once `obstacles`, kept by keptObstacles, change.
    */
-  update(
-    decoration: Decoration,
-    obstacles: readonly Obstacle[],
-    widthWorldUnits: number,
-    heightWorldUnits: number,
-    view: View,
-  ): void;
+  update(onScreen: OnScreen, obstacles: readonly Obstacle[]): void;
   destroy(): void;
 }
 
@@ -30,25 +24,21 @@ export function createObstacleLayer(): ObstacleLayer {
   const shadows = new Sprite();
   // Drawn in World units, so they are traced only when the Obstacles change.
   const edges = new Graphics();
-  const container = new Container({ children: [shadows, edges] });
+  const image = new Container({ children: [shadows, edges] });
   // The shading is laid over the World one texel per so many World units.
   const shadingMatrix = new Matrix();
   let worldUnitsPerTexel = 1;
-  let shadedFor:
-    { decoration: Decoration; width: number; height: number; obstacles: Obstacle[] } | undefined;
+  let shadedFor: DecoratedWorld | undefined;
+  let shadedAround: readonly Obstacle[] | undefined;
 
-  function shade(
-    decoration: Decoration,
-    obstacles: readonly Obstacle[],
-    width: number,
-    height: number,
-  ): void {
+  function shade(world: DecoratedWorld, obstacles: readonly Obstacle[]): void {
+    const { decoration, widthWorldUnits, heightWorldUnits } = world;
     const baked = obstacleShading(
       decoration.palette,
       decoration.randomSeed,
       obstacles,
-      width,
-      height,
+      widthWorldUnits,
+      heightWorldUnits,
     );
     const texture = showBaked(shadows, baked);
     worldUnitsPerTexel = baked.worldUnitsPerTexel;
@@ -58,27 +48,15 @@ export function createObstacleLayer(): ObstacleLayer {
     if (obstacles.length > 0) {
       edges.fill({ texture, matrix: shadingMatrix, textureSpace: "global" });
     }
-    // A copy: the core hands over new Obstacles in every snapshot, so they are compared by value.
-    shadedFor = {
-      decoration,
-      width,
-      height,
-      obstacles: obstacles.map(({ x, y, radius }) => ({ x, y, radius })),
-    };
+    shadedFor = world;
+    shadedAround = obstacles;
   }
 
   return {
-    view: container,
+    image,
 
-    update(decoration, obstacles, width, height, view) {
-      if (
-        shadedFor?.decoration !== decoration ||
-        shadedFor.width !== width ||
-        shadedFor.height !== height ||
-        !sameObstacles(shadedFor.obstacles, obstacles)
-      ) {
-        shade(decoration, obstacles, width, height);
-      }
+    update({ world, view }, obstacles) {
+      if (world !== shadedFor || obstacles !== shadedAround) shade(world, obstacles);
       shadows.position.set(view.offsetX, view.offsetY);
       shadows.scale.set(view.scale * worldUnitsPerTexel);
       edges.position.set(view.offsetX, view.offsetY);
@@ -89,14 +67,4 @@ export function createObstacleLayer(): ObstacleLayer {
       freeTexture(shadows.texture);
     },
   };
-}
-
-function sameObstacles(were: readonly Obstacle[], are: readonly Obstacle[]): boolean {
-  if (were.length !== are.length) return false;
-  for (let index = 0; index < are.length; index++) {
-    const was = were[index];
-    const is = are[index];
-    if (was?.x !== is?.x || was?.y !== is?.y || was?.radius !== is?.radius) return false;
-  }
-  return true;
 }

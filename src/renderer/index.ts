@@ -10,25 +10,28 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
-  discsOf,
   massLawsOf,
   TRAIT_BOUNDS,
   type BoidSnapshot,
-  type Disc,
-  type KeptBlob,
   type Landscape,
-  type ThicketSnapshot,
+  type Obstacle,
   type WorldSnapshot,
 } from "../core";
-import { blobOutline, type BlobPiece } from "./blobOutline";
-import { decorationOf, type Decoration, type View } from "./decoration";
-import { createTurfLayer } from "./turfLayer";
+import {
+  decoratedWorldOf,
+  decorationOf,
+  keptObstacles,
+  type DecoratedWorld,
+  type Decoration,
+  type View,
+} from "./decoration";
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { createObstacleLayer } from "./obstacleLayer";
 import { FOOD_COLOUR } from "./palette";
 import { createSpeckLayer } from "./speckLayer";
 import { createThicketLayer } from "./thicket";
+import { createTurfLayer } from "./turfLayer";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
@@ -175,8 +178,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     frameRate.countFrame(ticker.elapsedMS);
   });
 
-  // Decoration (spec #64), each layer its own module drawing from the Palette and Random Seed.
+  // Decoration (GLOSSARY), each layer its own module drawing from the Palette and Random Seed.
   let decoration: Decoration = DEFAULT_DECORATION;
+  // Kept as the same objects while they stay the same, so each layer tells by identity alone when
+  // to draw its Decoration afresh.
+  let decoratedWorld: DecoratedWorld | undefined;
+  let obstaclesDecorated: readonly Obstacle[] | undefined;
   // The Ground, beneath everything.
   const ground = createGroundLayer();
   // Specks lie on the Ground, beneath Food Patches, Thicket and everything else.
@@ -185,16 +192,15 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const obstacles = createObstacleLayer();
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
   const obstacleMask = new Graphics();
-  obstacles.view.mask = obstacleMask;
-  const foodPatches = new Graphics();
-  const turf = createTurfLayer(foodPatches);
+  obstacles.image.mask = obstacleMask;
+  const turf = createTurfLayer();
   const thickets = createThicketLayer();
   const fertileGround = new Graphics();
   // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
   // one mask over the layer that holds them all keeps them inside it.
   const foodPatchMask = new Graphics();
   const foodPatchLayer = new Container({
-    children: [foodPatches, thickets.container, fertileGround],
+    children: [turf.image, thickets.image, fertileGround],
   });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
@@ -240,7 +246,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     carcasses,
     trails,
     obstacleMask,
-    obstacles.view,
+    obstacles.image,
     hoverOverlay,
     eatingRings,
     glow,
@@ -255,10 +261,6 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let pointer: { x: number; y: number } | undefined;
   let view: View = { scale: 1, offsetX: 0, offsetY: 0 };
   let brushRadius: number | undefined;
-  // The Thickets last drawn, which the core keeps as one array until one is painted or erased.
-  let drawnThickets: readonly ThicketSnapshot[] | undefined;
-  // Each Thicket's outline, kept for as long as the core keeps its discs.
-  const outlines = new WeakMap<readonly Disc[], BlobPiece[]>();
   const pointerListeners: ((pointer: WorldPointer) => void)[] = [];
 
   /** Tells listeners about the pointer at (screenX, screenY), in pixels from the canvas corner. */
@@ -377,8 +379,6 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     showLandscape(landscape, randomSeed) {
       decoration = decorationOf(landscape.name, randomSeed);
       app.renderer.background.color = decoration.palette.letterbox;
-      // Redrawn in the new Palette at the next display frame.
-      drawnThickets = undefined;
     },
 
     draw(snapshot) {
@@ -390,9 +390,16 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       const offsetX = (app.screen.width - snapshot.width * scale) / 2;
       const offsetY = (app.screen.height - snapshot.height * scale) / 2;
       view = { scale, offsetX, offsetY };
-      const { palette } = decoration;
-      ground.update(decoration, snapshot.width, snapshot.height, view);
-      specks.update(decoration, snapshot.width, snapshot.height, snapshot.obstacles, view);
+      decoratedWorld = decoratedWorldOf(
+        decoratedWorld,
+        decoration,
+        snapshot.width,
+        snapshot.height,
+      );
+      obstaclesDecorated = keptObstacles(obstaclesDecorated, snapshot.obstacles);
+      const onScreen = { world: decoratedWorld, view };
+      ground.update(onScreen);
+      specks.update(onScreen, obstaclesDecorated);
 
       walls
         .clear()
@@ -409,28 +416,18 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .fill(0xffffff);
       // Drawn in World units, so the Patches and Thickets are traced only when they change, not
       // each time.
-      turf.update(decoration, snapshot.foodPatches, snapshot.width, snapshot.height, view);
-      thickets.update(
-        decoration,
-        snapshot.thickets.length > 0,
-        snapshot.width,
-        snapshot.height,
-        view,
-      );
-      if (snapshot.thickets !== drawnThickets) {
-        drawnThickets = snapshot.thickets;
-        drawBlobs(thickets.outline, snapshot.thickets, outlines, palette.thicket.base);
-      }
+      turf.update(onScreen, snapshot.foodPatches);
+      thickets.update(onScreen, snapshot.thickets);
       fertileGround.clear();
-      for (const ground of snapshot.fertileGround) {
+      for (const fertile of snapshot.fertileGround) {
         // How much of it is left to grow and eat, so it wears away as it is used up.
         const freshness = freshnessOf(
-          ground.energy,
-          ground.energyFaded,
+          fertile.energy,
+          fertile.energyFaded,
           FERTILE_GROUND_MIN_FRESHNESS,
         );
         fertileGround
-          .circle(offsetX + ground.x * scale, offsetY + ground.y * scale, ground.radius * scale)
+          .circle(offsetX + fertile.x * scale, offsetY + fertile.y * scale, fertile.radius * scale)
           .fill({ color: FERTILE_GROUND_COLOUR, alpha: FERTILE_GROUND_FILL_ALPHA * freshness })
           .stroke({
             color: FERTILE_GROUND_COLOUR,
@@ -471,7 +468,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .clear()
         .rect(offsetX, offsetY, snapshot.width * scale, snapshot.height * scale)
         .fill(0xffffff);
-      obstacles.update(decoration, snapshot.obstacles, snapshot.width, snapshot.height, view);
+      obstacles.update(onScreen, obstaclesDecorated);
 
       // One fill per Species, so each is tinted by its colour without a fill call per Boid.
       const boidsBySpecies = snapshot.species.map((): BoidSnapshot[] => []);
@@ -548,35 +545,6 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       app.destroy({ removeView: true }, { children: true });
     },
   };
-}
-
-/**
- * Draws every Blob, a Food Patch or a Thicket, into `graphics` in `colour`, in World units. A Blob
- * of one disc is a circle; one of several is one smooth outline, so its overlaps show no seams and
- * its joins are rounded. Outlines are traced once per Blob and kept in `outlines`.
- */
-function drawBlobs(
-  graphics: Graphics,
-  blobs: readonly KeptBlob[],
-  outlines: WeakMap<readonly Disc[], BlobPiece[]>,
-  colour: number,
-): void {
-  graphics.clear();
-  for (const blob of blobs) {
-    if (blob.moreDiscs.length === 0) {
-      graphics.circle(blob.x, blob.y, blob.radius).fill(colour);
-      continue;
-    }
-    let shapes = outlines.get(blob.moreDiscs);
-    if (!shapes) {
-      shapes = blobOutline(discsOf(blob));
-      outlines.set(blob.moreDiscs, shapes);
-    }
-    for (const { outline, holes } of shapes) {
-      graphics.poly([...outline]).fill(colour);
-      for (const hole of holes) graphics.poly([...hole]).cut();
-    }
-  }
 }
 
 /**

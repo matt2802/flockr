@@ -9,6 +9,12 @@ import type { Palette } from "./palette";
 import { decorationRandom, decorationSeed, fractalNoise } from "./seededNoise";
 import { opaqueTexels, type BakedTexture } from "./texels";
 
+/**
+ * How opaque Thicket is drawn over the Food Patches beneath it, so a Patch inside Thicket still
+ * shows through.
+ */
+export const THICKET_ALPHA = 0.34;
+
 // Twigs are about a texel thick, so the scrub is baked as fine as the World, unlike the soft
 // Ground, and still shows its strokes when stretched to the screen.
 const SCRUB_WORLD_UNITS_PER_TEXEL = 1;

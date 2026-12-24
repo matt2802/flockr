@@ -4,50 +4,35 @@
 
 import { Sprite } from "pixi.js";
 import { freeTexture, showBaked } from "./bakedTexture";
-import type { Decoration, View } from "./decoration";
+import type { DecoratedWorld, OnScreen } from "./decoration";
 import { groundTexture } from "./groundTexture";
 
 export interface GroundLayer {
   /** The Ground, to sit at the bottom of the stage. */
   readonly image: Sprite;
-  /**
-   * Fits the Ground to the World on screen, baking it afresh first if the World's decoration or
-   * size has changed since it was last baked.
-   */
-  update(
-    decoration: Decoration,
-    widthWorldUnits: number,
-    heightWorldUnits: number,
-    view: View,
-  ): void;
+  /** Fits the Ground to the World on screen, baking it afresh first for a newly decorated World. */
+  update(onScreen: OnScreen): void;
   destroy(): void;
 }
 
 export function createGroundLayer(): GroundLayer {
   const image = new Sprite();
-  let bakedFor: { decoration: Decoration; width: number; height: number } | undefined;
-
-  function bake(decoration: Decoration, width: number, height: number): void {
-    const baked = groundTexture(decoration.palette, decoration.randomSeed, width, height);
-    showBaked(image, baked);
-    bakedFor = { decoration, width, height };
-  }
+  let bakedFor: DecoratedWorld | undefined;
 
   return {
     image,
 
-    update(decoration, width, height, view) {
-      if (
-        bakedFor?.decoration !== decoration ||
-        bakedFor.width !== width ||
-        bakedFor.height !== height
-      ) {
-        bake(decoration, width, height);
+    update({ world, view }) {
+      const { decoration, widthWorldUnits, heightWorldUnits } = world;
+      if (world !== bakedFor) {
+        const { palette, randomSeed } = decoration;
+        showBaked(image, groundTexture(palette, randomSeed, widthWorldUnits, heightWorldUnits));
+        bakedFor = world;
       }
       // Stretched to the World's exact size: the texture may overhang it by part of a texel.
       image.position.set(view.offsetX, view.offsetY);
-      image.width = width * view.scale;
-      image.height = height * view.scale;
+      image.width = widthWorldUnits * view.scale;
+      image.height = heightWorldUnits * view.scale;
     },
 
     destroy() {

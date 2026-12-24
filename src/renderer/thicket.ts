@@ -4,72 +4,67 @@
 // Boids, so Boids inside Thicket stay in plain sight.
 
 import { AlphaFilter, Container, Graphics, Sprite } from "pixi.js";
+import type { ThicketSnapshot } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
-import type { Decoration, View } from "./decoration";
-import { thicketScrubTexture } from "./thicketScrub";
-
-// Laid over the Food Patches translucent, so a Patch inside Thicket still shows. The whole layer is
-// drawn opaque and faded at once, so where Thickets overlap no seam builds up.
-const THICKET_ALPHA = 0.34;
+import { drawBlobs } from "./blobs";
+import type { DecoratedWorld, OnScreen } from "./decoration";
+import { THICKET_ALPHA, thicketScrubTexture } from "./thicketScrub";
 
 export interface ThicketLayer {
   /** Thicket, to sit above the Food Patches. */
-  readonly container: Container;
-  /** Thicket's outline, which the scrub shows through: draw every Thicket into it, in World units. */
-  readonly outline: Graphics;
+  readonly image: Container;
   /**
-   * Fits Thicket to the World on screen, baking its scrub first if the World's decoration or size
-   * has changed since it was last baked. A World with no Thicket bakes none.
+   * Fits Thicket to the World on screen. Its outline is traced only when the core hands over a new
+   * array of Thickets, or for a newly decorated World; its scrub is baked only for the latter, and
+   * not at all while the World has no Thicket.
    */
-  update(
-    decoration: Decoration,
-    hasThicket: boolean,
-    widthWorldUnits: number,
-    heightWorldUnits: number,
-    view: View,
-  ): void;
+  update(onScreen: OnScreen, thickets: readonly ThicketSnapshot[]): void;
   destroy(): void;
 }
 
 export function createThicketLayer(): ThicketLayer {
+  // Thicket's outline, which the scrub shows through, in World units.
   const outline = new Graphics();
   const scrub = new Sprite();
   scrub.mask = outline;
-  const container = new Container({ children: [outline, scrub] });
-  container.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
-  let bakedFor: { decoration: Decoration; width: number; height: number } | undefined;
-
-  function bake(decoration: Decoration, width: number, height: number): void {
-    const baked = thicketScrubTexture(decoration.palette, decoration.randomSeed, width, height);
-    showBaked(scrub, baked);
-    bakedFor = { decoration, width, height };
-  }
+  const image = new Container({ children: [outline, scrub] });
+  // The whole layer is drawn opaque and faded at once, so where Thickets overlap no seam builds up.
+  image.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
+  let bakedFor: DecoratedWorld | undefined;
+  let tracedFor: DecoratedWorld | undefined;
+  let tracedThickets: readonly ThicketSnapshot[] | undefined;
 
   return {
-    container,
-    outline,
+    image,
 
-    update(decoration, hasThicket, width, height, view) {
-      container.visible = hasThicket;
-      if (!hasThicket) return;
-      if (
-        bakedFor?.decoration !== decoration ||
-        bakedFor.width !== width ||
-        bakedFor.height !== height
-      ) {
-        bake(decoration, width, height);
+    update({ world, view }, thickets) {
+      const { decoration, widthWorldUnits, heightWorldUnits } = world;
+      image.visible = thickets.length > 0;
+      if (!image.visible) return;
+      if (world !== bakedFor) {
+        const { palette, randomSeed } = decoration;
+        showBaked(
+          scrub,
+          thicketScrubTexture(palette, randomSeed, widthWorldUnits, heightWorldUnits),
+        );
+        bakedFor = world;
+      }
+      if (world !== tracedFor || thickets !== tracedThickets) {
+        drawBlobs(outline, thickets, () => decoration.palette.thicket.base);
+        tracedFor = world;
+        tracedThickets = thickets;
       }
       // The outline and scrub are both in World units, so the layer alone is fitted to the screen.
-      container.position.set(view.offsetX, view.offsetY);
-      container.scale.set(view.scale);
+      image.position.set(view.offsetX, view.offsetY);
+      image.scale.set(view.scale);
       // Stretched to the World's exact size: the texture may overhang it by part of a texel.
-      scrub.width = width;
-      scrub.height = height;
+      scrub.width = widthWorldUnits;
+      scrub.height = heightWorldUnits;
     },
 
     destroy() {
       freeTexture(scrub.texture);
-      container.destroy({ children: true });
+      image.destroy({ children: true });
     },
   };
 }

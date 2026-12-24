@@ -1,87 +1,61 @@
-// Food Patches drawn as their Turf (see turf.ts): each Blob filled with one grain spanning
-// the World, tinted by its Food Richness. Each Blob is one opaque fill of its smooth outline, so
+// Food Patches drawn as their Turf (see turf.ts): each Blob filled with one grain spanning the
+// World, tinted by its Food Richness. Each Blob is one opaque fill of its smooth outline, so
 // overlapping discs show no seam, and one grain runs under every Patch, so it runs on unbroken where
 // Patches overlap.
 
-import { Graphics, Matrix, Texture, type FillStyle } from "pixi.js";
-import { discsOf, type Disc, type FoodPatchSnapshot } from "../core";
+import { Graphics, Matrix, Texture } from "pixi.js";
+import type { FoodPatchSnapshot } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
-import { blobOutline, type BlobPiece } from "./blobOutline";
-import type { Decoration, View } from "./decoration";
+import { drawBlobs } from "./blobs";
+import type { DecoratedWorld, OnScreen } from "./decoration";
 import { turfGrain, turfTint } from "./turf";
 
 export interface TurfLayer {
+  /** The Food Patches, drawn in World units. */
+  readonly image: Graphics;
   /**
-   * Draws `foodPatches` into the layer's Graphics, fitted to the World on screen. Patches are
-   * traced only when the core hands over a new array of them, or the World's decoration or size
-   * changes; the grain is baked only for the latter.
+   * Fits the Food Patches to the World on screen. Patches are traced only when the core hands over
+   * a new array of them, or for a newly decorated World; the grain is baked only for the latter.
    */
-  update(
-    decoration: Decoration,
-    foodPatches: readonly FoodPatchSnapshot[],
-    widthWorldUnits: number,
-    heightWorldUnits: number,
-    view: View,
-  ): void;
+  update(onScreen: OnScreen, foodPatches: readonly FoodPatchSnapshot[]): void;
   destroy(): void;
 }
 
-/** Draws Food Patches' Turf into `patches`, which is drawn in World units. */
-export function createTurfLayer(patches: Graphics): TurfLayer {
+export function createTurfLayer(): TurfLayer {
+  const image = new Graphics();
   const grain = { texture: Texture.EMPTY };
   // The grain is laid over the World one texel per so many World units.
   const grainMatrix = new Matrix();
-  let bakedFor: { decoration: Decoration; width: number; height: number } | undefined;
+  let bakedFor: DecoratedWorld | undefined;
   let drawnFoodPatches: readonly FoodPatchSnapshot[] | undefined;
-  // Each Patch's outline, kept for as long as the core keeps its discs.
-  const outlines = new WeakMap<readonly Disc[], BlobPiece[]>();
-
-  function bake(decoration: Decoration, width: number, height: number): void {
-    const baked = turfGrain(decoration.randomSeed, width, height);
-    showBaked(grain, baked);
-    grainMatrix.identity().scale(baked.worldUnitsPerTexel, baked.worldUnitsPerTexel);
-    bakedFor = { decoration, width, height };
-    drawnFoodPatches = undefined;
-  }
-
-  function draw(decoration: Decoration, foodPatches: readonly FoodPatchSnapshot[]): void {
-    patches.clear();
-    for (const patch of foodPatches) {
-      const fill: FillStyle = {
-        texture: grain.texture,
-        color: turfTint(decoration.palette, patch.richness),
-        matrix: grainMatrix,
-        textureSpace: "global",
-      };
-      if (patch.moreDiscs.length === 0) {
-        patches.circle(patch.x, patch.y, patch.radius).fill(fill);
-        continue;
-      }
-      let shapes = outlines.get(patch.moreDiscs);
-      if (!shapes) {
-        shapes = blobOutline(discsOf(patch));
-        outlines.set(patch.moreDiscs, shapes);
-      }
-      for (const { outline, holes } of shapes) {
-        patches.poly([...outline]).fill(fill);
-        for (const hole of holes) patches.poly([...hole]).cut();
-      }
-    }
-    drawnFoodPatches = foodPatches;
-  }
 
   return {
-    update(decoration, foodPatches, width, height, view) {
-      if (
-        bakedFor?.decoration !== decoration ||
-        bakedFor.width !== width ||
-        bakedFor.height !== height
-      ) {
-        bake(decoration, width, height);
+    image,
+
+    update({ world, view }, foodPatches) {
+      const { decoration } = world;
+      if (world !== bakedFor) {
+        const baked = turfGrain(
+          decoration.randomSeed,
+          world.widthWorldUnits,
+          world.heightWorldUnits,
+        );
+        showBaked(grain, baked);
+        grainMatrix.identity().scale(baked.worldUnitsPerTexel, baked.worldUnitsPerTexel);
+        bakedFor = world;
+        drawnFoodPatches = undefined;
       }
-      if (foodPatches !== drawnFoodPatches) draw(decoration, foodPatches);
-      patches.position.set(view.offsetX, view.offsetY);
-      patches.scale.set(view.scale);
+      if (foodPatches !== drawnFoodPatches) {
+        drawBlobs(image, foodPatches, (patch) => ({
+          texture: grain.texture,
+          color: turfTint(decoration.palette, patch.richness),
+          matrix: grainMatrix,
+          textureSpace: "global",
+        }));
+        drawnFoodPatches = foodPatches;
+      }
+      image.position.set(view.offsetX, view.offsetY);
+      image.scale.set(view.scale);
     },
 
     destroy() {

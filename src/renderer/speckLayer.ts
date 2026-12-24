@@ -4,7 +4,7 @@
 
 import { Graphics } from "pixi.js";
 import type { Obstacle } from "../core";
-import type { Decoration, View } from "./decoration";
+import type { DecoratedWorld, OnScreen } from "./decoration";
 import { specksOf, type Speck } from "./specks";
 
 // A pebble is a little longer than it is wide, drawn as a polygon with this many corners.
@@ -20,52 +20,33 @@ export interface SpeckLayer {
   /** The Specks, to sit just above the Ground. */
   readonly image: Graphics;
   /**
-   * Fits the Specks to the World on screen, scattering them afresh first if the World's
-   * decoration, size or Obstacles have changed since they were last drawn.
+   * Fits the Specks to the World on screen, scattering them afresh first for a newly decorated
+   * World or once `obstacles`, kept by keptObstacles, change.
    */
-  update(
-    decoration: Decoration,
-    widthWorldUnits: number,
-    heightWorldUnits: number,
-    obstacles: readonly Obstacle[],
-    view: View,
-  ): void;
+  update(onScreen: OnScreen, obstacles: readonly Obstacle[]): void;
   destroy(): void;
 }
 
 export function createSpeckLayer(): SpeckLayer {
   const image = new Graphics();
-  let drawnFor: { decoration: Decoration; width: number; height: number } | undefined;
-  // The Obstacles the Specks were last drawn around, as x, y and radius in turn. The snapshot's
-  // Obstacles are a new array each time, so they are compared by where they stand.
-  let drawnAround: number[] = [];
-
-  function redraw(
-    decoration: Decoration,
-    width: number,
-    height: number,
-    obstacles: readonly Obstacle[],
-  ): void {
-    drawnFor = { decoration, width, height };
-    drawnAround = obstacles.flatMap(({ x, y, radius }) => [x, y, radius]);
-    drawSpecks(
-      image,
-      specksOf(decoration.randomSeed, width, height, obstacles),
-      decoration.palette.specks,
-    );
-  }
+  let drawnFor: DecoratedWorld | undefined;
+  let drawnAround: readonly Obstacle[] | undefined;
 
   return {
     image,
 
-    update(decoration, width, height, obstacles, view) {
-      if (
-        drawnFor?.decoration !== decoration ||
-        drawnFor.width !== width ||
-        drawnFor.height !== height ||
-        !standWhereDrawn(obstacles, drawnAround)
-      ) {
-        redraw(decoration, width, height, obstacles);
+    update({ world, view }, obstacles) {
+      if (world !== drawnFor || obstacles !== drawnAround) {
+        const { decoration, widthWorldUnits, heightWorldUnits } = world;
+        const specks = specksOf(
+          decoration.randomSeed,
+          widthWorldUnits,
+          heightWorldUnits,
+          obstacles,
+        );
+        drawSpecks(image, specks, decoration.palette.specks);
+        drawnFor = world;
+        drawnAround = obstacles;
       }
       image.position.set(view.offsetX, view.offsetY);
       image.scale.set(view.scale);
@@ -75,22 +56,6 @@ export function createSpeckLayer(): SpeckLayer {
       image.destroy();
     },
   };
-}
-
-function standWhereDrawn(obstacles: readonly Obstacle[], drawnAround: readonly number[]): boolean {
-  if (obstacles.length * 3 !== drawnAround.length) return false;
-  for (let index = 0; index < obstacles.length; index++) {
-    const obstacle = obstacles[index];
-    if (
-      !obstacle ||
-      obstacle.x !== drawnAround[index * 3] ||
-      obstacle.y !== drawnAround[index * 3 + 1] ||
-      obstacle.radius !== drawnAround[index * 3 + 2]
-    ) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /** Traces `specks` into `graphics`, with one fill or stroke per colour of `colours`. */
