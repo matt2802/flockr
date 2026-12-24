@@ -131,7 +131,7 @@ export function App() {
         return;
       }
       created = newRenderer;
-      openWorld(worldFromUrl(window.location.search, Math.random));
+      openWorld(worldFromUrl(window.location.search, Math.random), newRenderer);
       runWorld(
         worldRef,
         newRenderer,
@@ -232,10 +232,12 @@ export function App() {
   /**
    * Runs `opened` in place of the World running now, if any, and points the page's URL at it, so
    * that reloading or sharing the URL replays it. Everything the UI held about the old World goes
-   * with it; the time speed, tool and trails setting are the user's and stay.
+   * with it; the time speed, tool and trails setting are the user's and stay. `shownBy` draws it in
+   * its Landscape's Palette, decorated from its Random Seed.
    */
-  function openWorld(opened: WorldFromUrl): void {
+  function openWorld(opened: WorldFromUrl, shownBy: Renderer | undefined): void {
     const created = createWorld(opened.conditions);
+    shownBy?.showLandscape(opened.landscape, opened.randomSeed);
     worldRef.current = created;
     latestSnapshotRef.current = created.snapshot();
     pendingCreationsRef.current = { tick: -1, count: 0 };
@@ -252,7 +254,7 @@ export function App() {
   }
 
   function startNewWorld(): void {
-    openWorld(newWorld(landscapeChoice, window.location.search, Math.random));
+    openWorld(newWorld(landscapeChoice, window.location.search, Math.random), renderer);
     // The old World's trails would linger over the new one.
     if (renderer && trails) {
       renderer.setTrails(false);

@@ -18,24 +18,23 @@ import {
   type Disc,
   type FoodPatchSnapshot,
   type KeptBlob,
+  type Landscape,
   type ThicketSnapshot,
   type WorldSnapshot,
 } from "../core";
 import { blobOutline, type BlobPiece } from "./blobOutline";
+import { decorationOf, type Decoration, type View } from "./decoration";
 import { createFrameRateMeter } from "./frameRate";
+import { createGroundLayer } from "./ground";
+import { FOOD_COLOUR } from "./palette";
 
-const BACKGROUND_COLOUR = 0x05070d;
+// Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
+const DEFAULT_DECORATION = decorationOf("classic", 0);
 const WALL_COLOUR = 0x1c2433;
-const OBSTACLE_COLOUR = 0x3a4458;
-// Food Patches are a faint wash of green, so the Food in them stands out against it. They are
-// filled with that wash already blended over the background, opaque, so that where Patches overlap
-// the wash doesn't build up into a darker seam.
-const FOOD_PATCH_COLOUR = blendColours(0x4caf50, BACKGROUND_COLOUR, 0.08);
-const FOOD_COLOUR = 0x9be564;
-// Thicket is a plain wash of dusky violet, unlike the Food Patches' green and Fertile Ground's
-// brown, laid over the Food Patches translucent so that a Patch inside Thicket still shows. The
-// whole layer is drawn opaque and faded at once, so where Thickets overlap no seam builds up.
-const THICKET_COLOUR = 0x8c7bb8;
+// Thicket is a plain wash of dusky violet from the Palette, unlike the Food Patches' green and
+// Fertile Ground's brown, laid over the Food Patches translucent so that a Patch inside Thicket
+// still shows. The whole layer is drawn opaque and faded at once, so where Thickets overlap no seam
+// builds up.
 const THICKET_ALPHA = 0.28;
 // Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
 // the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
@@ -152,21 +151,23 @@ export interface Renderer {
   setTrails(on: boolean): void;
   /** Display frames drawn per second over about the last second, or undefined before the first. */
   framesPerSecond(): number | undefined;
+  /**
+   * Draws the World from now on in `landscape`'s Palette, decorated from `randomSeed`: the World's
+   * own Random Seed, so the same World always looks the same. Call it whenever a World opens.
+   */
+  showLandscape(landscape: Landscape, randomSeed: number): void;
   draw(snapshot: WorldSnapshot): void;
   destroy(): void;
-}
-
-/** How World units scale to screen pixels for the latest frame. */
-interface View {
-  readonly scale: number;
-  readonly offsetX: number;
-  readonly offsetY: number;
 }
 
 /** Mounts a PixiJS canvas in `host` that fills it and draws Worlds from snapshots. */
 export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const app = new Application();
-  await app.init({ resizeTo: host, background: BACKGROUND_COLOUR, antialias: true });
+  await app.init({
+    resizeTo: host,
+    background: DEFAULT_DECORATION.palette.letterbox,
+    antialias: true,
+  });
   host.appendChild(app.canvas);
 
   // The application renders each time its ticker calls back, so each call is a display frame. It is
@@ -177,6 +178,12 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     frameRate.countFrame(ticker.elapsedMS);
   });
 
+  // Decoration (spec #64), each layer its own module drawing from the Palette and Random Seed.
+  let decoration: Decoration = DEFAULT_DECORATION;
+  // The Ground, beneath everything.
+  const ground = createGroundLayer();
+  // Specks (#83) lie on the Ground, beneath Food Patches, Thicket and everything else.
+  const specks = new Container();
   const walls = new Graphics();
   const obstacles = new Graphics();
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
@@ -225,6 +232,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const brush = new Graphics();
   // The Walls go over the Food Patches, whose opaque wash would hide the inner half of the edge.
   app.stage.addChild(
+    ground.image,
+    specks,
     foodPatchMask,
     foodPatchLayer,
     walls,
@@ -368,6 +377,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     framesPerSecond: () => frameRate.framesPerSecond(),
 
+    showLandscape(landscape, randomSeed) {
+      decoration = decorationOf(landscape.name, randomSeed);
+      app.renderer.background.color = decoration.palette.letterbox;
+      // Redrawn in the new Palette at the next display frame.
+      drawnFoodPatches = undefined;
+      drawnThickets = undefined;
+    },
+
     draw(snapshot) {
       // Fit the whole World on screen, centred, keeping its aspect ratio.
       const scale = Math.min(
@@ -377,6 +394,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       const offsetX = (app.screen.width - snapshot.width * scale) / 2;
       const offsetY = (app.screen.height - snapshot.height * scale) / 2;
       view = { scale, offsetX, offsetY };
+      const { palette } = decoration;
+      ground.update(decoration, snapshot.width, snapshot.height, view);
 
       walls
         .clear()
@@ -397,13 +416,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       foodPatches.scale.set(scale);
       if (snapshot.foodPatches !== drawnFoodPatches) {
         drawnFoodPatches = snapshot.foodPatches;
-        drawBlobs(foodPatches, snapshot.foodPatches, outlines, FOOD_PATCH_COLOUR);
+        // Opaque, so that where Patches overlap the wash doesn't build up into a darker seam.
+        drawBlobs(foodPatches, snapshot.foodPatches, outlines, palette.foodGround.poor);
       }
       thickets.position.set(offsetX, offsetY);
       thickets.scale.set(scale);
       if (snapshot.thickets !== drawnThickets) {
         drawnThickets = snapshot.thickets;
-        drawBlobs(thickets, snapshot.thickets, outlines, THICKET_COLOUR);
+        drawBlobs(thickets, snapshot.thickets, outlines, palette.thicket.base);
       }
       fertileGround.clear();
       for (const ground of snapshot.fertileGround) {
@@ -464,7 +484,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         );
       }
       // One fill for every Obstacle, so overlapping ones read as a single shape.
-      if (snapshot.obstacles.length > 0) obstacles.fill(OBSTACLE_COLOUR);
+      if (snapshot.obstacles.length > 0) obstacles.fill(palette.obstacle.base);
 
       // One fill per Species, so each is tinted by its colour without a fill call per Boid.
       const boidsBySpecies = snapshot.species.map((): BoidSnapshot[] => []);
@@ -530,6 +550,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     },
 
     destroy() {
+      ground.destroy();
       trailTexture?.destroy(true);
       trailStampRoot.destroy({ children: true });
       trailFadeRoot.destroy({ children: true });
@@ -573,16 +594,6 @@ function drawBlobs(
  */
 function freshnessOf(left: number, whole: number, min: number): number {
   return Math.max(min, whole > 0 ? left / whole : 0);
-}
-
-/** `colour` laid over `under` at opacity `alpha`, as one opaque colour. */
-function blendColours(colour: number, under: number, alpha: number): number {
-  let blended = 0;
-  for (let shift = 0; shift <= 16; shift += 8) {
-    const channel = ((colour >> shift) & 0xff) * alpha + ((under >> shift) & 0xff) * (1 - alpha);
-    blended |= Math.round(channel) << shift;
-  }
-  return blended;
 }
 
 /**

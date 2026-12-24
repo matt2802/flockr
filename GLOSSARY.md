@@ -338,6 +338,12 @@ The running log of **Events**, so that cause and effect can be read side by side
 Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
 _Avoid_: Tails, motion blur
 
+**Palette**:
+The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the decoration on them. Each Landscape has its own, dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
+
+**Ground**:
+The floor of the **World**, drawn beneath everything else in its **Landscape's** **Palette** with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
+
 ### On screen
 
 **Panel**:

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { LANDSCAPES } from "../core";
+import { FOOD_COLOUR, paletteOf } from "./palette";
+
+/** WCAG's contrast ratio between two 0xRRGGBB colours, from 1 (none) to 21 (black on white). */
+function contrastRatio(a: number, b: number): number {
+  const [lighter, darker] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x);
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
+
+/** WCAG's relative luminance of a 0xRRGGBB colour. */
+function luminanceOf(colour: number): number {
+  const [red, green, blue] = [16, 8, 0].map((shift) => {
+    const channel = ((colour >> shift) & 0xff) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0);
+}
+
+describe("a Landscape's Palette", () => {
+  it("is its own: no two Landscapes share a Ground colour", () => {
+    const grounds = LANDSCAPES.map(({ name }) => paletteOf(name).ground.base);
+    expect(new Set(grounds).size).toBe(LANDSCAPES.length);
+  });
+
+  it("is Classic's for a Landscape it doesn't know", () => {
+    expect(paletteOf("nowhere")).toEqual(paletteOf("classic"));
+  });
+
+  it.each(LANDSCAPES.map(({ name }) => [name]))(
+    "keeps %s's Ground dark, so Food stands out on its lightest tone",
+    (name) => {
+      // WCAG's bar for small text, AAA: Food is small, so it needs that much.
+      expect(contrastRatio(FOOD_COLOUR, paletteOf(name).ground.light)).toBeGreaterThan(7);
+    },
+  );
+
+  it.each(LANDSCAPES.map(({ name }) => [name]))(
+    "shades %s's Ground from dark to light around its base",
+    (name) => {
+      const { base, dark, light } = paletteOf(name).ground;
+      expect(luminanceOf(dark)).toBeLessThan(luminanceOf(base));
+      expect(luminanceOf(light)).toBeGreaterThan(luminanceOf(base));
+    },
+  );
+});
