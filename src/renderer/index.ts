@@ -1,5 +1,4 @@
 import {
-  AlphaFilter,
   Application,
   BlurFilter,
   Container,
@@ -28,15 +27,12 @@ import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { createObstacleLayer } from "./obstacleLayer";
 import { FOOD_COLOUR } from "./palette";
+import { createSpeckLayer } from "./speckLayer";
+import { createThicketLayer } from "./thicket";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
 const WALL_COLOUR = 0x1c2433;
-// Thicket is a plain wash of dusky violet from the Palette, unlike the Food Patches' green and
-// Fertile Ground's brown, laid over the Food Patches translucent so that a Patch inside Thicket
-// still shows. The whole layer is drawn opaque and faded at once, so where Thickets overlap no seam
-// builds up.
-const THICKET_ALPHA = 0.28;
 // Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
 // the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
 // temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
@@ -183,8 +179,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   let decoration: Decoration = DEFAULT_DECORATION;
   // The Ground, beneath everything.
   const ground = createGroundLayer();
-  // Specks (#83) lie on the Ground, beneath Food Patches, Thicket and everything else.
-  const specks = new Container();
+  // Specks lie on the Ground, beneath Food Patches, Thicket and everything else.
+  const specks = createSpeckLayer();
   const walls = new Graphics();
   const obstacles = createObstacleLayer();
   // Obstacles may reach past the World's edges; only the part inside the World is drawn.
@@ -192,13 +188,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   obstacles.view.mask = obstacleMask;
   const foodPatches = new Graphics();
   const foodGround = createFoodGroundLayer(foodPatches);
-  const thickets = new Graphics();
-  thickets.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
+  const thickets = createThicketLayer();
   const fertileGround = new Graphics();
   // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
   // one mask over the layer that holds them all keeps them inside it.
   const foodPatchMask = new Graphics();
-  const foodPatchLayer = new Container({ children: [foodPatches, thickets, fertileGround] });
+  const foodPatchLayer = new Container({
+    children: [foodPatches, thickets.container, fertileGround],
+  });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
@@ -235,7 +232,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // The Walls go over the Food Patches, whose opaque wash would hide the inner half of the edge.
   app.stage.addChild(
     ground.image,
-    specks,
+    specks.image,
     foodPatchMask,
     foodPatchLayer,
     walls,
@@ -395,6 +392,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       view = { scale, offsetX, offsetY };
       const { palette } = decoration;
       ground.update(decoration, snapshot.width, snapshot.height, view);
+      specks.update(decoration, snapshot.width, snapshot.height, snapshot.obstacles, view);
 
       walls
         .clear()
@@ -412,11 +410,16 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       // Drawn in World units, so the Patches and Thickets are traced only when they change, not
       // each time.
       foodGround.update(decoration, snapshot.foodPatches, snapshot.width, snapshot.height, view);
-      thickets.position.set(offsetX, offsetY);
-      thickets.scale.set(scale);
+      thickets.update(
+        decoration,
+        snapshot.thickets.length > 0,
+        snapshot.width,
+        snapshot.height,
+        view,
+      );
       if (snapshot.thickets !== drawnThickets) {
         drawnThickets = snapshot.thickets;
-        drawBlobs(thickets, snapshot.thickets, outlines, palette.thicket.base);
+        drawBlobs(thickets.outline, snapshot.thickets, outlines, palette.thicket.base);
       }
       fertileGround.clear();
       for (const ground of snapshot.fertileGround) {
@@ -535,7 +538,9 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     destroy() {
       ground.destroy();
+      specks.destroy();
       foodGround.destroy();
+      thickets.destroy();
       obstacles.destroy();
       trailTexture?.destroy(true);
       trailStampRoot.destroy({ children: true });

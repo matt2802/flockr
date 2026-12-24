@@ -102,7 +102,7 @@ The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows 
 _Avoid_: Food value, quality, density
 
 **Thicket**:
-Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole. It is drawn as scrub, tufts of twigs in its **Landscape's** **Palette** that its **Random Seed** lays out, beneath the Boids so they stay in sight.
 _Avoid_: Mud, terrain, swamp
 
 **Hazard**:
@@ -343,6 +343,10 @@ The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patc
 
 **Ground**:
 The floor of the **World**, drawn beneath everything else in its **Landscape's** **Palette** with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
+
+**Speck**:
+A pebble or grass tuft lying on the **Ground**, drawn in its **Landscape's** **Palette**. Specks gather in loose clumps with bare Ground between, laid out by the **Random Seed** so the same World always has the same ones, and never lie on an **Obstacle**: one put down hides the Specks under it, and one taken away shows them again, while the rest stay where they were. A way of viewing the **World**, not part of it: nothing in the World reacts to them, and **Food Patches** and everything else are drawn over them.
+_Avoid_: debris
 
 ### On screen
 
