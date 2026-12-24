@@ -339,7 +339,7 @@ Fading streaks left behind moving **Boids**, which the user can switch on to see
 _Avoid_: Tails, motion blur
 
 **Palette**:
-The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the decoration on them. Each Landscape has its own, dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
+The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
 
 **Ground**:
 The floor of the **World**, drawn beneath everything else in its **Landscape's** **Palette** with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
@@ -347,6 +347,13 @@ The floor of the **World**, drawn beneath everything else in its **Landscape's**
 **Speck**:
 A pebble or grass tuft lying on the **Ground**, drawn in its **Landscape's** **Palette**. Specks gather in loose clumps with bare Ground between, laid out by the **Random Seed** so the same World always has the same ones, and never lie on an **Obstacle**: one put down hides the Specks under it, and one taken away shows them again, while the rest stay where they were. A way of viewing the **World**, not part of it: nothing in the World reacts to them, and **Food Patches** and everything else are drawn over them.
 _Avoid_: debris
+
+**Turf**:
+The grown-over ground a **Food Patch** is drawn as: mottled growth in its **Landscape's** **Palette**, tinted from a sparse, dry olive for the poorest **Food Richness** to a lush green for the richest, so rich and poor Patches read apart. One grain runs under every Patch, so where Patches overlap no seam shows. It is neither the **Ground** it lies on nor **Fertile Ground**, which a **Carcass** leaves. A way of viewing the **World**, not part of it.
+_Avoid_: Food ground
+
+**Decoration**:
+Everything the **World** is drawn with that only makes its **Landscape** look its own: the **Ground** and its **Specks**, the **Turf** of **Food Patches**, the shading of **Obstacles** and the shadows they cast, and **Thicket's** scrub. It is drawn in the Landscape's **Palette** and laid out by the World's **Random Seed** alone, so the same World always looks the same, and it lies beneath **Food**, **Carcasses** and **Boids**, so they stay the clearest things on screen. A way of viewing the World, not part of it: nothing in the World reacts to it.
 
 ### On screen
 

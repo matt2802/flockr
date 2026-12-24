@@ -1,6 +1,6 @@
 // Thicket's scrub (GLOSSARY: Thicket): the texture Thicket is drawn in, in its Landscape's
 // Palette, seeded from the Random Seed. It is tufts of short twig strokes over clumpy undergrowth,
-// coarse and streaky where the Food Patches' ground is a soft wash, so the two read apart. Kept
+// coarse and streaky where the Food Patches' Turf is a soft wash, so the two read apart. Kept
 // free of PixiJS so it can be tested on its own; the renderer bakes it into a texture once per
 // World and shows it only inside Thicket's outline.
 

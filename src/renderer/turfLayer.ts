@@ -1,4 +1,4 @@
-// Food Patches drawn as their ground (see foodGround.ts): each Blob filled with one grain spanning
+// Food Patches drawn as their Turf (see turf.ts): each Blob filled with one grain spanning
 // the World, tinted by its Food Richness. Each Blob is one opaque fill of its smooth outline, so
 // overlapping discs show no seam, and one grain runs under every Patch, so it runs on unbroken where
 // Patches overlap.
@@ -8,9 +8,9 @@ import { discsOf, type Disc, type FoodPatchSnapshot } from "../core";
 import { textureOf } from "./bakedTexture";
 import { blobOutline, type BlobPiece } from "./blobOutline";
 import type { Decoration, View } from "./decoration";
-import { foodGroundGrain, foodGroundTint } from "./foodGround";
+import { turfGrain, turfTint } from "./turf";
 
-export interface FoodGroundLayer {
+export interface TurfLayer {
   /**
    * Draws `foodPatches` into the layer's Graphics, fitted to the World on screen. Patches are
    * traced only when the core hands over a new array of them, or the World's decoration or size
@@ -26,8 +26,8 @@ export interface FoodGroundLayer {
   destroy(): void;
 }
 
-/** Draws Food Patches' ground into `patches`, which is drawn in World units. */
-export function createFoodGroundLayer(patches: Graphics): FoodGroundLayer {
+/** Draws Food Patches' Turf into `patches`, which is drawn in World units. */
+export function createTurfLayer(patches: Graphics): TurfLayer {
   let grain = Texture.EMPTY;
   // The grain is laid over the World one texel per so many World units.
   const grainMatrix = new Matrix();
@@ -37,7 +37,7 @@ export function createFoodGroundLayer(patches: Graphics): FoodGroundLayer {
   const outlines = new WeakMap<readonly Disc[], BlobPiece[]>();
 
   function bake(decoration: Decoration, width: number, height: number): void {
-    const baked = foodGroundGrain(decoration.randomSeed, width, height);
+    const baked = turfGrain(decoration.randomSeed, width, height);
     const old = grain;
     grain = textureOf(baked);
     grainMatrix.identity().scale(baked.worldUnitsPerTexel, baked.worldUnitsPerTexel);
@@ -51,7 +51,7 @@ export function createFoodGroundLayer(patches: Graphics): FoodGroundLayer {
     for (const patch of foodPatches) {
       const fill: FillStyle = {
         texture: grain,
-        color: foodGroundTint(decoration.palette, patch.richness),
+        color: turfTint(decoration.palette, patch.richness),
         matrix: grainMatrix,
         textureSpace: "global",
       };

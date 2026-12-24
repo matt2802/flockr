@@ -1,4 +1,4 @@
-// A Food Patch's ground: the organic, mottled earth a Patch is drawn as, tinted by its Food
+// Turf (GLOSSARY): the organic, mottled growth a Food Patch is drawn as, tinted by its Food
 // Richness in the Landscape's Palette. Kept free of PixiJS so it can be tested on its own.
 
 import { FOOD_RICHNESS_BOUNDS } from "../core";
@@ -21,28 +21,28 @@ const GRAIN_TUFTS = 0.35;
 const GRAIN_DARKEST = 0.72;
 
 /**
- * The tint of a Food Patch's ground at Food Richness `richness`: the Palette's poor tone for the
+ * The tint of a Food Patch's Turf at Food Richness `richness`: the Palette's poor tone for the
  * poorest, its rich one for the richest. Food Richness spans a wide range and the user picks it on a
  * slider that steps by ratios, so the tint steps by ratios too.
  */
-export function foodGroundTint(palette: Palette, richness: number): number {
+export function turfTint(palette: Palette, richness: number): number {
   const { min, max } = FOOD_RICHNESS_BOUNDS;
   const t = Math.log(richness / min) / Math.log(max / min);
-  return blendColours(palette.foodGround.rich, palette.foodGround.poor, clamp01(t));
+  return blendColours(palette.turf.rich, palette.turf.poor, clamp01(t));
 }
 
 /**
- * The grain of every Food Patch's ground in a World `widthWorldUnits` by `heightWorldUnits`, the
+ * The grain of every Food Patch's Turf in a World `widthWorldUnits` by `heightWorldUnits`, the
  * same each time for the same `randomSeed`: grey, from white down to a share of it, for each Patch
  * to be tinted through. One grain spans the World, so where Patches overlap their grain runs on
  * unbroken.
  */
-export function foodGroundGrain(
+export function turfGrain(
   randomSeed: number,
   widthWorldUnits: number,
   heightWorldUnits: number,
 ): BakedTexture {
-  const seed = decorationSeed(randomSeed, "foodGround");
+  const seed = decorationSeed(randomSeed, "turf");
   const width = Math.ceil(widthWorldUnits / GRAIN_WORLD_UNITS_PER_TEXEL);
   const height = Math.ceil(heightWorldUnits / GRAIN_WORLD_UNITS_PER_TEXEL);
   const pixels = new Uint8Array(width * height * 4);

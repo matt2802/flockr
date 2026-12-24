@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS, LANDSCAPES } from "../core";
-import { foodGroundGrain, foodGroundTint } from "./foodGround";
+import { turfGrain, turfTint } from "./turf";
 import { FOOD_COLOUR, paletteOf } from "./palette";
 
 const OASIS = paletteOf("oasis");
@@ -21,18 +21,18 @@ function luminanceOf(colour: number): number {
   return 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0);
 }
 
-describe("a Food Patch's ground", () => {
+describe("a Food Patch's Turf", () => {
   it("is tinted from the Palette's poor tone for the poorest Food Richness to its rich one for the richest", () => {
-    expect(foodGroundTint(OASIS, FOOD_RICHNESS_BOUNDS.min)).toBe(OASIS.foodGround.poor);
-    expect(foodGroundTint(OASIS, FOOD_RICHNESS_BOUNDS.max)).toBe(OASIS.foodGround.rich);
+    expect(turfTint(OASIS, FOOD_RICHNESS_BOUNDS.min)).toBe(OASIS.turf.poor);
+    expect(turfTint(OASIS, FOOD_RICHNESS_BOUNDS.max)).toBe(OASIS.turf.rich);
   });
 
   it("is tinted between the two for a Food Richness between", () => {
-    const tint = foodGroundTint(OASIS, DEFAULT_FOOD_RICHNESS);
-    expect(tint).not.toBe(OASIS.foodGround.poor);
-    expect(tint).not.toBe(OASIS.foodGround.rich);
+    const tint = turfTint(OASIS, DEFAULT_FOOD_RICHNESS);
+    expect(tint).not.toBe(OASIS.turf.poor);
+    expect(tint).not.toBe(OASIS.turf.rich);
     for (const shift of [16, 8, 0]) {
-      const [poor, rich, between] = [OASIS.foodGround.poor, OASIS.foodGround.rich, tint].map(
+      const [poor, rich, between] = [OASIS.turf.poor, OASIS.turf.rich, tint].map(
         (colour) => (colour >> shift) & 0xff,
       );
       expect(between).toBeGreaterThanOrEqual(Math.min(poor ?? 0, rich ?? 0));
@@ -41,40 +41,40 @@ describe("a Food Patch's ground", () => {
   });
 
   it.each(LANDSCAPE_NAMES)("lets Food stand out on %s's rich and poor Patches alike", (name) => {
-    const { poor, rich } = paletteOf(name).foodGround;
+    const { poor, rich } = paletteOf(name).turf;
     // WCAG's bar for small text, AAA, as on the Ground: Food is small.
     expect(contrastRatio(FOOD_COLOUR, poor)).toBeGreaterThan(7);
     expect(contrastRatio(FOOD_COLOUR, rich)).toBeGreaterThan(7);
   });
 
   it.each(LANDSCAPE_NAMES)("reads apart for %s's rich and poor Patches", (name) => {
-    const { poor, rich } = paletteOf(name).foodGround;
+    const { poor, rich } = paletteOf(name).turf;
     expect(contrastRatio(poor, rich)).toBeGreaterThan(1.25);
   });
 
   it.each(LANDSCAPE_NAMES)("stands out from %s's Ground, even a poor Patch's", (name) => {
-    const { foodGround, ground } = paletteOf(name);
-    expect(contrastRatio(foodGround.poor, ground.light)).toBeGreaterThan(1.15);
+    const { turf, ground } = paletteOf(name);
+    expect(contrastRatio(turf.poor, ground.light)).toBeGreaterThan(1.15);
   });
 });
 
-describe("the grain of a Food Patch's ground", () => {
+describe("the grain of a Food Patch's Turf", () => {
   it("is the same for the same Random Seed", () => {
-    expect(foodGroundGrain(42, 400, 300)).toEqual(foodGroundGrain(42, 400, 300));
+    expect(turfGrain(42, 400, 300)).toEqual(turfGrain(42, 400, 300));
   });
 
   it("differs for another Random Seed", () => {
-    expect(foodGroundGrain(42, 400, 300).pixels).not.toEqual(foodGroundGrain(43, 400, 300).pixels);
+    expect(turfGrain(42, 400, 300).pixels).not.toEqual(turfGrain(43, 400, 300).pixels);
   });
 
   it("covers the whole World", () => {
-    const { width, height, worldUnitsPerTexel } = foodGroundGrain(42, 1600, 900);
+    const { width, height, worldUnitsPerTexel } = turfGrain(42, 1600, 900);
     expect(width * worldUnitsPerTexel).toBeGreaterThanOrEqual(1600);
     expect(height * worldUnitsPerTexel).toBeGreaterThanOrEqual(900);
   });
 
   it("only shades the Patch's tint, mottling it without washing it out", () => {
-    const { pixels } = foodGroundGrain(42, 1600, 900);
+    const { pixels } = turfGrain(42, 1600, 900);
     const problems: string[] = [];
     const shades = new Set<number>();
     let darkest = 255;
@@ -87,7 +87,7 @@ describe("the grain of a Food Patch's ground", () => {
     }
     expect(problems.slice(0, 5)).toEqual([]);
     // Mottled through many shades, but never darker than about two thirds of the tint, so a poor
-    // Patch's ground still stands out from the Ground.
+    // Patch's Turf still stands out from the Ground.
     expect(shades.size).toBeGreaterThanOrEqual(20);
     expect(darkest).toBeGreaterThanOrEqual(170);
   });

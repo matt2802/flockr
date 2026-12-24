@@ -22,7 +22,7 @@ import {
 } from "../core";
 import { blobOutline, type BlobPiece } from "./blobOutline";
 import { decorationOf, type Decoration, type View } from "./decoration";
-import { createFoodGroundLayer } from "./foodGroundLayer";
+import { createTurfLayer } from "./turfLayer";
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { createObstacleLayer } from "./obstacleLayer";
@@ -187,7 +187,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const obstacleMask = new Graphics();
   obstacles.view.mask = obstacleMask;
   const foodPatches = new Graphics();
-  const foodGround = createFoodGroundLayer(foodPatches);
+  const turf = createTurfLayer(foodPatches);
   const thickets = createThicketLayer();
   const fertileGround = new Graphics();
   // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
@@ -409,7 +409,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         .fill(0xffffff);
       // Drawn in World units, so the Patches and Thickets are traced only when they change, not
       // each time.
-      foodGround.update(decoration, snapshot.foodPatches, snapshot.width, snapshot.height, view);
+      turf.update(decoration, snapshot.foodPatches, snapshot.width, snapshot.height, view);
       thickets.update(
         decoration,
         snapshot.thickets.length > 0,
@@ -539,7 +539,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     destroy() {
       ground.destroy();
       specks.destroy();
-      foodGround.destroy();
+      turf.destroy();
       thickets.destroy();
       obstacles.destroy();
       trailTexture?.destroy(true);

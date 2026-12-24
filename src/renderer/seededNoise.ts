@@ -9,13 +9,7 @@
  * The decoration layers, each drawing its own random numbers from the Random Seed, so that adding
  * or retuning one layer never shifts what another draws.
  */
-export const DECORATION_LAYERS = [
-  "ground",
-  "foodGround",
-  "obstacles",
-  "thicket",
-  "specks",
-] as const;
+export const DECORATION_LAYERS = ["ground", "turf", "obstacles", "thicket", "specks"] as const;
 export type DecorationLayer = (typeof DECORATION_LAYERS)[number];
 
 // Mixed into every layer's seed, so decoration never repeats the numbers the World's own generator
