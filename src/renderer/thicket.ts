@@ -3,7 +3,8 @@
 // nothing per display frame, even with thousands of Boids. It sits beneath Food, Carcasses and
 // Boids, so Boids inside Thicket stay in plain sight.
 
-import { AlphaFilter, BufferImageSource, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { AlphaFilter, Container, Graphics, Sprite } from "pixi.js";
+import { freeTexture, showBaked } from "./bakedTexture";
 import type { Decoration, View } from "./decoration";
 import { thicketScrubTexture } from "./thicketScrub";
 
@@ -40,18 +41,7 @@ export function createThicketLayer(): ThicketLayer {
 
   function bake(decoration: Decoration, width: number, height: number): void {
     const baked = thicketScrubTexture(decoration.palette, decoration.randomSeed, width, height);
-    const old = scrub.texture;
-    scrub.texture = new Texture({
-      source: new BufferImageSource({
-        resource: baked.pixels,
-        width: baked.width,
-        height: baked.height,
-        format: "rgba8unorm",
-        // Smoothed as it is stretched, so its twigs don't shimmer.
-        scaleMode: "linear",
-      }),
-    });
-    if (old !== Texture.EMPTY) old.destroy(true);
+    showBaked(scrub, baked);
     bakedFor = { decoration, width, height };
   }
 
@@ -78,7 +68,7 @@ export function createThicketLayer(): ThicketLayer {
     },
 
     destroy() {
-      if (scrub.texture !== Texture.EMPTY) scrub.texture.destroy(true);
+      freeTexture(scrub.texture);
       container.destroy({ children: true });
     },
   };

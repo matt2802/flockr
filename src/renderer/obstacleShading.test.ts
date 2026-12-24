@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Obstacle } from "../core";
-import type { BakedTexture } from "./bakedTexture";
+import type { BakedTexture } from "./texels";
 import { obstacleShading } from "./obstacleShading";
 import { paletteOf } from "./palette";
 

@@ -5,6 +5,8 @@
 // fields and never adds one: the Ground's tones (#80), the Food Patches' Turf and the Obstacles'
 // shading (#81), Thicket's scrub (#82) and the Specks (#83).
 
+import { mixColours } from "./colours";
+
 /** The colours one Landscape's World is drawn in, each a 0xRRGGBB number. */
 export interface Palette {
   /** The screen outside the World, where it is letterboxed: darker than any Ground. */
@@ -45,21 +47,21 @@ const BLACK = 0x000000;
 function groundTones(base: number): Palette["ground"] {
   return {
     base,
-    dark: blendColours(BLACK, base, GROUND_DARKEN),
-    light: blendColours(WHITE, base, GROUND_LIGHTEN),
+    dark: mixColours(base, BLACK, GROUND_DARKEN),
+    light: mixColours(base, WHITE, GROUND_LIGHTEN),
   };
 }
 
 /** A Food Patch's Turf over a Ground of `base`. */
 function turfTints(base: number): Palette["turf"] {
   return {
-    poor: blendColours(POOR_TURF_GREEN, base, POOR_TURF_ALPHA),
-    rich: blendColours(RICH_TURF_GREEN, base, RICH_TURF_ALPHA),
+    poor: mixColours(base, POOR_TURF_GREEN, POOR_TURF_ALPHA),
+    rich: mixColours(base, RICH_TURF_GREEN, RICH_TURF_ALPHA),
   };
 }
 
 function letterboxOf(base: number): number {
-  return blendColours(BLACK, base, LETTERBOX_DARKEN);
+  return mixColours(base, BLACK, LETTERBOX_DARKEN);
 }
 
 // Classic keeps the cool blue-black the World has always had.
@@ -132,14 +134,4 @@ export function paletteOf(landscapeName: string): Palette {
   const palette = PALETTES[landscapeName];
   if (!palette) throw new Error(`The Landscape "${landscapeName}" has no Palette`);
   return palette;
-}
-
-/** `colour` laid over `under` at opacity `alpha`, as one opaque colour. */
-export function blendColours(colour: number, under: number, alpha: number): number {
-  let blended = 0;
-  for (let shift = 0; shift <= 16; shift += 8) {
-    const channel = ((colour >> shift) & 0xff) * alpha + ((under >> shift) & 0xff) * (1 - alpha);
-    blended |= Math.round(channel) << shift;
-  }
-  return blended;
 }

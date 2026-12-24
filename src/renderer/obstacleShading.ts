@@ -4,9 +4,10 @@
 // tested on its own; the renderer bakes it into a texture whenever the Obstacles change.
 
 import type { Obstacle } from "../core";
-import type { BakedTexture } from "./bakedTexture";
-import { blendColours, type Palette } from "./palette";
+import { clamp01, rampColour } from "./colours";
+import type { Palette } from "./palette";
 import { decorationSeed, fractalNoise, hashUnit } from "./seededNoise";
+import { clearTexels, setTexel, type BakedTexture } from "./texels";
 
 // Baked coarser than the World and smoothed up to fit: the renderer draws each Obstacle's crisp
 // edge itself and fills it with this, so only the soft shading inside comes from these texels.
@@ -54,9 +55,9 @@ export function obstacleShading(
   heightWorldUnits: number,
 ): BakedTexture {
   const seed = decorationSeed(randomSeed, "obstacles");
-  const unit = OBSTACLE_WORLD_UNITS_PER_TEXEL;
-  const width = Math.ceil(widthWorldUnits / unit);
-  const height = Math.ceil(heightWorldUnits / unit);
+  const worldUnitsPerTexel = OBSTACLE_WORLD_UNITS_PER_TEXEL;
+  const baked = clearTexels(widthWorldUnits, heightWorldUnits, worldUnitsPerTexel);
+  const { width, height } = baked;
   const texels = width * height;
   // Each texel's domes, summed as a smooth maximum: the sum of e^(height / MERGE_WORLD_UNITS).
   const domes = new Float64Array(texels);
@@ -98,19 +99,19 @@ export function obstacleShading(
   // A flat top facing straight up is lit this much: the Palette's own Obstacle tone.
   const flatLight = LIGHT_Z;
   const { shadow: shaded, base, highlight } = palette.obstacle;
-  const pixels = new Uint8Array(texels * 4);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const texel = row * width + column;
       const sum = domes[texel] ?? 0;
-      const at = texel * 4;
       if (sum <= 0) {
         // Black, so the shadow only darkens what lies beneath.
-        pixels[at + 3] = Math.round(255 * SHADOW_ALPHA * (shadows[texel] ?? 0));
+        setTexel(baked, texel, 0x000000, SHADOW_ALPHA * (shadows[texel] ?? 0));
         continue;
       }
-      const slopeX = (heightAt(column + 1, row) - heightAt(column - 1, row)) / (2 * unit);
-      const slopeY = (heightAt(column, row + 1) - heightAt(column, row - 1)) / (2 * unit);
+      const slopeX =
+        (heightAt(column + 1, row) - heightAt(column - 1, row)) / (2 * worldUnitsPerTexel);
+      const slopeY =
+        (heightAt(column, row + 1) - heightAt(column, row - 1)) / (2 * worldUnitsPerTexel);
       const light =
         Math.max(0, -slopeX * LIGHT_X - slopeY * LIGHT_Y + LIGHT_Z) / Math.hypot(slopeX, slopeY, 1);
       // From 0 in full shade through 1 at the Palette's own tone to 2 at its lit one.
@@ -118,8 +119,8 @@ export function obstacleShading(
       const grain =
         (fractalNoise(
           seed,
-          (column + 0.5) * unit,
-          (row + 0.5) * unit,
+          (column + 0.5) * worldUnitsPerTexel,
+          (row + 0.5) * worldUnitsPerTexel,
           GRAIN_SIZE_WORLD_UNITS,
           GRAIN_OCTAVES,
         ) -
@@ -127,16 +128,11 @@ export function obstacleShading(
         2 *
         GRAIN_STRENGTH;
       const grit = (hashUnit(seed, column, row) - 0.5) * 2 * GRIT_STRENGTH;
-      const tone = Math.min(2, Math.max(0, lit + (tones[texel] ?? 0) / sum + grain + grit));
-      const colour =
-        tone < 1 ? blendColours(base, shaded, tone) : blendColours(highlight, base, tone - 1);
-      pixels[at] = (colour >> 16) & 0xff;
-      pixels[at + 1] = (colour >> 8) & 0xff;
-      pixels[at + 2] = colour & 0xff;
-      pixels[at + 3] = 0xff;
+      const tone = clamp01((lit + (tones[texel] ?? 0) / sum + grain + grit) / 2);
+      setTexel(baked, texel, rampColour(shaded, base, highlight, tone));
     }
   }
-  return { width, height, worldUnitsPerTexel: unit, pixels };
+  return baked;
 
   /** Calls `visit` for each texel whose centre lies within `reach` of (x, y), with its distance². */
   function forTexelsNear(
@@ -145,21 +141,17 @@ export function obstacleShading(
     reach: number,
     visit: (texel: number, distanceSquared: number) => void,
   ): void {
-    const left = Math.max(0, Math.floor((x - reach) / unit));
-    const right = Math.min(width - 1, Math.ceil((x + reach) / unit));
-    const top = Math.max(0, Math.floor((y - reach) / unit));
-    const bottom = Math.min(height - 1, Math.ceil((y + reach) / unit));
+    const left = Math.max(0, Math.floor((x - reach) / worldUnitsPerTexel));
+    const right = Math.min(width - 1, Math.ceil((x + reach) / worldUnitsPerTexel));
+    const top = Math.max(0, Math.floor((y - reach) / worldUnitsPerTexel));
+    const bottom = Math.min(height - 1, Math.ceil((y + reach) / worldUnitsPerTexel));
     for (let row = top; row <= bottom; row++) {
-      const dy = (row + 0.5) * unit - y;
+      const dy = (row + 0.5) * worldUnitsPerTexel - y;
       for (let column = left; column <= right; column++) {
-        const dx = (column + 0.5) * unit - x;
+        const dx = (column + 0.5) * worldUnitsPerTexel - x;
         const distanceSquared = dx * dx + dy * dy;
         if (distanceSquared <= reach * reach) visit(row * width + column, distanceSquared);
       }
     }
   }
-}
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
 }

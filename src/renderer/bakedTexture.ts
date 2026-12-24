@@ -1,19 +1,21 @@
-// A texture a decoration layer works out once, texel by texel, and hands PixiJS to draw.
+// Hands PixiJS the texels a decoration layer works out (see texels.ts) as a texture, and frees the
+// texture it replaces, so a World opened afresh never leaks the last one's.
 
 import { BufferImageSource, Texture } from "pixi.js";
+import type { BakedTexture } from "./texels";
 
-/** Texels laid over the World, row by row, four bytes (red, green, blue, alpha) each. */
-export interface BakedTexture {
-  readonly width: number;
-  readonly height: number;
-  /** How many World units each texel spans, along each side. */
-  readonly worldUnitsPerTexel: number;
-  readonly pixels: Uint8Array;
+/** Something that shows a texture, such as a Sprite. */
+interface ShowsTexture {
+  texture: Texture;
 }
 
-/** A PixiJS texture of `baked`, smoothed as it is stretched over the World. */
-export function textureOf(baked: BakedTexture): Texture {
-  return new Texture({
+/**
+ * Shows `baked` on `on` in place of what it showed, smoothed as it is stretched over the World,
+ * and frees the texture it showed before. Returns the new texture.
+ */
+export function showBaked(on: ShowsTexture, baked: BakedTexture): Texture {
+  const old = on.texture;
+  on.texture = new Texture({
     source: new BufferImageSource({
       resource: baked.pixels,
       width: baked.width,
@@ -22,4 +24,11 @@ export function textureOf(baked: BakedTexture): Texture {
       scaleMode: "linear",
     }),
   });
+  freeTexture(old);
+  return on.texture;
+}
+
+/** Frees `texture`, unless it is PixiJS's shared empty one. */
+export function freeTexture(texture: Texture): void {
+  if (texture !== Texture.EMPTY) texture.destroy(true);
 }

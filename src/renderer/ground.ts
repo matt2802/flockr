@@ -2,7 +2,8 @@
 // Palette. Its texture is baked once per World and stretched to fit, so drawing it costs about
 // nothing per display frame, even with thousands of Boids.
 
-import { BufferImageSource, Sprite, Texture } from "pixi.js";
+import { Sprite } from "pixi.js";
+import { freeTexture, showBaked } from "./bakedTexture";
 import type { Decoration, View } from "./decoration";
 import { groundTexture } from "./groundTexture";
 
@@ -28,18 +29,7 @@ export function createGroundLayer(): GroundLayer {
 
   function bake(decoration: Decoration, width: number, height: number): void {
     const baked = groundTexture(decoration.palette, decoration.randomSeed, width, height);
-    const old = image.texture;
-    image.texture = new Texture({
-      source: new BufferImageSource({
-        resource: baked.pixels,
-        width: baked.width,
-        height: baked.height,
-        format: "rgba8unorm",
-        // Smoothed as it is stretched, since it is baked coarser than the screen shows it.
-        scaleMode: "linear",
-      }),
-    });
-    if (old !== Texture.EMPTY) old.destroy(true);
+    showBaked(image, baked);
     bakedFor = { decoration, width, height };
   }
 
@@ -61,7 +51,7 @@ export function createGroundLayer(): GroundLayer {
     },
 
     destroy() {
-      if (image.texture !== Texture.EMPTY) image.texture.destroy(true);
+      freeTexture(image.texture);
       image.destroy();
     },
   };

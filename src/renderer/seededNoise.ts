@@ -19,9 +19,10 @@ const DECORATION_SEED_MIX = 0x5eed_dec0;
 const LAYER_SEED_SPACING = 0x9e37_79b9;
 
 // Fractal noise adds octaves of value noise, each half the size and half as strong as the last.
-const DEFAULT_FEATURE_SIZE_WORLD_UNITS = 128;
-const DEFAULT_OCTAVES = 4;
 const OCTAVE_FALLOFF = 0.5;
+// Fractal noise rarely strays far from its middle, so a texture stretches it to reach both ends in
+// places.
+const NOISE_STRETCH = 1.8;
 
 /** The seed a decoration `layer` draws from, for a World of `randomSeed`. */
 export function decorationSeed(randomSeed: number, layer: DecorationLayer): number {
@@ -59,7 +60,7 @@ export function hashUnit(seed: number, x: number, y: number): number {
  * Smooth noise in [0, 1) at (x, y), with features about a whole unit across: random values at
  * whole-number points, eased between.
  */
-export function valueNoise(seed: number, x: number, y: number): number {
+function valueNoise(seed: number, x: number, y: number): number {
   const left = Math.floor(x);
   const top = Math.floor(y);
   const across = ease(x - left);
@@ -77,8 +78,8 @@ export function fractalNoise(
   seed: number,
   x: number,
   y: number,
-  featureSizeWorldUnits = DEFAULT_FEATURE_SIZE_WORLD_UNITS,
-  octaves = DEFAULT_OCTAVES,
+  featureSizeWorldUnits: number,
+  octaves: number,
 ): number {
   let sum = 0;
   let strengths = 0;
@@ -92,6 +93,14 @@ export function fractalNoise(
     frequency /= OCTAVE_FALLOFF;
   }
   return sum / strengths;
+}
+
+/**
+ * `noise` from fractalNoise, stretched about its middle so a texture reaches both ends of its range
+ * in places. It may fall outside [0, 1], so clamp it once anything else is added.
+ */
+export function stretchNoise(noise: number): number {
+  return (noise - 0.5) * NOISE_STRETCH + 0.5;
 }
 
 /** Scrambles a 32-bit number so that close inputs give unrelated outputs. */

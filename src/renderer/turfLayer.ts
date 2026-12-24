@@ -5,7 +5,7 @@
 
 import { Graphics, Matrix, Texture, type FillStyle } from "pixi.js";
 import { discsOf, type Disc, type FoodPatchSnapshot } from "../core";
-import { textureOf } from "./bakedTexture";
+import { freeTexture, showBaked } from "./bakedTexture";
 import { blobOutline, type BlobPiece } from "./blobOutline";
 import type { Decoration, View } from "./decoration";
 import { turfGrain, turfTint } from "./turf";
@@ -28,7 +28,7 @@ export interface TurfLayer {
 
 /** Draws Food Patches' Turf into `patches`, which is drawn in World units. */
 export function createTurfLayer(patches: Graphics): TurfLayer {
-  let grain = Texture.EMPTY;
+  const grain = { texture: Texture.EMPTY };
   // The grain is laid over the World one texel per so many World units.
   const grainMatrix = new Matrix();
   let bakedFor: { decoration: Decoration; width: number; height: number } | undefined;
@@ -38,10 +38,8 @@ export function createTurfLayer(patches: Graphics): TurfLayer {
 
   function bake(decoration: Decoration, width: number, height: number): void {
     const baked = turfGrain(decoration.randomSeed, width, height);
-    const old = grain;
-    grain = textureOf(baked);
+    showBaked(grain, baked);
     grainMatrix.identity().scale(baked.worldUnitsPerTexel, baked.worldUnitsPerTexel);
-    if (old !== Texture.EMPTY) old.destroy(true);
     bakedFor = { decoration, width, height };
     drawnFoodPatches = undefined;
   }
@@ -50,7 +48,7 @@ export function createTurfLayer(patches: Graphics): TurfLayer {
     patches.clear();
     for (const patch of foodPatches) {
       const fill: FillStyle = {
-        texture: grain,
+        texture: grain.texture,
         color: turfTint(decoration.palette, patch.richness),
         matrix: grainMatrix,
         textureSpace: "global",
@@ -87,7 +85,7 @@ export function createTurfLayer(patches: Graphics): TurfLayer {
     },
 
     destroy() {
-      if (grain !== Texture.EMPTY) grain.destroy(true);
+      freeTexture(grain.texture);
     },
   };
 }

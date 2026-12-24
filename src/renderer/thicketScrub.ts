@@ -4,17 +4,10 @@
 // free of PixiJS so it can be tested on its own; the renderer bakes it into a texture once per
 // World and shows it only inside Thicket's outline.
 
-import { blendColours, type Palette } from "./palette";
+import { rampColour } from "./colours";
+import type { Palette } from "./palette";
 import { decorationRandom, decorationSeed, fractalNoise } from "./seededNoise";
-
-/** A scrub texture's texels, row by row, four bytes (red, green, blue, alpha) each. */
-export interface ScrubTexture {
-  readonly width: number;
-  readonly height: number;
-  /** How many World units each texel spans, along each side. */
-  readonly worldUnitsPerTexel: number;
-  readonly pixels: Uint8Array;
-}
+import { opaqueTexels, type BakedTexture } from "./texels";
 
 // Twigs are about a texel thick, so the scrub is baked as fine as the World, unlike the soft
 // Ground, and still shows its strokes when stretched to the screen.
@@ -26,7 +19,7 @@ const CLUMP_OCTAVES = 2;
 const CLUMP_DARKEST_TONE = 0.2;
 const CLUMP_LIGHTEST_TONE = 0.6;
 // Tufts sit close enough that their twigs cross, which is what makes the scrub read as dense.
-const WORLD_AREA_PER_TUFT = 70;
+const SQUARE_WORLD_UNITS_PER_TUFT = 70;
 const TWIGS_PER_TUFT = { min: 4, max: 8 };
 // A twig is a few times as long as it is thick, and short beside a Boid.
 const TWIG_LENGTH_WORLD_UNITS = { min: 3, max: 8 };
@@ -47,27 +40,17 @@ export function thicketScrubTexture(
   randomSeed: number,
   widthWorldUnits: number,
   heightWorldUnits: number,
-): ScrubTexture {
+): BakedTexture {
   const width = Math.ceil(widthWorldUnits / SCRUB_WORLD_UNITS_PER_TEXEL);
   const height = Math.ceil(heightWorldUnits / SCRUB_WORLD_UNITS_PER_TEXEL);
-  // Each texel's tone: 0 is the Palette's dark Thicket tone, a half its usual one, 1 its light one.
-  const tones = new Float32Array(width * height);
-
-  const seed = decorationSeed(randomSeed, "thicket");
-  for (let row = 0; row < height; row++) {
-    const y = (row + 0.5) * SCRUB_WORLD_UNITS_PER_TEXEL;
-    for (let column = 0; column < width; column++) {
-      const x = (column + 0.5) * SCRUB_WORLD_UNITS_PER_TEXEL;
-      const clump = fractalNoise(seed, x, y, CLUMP_FEATURE_SIZE_WORLD_UNITS, CLUMP_OCTAVES);
-      tones[row * width + column] =
-        CLUMP_DARKEST_TONE + (CLUMP_LIGHTEST_TONE - CLUMP_DARKEST_TONE) * clump;
-    }
-  }
+  // The tone of each texel a twig crosses, or NaN where none does: 0 is the Palette's dark Thicket
+  // tone, a half its usual one, 1 its light one.
+  const twigTones = new Float32Array(width * height).fill(Number.NaN);
 
   const random = decorationRandom(randomSeed, "thicket");
   const between = (range: { min: number; max: number }): number =>
     range.min + (range.max - range.min) * random();
-  const tufts = Math.round((widthWorldUnits * heightWorldUnits) / WORLD_AREA_PER_TUFT);
+  const tufts = Math.round((widthWorldUnits * heightWorldUnits) / SQUARE_WORLD_UNITS_PER_TUFT);
   for (let tuft = 0; tuft < tufts; tuft++) {
     const tuftX = random() * widthWorldUnits;
     const tuftY = random() * heightWorldUnits;
@@ -83,22 +66,27 @@ export function thicketScrubTexture(
         const column = Math.floor((tuftX + stepX * t) / SCRUB_WORLD_UNITS_PER_TEXEL);
         const row = Math.floor((tuftY + stepY * t) / SCRUB_WORLD_UNITS_PER_TEXEL);
         if (column < 0 || column >= width || row < 0 || row >= height) break;
-        tones[row * width + column] = tone;
+        twigTones[row * width + column] = tone;
       }
     }
   }
 
-  const pixels = new Uint8Array(width * height * 4);
+  const seed = decorationSeed(randomSeed, "thicket");
   const { base, dark, light } = palette.thicket;
-  for (let texel = 0; texel < tones.length; texel++) {
-    const tone = tones[texel] ?? 0;
-    // Below the middle, from dark up to the usual tone; above it, from there up to light.
-    const colour =
-      tone < 0.5 ? blendColours(base, dark, tone * 2) : blendColours(light, base, (tone - 0.5) * 2);
-    pixels[texel * 4] = (colour >> 16) & 0xff;
-    pixels[texel * 4 + 1] = (colour >> 8) & 0xff;
-    pixels[texel * 4 + 2] = colour & 0xff;
-    pixels[texel * 4 + 3] = 0xff;
-  }
-  return { width, height, worldUnitsPerTexel: SCRUB_WORLD_UNITS_PER_TEXEL, pixels };
+  return opaqueTexels(
+    widthWorldUnits,
+    heightWorldUnits,
+    SCRUB_WORLD_UNITS_PER_TEXEL,
+    (x, y, column, row) => {
+      const twig = twigTones[row * width + column] ?? Number.NaN;
+      if (!Number.isNaN(twig)) return rampColour(dark, base, light, twig);
+      const clump = fractalNoise(seed, x, y, CLUMP_FEATURE_SIZE_WORLD_UNITS, CLUMP_OCTAVES);
+      return rampColour(
+        dark,
+        base,
+        light,
+        CLUMP_DARKEST_TONE + (CLUMP_LIGHTEST_TONE - CLUMP_DARKEST_TONE) * clump,
+      );
+    },
+  );
 }

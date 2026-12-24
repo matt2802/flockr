@@ -3,9 +3,9 @@
 // Obstacle's crisp edge is then drawn over it, filled with the same shading. One fill serves every
 // Obstacle, so overlapping ones, such as a Ridge's, read as one mass.
 
-import { Container, Graphics, Matrix, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Matrix, Sprite } from "pixi.js";
 import type { Obstacle } from "../core";
-import { textureOf } from "./bakedTexture";
+import { freeTexture, showBaked } from "./bakedTexture";
 import type { Decoration, View } from "./decoration";
 import { obstacleShading } from "./obstacleShading";
 
@@ -50,9 +50,7 @@ export function createObstacleLayer(): ObstacleLayer {
       width,
       height,
     );
-    const old = shadows.texture;
-    const texture = textureOf(baked);
-    shadows.texture = texture;
+    const texture = showBaked(shadows, baked);
     worldUnitsPerTexel = baked.worldUnitsPerTexel;
     shadingMatrix.identity().scale(worldUnitsPerTexel, worldUnitsPerTexel);
     edges.clear();
@@ -60,7 +58,6 @@ export function createObstacleLayer(): ObstacleLayer {
     if (obstacles.length > 0) {
       edges.fill({ texture, matrix: shadingMatrix, textureSpace: "global" });
     }
-    if (old !== Texture.EMPTY) old.destroy(true);
     // A copy: the core hands over new Obstacles in every snapshot, so they are compared by value.
     shadedFor = {
       decoration,
@@ -89,7 +86,7 @@ export function createObstacleLayer(): ObstacleLayer {
     },
 
     destroy() {
-      if (shadows.texture !== Texture.EMPTY) shadows.texture.destroy(true);
+      freeTexture(shadows.texture);
     },
   };
 }
