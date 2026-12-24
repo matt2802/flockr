@@ -23,8 +23,12 @@ describe("a Landscape's Palette", () => {
     expect(new Set(grounds).size).toBe(LANDSCAPES.length);
   });
 
-  it("is Classic's for a Landscape it doesn't know", () => {
-    expect(paletteOf("nowhere")).toEqual(paletteOf("classic"));
+  it.each(LANDSCAPES.map(({ name }) => [name]))("is tied to %s", (name) => {
+    expect(() => paletteOf(name)).not.toThrow();
+  });
+
+  it("is missing for a Landscape that has none, rather than borrowed from another", () => {
+    expect(() => paletteOf("nowhere")).toThrow(/nowhere/);
   });
 
   it.each(LANDSCAPES.map(({ name }) => [name]))(

@@ -117,6 +117,8 @@ const RIVERLANDS: Palette = {
   specks: [0x1f3626, 0x27402c, 0x333a26],
 };
 
+// Keyed by each Landscape's name. A Landscape added without a Palette is caught by the tests, and
+// throws when shown, rather than quietly borrowing another Landscape's colours.
 const PALETTES: Readonly<Record<string, Palette>> = {
   classic: CLASSIC,
   archipelago: ARCHIPELAGO,
@@ -125,9 +127,11 @@ const PALETTES: Readonly<Record<string, Palette>> = {
   riverlands: RIVERLANDS,
 };
 
-/** The Palette of the Landscape named `landscapeName`: Classic's for a name it doesn't know. */
+/** The Palette of the Landscape named `landscapeName`. Throws if that Landscape has none. */
 export function paletteOf(landscapeName: string): Palette {
-  return PALETTES[landscapeName] ?? CLASSIC;
+  const palette = PALETTES[landscapeName];
+  if (!palette) throw new Error(`The Landscape "${landscapeName}" has no Palette`);
+  return palette;
 }
 
 /** `colour` laid over `under` at opacity `alpha`, as one opaque colour. */

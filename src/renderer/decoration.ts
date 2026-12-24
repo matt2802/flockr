@@ -4,9 +4,8 @@
 
 import { paletteOf, type Palette } from "./palette";
 
-/** The Landscape and Random Seed a World's decoration is drawn from, and the Landscape's Palette. */
+/** The Random Seed a World's decoration is drawn from, and its Landscape's Palette. */
 export interface Decoration {
-  readonly landscapeName: string;
   readonly randomSeed: number;
   readonly palette: Palette;
 }
@@ -16,7 +15,7 @@ export interface Decoration {
  * new one each call, so a layer can tell a newly opened World by identity and redraw for it.
  */
 export function decorationOf(landscapeName: string, randomSeed: number): Decoration {
-  return { landscapeName, randomSeed, palette: paletteOf(landscapeName) };
+  return { randomSeed, palette: paletteOf(landscapeName) };
 }
 
 /** How World units scale to screen pixels for the latest display frame. */
