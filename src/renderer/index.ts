@@ -1,5 +1,4 @@
 import {
-  AlphaFilter,
   Application,
   BlurFilter,
   Container,
@@ -27,15 +26,11 @@ import { decorationOf, type Decoration, type View } from "./decoration";
 import { createFrameRateMeter } from "./frameRate";
 import { createGroundLayer } from "./ground";
 import { FOOD_COLOUR } from "./palette";
+import { createThicketLayer } from "./thicket";
 
 // Decoration is drawn in Classic's Palette until the UI says which Landscape the World has.
 const DEFAULT_DECORATION = decorationOf("classic", 0);
 const WALL_COLOUR = 0x1c2433;
-// Thicket is a plain wash of dusky violet from the Palette, unlike the Food Patches' green and
-// Fertile Ground's brown, laid over the Food Patches translucent so that a Patch inside Thicket
-// still shows. The whole layer is drawn opaque and faded at once, so where Thickets overlap no seam
-// builds up.
-const THICKET_ALPHA = 0.28;
 // Fertile Ground is earthy brown rather than a Patch's green, and ringed, so it reads apart from
 // the painted Patches. Its wash and ring dim as its Energy is grown and eaten, so it shows itself
 // temporary, wearing away until it vanishes, as a Carcass does; even nearly spent it stays faint.
@@ -190,13 +185,14 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const obstacleMask = new Graphics();
   obstacles.mask = obstacleMask;
   const foodPatches = new Graphics();
-  const thickets = new Graphics();
-  thickets.filters = [new AlphaFilter({ alpha: THICKET_ALPHA })];
+  const thickets = createThicketLayer();
   const fertileGround = new Graphics();
   // Food Patches, Thicket and Fertile Ground, like Obstacles, may reach past the World's edges, so
   // one mask over the layer that holds them all keeps them inside it.
   const foodPatchMask = new Graphics();
-  const foodPatchLayer = new Container({ children: [foodPatches, thickets, fertileGround] });
+  const foodPatchLayer = new Container({
+    children: [foodPatches, thickets.container, fertileGround],
+  });
   foodPatchLayer.mask = foodPatchMask;
   const food = new Graphics();
   const carcasses = new Graphics();
@@ -419,11 +415,16 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         // Opaque, so that where Patches overlap the wash doesn't build up into a darker seam.
         drawBlobs(foodPatches, snapshot.foodPatches, outlines, palette.foodGround.poor);
       }
-      thickets.position.set(offsetX, offsetY);
-      thickets.scale.set(scale);
+      thickets.update(
+        decoration,
+        snapshot.thickets.length > 0,
+        snapshot.width,
+        snapshot.height,
+        view,
+      );
       if (snapshot.thickets !== drawnThickets) {
         drawnThickets = snapshot.thickets;
-        drawBlobs(thickets, snapshot.thickets, outlines, palette.thicket.base);
+        drawBlobs(thickets.outline, snapshot.thickets, outlines, palette.thicket.base);
       }
       fertileGround.clear();
       for (const ground of snapshot.fertileGround) {
@@ -551,6 +552,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     destroy() {
       ground.destroy();
+      thickets.destroy();
       trailTexture?.destroy(true);
       trailStampRoot.destroy({ children: true });
       trailFadeRoot.destroy({ children: true });
