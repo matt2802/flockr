@@ -50,7 +50,16 @@ const ALLOWLIST: readonly Allowance[] = [
     files: ["tests/lint-boundaries.test.ts"],
     reason: "an ESLint rule's name",
   },
-  { text: /\bSprite\b/g, files: [RENDERER], reason: "PixiJS's Sprite" },
+  {
+    text: /\bSprite\b/g,
+    files: [
+      RENDERER,
+      "src/renderer/ground.ts",
+      "src/renderer/obstacleLayer.ts",
+      "src/renderer/thicket.ts",
+    ],
+    reason: "PixiJS's Sprite, which shows the trails and each baked Decoration texture",
+  },
   { text: /\bcanvas\b/g, files: [RENDERER], reason: "the HTML canvas PixiJS draws on" },
   { text: /\bquality(?=:)/g, files: [RENDERER], reason: "an option of PixiJS's BlurFilter" },
   { text: /(?<=\.)create\b/g, files: [RENDERER], reason: "PixiJS's create()" },

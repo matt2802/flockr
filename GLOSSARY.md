@@ -102,7 +102,7 @@ The **Energy** each **Food** of a **Food Patch** grows with. A rich Patch grows 
 _Avoid_: Food value, quality, density
 
 **Thicket**:
-Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole.
+Dense ground, laid out by a **Landscape** or painted by the user, of any **Blob** shape, as a **Food Patch** is. It slows the **Boids** inside it more the more **Mass** they have, so a small Boid slips through where a big one bogs down: a heavy Boid loses more than half its speed, the lightest hardly any. It changes only how far a Boid moves; its **Upkeep** and its **Turning Circle** stay those of its full speed. It also halves the **Sight** range of a Boid inside it, though not its cone, so Thicket is a trade-off rather than a refuge: a small Boid can slip away from a big hunter in it but can't see what's coming, and a hunter lurking in it is half-blind too. Boids outside still see a Boid inside it as ever, unlike **Shelter**, which hides them. The Sight a Boid pays for stays its whole range. **Food Patches** may overlap it, and **Food** grows in it as in open ground. It acts only on Boids: the **Player** moves through it unhindered. The brush paints one disc a dab, and erasing removes every Thicket it touches, whole. It is drawn as overgrown grass, tall blades crowding up from tufts in its **Landscape's** **Palette** that its **Random Seed** lays out, darker than the **Turf** it may grow over and beneath the Boids, so they stay in sight.
 _Avoid_: Mud, terrain, swamp
 
 **Hazard**:
@@ -118,7 +118,7 @@ The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in p
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
-A small, temporary **Food Patch** of crumbs that a **Carcass** leaves where it lay once it has faded away, growing **Food** that holds exactly the **Energy** the Carcass lost by fading. What was eaten of the Carcass doesn't come back, so a Carcass eaten before it faded leaves none. It grows that Energy at its own pace, whatever the **Environment's** regrowth rate: as fast as an emptied Patch of its area regrows at the usual rate, its area being what holds it when full, so a bigger Carcass leaves wider ground. It goes once all of it has been grown and eaten. Food that can't grow at a point under an **Obstacle** is tried again elsewhere in it, so no Energy is lost or made, unless an Obstacle covers it all over: then what it has still to grow is lost, as a painted Patch's Food is there, and it goes once the Food it grew is eaten. It is a Patch of its own: it never changes or joins a painted Patch, and erasing Patches leaves it alone. Since it recycles Energy rather than adding any, it sits outside the **Food Budget**. How fast Carcasses fade is its only dial.
+A small, temporary **Food Patch** of crumbs that a **Carcass** leaves where it lay once it has faded away, growing **Food** that holds exactly the **Energy** the Carcass lost by fading. What was eaten of the Carcass doesn't come back, so a Carcass eaten before it faded leaves none. It grows that Energy at its own pace, whatever the **Environment's** regrowth rate: as fast as an emptied Patch of its area regrows at the usual rate, its area being what holds it when full, so a bigger Carcass leaves wider ground. It goes once all of it has been grown and eaten. Food that can't grow at a point under an **Obstacle** is tried again elsewhere in it, so no Energy is lost or made, unless an Obstacle covers it all over: then what it has still to grow is lost, as a painted Patch's Food is there, and it goes once the Food it grew is eaten. It is a Patch of its own: it never changes or joins a painted Patch, and erasing Patches leaves it alone. It is drawn as **Turf**, as a painted Patch is, fading as it is used up. Since it recycles Energy rather than adding any, it sits outside the **Food Budget**. How fast Carcasses fade is its only dial.
 _Avoid_: Compost, decay
 
 ### Evolution
@@ -337,6 +337,23 @@ The running log of **Events**, so that cause and effect can be read side by side
 **Trails**:
 Fading streaks left behind moving **Boids**, which the user can switch on to see where they have been. A way of viewing the **World**, not part of it: switching them changes nothing inside it.
 _Avoid_: Tails, motion blur
+
+**Palette**:
+The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, in natural colours: warm, earthy Ground as deep as Canyons' dusty clay earth, **Food Patches** a soft, muted green against it, Obstacles of weathered grey stone, warmed a little where it suits, and overgrown, green-gold Thicket, all muted and dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
+
+**Ground**:
+The floor of the **World**, drawn beneath everything else in an earthy colour of its **Landscape's** **Palette**, with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.
+
+**Speck**:
+A pebble or grass tuft lying on the **Ground**, drawn in its **Landscape's** **Palette**. Specks gather in loose clumps with bare Ground between, laid out by the **Random Seed** so the same World always has the same ones, and never lie on an **Obstacle**: one put down hides the Specks under it, and one taken away shows them again, while the rest stay where they were. A way of viewing the **World**, not part of it: nothing in the World reacts to them, and **Food Patches** and everything else are drawn over them.
+_Avoid_: debris
+
+**Turf**:
+The grown-over ground a **Food Patch** is drawn as: mottled growth in its **Landscape's** **Palette**, tinted from a sparse, dry olive for the poorest **Food Richness** to a lush green for the richest, so rich and poor Patches read apart. One grain runs under every Patch, so where Patches overlap no seam shows. **Fertile Ground** is drawn as Turf too, fading into the Ground as it is used up, with a faint, darker rim. It is not the **Ground** it lies on. A way of viewing the **World**, not part of it.
+_Avoid_: Food ground
+
+**Decoration**:
+Everything the **World** is drawn with that only makes its **Landscape** look its own: the **Ground** and its **Specks**, the **Turf** of **Food Patches**, the shading of **Obstacles** and the shadows they cast, and **Thicket's** overgrown grass. It is drawn in the Landscape's **Palette** and laid out by the World's **Random Seed** alone, so the same World always looks the same, and it lies beneath **Food**, **Carcasses** and **Boids**, so they stay the clearest things on screen. A way of viewing the World, not part of it: nothing in the World reacts to it.
 
 ### On screen
 
