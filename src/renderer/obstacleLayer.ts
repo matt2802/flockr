@@ -1,19 +1,21 @@
 // Obstacles drawn shaded (see obstacleShading.ts). Their shading and shadows are baked each time
 // the Obstacles change. The shadows are laid over the World as one image on the Ground, beneath
-// Food, Carcasses and trails, so they never darken them. Each Obstacle's crisp edge is drawn above
-// those, filled with the shading; one fill serves every Obstacle, so overlapping ones, such as a
-// Ridge's, read as one mass.
+// Food, Carcasses and trails, so they never darken them. The Obstacles are drawn above those, each
+// a disc a little wider than its own, filled with the shading, whose own edge, a little uneven,
+// shows the stone's; one fill serves every Obstacle, so overlapping ones, such as a Ridge's, read
+// as one mass.
 //
 // While the user paints or erases Obstacles they change every few display frames, and baking their
-// shading afresh each time would stutter the brush. So each Obstacle's edge is traced at once, flat
-// in the Palette's Obstacle tone wherever the last shading doesn't reach, and the shading is baked
-// again only once the Obstacles have stood still a moment.
+// shading afresh each time would stutter the brush. So an Obstacle put down since the last bake is
+// drawn at once as a flat disc in the Palette's Obstacle tone, beneath the shading, and one taken
+// away goes with its disc, taking its shading with it; the shading is baked again only once the
+// Obstacles have stood still a moment.
 
 import { Graphics, Matrix, Sprite, Texture } from "pixi.js";
 import type { Obstacle } from "../core";
 import { freeTexture, showBaked } from "./bakedTexture";
 import type { DecoratedWorld, OnScreen } from "./decoration";
-import { obstacleShading } from "./obstacleShading";
+import { OBSTACLE_EDGE_REACH_WORLD_UNITS, obstacleShading } from "./obstacleShading";
 
 // About a sixth of a second at a usual display rate: longer than the gap between brush dabs.
 const SETTLE_DISPLAY_FRAMES = 10;
@@ -64,16 +66,21 @@ export function createObstacleLayer(): ObstacleLayer {
   }
 
   /**
-   * Traces every Obstacle's edge, filled flat in the Palette's Obstacle tone and then with the
-   * shading, which covers every Obstacle it was baked for. The flat fill shows only on Obstacles put
-   * down since, and in the soft rim where the shading is smoothed into the clear texels around it.
+   * Draws every Obstacle put down since the shading was baked flat in the Palette's Obstacle tone,
+   * then every Obstacle with the shading, out as far as the shading's edge can reach.
    */
   function trace(world: DecoratedWorld, obstacles: readonly Obstacle[]): void {
     image.clear();
-    if (obstacles.length > 0) {
-      for (const { x, y, radius } of obstacles) image.circle(x, y, radius);
+    const shaded = new Set((shadedAround ?? []).map(keyOf));
+    const unshaded = obstacles.filter((obstacle) => !shaded.has(keyOf(obstacle)));
+    if (unshaded.length > 0) {
+      for (const { x, y, radius } of unshaded) image.circle(x, y, radius);
       image.fill(world.decoration.palette.obstacle.base);
-      for (const { x, y, radius } of obstacles) image.circle(x, y, radius);
+    }
+    if (obstacles.length > 0) {
+      for (const { x, y, radius } of obstacles) {
+        image.circle(x, y, radius + OBSTACLE_EDGE_REACH_WORLD_UNITS);
+      }
       image.fill({ texture: shading.texture, matrix: shadingMatrix, textureSpace: "global" });
     }
     tracedAround = obstacles;
@@ -103,4 +110,9 @@ export function createObstacleLayer(): ObstacleLayer {
       freeTexture(shading.texture);
     },
   };
+}
+
+/** Where an Obstacle stands and how wide it is, as one key, to tell it among others. */
+function keyOf({ x, y, radius }: Obstacle): string {
+  return `${x},${y},${radius}`;
 }

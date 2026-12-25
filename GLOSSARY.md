@@ -339,7 +339,7 @@ Fading streaks left behind moving **Boids**, which the user can switch on to see
 _Avoid_: Tails, motion blur
 
 **Palette**:
-The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, in natural colours: warm, earthy Ground as deep as Canyons' dusky red earth, **Food Patches** a soft, muted green against it, Obstacles of greyish ochre stone and overgrown, green-gold Thicket, all muted and dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
+The colours a **Landscape's** **World** is drawn in: its **Ground**, **Food Patches**, **Obstacles**, **Thicket** and the rest of its **Decoration**. Each Landscape has its own, in natural colours: warm, earthy Ground as deep as Canyons' dusty clay earth, **Food Patches** a soft, muted green against it, Obstacles of weathered grey stone, warmed a little where it suits, and overgrown, green-gold Thicket, all muted and dark enough that **Boids**, **Food** and **Carcasses** stay the clearest things on screen. A way of viewing the World, not part of it. It is unrelated to the fixed names and colours a **Line-up** draws its **Species** from.
 
 **Ground**:
 The floor of the **World**, drawn beneath everything else in an earthy colour of its **Landscape's** **Palette**, with a faint, uneven texture that its **Random Seed** lays out, so the same World always looks the same. A way of viewing the World, not part of it: nothing in the World reacts to it. Outside the World the screen is plain and darker.

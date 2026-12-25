@@ -102,6 +102,55 @@ describe("an Obstacle's shading", () => {
     expect(Math.max(...averages) - Math.min(...averages)).toBeGreaterThan(8);
   });
 
+  it("shades a Ridge as one continuous mass, with no rhythm at the spacing of its Obstacles", () => {
+    // A long, straight Ridge of overlapping Obstacles, each overlapping the next as Canyons' do.
+    const spacing = 48;
+    const ridge = Array.from({ length: 15 }, (_, index) => ({
+      x: 64 + index * spacing,
+      y: 100,
+      radius: 38,
+    }));
+    // The brightness along the Ridge's spine, averaged across a band well inside it, and over a
+    // few Random Seeds, so the stone's own random roughness averages out and any rhythm left is
+    // the Ridge's.
+    const seeds = [1, 2, 3, 4, 5, 6];
+    const along = Array.from({ length: 14 * spacing }, () => 0);
+    for (const seed of seeds) {
+      const { shading } = obstacleShading(CANYONS, seed, ridge, 800, 200);
+      for (const index of along.keys()) {
+        let sum = 0;
+        for (let y = 80; y <= 120; y++) sum += brightness(texelAt(shading, 64 + index, y));
+        along[index] = (along[index] ?? 0) + sum / 41 / seeds.length;
+      }
+    }
+    const mean = along.reduce((total, value) => total + value, 0) / along.length;
+    // How strongly the brightness rises and falls once per Obstacle along the Ridge.
+    let cosines = 0;
+    let sines = 0;
+    for (const [index, value] of along.entries()) {
+      const angle = (2 * Math.PI * index) / spacing;
+      cosines += (value - mean) * Math.cos(angle);
+      sines += (value - mean) * Math.sin(angle);
+    }
+    const rhythm = (2 * Math.hypot(cosines, sines)) / along.length;
+    expect(rhythm / mean).toBeLessThan(0.02);
+  });
+
+  it("follows the Obstacles' edges to within 2 World units", () => {
+    const obstacles = [OBSTACLE, { x: 240, y: 160, radius: 25 }];
+    const { shading } = obstacleShading(CANYONS, 42, obstacles, WIDTH, HEIGHT);
+    const problems: string[] = [];
+    for (let y = 0.5; y < HEIGHT; y++) {
+      for (let x = 0.5; x < WIDTH; x++) {
+        const edge = Math.min(...obstacles.map((o) => Math.hypot(x - o.x, y - o.y) - o.radius));
+        const alpha = texelAt(shading, x, y)[3];
+        if (edge < -2 && alpha !== 255) problems.push(`clear inside at (${x}, ${y})`);
+        if (edge > 2 && alpha !== 0) problems.push(`solid outside at (${x}, ${y})`);
+      }
+    }
+    expect(problems.slice(0, 5)).toEqual([]);
+  });
+
   it("keeps an Obstacle's looks when another, well apart, is removed", () => {
     const other: Obstacle = { x: 60, y: 60, radius: 20 };
     const withOther = obstacleShading(CANYONS, 42, [other, OBSTACLE], WIDTH, HEIGHT).shading;

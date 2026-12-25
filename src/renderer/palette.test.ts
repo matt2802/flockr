@@ -34,7 +34,7 @@ describe("a Landscape's Palette", () => {
   it.each(LANDSCAPES.map(({ name }) => [name]))(
     "lays %s's Ground in warm earth, as light as Canyons' at least, rather than a night sky",
     (name) => {
-      // Canyons' dusky red earth is the benchmark for how a natural Ground feels.
+      // Canyons' dusty clay earth is the benchmark for how a natural Ground feels.
       const { base } = paletteOf(name).ground;
       expect(luminanceOf(base)).toBeGreaterThanOrEqual(
         luminanceOf(paletteOf("canyons").ground.base),
@@ -58,6 +58,37 @@ describe("a Landscape's Palette", () => {
       const { base, dark, light } = paletteOf(name).ground;
       expect(luminanceOf(dark)).toBeLessThan(luminanceOf(base));
       expect(luminanceOf(light)).toBeGreaterThan(luminanceOf(base));
+    },
+  );
+
+  it("lays Canyons' Ground in muted, dusty clay rather than a strong, dark brown", () => {
+    const channels = [16, 8, 0].map((shift) => (paletteOf("canyons").ground.base >> shift) & 0xff);
+    // How far its channels spread, as a share of the brightest: 0 is pure grey.
+    expect((Math.max(...channels) - Math.min(...channels)) / Math.max(...channels)).toBeLessThan(
+      0.4,
+    );
+  });
+
+  it.each(LANDSCAPES.map(({ name }) => [name]))(
+    "draws %s's Obstacles in weathered grey stone, warm at most, never a strong brown",
+    (name) => {
+      const { base } = paletteOf(name).obstacle;
+      const channels = [16, 8, 0].map((shift) => (base >> shift) & 0xff);
+      const [red = 0, , blue = 0] = channels;
+      // How far its channels spread, as a share of the brightest: 0 is pure grey.
+      expect((Math.max(...channels) - Math.min(...channels)) / Math.max(...channels)).toBeLessThan(
+        0.25,
+      );
+      expect(red).toBeGreaterThanOrEqual(blue);
+    },
+  );
+
+  it.each(LANDSCAPES.map(({ name }) => [name]))(
+    "keeps %s's Obstacles clear against its Ground and its Turf",
+    (name) => {
+      const { obstacle, ground, turf } = paletteOf(name);
+      expect(contrastRatio(obstacle.base, ground.base)).toBeGreaterThan(2.5);
+      expect(contrastRatio(obstacle.base, turf.rich)).toBeGreaterThan(1.6);
     },
   );
 });

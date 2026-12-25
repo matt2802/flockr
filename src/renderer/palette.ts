@@ -36,8 +36,8 @@ export const BOID_EDGE_COLOUR = 0x14120e;
 
 // Every Landscape is drawn in natural, earthy colours, muted and dark so Boids, Food and Carcasses
 // stay the clearest things on screen, but warm, as soil is, so the World never reads as a night
-// sky. Canyons' dusky red earth sets how deep and how warm a Ground is. Each Palette grows from
-// three colours of its own: its Ground, the greyish ochre of its Obstacles' stone and the grass of
+// sky. Canyons' dusty clay earth sets how deep a Ground is. Each Palette grows from
+// three colours of its own: its Ground, the weathered grey of its Obstacles' stone and the grass of
 // its Thicket. The rest are worked out from those.
 
 // A Food Patch's Turf is the Ground grown over with green, a soft, muted highlight against the
@@ -75,7 +75,7 @@ const BLACK = 0x000000;
 interface PaletteSource {
   /** Its Ground: a muted, dark, warm, earthy colour. */
   readonly ground: number;
-  /** Its Obstacles' stone: a greyish ochre. */
+  /** Its Obstacles' stone: a weathered grey, warmed a little where it suits the Landscape. */
   readonly stone: number;
   /** Its Thicket's grass. */
   readonly grass: number;
@@ -108,16 +108,17 @@ function paletteFrom({ ground, stone, grass }: PaletteSource): Palette {
   };
 }
 
-// Classic is olive earth, with weathered, greyish ochre stone and meadow grass.
-const CLASSIC = paletteFrom({ ground: 0x34301a, stone: 0x8a7a5c, grass: 0x4a5424 });
-// Archipelago's islands are grey shore sand, with sea-worn grey stone and coastal grass.
-const ARCHIPELAGO = paletteFrom({ ground: 0x38322a, stone: 0x84786a, grass: 0x40542c });
-// Canyons' Ridges of reddish, greyish ochre stone rise from dusky red earth, tufted with dry grass.
-const CANYONS = paletteFrom({ ground: 0x33221a, stone: 0x8f7656, grass: 0x58522a });
-// Oasis is dark sand around its green, with pale, greyish ochre stone and reedy grass.
-const OASIS = paletteFrom({ ground: 0x3e3220, stone: 0x908068, grass: 0x525a28 });
+// Classic is olive earth, with weathered stone, grey warmed with a little ochre, and meadow grass.
+const CLASSIC = paletteFrom({ ground: 0x34301a, stone: 0x7e7a6e, grass: 0x4a5424 });
+// Archipelago's islands are grey shore sand, with sea-worn, cool grey stone and coastal grass.
+const ARCHIPELAGO = paletteFrom({ ground: 0x38322a, stone: 0x7c7a74, grass: 0x40542c });
+// Canyons' Ridges of weathered, greyish sandstone rise from dusty clay earth, tufted with dry
+// grass.
+const CANYONS = paletteFrom({ ground: 0x382c25, stone: 0x857868, grass: 0x58522a });
+// Oasis is dark sand around its green, with pale, sun-bleached stone and reedy grass.
+const OASIS = paletteFrom({ ground: 0x3e3220, stone: 0x888172, grass: 0x525a28 });
 // Riverlands is dark, loamy soil along its River, with mossy grey stone and lush grass.
-const RIVERLANDS = paletteFrom({ ground: 0x30291a, stone: 0x80785e, grass: 0x3e5626 });
+const RIVERLANDS = paletteFrom({ ground: 0x352e20, stone: 0x76766a, grass: 0x3e5626 });
 
 // Keyed by each Landscape's name. A Landscape added without a Palette is caught by the tests, and
 // throws when shown, rather than quietly borrowing another Landscape's colours.
