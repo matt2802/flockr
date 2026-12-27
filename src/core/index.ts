@@ -4,14 +4,14 @@ export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
 export { massLawsOf } from "./mass";
 export type { MassLaws } from "./mass";
-export type { Tallies } from "./tallies";
+export type { MeatTally, SpeciesFoodWebTally, Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
 export { FOOD_BUDGET_PER_TICK, foodBudgetShareOf } from "./foodBudget";
 export { LANDSCAPES, landscapeConditions, landscapeNamed } from "./landscapes";
 export type { Landscape, LandscapeLayout } from "./landscapes";
-export type { TemplateChoice } from "./templates";
+export type { NewcomerKind } from "./newcomers";
 export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
 export { discsOf } from "./geometry";
 export type { Disc, KeptBlob } from "./geometry";
@@ -20,7 +20,9 @@ export {
   ENVIRONMENT_BOUNDS,
   FOOD_PATCH_BRUSH_RADIUS,
   MAX_LIVING_SPECIES,
-  TEMPLATES,
+  NEWCOMER_JITTER,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
   TRAIT_BOUNDS,
 } from "./tunables";
 export type {

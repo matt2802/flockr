@@ -1,5 +1,4 @@
-import { createTallies, tallySnapshotOf, type Tallies } from "./tallies";
-import { livingAveragesOf, newSpeciesSeed } from "./acclimatise";
+import { createTallies, growFoodWeb, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
@@ -39,7 +38,7 @@ import {
   type Thicket,
 } from "./thicket";
 import type { PlayerState } from "./steering";
-import type { TemplateChoice } from "./templates";
+import { newcomerSeed, type NewcomerKind } from "./newcomers";
 import { runTick, type TickWorld } from "./tick";
 import {
   averageTraitsOf,
@@ -137,10 +136,10 @@ export type Action =
       readonly name: string;
       readonly colour: string;
       /**
-       * The Template its Seed is drawn from, by the World's generator, then acclimatised to the
-       * living Boids of its kind (ADR 0008). Without one its Seed is the default Seed.
+       * The kind of Plain Seed its Seed is drawn near, by the World's generator (ADR 0009).
+       * Without one its Seed is the default Seed.
        */
-      readonly template?: TemplateChoice;
+      readonly kind?: NewcomerKind;
     }
   | {
       /**
@@ -625,10 +624,9 @@ export function createWorld(conditions: InitialConditions): World {
   function apply(action: Action): void {
     switch (action.type) {
       case "createSpecies": {
-        const { name, colour, template } = action;
-        // Drawn here, as the action applies, so that it is acclimatised to the Boids living now
-        // and replays from the World's generator.
-        const seed = template && newSpeciesSeed(template, livingAveragesOf(boids), random);
+        const { name, colour, kind } = action;
+        // Drawn here, as the action applies, so that it replays from the World's generator.
+        const seed = kind && newcomerSeed(kind, random);
         registry.add(seed ? { name, colour, seed } : { name, colour });
         break;
       }
@@ -701,6 +699,9 @@ export function createWorld(conditions: InitialConditions): World {
       const action = pendingActions.shift();
       if (action) apply(action);
     }
+    // Species are added by actions, here, or by Speciation, in the last Phase of a Tick, so
+    // growing the Food Web before each Tick keeps the hot path from ever indexing past it.
+    growFoodWeb(tallies.foodWeb, registry.species.length);
     runTick(tickWorld);
     tick++;
     registry.samplePopulations();
@@ -712,6 +713,8 @@ export function createWorld(conditions: InitialConditions): World {
    */
   function takeSnapshot(): WorldSnapshot {
     const speciesCount = registry.species.length;
+    // A Species Speciation founded in the last Tick has its row, all zeros, before it eats.
+    growFoodWeb(tallies.foodWeb, speciesCount);
     const deepestLineageDepths = new Array<number>(speciesCount).fill(0);
     resetTraitStatistics(snapshotTraitStatistics, speciesCount);
     const snapshotBoids: BoidSnapshot[] = new Array<BoidSnapshot>(boids.count);

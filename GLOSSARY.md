@@ -50,11 +50,14 @@ _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
 A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles**, **Thicket** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
-_Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
+_Avoid_: Map, scenario, level
 
 **Line-up**:
-The **Species** a **Landscape** starts a **World** with. Classic's is fixed; every other Landscape draws its own from **Templates** by its **Random Seed**, each Landscape favouring the Templates its Food and **Obstacles** suit: one or two herbivore Species, one carnivore Species and sometimes a scavenger, named and coloured from a fixed palette without repeats. Drawing it never moves the Landscape's layout.
+The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Coral and Blue; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
 _Avoid_: Roster
+
+**Plain Seed**:
+One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -70,7 +73,7 @@ A named, coloured group of **Boids** that recognise one another as their own kin
 _Avoid_: Type, team, faction, class
 
 **Herbivore** / **Carnivore**:
-The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, a random herbivore or carnivore **Template**, and **Acclimatisation**, which counts each living Boid by its own Diet.
+The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**, and the kind of a **Newcomer**, whose Seed is drawn near the Plain Seed of that kind.
 
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
@@ -114,7 +117,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
@@ -280,16 +283,8 @@ _Avoid_: pointer mode, cursor mode
 The starting **Genome** given to a **Species** when it is created, from which evolution proceeds.
 _Avoid_: Starting stats, preset
 
-**Template**:
-A named recipe for **Seeds**, such as "grazer" or "hunter": a central Seed and a jitter on each **Trait**, from which every use draws a fresh Seed, so no two Species drawn from one Template start alike. The jitter is wide enough that a Template is a starting direction rather than a fixed role: what a Species does follows from its **Traits** alone. It leaves the **Thicket** **Attitude** at ignore, where every Seed starts it. The first are grazer (a herbivore suited to rich bushes), darter (a small, fast herbivore suited to scattered crumbs), hunter and scavenger (drawn to **Carcasses**). A Species the user creates takes its Seed from a Template they pick, or from a random herbivore or carnivore one, and then through **Acclimatisation**.
-_Avoid_: Preset, archetype
-
 **Newcomer**:
-A **Species** the user creates in a running **World**, as against the Species of its **Line-up**, and that Species' **Boids**. It joins Boids that selection has been at work on, so its **Seed** goes through **Acclimatisation**; it gets no other help, and may go **Extinct** like any Species (ADR 0008).
-
-**Acclimatisation**:
-What a new **Species'** **Seed** goes through after it is drawn from a **Template**: its speed, **Toughness**, **Sight** range and cone and **Diet** **Attitude** are drawn afresh near the averages of the **World's** living **herbivores**, or of its living **carnivores** for a carnivore Seed, each **Boid** counted by its own Diet. A **Newcomer** starts where evolution has taken the Boids it joins, while its other **Traits** stay the Template's. With no living Boid of its kind the Seed stays the Template's draw, as at a **Landscape's** first **Tick**, where every **Line-up** is drawn the same way. It is the only help a Newcomer gets: no Boid is ever protected (ADR 0008).
-_Avoid_: Protection, grace period, head start
+A **Species** the user creates in a running **World**, and that Species' **Boids**. Its **Seed** is drawn near the **Plain Seed** of the kind the user picks, herbivore or carnivore, with no help beyond that. It meets residents that selection has already been at work on, so for now it is not yet their equal (ADR 0009).
 
 **Species Edit**:
 A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.
@@ -306,8 +301,12 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
 _Avoid_: Relationships, food chain, interaction matrix
+
+**Niche**:
+A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**), its size, and whether it herds. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
+_Avoid_: archetype
 
 **Species Card**:
 A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
@@ -316,7 +315,7 @@ A live summary of a **Species**: its population, the average and spread of its *
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
 **Tallies**:
-Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused, and, for each **Species**, the **Energy** it kept from **Food** and from each other Species' kills and **Carcasses**, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. A Species' Mouthfuls of a Carcass its own Bites made count as eating its kill, not as eating a Carcass. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
 _Avoid_: Stats, metrics, telemetry
 
 **In Play**:
@@ -326,7 +325,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species Families** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently.
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway Trait** in size or speed), which it judges but doesn't require until they become part of the bar.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

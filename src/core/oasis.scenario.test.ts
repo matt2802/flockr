@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landscape, livingFamilies } from "../../tests/seamHelpers";
+import { landscape, livingSpecies } from "../../tests/seamHelpers";
 import { createWorld, landscapeConditions } from ".";
 
 // A seeded scenario test for Oasis. The Balance Bar runs it for ten minutes at normal speed over
@@ -9,7 +9,7 @@ import { createWorld, landscapeConditions } from ".";
 const oasis = landscape("oasis");
 
 describe("Oasis", () => {
-  it("keeps at least 2 Species Families alive around its ringed bush, without intervention", () => {
+  it("keeps at least 2 Species alive around its ringed bush, without intervention", () => {
     for (const randomSeed of [1, 2]) {
       const world = createWorld(landscapeConditions(oasis, randomSeed));
       const start = world.snapshot();
@@ -20,7 +20,7 @@ describe("Oasis", () => {
       world.advance(15_000);
 
       const end = world.snapshot();
-      expect(livingFamilies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
+      expect(livingSpecies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
       // Its ring is in play: Boids spend some of their time in Thicket.
       expect(end.tallies.boidTicksInThicket, `Random Seed ${randomSeed}`).toBeGreaterThan(
         end.tallies.boidTicks / 100,

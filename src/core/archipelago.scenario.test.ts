@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landscape, livingFamilies } from "../../tests/seamHelpers";
+import { landscape, livingSpecies } from "../../tests/seamHelpers";
 import { createWorld, landscapeConditions } from ".";
 
 // A seeded scenario test for Archipelago. The balance harness runs it for ten minutes at normal
@@ -9,7 +9,7 @@ import { createWorld, landscapeConditions } from ".";
 const archipelago = landscape("archipelago");
 
 describe("Archipelago", () => {
-  it("keeps at least 2 Species Families alive, without intervention", () => {
+  it("keeps at least 2 Species alive, without intervention", () => {
     for (const randomSeed of [1, 2]) {
       const world = createWorld(landscapeConditions(archipelago, randomSeed));
       const start = world.snapshot();
@@ -19,7 +19,7 @@ describe("Archipelago", () => {
       expect(world.snapshot().boids.length).toBeGreaterThan(start.boids.length / 2);
       world.advance(15_000);
 
-      expect(livingFamilies(world.snapshot()), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(
+      expect(livingSpecies(world.snapshot()), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(
         2,
       );
     }

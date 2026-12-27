@@ -87,8 +87,8 @@ function sensingAndMoving(world: TickWorld): void {
  */
 function eating(world: TickWorld): void {
   const { boids, food, carcasses, bounds, tallies } = world;
-  eat(food, FOOD_SOURCE, boids, bounds, tallies.food);
-  eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses);
+  eat(food, FOOD_SOURCE, boids, bounds, tallies.food, tallies.foodWeb);
+  eat(carcasses, CARCASS_SOURCE, boids, bounds, tallies.carcasses, tallies.foodWeb);
   fadeCarcasses(carcasses, world.environment.carcassFadeTicks, food, tallies.fertileGround);
 }
 

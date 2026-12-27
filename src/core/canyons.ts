@@ -2,7 +2,7 @@ import { foodPatchOf } from "./food";
 import type { Disc } from "./geometry";
 import { sizeForFoodBudget } from "./foodBudget";
 import type { Landscape } from "./landscapes";
-import { lineUpFrom } from "./lineUps";
+import { plainLineUp } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random } from "./random";
 import { CANYONS_LAYOUT, LANDSCAPE_WORLD_SIZE } from "./tunables";
@@ -44,7 +44,7 @@ export const CANYONS: Landscape = {
     );
     return { obstacles, foodPatches };
   },
-  lineUp: (random) => lineUpFrom(CANYONS_LAYOUT.lineUp, random),
+  lineUp: plainLineUp,
 };
 
 interface Ridge {

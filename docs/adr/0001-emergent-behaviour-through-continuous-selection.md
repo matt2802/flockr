@@ -14,6 +14,6 @@ A Boid recognises its own Species and nothing else. Its Attitudes towards other 
 
 ## Consequences
 
-- Balance is hard to guarantee: Species can go Extinct or stagnate. The levers for this are Environment controls, Seeds and Templates, and re-Spawning Extinct Species, never hard-coded roles.
+- Balance is hard to guarantee: Species can go Extinct or stagnate. The levers for this are Environment controls, Seeds and Templates, and re-Spawning Extinct Species, never hard-coded roles. _(Amended: Templates are gone; Worlds and Newcomers start from Plain Seeds (ADR 0009).)_
 - Everything interesting is a measured population statistic, so readability depends on the Species Card, Population Graph and Event Feed. These are core to the product, not polish.
 - User sliders cannot simply "set cohesion", because that would fight evolution. Users act through a deliberate Species Edit, by changing the Environment, or by placing in-World things such as Food Patches, Hazards and Shelter. There is no magic lever.

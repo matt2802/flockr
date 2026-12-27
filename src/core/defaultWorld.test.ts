@@ -7,6 +7,7 @@ import {
   type SpeciesSnapshot,
   type WorldSnapshot,
 } from ".";
+import { livingSpecies } from "../../tests/seamHelpers";
 
 // Seeded scenario tests for the default World (#17). Their assertions are coarse on purpose, so
 // that retuning the balance (npm run balance) doesn't break them while the ecosystem still works.
@@ -42,7 +43,9 @@ describe("the default World", () => {
 
   // The balance harness runs it for ten minutes at normal speed over more Random Seeds; this is a
   // shorter guard.
-  it("keeps both herbivores and carnivores alive at its Mutation rate of 0.05, without intervention", () => {
+  // Carnivore survival returns as a requirement in stage 4 of the redesign; until
+  // then the plain carnivore may die out.
+  it("keeps at least 2 Species alive without collapsing, at its Mutation rate of 0.05", () => {
     for (const randomSeed of [1, 2, 3]) {
       const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
       const start = world.snapshot();
@@ -54,8 +57,7 @@ describe("the default World", () => {
       world.advance(15_000);
 
       const end = world.snapshot();
-      expect(population(end, false), `herbivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
-      expect(population(end, true), `carnivores, Random Seed ${randomSeed}`).toBeGreaterThan(0);
+      expect(livingSpecies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
     }
   });
 

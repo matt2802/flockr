@@ -1,10 +1,10 @@
 import type { CSSProperties, FormEvent } from "react";
-import type { Action, SpeciesSnapshot, TemplateChoice } from "../core";
+import type { Action, NewcomerKind, SpeciesSnapshot } from "../core";
 import { Panel, type PanelLayout } from "./Panel";
 import { SpeciesCard } from "./SpeciesCard";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
 import { buttonStyle } from "./styles";
-import { DEFAULT_TEMPLATE_CHOICE, TEMPLATE_CHOICES } from "./templateChoices";
+import { DEFAULT_NEWCOMER_KIND, NEWCOMER_KINDS } from "./newcomerKinds";
 
 /**
  * What the user has set in the Species Panel that the World knows nothing of. Its holder keeps it,
@@ -12,26 +12,26 @@ import { DEFAULT_TEMPLATE_CHOICE, TEMPLATE_CHOICES } from "./templateChoices";
  * the Docks and Floating, which would lose a half-typed name.
  */
 export interface SpeciesPanelInput {
-  /** The name, colour and Template picked so far for a new Species. */
+  /** The name, colour and kind picked so far for a new Species. */
   readonly newName: string;
   readonly newColour: string;
-  readonly newTemplate: TemplateChoice;
+  readonly newKind: NewcomerKind;
   readonly extinctShown: boolean;
 }
 
 export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
   newName: "",
   newColour: "#ffd166",
-  newTemplate: DEFAULT_TEMPLATE_CHOICE,
+  newKind: DEFAULT_NEWCOMER_KIND,
   extinctShown: false,
 };
 
 /**
- * A Species the user asks for, as the createSpecies action carries it, always with a Template: its
- * Seed is drawn from the Template and acclimatised to the World it joins (ADR 0008).
+ * A Species the user asks for, as the createSpecies action carries it, always with a kind: its
+ * Seed is drawn near the Plain Seed of that kind (ADR 0009).
  */
 export type NewSpecies = Required<
-  Pick<Extract<Action, { type: "createSpecies" }>, "name" | "colour" | "template">
+  Pick<Extract<Action, { type: "createSpecies" }>, "name" | "colour" | "kind">
 >;
 
 // How far a Species nests under the Species it split from, within its Species Family.
@@ -103,7 +103,7 @@ export function SpeciesPanel({
   onInputChange,
   layout,
 }: SpeciesPanelProps) {
-  const { newName, newColour, newTemplate, extinctShown } = input;
+  const { newName, newColour, newKind, extinctShown } = input;
   const selected = species.find((entry) => entry.id === selectedSpeciesId);
   const selectedParent = species.find((entry) => entry.id === selected?.parentSpeciesId);
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
@@ -143,7 +143,7 @@ export function SpeciesPanel({
     event.preventDefault();
     const trimmed = newName.trim();
     if (trimmed === "") return;
-    onCreateSpecies({ name: trimmed, colour: newColour, template: newTemplate });
+    onCreateSpecies({ name: trimmed, colour: newColour, kind: newKind });
     onInputChange({ ...input, newName: "" });
   }
 
@@ -184,16 +184,16 @@ export function SpeciesPanel({
       )}
       <form onSubmit={create} style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
         <select
-          aria-label="New Species Template"
-          value={newTemplate}
+          aria-label="New Species kind"
+          value={newKind}
           onChange={(event) => {
-            const picked = TEMPLATE_CHOICES.find(({ choice }) => choice === event.target.value);
-            if (picked) onInputChange({ ...input, newTemplate: picked.choice });
+            const picked = NEWCOMER_KINDS.find(({ kind }) => kind === event.target.value);
+            if (picked) onInputChange({ ...input, newKind: picked.kind });
           }}
           style={{ ...inputStyle, flexBasis: "100%" }}
         >
-          {TEMPLATE_CHOICES.map(({ choice, label }) => (
-            <option key={choice} value={choice}>
+          {NEWCOMER_KINDS.map(({ kind, label }) => (
+            <option key={kind} value={kind}>
               {label}
             </option>
           ))}

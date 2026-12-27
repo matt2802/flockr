@@ -2,13 +2,12 @@ import { foodPatchOf, foodRegrowthPerTickOf, type FoodPatch } from "./food";
 import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
 import { discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
-import { lineUpFrom } from "./lineUps";
+import { plainLineUp } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random } from "./random";
 import { ARCHIPELAGO_LAYOUT, LANDSCAPE_WORLD_SIZE } from "./tunables";
 
 const {
-  lineUp,
   richnessMouthfuls,
   foodPatchCount,
   patchShareOfEvenShare,
@@ -30,7 +29,7 @@ export const ARCHIPELAGO: Landscape = {
   name: "archipelago",
   label: "Archipelago",
   layOut: (random) => ({ foodPatches: foodPatchesOf(random) }),
-  lineUp: (random) => lineUpFrom(lineUp, random),
+  lineUp: plainLineUp,
 };
 
 /**

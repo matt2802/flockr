@@ -67,7 +67,9 @@ function after(
 describe("Tallies", () => {
   it("start at nothing", () => {
     const { tallies } = createWorld({ ...roomy, boids: [placed(500, 500)] }).snapshot();
-    expect(Object.values(tallies).every((value) => value === 0)).toBe(true);
+    const { foodWeb, ...counts } = tallies;
+    expect(Object.values(counts).every((value) => value === 0)).toBe(true);
+    expect(foodWeb.every((row) => row.foodKept === 0 && row.meat.length === 0)).toBe(true);
   });
 
   it("count each Reproduction, and each Death by wounds or by starvation", () => {

@@ -10,13 +10,7 @@ export function landscape(name: string): Landscape {
   return found;
 }
 
-/** How many Species Families have a living Boid: each traced to the Species that founded it. */
-export function livingFamilies({ species }: WorldSnapshot): number {
-  const byId = new Map(species.map((entry) => [entry.id, entry]));
-  const founderOf = (id: number): number => {
-    const parent = byId.get(id)?.parentSpeciesId ?? null;
-    return parent === null ? id : founderOf(parent);
-  };
-  return new Set(species.filter((entry) => entry.population > 0).map(({ id }) => founderOf(id)))
-    .size;
+/** How many Species have a living Boid. */
+export function livingSpecies({ species }: WorldSnapshot): number {
+  return species.filter((entry) => entry.population > 0).length;
 }
