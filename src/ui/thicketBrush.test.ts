@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, TRAIT_BOUNDS, type Genome } from "../core";
+import { createWorld, TRAIT_BOUNDS, type BoidSnapshot, type Genome } from "../core";
 import { TOOLS } from "./tools";
 
 const EAST = 0;
@@ -7,18 +7,13 @@ const watcher = { x: 500, y: 500, headingRadians: EAST };
 const DAB_RADIUS = TOOLS.paintThicket.brushRadius;
 
 /**
- * The Sights the watcher is asked for, at the far end of the Sight area each could be: the World
- * cuts any over the Sight area cap down to one it allows, so each is read back from a snapshot.
- * They run from the widest cone at its longest range to the longest range at its widest cone.
+ * The Sights the watcher is asked for, from the least to the most Sight Rating and from the
+ * narrowest to the widest Sight shape, each read back from a snapshot as the range and cone they
+ * give.
  */
-const SIGHTS_ASKED: readonly Partial<Genome>[] = [
-  { sightRange: 40, sightConeWidthRadians: 2 * Math.PI },
-  { sightRange: 50, sightConeWidthRadians: 2 * Math.PI },
-  { sightRange: 75, sightConeWidthRadians: 2 * Math.PI },
-  { sightRange: 100, sightConeWidthRadians: 2 * Math.PI },
-  { sightRange: TRAIT_BOUNDS.sightRange.max, sightConeWidthRadians: 1 },
-  { sightRange: TRAIT_BOUNDS.sightRange.max, sightConeWidthRadians: 2 * Math.PI },
-];
+const SIGHTS_ASKED: readonly Partial<Genome>[] = [0, 10, 20].flatMap((sightRating) =>
+  [0, 0.5, 1].map((sightShape) => ({ sightRating, sightShape })),
+);
 
 /** The watcher's heading after one tick with one dab of the Thicket brush at (x, y). */
 function headingAfter(sight: Partial<Genome>, thicketAttitude: number, x: number, y: number) {
@@ -35,20 +30,22 @@ function headingAfter(sight: Partial<Genome>, thicketAttitude: number, x: number
 }
 
 /** The Sight the World gives a watcher asked for `asked`. */
-function sightGiven(asked: Partial<Genome>): Pick<Genome, "sightRange" | "sightConeWidthRadians"> {
+function sightGiven(
+  asked: Partial<Genome>,
+): Pick<BoidSnapshot, "sightRange" | "sightConeWidthRadians"> {
   const world = createWorld({
     randomSeed: 1,
     width: 1000,
     height: 1000,
     boids: [{ ...watcher, genome: asked }],
   });
-  const genome = world.snapshot().boids[0]?.genome;
-  if (!genome) throw new Error("The watcher is missing");
-  return { sightRange: genome.sightRange, sightConeWidthRadians: genome.sightConeWidthRadians };
+  const boid = world.snapshot().boids[0];
+  if (!boid) throw new Error("The watcher is missing");
+  return { sightRange: boid.sightRange, sightConeWidthRadians: boid.sightConeWidthRadians };
 }
 
 describe("The Thicket brush", () => {
-  it("paints a dab a Boid notices anywhere in its Sight, at any Sight the Sight area allows", () => {
+  it("paints a dab a Boid notices anywhere in its Sight, at any Sight Rating and Sight shape", () => {
     const { min: flee, max: chase } = TRAIT_BOUNDS.thicketAttitude;
     let dabsTried = 0;
     for (const asked of SIGHTS_ASKED) {
@@ -65,8 +62,8 @@ describe("The Thicket brush", () => {
           // A Boid that notices the dab is steered by it, towards it when chasing Thicket and
           // away when fleeing it, so the two turn it differently; one that misses it isn't.
           const where = `Sight ${sight.sightRange.toFixed(0)} wide ${halfCone.toFixed(2)}, dab ${distance.toFixed(0)} at ${angle.toFixed(2)}`;
-          expect(headingAfter(sight, chase, x, y), where).not.toBeCloseTo(
-            headingAfter(sight, flee, x, y),
+          expect(headingAfter(asked, chase, x, y), where).not.toBeCloseTo(
+            headingAfter(asked, flee, x, y),
             9,
           );
           dabsTried++;

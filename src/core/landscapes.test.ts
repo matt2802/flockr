@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   DEFAULT_WORLD,
+  discsOf,
   FOOD_BUDGET_PER_TICK,
   foodBudgetShareOf,
-  discsOf,
-  LANDSCAPES,
   landscapeConditions,
   landscapeNamed,
+  LANDSCAPES,
+  ratingOf,
   TRAIT_BOUNDS,
   type Disc,
   type FoodPatch,
@@ -109,7 +110,13 @@ describe("a Landscape's line-up", () => {
       }),
       lineUp: (random) => {
         for (let d = 0; d < draws; d++) random();
-        return [{ name: "Grazer", colour: "#88cc88", seed: { speed: 1 + random() } }];
+        return [
+          {
+            name: "Grazer",
+            colour: "#88cc88",
+            seed: { speedRating: ratingOf("speedRating", 1 + random()) },
+          },
+        ];
       },
     });
     const conditions = (draws: number) => landscapeConditions(withLineUpDrawing(draws), 7);
@@ -147,8 +154,9 @@ describe("every Landscape but Classic", () => {
         expect(herbivore?.seed?.foodAttitude).toBe(1);
         expect(carnivore?.seed?.diet).toBe(1);
         expect(carnivore?.seed?.foodAttitude).toBe(0);
-        // The same build: the carnivore differs from the herbivore in what it eats, not how it is made.
-        for (const trait of ["size", "speed", "sightRange", "toughness"] as const) {
+        // The same build but for Bite traded for Toughness: the carnivore differs from the herbivore
+        // in what it eats and how it fights, not how it moves or sees.
+        for (const trait of ["size", "speedRating", "sightRating", "sightShape"] as const) {
           expect(carnivore?.seed?.[trait], trait).toBe(herbivore?.seed?.[trait]);
         }
         expect(new Set(lineUp.map(({ name }) => name)).size).toBe(lineUp.length);

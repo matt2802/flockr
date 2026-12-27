@@ -11,7 +11,7 @@ import {
 import {
   DEFAULT_FOOD_RICHNESS,
   massLawsOf,
-  TRAIT_BOUNDS,
+  SIGHT_CONE_BOUNDS,
   type BoidSnapshot,
   type Landscape,
   type Obstacle,
@@ -537,7 +537,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
  * outline with its own sine and cosine rather than a PixiJS transform.
  */
 function drawBoid(outlines: Graphics, eyes: Graphics, boid: BoidSnapshot, view: View): void {
-  const { size, diet, sightConeWidthRadians } = boid.genome;
+  const { size, diet } = boid.genome;
   const radius = size * view.scale;
   const cos = Math.cos(boid.headingRadians);
   const sin = Math.sin(boid.headingRadians);
@@ -555,7 +555,7 @@ function drawBoid(outlines: Graphics, eyes: Graphics, boid: BoidSnapshot, view: 
   outlines.poly(outline);
 
   if (radius < EYE_MIN_BOID_RADIUS_PIXELS) return;
-  const eyeAngle = eyeAngleRadians(sightConeWidthRadians);
+  const eyeAngle = eyeAngleRadians(boid.sightConeWidthRadians);
   const along = Math.cos(eyeAngle) * OUTLINE_HALF_LENGTH * EYE_REACH * radius;
   const across = Math.sin(eyeAngle) * OUTLINE_HALF_WIDTH * EYE_REACH * radius;
   const eyeRadius = radius * EYE_RADIUS_RATIO;
@@ -597,7 +597,7 @@ function drawHoverOverlay(
   const y = view.offsetY + boid.y * scale;
   const colour = snapshot.species[boid.speciesId]?.colour ?? BRUSH_COLOUR;
   const heading = boid.headingRadians;
-  const halfWidth = boid.genome.sightConeWidthRadians / 2;
+  const halfWidth = boid.sightConeWidthRadians / 2;
   overlay
     .moveTo(x, y)
     .arc(x, y, boid.sightRange * scale, heading - halfWidth, heading + halfWidth)
@@ -631,7 +631,7 @@ function drawHoverOverlay(
 
 /** Each eye's angle off the heading: wider apart the wider the Sight cone. */
 function eyeAngleRadians(sightConeWidthRadians: number): number {
-  const { min, max } = TRAIT_BOUNDS.sightConeWidthRadians;
+  const { min, max } = SIGHT_CONE_BOUNDS;
   const breadth = (sightConeWidthRadians - min) / (max - min);
   return (
     EYE_ANGLE_NARROWEST_CONE_RADIANS +

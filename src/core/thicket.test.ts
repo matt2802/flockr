@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, TRAIT_BOUNDS, type BoidPlacement, type Genome } from ".";
+import { createWorld, ratingOf, TRAIT_BOUNDS, type BoidPlacement, type Genome } from ".";
 
 const EAST = 0;
 
+// World units each of these Boids moves per tick on open ground.
+const SPEED = 2;
 // Nothing steers these Boids towards or away from anything, so only Thicket changes how far they move.
-const STILL_MINDED: Partial<Genome> = { foodAttitude: 0, playerAttitude: 0, speed: 2 };
+const STILL_MINDED: Partial<Genome> = {
+  foodAttitude: 0,
+  playerAttitude: 0,
+  speedRating: ratingOf("speedRating", SPEED),
+};
 
 const LIGHTEST: Partial<Genome> = {
   ...STILL_MINDED,
   size: TRAIT_BOUNDS.size.min,
-  toughness: TRAIT_BOUNDS.toughness.min,
+  toughnessRating: TRAIT_BOUNDS.toughnessRating.min,
 };
 const DEFAULT_SIZED: Partial<Genome> = { ...STILL_MINDED };
 const HEAVIEST: Partial<Genome> = {
   ...STILL_MINDED,
   size: TRAIT_BOUNDS.size.max,
-  toughness: TRAIT_BOUNDS.toughness.max,
+  toughnessRating: TRAIT_BOUNDS.toughnessRating.max,
 };
 
 /** Thicket over the World's left half; its right half is open ground. */
@@ -44,7 +50,7 @@ function moveFractions(x: number, genomes: readonly Partial<Genome>[]): number[]
   return world.snapshot().boids.map((boid, i) => {
     const start = boids[i];
     const distance = start ? Math.hypot(boid.x - start.x, boid.y - start.y) : 0;
-    return distance / boid.genome.speed;
+    return distance / SPEED;
   });
 }
 
@@ -93,7 +99,7 @@ describe("Thicket", () => {
     const unslowed = distanceInATick();
     const slowed = distanceInATick();
 
-    expect(unslowed).toBeCloseTo(HEAVIEST.speed ?? 0, 9);
+    expect(unslowed).toBeCloseTo(SPEED, 9);
     expect(slowed).toBeLessThan(unslowed / 2);
     expect(world.snapshot().thickets).toEqual([{ x: 120, y: 150, radius: 60, moreDiscs: [] }]);
   });
@@ -115,7 +121,7 @@ describe("Thicket", () => {
     world.advance(1);
 
     const boid = world.snapshot().boids[0];
-    expect(boid && Math.hypot(boid.x - 100, boid.y - 150)).toBeCloseTo(HEAVIEST.speed ?? 0, 9);
+    expect(boid && Math.hypot(boid.x - 100, boid.y - 150)).toBeCloseTo(SPEED, 9);
     expect(world.snapshot().thickets).toEqual([
       expect.objectContaining({ x: 350, y: 50, radius: 30 }),
     ]);

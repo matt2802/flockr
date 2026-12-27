@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { RATING_NAMES, physiqueOf, ratingOf, type RatingGenes } from ".";
+import { RATING_NAMES, physiqueOf, ratingOf, type RatingTraits } from ".";
 
 const PLAIN_SHAPE = 7 / 11;
-const plain: RatingGenes = {
+const plain: RatingTraits = {
   speedRating: 10,
   sightRating: 10,
   biteRating: 10,

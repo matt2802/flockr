@@ -3,6 +3,8 @@ import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
   massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
   TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
@@ -20,8 +22,11 @@ const roomy = {
 
 // Mass 0.25 and 4: a sixteenfold difference. Slow, so each turns tightly enough to keep finding
 // the Food of a small Patch.
-const SMALL: Partial<Genome> = { size: 2, toughness: 0, speed: 0.5 };
-const BIG: Partial<Genome> = { size: 8, toughness: 0, speed: 0.5 };
+const SLOW_SPEED_RATING = ratingOf("speedRating", 0.5);
+const SMALL: Partial<Genome> = { size: 2, toughnessRating: 0, speedRating: SLOW_SPEED_RATING };
+const BIG: Partial<Genome> = { size: 8, toughnessRating: 0, speedRating: SLOW_SPEED_RATING };
+// Sight all round: every Sight shape at its widest.
+const ALL_ROUND = 1;
 
 /** A small, poor Food Patch round the middle of the World: about a dozen Food. */
 const smallPatch = { x: 500, y: 500, radius: 40, richness: 10 };
@@ -42,14 +47,16 @@ describe("the Gut", () => {
     }
 
     expect(foodLeftAfter(BIG)).toBe(0);
-    // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third.
-    expect(foodLeftAfter(SMALL)).toBeGreaterThan(8);
+    // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third. Its
+    // Sight and Bite at the top of their Ratings make it pay enough Power to live that it doesn't
+    // reproduce while this runs, and change nothing of its Gut.
+    expect(foodLeftAfter({ ...SMALL, sightRating: 20, biteRating: 20 })).toBeGreaterThan(8);
   });
 });
 
 describe("Gut fill", () => {
   it("is 0 for an empty Gut, and what the Gut holds as a part of its capacity once it has eaten", () => {
-    const genome = { size: 8, toughness: 0 };
+    const genome = { size: 8, toughnessRating: 0 };
     const world = createWorld({
       ...roomy,
       foodPatches: [{ x: 500, y: 500, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max }],
@@ -59,7 +66,7 @@ describe("Gut fill", () => {
 
     world.advance(1);
     const eater = world.snapshot().boids[0];
-    const { gutCapacity } = massLawsOf({ ...genome, speed: 0 });
+    const { gutCapacity } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome });
     expect(eater?.gut).toBeGreaterThan(0);
     expect(eater?.gutFill).toBeCloseTo((eater?.gut ?? NaN) / gutCapacity, 12);
   });
@@ -72,9 +79,9 @@ describe("Sated", () => {
     // again. It starts hungry, and is followed only until it reproduces, so it eats alone.
     const generalist = {
       size: 1.5,
-      toughness: 0,
-      speed: 0.2,
-      sightConeWidthRadians: 2 * Math.PI,
+      toughnessRating: 0,
+      speedRating: 0,
+      sightShape: ALL_ROUND,
       diet: 0.3,
     };
     const world = createWorld({
@@ -87,7 +94,7 @@ describe("Sated", () => {
       })),
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: generalist, energy: 1 }],
     });
-    const { gutCapacity, mouthful } = massLawsOf(generalist);
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...generalist });
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
 
     let satedTicks = 0;
@@ -120,9 +127,9 @@ describe("Sated", () => {
     // and lasts far longer than the run.
     const generalist = {
       size: 1.5,
-      toughness: 0,
-      speed: 0.2,
-      sightConeWidthRadians: 2 * Math.PI,
+      toughnessRating: 0,
+      speedRating: 0,
+      sightShape: ALL_ROUND,
       diet: 0.45,
       foodAttitude: 0,
       carcassAttitude: 1,
@@ -211,7 +218,7 @@ describe("Digestion", () => {
     // no Mouthful ever finds a Food too small for it. It sees all round, so it circles back to the
     // pile once it has room again. It starts hungry, and is followed only until it reproduces, so it
     // eats alone.
-    const tiny = { size: 1.5, toughness: 0, speed: 0.2, sightConeWidthRadians: 2 * Math.PI };
+    const tiny = { size: 1.5, toughnessRating: 0, speedRating: 0, sightShape: ALL_ROUND };
     const world = createWorld({
       ...roomy,
       foodPatches: Array.from({ length: 5 }, () => ({
@@ -222,7 +229,7 @@ describe("Digestion", () => {
       })),
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 1 }],
     });
-    const { gutCapacity, mouthful } = massLawsOf(tiny);
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...tiny });
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
 
     let before = foodEnergy();
@@ -271,7 +278,7 @@ describe("Digestion", () => {
         eaten: grown - (world.snapshot().food[0]?.energy ?? 0),
       };
     }
-    const { energyCapacity } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { energyCapacity } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
 
     // A pure herbivore puts all it eats in its Gut.
     const hungry = gutAfterEatingWith(20);
@@ -294,19 +301,22 @@ describe("the foraging design quantities", () => {
   }
 
   it("are scaled from the Upkeep the World charges a Boid of Mass 1, whatever shape Upkeep takes", () => {
-    // The default Seed's size with no Toughness: Mass 1, the Boid the foraging rates are scaled from.
-    const massOne = { toughness: 0 };
-    expect(massLawsOf({ speed: 1.5, size: 4, ...massOne }).mass).toBe(1);
+    // The default Seed's size and speed with no Toughness: Mass 1, the Boid the foraging rates are
+    // scaled from. The Power its Toughness Rating gave is made up in Bite, which adds no Mass, so its
+    // Power is a plain Boid's 100.
+    const massOne = { toughnessRating: 0, biteRating: 10 * 2 ** (2 / 3) };
+    expect(massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...massOne }).mass).toBe(1);
     const world = createWorld({
       ...roomy,
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: massOne, energy: 10 }],
     });
+    expect(world.snapshot().boids[0]?.power).toBeCloseTo(100, 9);
     world.advance(1);
     const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
 
     // Its Digestion is the design's multiple of that Upkeep, to the last few digits, so a reference
     // worked out apart from what the World charges fails here as soon as the two differ.
-    const { digestionEnergyPerTick } = massLawsOf({ speed: 0, size: 4, ...massOne });
+    const { digestionEnergyPerTick } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...massOne });
     expect(digestionEnergyPerTick / upkeep).toBeCloseTo(3, 9);
   });
 
@@ -315,9 +325,12 @@ describe("the foraging design quantities", () => {
       ...roomy,
       foodPatches: pileOfFood(20),
       // Hungry enough that Digestion never pauses and it doesn't reproduce while this runs.
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0 }, energy: 20 }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { toughnessRating: 0 }, energy: 20 }],
     });
-    const { gutCapacity, digestionEnergyPerTick } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { gutCapacity, digestionEnergyPerTick } = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      toughnessRating: 0,
+    });
     const gut = () => world.snapshot().boids[0]?.gut ?? NaN;
 
     // It eats only while its Gut has room for a whole Mouthful, a fifth of it, so it fills to
@@ -346,7 +359,7 @@ describe("the foraging design quantities", () => {
   it("let a small Boid with modest Sight and Bite digest at least twice its Upkeep", () => {
     // Size 2 with no Toughness, a quarter of the Mass of a default-sized Boid with none, with the default Sight and half its Bite: small
     // Boids are cheap to keep alive, so being small costs being eaten, not starving.
-    const small = { size: 2, toughness: 0, bite: 0.5 };
+    const small = { size: 2, toughnessRating: 0, biteRating: ratingOf("biteRating", 0.5) };
     const world = createWorld({
       ...roomy,
       boids: [{ x: 500, y: 500, headingRadians: EAST, genome: small, energy: 10 }],
@@ -355,15 +368,16 @@ describe("the foraging design quantities", () => {
     const upkeep = 10 - (world.snapshot().boids[0]?.energy ?? NaN);
 
     expect(upkeep).toBeGreaterThan(0);
-    expect(massLawsOf({ speed: 0, size: 2, toughness: 0 }).digestionEnergyPerTick).toBeGreaterThan(
-      2 * upkeep,
-    );
+    expect(
+      massLawsOf({ ...PLAIN_HERBIVORE_SEED, size: 2, toughnessRating: 0 }).digestionEnergyPerTick,
+    ).toBeGreaterThan(2 * upkeep);
   });
 
   it("take in several times what Digestion moves while eating, at every Mass the Traits allow", () => {
-    const lightest = { size: TRAIT_BOUNDS.size.min, toughness: TRAIT_BOUNDS.toughness.min };
-    const heaviest = { size: TRAIT_BOUNDS.size.max, toughness: TRAIT_BOUNDS.toughness.max };
-    for (const genome of [lightest, { size: 4, toughness: 0 }, heaviest]) {
+    const { size, toughnessRating } = TRAIT_BOUNDS;
+    const lightest = { size: size.min, toughnessRating: toughnessRating.min };
+    const heaviest = { size: size.max, toughnessRating: toughnessRating.max };
+    for (const genome of [lightest, { size: 4, toughnessRating: 0 }, heaviest]) {
       // On the richest Food there is, so that even the heaviest Boid's first Mouthful is whole.
       const world = createWorld({
         ...roomy,
@@ -380,7 +394,7 @@ describe("the foraging design quantities", () => {
       for (; ticksPerMouthful < 1000 && foodEnergy() === left; ticksPerMouthful++) world.advance(1);
       const intakePerTick = (grown - left) / ticksPerMouthful;
       expect(intakePerTick).toBeGreaterThan(
-        3 * massLawsOf({ ...genome, speed: 0 }).digestionEnergyPerTick,
+        3 * massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).digestionEnergyPerTick,
       );
     }
   });

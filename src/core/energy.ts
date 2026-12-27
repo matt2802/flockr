@@ -1,7 +1,7 @@
 import { appendBoid, deriveFromGenome, type BoidBuffers } from "./boids";
 import { wasHeldThisTick } from "./eating";
 import type { Environment } from "./environment";
-import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { mutateTraits, TRAIT_COUNT } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
 import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
@@ -16,12 +16,10 @@ import type { RunningTallies } from "./tallies";
  * and a held Boid pays nothing for moving (ADR 0005).
  */
 export function spendEnergy(boids: BoidBuffers, environment: Environment): void {
-  const { energy, livingEnergyPerTick, mass, traits } = boids;
+  const { energy, livingEnergyPerTick, mass, speed: speeds } = boids;
   const { movementCost } = environment;
   for (let i = 0; i < boids.count; i++) {
-    const speed = wasHeldThisTick(boids, i)
-      ? 0
-      : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
+    const speed = wasHeldThisTick(boids, i) ? 0 : (speeds[i] ?? 0);
     const upkeep = upkeepEnergyPerTickOf(
       livingEnergyPerTick[i] ?? 0,
       mass[i] ?? 0,

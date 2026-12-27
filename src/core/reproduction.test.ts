@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   massLawsOf,
+  PLAIN_HERBIVORE_SEED,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
@@ -60,7 +61,7 @@ describe("Reproduction", () => {
 
   it("goes on tick after tick while Boids have Energy enough, with no generations", () => {
     // No Mutation, so every Child has its parent's Mass and needs the same Energy to reproduce.
-    const { reproductionEnergy } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const world = createWorld({
       ...roomy,
       environment: { mutationRate: 0 },

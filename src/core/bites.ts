@@ -24,6 +24,9 @@ const MIN_LEDGER_CAPACITY = 16;
 export interface BitingBoids extends CueSource, EatingTimes {
   readonly count: number;
   readonly traits: Float64Array;
+  /** Each Boid's Bite and Toughness, as its Ratings give them (`PhysiqueCache`). */
+  readonly bite: Float64Array;
+  readonly toughness: Float64Array;
   /** What a Bite takes: Health, never Energy (ADR 0006). */
   readonly health: Float64Array;
   readonly species: Int32Array;
@@ -56,18 +59,13 @@ export function createBiteLedger(): BiteLedger {
   };
 }
 
-/** The strength of Boid `biter`'s Bite: the Health it takes each tick from a target of no Toughness. */
-function biteOf(traits: Float64Array, biter: number): number {
-  return traits[biter * TRAIT_COUNT + TRAIT_INDEX.bite] ?? 0;
-}
-
 /**
  * Writes down that `biter` Bites `target` this tick with a Bite of strength `bite`, cut by the
- * target's Toughness.
+ * target's Toughness, from each Boid's `toughness`.
  */
 function recordBite(
   ledger: BiteLedger,
-  traits: Float64Array,
+  toughness: Float64Array,
   biter: number,
   target: number,
   bite: number,
@@ -81,10 +79,7 @@ function recordBite(
   }
   ledger.biter[ledger.count] = biter;
   ledger.target[ledger.count] = target;
-  ledger.wound[ledger.count] = woundOf(
-    bite,
-    traits[target * TRAIT_COUNT + TRAIT_INDEX.toughness] ?? 0,
-  );
+  ledger.wound[ledger.count] = woundOf(bite, toughness[target] ?? 0);
   ledger.count++;
 }
 
@@ -96,7 +91,7 @@ function recordBite(
  */
 function settleBites(
   ledger: BiteLedger,
-  traits: Float64Array,
+  bites: Float64Array,
   health: Float64Array,
   tally: BiteTally,
 ): void {
@@ -104,7 +99,7 @@ function settleBites(
   for (let b = 0; b < ledger.count; b++) {
     const t = target[b] ?? 0;
     health[t] = (health[t] ?? 0) - (wound[b] ?? 0);
-    tally.strength += biteOf(traits, biter[b] ?? 0);
+    tally.strength += bites[biter[b] ?? 0] ?? 0;
     tally.wounds += wound[b] ?? 0;
   }
   tally.bites += ledger.count;
@@ -128,7 +123,7 @@ export function biteBoids(
   bounds: WorldBounds,
   tally: BiteTally,
 ): void {
-  const { species, traits, x: xs, y: ys } = boids;
+  const { species, traits, bite: bites, toughness, x: xs, y: ys } = boids;
   ledger.count = 0;
   // Every fight has a chaser in it, so only the Boids that may chase need to search for one.
   let chasers = 0;
@@ -167,14 +162,15 @@ export function biteBoids(
       ) {
         continue;
       }
-      const biteOfI = biteOf(traits, i);
-      const biteOfJ = biteOf(traits, j);
-      recordBite(ledger, traits, i, j, biteOfI);
-      recordBite(ledger, traits, j, i, biteOfJ);
+      // Each Bite's strength: the Health it takes each tick from a target of no Toughness.
+      const biteOfI = bites[i] ?? 0;
+      const biteOfJ = bites[j] ?? 0;
+      recordBite(ledger, toughness, i, j, biteOfI);
+      recordBite(ledger, toughness, j, i, biteOfJ);
       // Ending it twice is the same as once, so the order Boids are visited in can't matter.
       if (biteOfI > 0 && endEatingTime(boids, j)) tally.mealsInterrupted++;
       if (biteOfJ > 0 && endEatingTime(boids, i)) tally.mealsInterrupted++;
     }
   }
-  settleBites(ledger, traits, boids.health, tally);
+  settleBites(ledger, bites, boids.health, tally);
 }

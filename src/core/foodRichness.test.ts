@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type FoodPatch, type Genome } from ".";
+import { createWorld, ratingOf, type BoidPlacement, type FoodPatch, type Genome } from ".";
 
 const EAST = 0;
 const FLIES = 0;
 const GRAZERS = 1;
 // Mass 0.56 at three times the speed, against Mass 2.25.
-const FLY: Partial<Genome> = { speed: 3, size: 3, toughness: 0 };
-const GRAZER: Partial<Genome> = { speed: 1, size: 6, toughness: 0 };
+const FLY: Partial<Genome> = {
+  speedRating: ratingOf("speedRating", 3),
+  size: 3,
+  toughnessRating: 0,
+};
+const GRAZER: Partial<Genome> = {
+  speedRating: ratingOf("speedRating", 1),
+  size: 6,
+  toughnessRating: 0,
+};
 
 // The same area of Food Patch in both layouts, so both regrow the same Energy per tick.
 const AREA = Math.PI * 120 * 120;

@@ -1,3 +1,4 @@
+import { TRAIT_INDEX } from "./genome";
 import {
   PLAIN_POWER,
   POWER_PRICE_EXPONENT,
@@ -18,8 +19,8 @@ export const RATING_NAMES = [
 ] as const;
 export type RatingName = (typeof RATING_NAMES)[number];
 
-/** The traits the Rating maths reads: the four Ratings and Sight shape. */
-export type RatingGenes = { readonly [Name in RatingName]: number } & {
+/** The Traits the Rating maths reads: the four Ratings and Sight shape. */
+export type RatingTraits = { readonly [Name in RatingName]: number } & {
   readonly sightShape: number;
 };
 
@@ -33,15 +34,34 @@ export interface Physique {
   readonly power: number;
 }
 
-/** The Power one Rating costs: its share of a plain Boid's Power, on a rising curve. */
+/** Where each Rating is kept in a Genome's stretch of the per-Boid Trait buffer, in RATING_NAMES order. */
+const RATING_INDEXES = Int32Array.from(RATING_NAMES, (name) => TRAIT_INDEX[name]);
+
+/**
+ * The Power one Rating costs: its share of a plain Boid's Power, on a rising curve. A Rating outside
+ * its bounds is priced as the nearest bound.
+ */
 export function priceOf(rating: number): number {
-  return (PLAIN_POWER / RATING_NAMES.length) * (rating / 10) ** POWER_PRICE_EXPONENT;
+  const r = clamp(rating, RATING_BOUNDS.min, RATING_BOUNDS.max);
+  return (PLAIN_POWER / RATING_NAMES.length) * (r / 10) ** POWER_PRICE_EXPONENT;
 }
 
 /** The Power of a Boid with these Ratings: the sum of their prices. */
-export function powerOf(traits: RatingGenes): number {
+export function powerOf(traits: RatingTraits): number {
   let power = 0;
   for (const name of RATING_NAMES) power += priceOf(traits[name]);
+  return power;
+}
+
+/**
+ * The Power of the Genome at `base` in the per-Boid Trait buffer: the same sum as `powerOf`, read
+ * straight from the buffer so the hot path allocates nothing.
+ */
+export function powerOfTraits(traits: Float64Array, base: number): number {
+  let power = 0;
+  for (let r = 0; r < RATING_INDEXES.length; r++) {
+    power += priceOf(traits[base + (RATING_INDEXES[r] ?? 0)] ?? 0);
+  }
   return power;
 }
 
@@ -50,7 +70,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** The quantity a Rating gives: piecewise-linear through its quantities at 0, 10 and 20. */
-function quantityOf(name: RatingName, rating: number): number {
+export function quantityOf(name: RatingName, rating: number): number {
   const { atZero, atTen, atTwenty } = RATING_SCALES[name];
   const r = clamp(rating, RATING_BOUNDS.min, RATING_BOUNDS.max);
   return r <= 10
@@ -58,13 +78,27 @@ function quantityOf(name: RatingName, rating: number): number {
     : atTen + (atTwenty - atTen) * ((r - 10) / 10);
 }
 
-export function physiqueOf(traits: RatingGenes): Physique {
-  const shape = clamp(traits.sightShape, SIGHT_SHAPE_BOUNDS.min, SIGHT_SHAPE_BOUNDS.max);
-  const cone = SIGHT_CONE_BOUNDS.min + shape * (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
-  const area = quantityOf("sightRating", traits.sightRating);
+/** The width of the Sight cone a Sight shape gives, in radians: wider as the shape rises. */
+export function sightConeWidthOf(sightShape: number): number {
+  const shape = clamp(sightShape, SIGHT_SHAPE_BOUNDS.min, SIGHT_SHAPE_BOUNDS.max);
+  return SIGHT_CONE_BOUNDS.min + shape * (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
+}
+
+/** The Sight range that spreads the area a Sight Rating gives over a cone of this width. */
+export function sightRangeOf(sightRating: number, sightConeWidthRadians: number): number {
+  const area = quantityOf("sightRating", sightRating);
+  return clamp(
+    Math.sqrt((2 * area) / sightConeWidthRadians),
+    SIGHT_RANGE_BOUNDS.min,
+    SIGHT_RANGE_BOUNDS.max,
+  );
+}
+
+export function physiqueOf(traits: RatingTraits): Physique {
+  const cone = sightConeWidthOf(traits.sightShape);
   return {
     speed: quantityOf("speedRating", traits.speedRating),
-    sightRange: clamp(Math.sqrt((2 * area) / cone), SIGHT_RANGE_BOUNDS.min, SIGHT_RANGE_BOUNDS.max),
+    sightRange: sightRangeOf(traits.sightRating, cone),
     sightConeWidthRadians: cone,
     bite: quantityOf("biteRating", traits.biteRating),
     toughness: quantityOf("toughnessRating", traits.toughnessRating),

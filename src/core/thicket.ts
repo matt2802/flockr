@@ -83,7 +83,7 @@ export function isInThicket(thickets: Thickets, x: number, y: number): boolean {
 /**
  * How many rays a Boid looks along for Thicket each side of straight ahead, spread evenly out to
  * the edges of its Sight cone, and at how many distances, evenly spaced out to its Sight range, it
- * looks along each: rings of points. Enough that, at any Sight the Sight area allows, no point of
+ * looks along each: rings of points. Enough that, at any Sight Rating and Sight shape, no point of
  * its Sight is as far from one of them as a dab of the Thicket brush reaches, so a Boid doesn't miss
  * a dab it can see (src/ui/thicketBrush.test.ts). The rays each side are four because the gap
  * between them is found by halving twice (findThicketEdgeInSight).

@@ -94,6 +94,8 @@ export function steerBoids(world: SteeringWorld): void {
     forwardY: forwardYs,
     nextGroupSize,
     traits,
+    sightRange: sightRanges,
+    sightConeWidthRadians: sightConeWidths,
     maxTurnRadiansPerTick,
   } = boids;
   const { width, height, wraparound } = bounds;
@@ -118,16 +120,14 @@ export function steerBoids(world: SteeringWorld): void {
     const traitBase = i * TRAIT_COUNT;
     // Thicket cuts how far a Boid inside it sees, and so everything it sees, but not how it
     // responds to what it still sees: cohesion below is scaled by its whole Sight range.
-    const wholeSightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
+    const wholeSightRange = sightRanges[i] ?? 0;
     const inThicket = isInThicket(thickets, x, y);
     inThickets[i] = inThicket ? 1 : 0;
     if (inThicket) inThicketCount++;
     const sightRange = sightRangeWhere(inThicket, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
     // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
-    const sightConeMinCosine = Math.cos(
-      (traits[traitBase + TRAIT_INDEX.sightConeWidthRadians] ?? 0) / 2,
-    );
+    const sightConeMinCosine = Math.cos((sightConeWidths[i] ?? 0) / 2);
     viewer.x = x;
     viewer.y = y;
     viewer.forwardX = forwardX;
@@ -329,7 +329,7 @@ function obstacleAvoidanceHeading(
  */
 export function moveBoids(world: SteeringWorld): void {
   const { boids, obstacles, bounds, random } = world;
-  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, traits, mass } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, speed: speeds, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
@@ -337,7 +337,7 @@ export function moveBoids(world: SteeringWorld): void {
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const startX = xs[i] ?? 0;
     const startY = ys[i] ?? 0;
-    let speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
+    let speed = speeds[i] ?? 0;
     if (inThicket[i] === 1) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
     let x = startX + Math.cos(heading) * speed;
     let y = startY + Math.sin(heading) * speed;

@@ -31,14 +31,14 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
-    genome: { toughness: 0, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
   };
 }
 
 // Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run. Of
 // Mass 1, like a default Seed's Boid.
-const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speed: 0.2, size: 4 };
+const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speedRating: 0, size: 4 };
 
 interface Feast {
   /**
@@ -222,7 +222,7 @@ describe("Carcasses", () => {
 
   it("sets how fast a Carcass is eaten by the eater's Mass, not its Bite", () => {
     const plain = feast({ ...SCAVENGER, diet: 1 }, 20);
-    expect(feast({ ...SCAVENGER, diet: 1, bite: 10 }, 20).carcassLoss).toBeCloseTo(
+    expect(feast({ ...SCAVENGER, diet: 1, biteRating: 20 }, 20).carcassLoss).toBeCloseTo(
       plain.carcassLoss,
       9,
     );

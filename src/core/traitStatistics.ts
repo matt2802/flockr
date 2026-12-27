@@ -3,14 +3,22 @@ import { TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
 import { DEFAULT_SEED } from "./tunables";
 
 // The quantities in `SpeciesAverages`, in the order the statistics lay them out.
-const AVERAGE_NAMES = ["mass", "health", "healthFraction", "energyCapacity", "gutFill"] as const;
+const AVERAGE_NAMES = [
+  "mass",
+  "health",
+  "healthFraction",
+  "energyCapacity",
+  "gutFill",
+  "power",
+] as const;
 const AVERAGE_COUNT = AVERAGE_NAMES.length;
 type AverageName = (typeof AVERAGE_NAMES)[number];
 
 /**
- * What a Species' living Boids average of the quantities Mass sets and of how whole and how full
- * they are: Mass, Health, Health fraction, Energy Capacity and Gut fill. Each is averaged over the
- * Boids, not worked out from the average Traits, since Mass grows faster than size.
+ * What a Species' living Boids average of the quantities Mass sets, of how whole and how full they
+ * are, and of their Power: Mass, Health, Health fraction, Energy Capacity, Gut fill and Power. Each
+ * is averaged over the Boids, not worked out from the average Traits, since Mass grows faster than
+ * size and Power faster than the Ratings.
  */
 export type SpeciesAverages = { readonly [Name in AverageName]: number };
 

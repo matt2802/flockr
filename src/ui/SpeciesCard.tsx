@@ -1,5 +1,11 @@
 import { Fragment, type CSSProperties } from "react";
-import { TRAIT_NAMES, type Genome, type SpeciesSnapshot, type TraitName } from "../core";
+import {
+  physiqueOf,
+  TRAIT_NAMES,
+  type Genome,
+  type SpeciesSnapshot,
+  type TraitName,
+} from "../core";
 import { iconButtonStyle, PANEL_GAP } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
 
@@ -27,6 +33,21 @@ function formatAttitudeSpread(value: number): string {
   return value.toFixed(2);
 }
 
+/** A Rating on its 0–20 scale: "10.0 / 20". */
+function formatRating(value: number): string {
+  return `${value.toFixed(1)} / 20`;
+}
+
+/** A Spread of a Rating, in Rating points. */
+function formatRatingSpread(value: number): string {
+  return value.toFixed(1);
+}
+
+/** A speed in World units per tick, as World units per second at normal speed. */
+function formatSpeed(speed: number): string {
+  return `${(speed * TICKS_PER_SECOND).toFixed(0)} u/s`;
+}
+
 type Section = "Physical" | "Flocking" | "Diet and Attitudes";
 
 /**
@@ -34,7 +55,8 @@ type Section = "Physical" | "Flocking" | "Diet and Attitudes";
  * radians for display, and the section it sits under. Keyed by every TraitName, so a new Trait
  * won't compile until it has a row. A Trait whose value reads as a word or a direction ("chase",
  * "carnivore") gets a `formatSpread`, since its Spread is a plain distance; the others show their
- * Spread in the same units as the value.
+ * Spread in the same units as the value. A Rating shows on its 0–20 scale, with the physical
+ * quantity it gives in the row's tooltip (`describe`), read from the Species' average Genome.
  */
 const TRAIT_DISPLAY: {
   readonly [Name in TraitName]: {
@@ -42,30 +64,55 @@ const TRAIT_DISPLAY: {
     label: string;
     format: (value: number) => string;
     formatSpread?: (value: number) => string;
+    describe?: (genome: Genome) => string;
   };
 } = {
-  speed: {
+  speedRating: {
     section: "Physical",
     label: "Speed",
-    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} u/s`,
+    format: formatRating,
+    formatSpread: formatRatingSpread,
+    describe: (genome) => `Speed Rating: ${formatSpeed(physiqueOf(genome).speed)}`,
   },
   size: { section: "Physical", label: "Size", format: (value) => `${value.toFixed(1)} u` },
-  sightRange: {
+  sightRating: {
     section: "Physical",
-    label: "Sight range",
-    format: (value) => `${value.toFixed(0)} u`,
+    label: "Sight",
+    format: formatRating,
+    formatSpread: formatRatingSpread,
+    describe: (genome) => {
+      const { sightRange, sightConeWidthRadians } = physiqueOf(genome);
+      return (
+        `Sight Rating: the area Sight covers, ${sightRange.toFixed(0)} u out across a ` +
+        `${radiansToDegrees(sightConeWidthRadians).toFixed(0)}° cone at this Sight shape`
+      );
+    },
   },
-  sightConeWidthRadians: {
+  sightShape: {
     section: "Physical",
-    label: "Sight cone",
-    format: (value) => `${radiansToDegrees(value).toFixed(0)}°`,
+    label: "Sight shape",
+    format: (value) => value.toFixed(2),
+    describe: () =>
+      "How Sight's area splits between range and cone: 0 sees narrow and far, 1 wide and near",
   },
-  bite: {
+  biteRating: {
     section: "Physical",
     label: "Bite",
-    format: (value) => `${(value * TICKS_PER_SECOND).toFixed(0)} Health/s`,
+    format: formatRating,
+    formatSpread: formatRatingSpread,
+    describe: (genome) =>
+      `Bite Rating: ${(physiqueOf(genome).bite * TICKS_PER_SECOND).toFixed(0)} Health/s ` +
+      "before the target's Toughness",
   },
-  toughness: { section: "Physical", label: "Toughness", format: (value) => value.toFixed(2) },
+  toughnessRating: {
+    section: "Physical",
+    label: "Toughness",
+    format: formatRating,
+    formatSpread: formatRatingSpread,
+    describe: (genome) =>
+      `Toughness Rating: Toughness ${physiqueOf(genome).toughness.toFixed(2)}, which cuts ` +
+      "every Bite and adds Mass",
+  },
   separationWeight: {
     section: "Flocking",
     label: "Separation",
@@ -162,8 +209,8 @@ function formatTicks(ticks: number): string {
 
 /**
  * A live summary of one Species, shown in the Species Panel: where it split from, its population,
- * its average Traits with their Spread beside its Seed, its average Mass, Health, Energy Capacity
- * and Gut fill, and how far its deepest line has evolved.
+ * its average Traits with their Spread beside its Seed, its average Mass, Power, Health, Energy
+ * Capacity and Gut fill, and how far its deepest line has evolved.
  */
 export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProps) {
   const average: Genome | null = species.averageTraits;
@@ -231,7 +278,7 @@ export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProp
         </thead>
         <tbody>
           {TRAIT_NAMES.map((name, index) => {
-            const { section, label, format, formatSpread = format } = TRAIT_DISPLAY[name];
+            const { section, label, format, formatSpread = format, describe } = TRAIT_DISPLAY[name];
             const previous = TRAIT_NAMES[index - 1];
             const startsSection = !previous || TRAIT_DISPLAY[previous].section !== section;
             return (
@@ -243,7 +290,7 @@ export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProp
                     </th>
                   </tr>
                 )}
-                <tr>
+                <tr title={describe?.(average ?? species.seed)}>
                   <td>{label}</td>
                   <td style={cellStyle}>{average ? format(average[name]) : "–"}</td>
                   <td style={{ ...cellStyle, ...mutedStyle }}>
@@ -262,6 +309,13 @@ export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProp
       >
         <span>Average Mass</span>
         <span>{averages ? averages.mass.toFixed(2) : "–"}</span>
+      </div>
+      <div
+        style={{ display: "flex", justifyContent: "space-between" }}
+        title="How strong the Species' Boids are on average: the sum of their Ratings' prices, each point dearer the higher the Rating already is. A plain Boid, every Rating at 10, has a Power of 100. Power costs Energy as a share of living, and Mutation pulls it back towards 100."
+      >
+        <span>Average Power</span>
+        <span>{averages ? averages.power.toFixed(0) : "–"}</span>
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}

@@ -1,6 +1,6 @@
 // The Balance Bar every Landscape must pass in the balance harness before it ships (ADR 0007),
 // apart from the harness's running and printing so that it can be tested. It asks that several
-// Species survive, not that fixed roles do: which Species survive, and the speed, Mass and Diet
+// Species survive, not that fixed roles do: which Species survive, and the speed Rating, Mass and Diet
 // they end with, may differ from seed to seed, and the harness reports them without judging them.
 // Beside it sit the redesign's success criteria, which it judges but doesn't require.
 
@@ -41,7 +41,8 @@ const { seedsWithCarnivores, nichesNeeded, seedsWithNiches, mostSeedsSharingNich
 
 /** What the bar reports of a Species at the end of a run: averages over its living Boids. */
 export interface EndingAverages {
-  readonly speed: number;
+  /** Its average speed Rating, from 0 to 20. */
+  readonly speedRating: number;
   readonly mass: number;
   readonly diet: number;
   readonly thicketAttitude: number;
@@ -184,7 +185,7 @@ export interface SuccessReport {
   readonly differentEndings: Condition;
   /** Always "not checked" in stage 1: Power arrives in stage 2. */
   readonly power: Condition;
-  /** Pass when no run at the default rate flags size or speed as a Runaway Trait. */
+  /** Pass when no run at the default rate flags size or the speed Rating as a Runaway Trait. */
   readonly runaways: Condition;
 }
 
@@ -257,7 +258,7 @@ export function judgeSuccessCriteria(
     finding: "Power arrives in stage 2",
   };
 
-  const flagged = runaways.filter(({ trait }) => trait === "size" || trait === "speed");
+  const flagged = runaways.filter(({ trait }) => trait === "size" || trait === "speedRating");
   const runawayLabel = `no Runaway size or speed Trait, at ${defaultRate}×`;
   const runawayCondition: Condition =
     atDefault.length === 0

@@ -260,10 +260,14 @@ export interface BoidSnapshot {
   readonly headingRadians: number;
   readonly genome: Genome;
   /**
-   * How far the Boid sees from where it is: its Sight range Trait, cut while it is in Thicket. Its
-   * Sight cone's width is the Trait's whatever the ground.
+   * How far the Boid sees from where it is: the range its Sight Rating and Sight shape give, cut
+   * while it is in Thicket.
    */
   readonly sightRange: number;
+  /** The full width of the Boid's Sight cone, from its Sight shape, whatever the ground. */
+  readonly sightConeWidthRadians: number;
+  /** The Boid's Power: the sum of its Ratings' prices, 100 for a plain Boid (ADR 0010). */
+  readonly power: number;
   /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
@@ -339,7 +343,7 @@ export interface SpeciesSnapshot {
   readonly traitSpread: Genome | null;
   /**
    * The averages over the Species' living Boids of their Mass, Health, Health fraction, Energy
-   * Capacity and Gut fill; null when it has none.
+   * Capacity, Gut fill and Power; null when it has none.
    */
   readonly averages: SpeciesAverages | null;
   /** The highest Lineage Depth among the Species' living Boids; 0 when it has none. */
@@ -732,12 +736,14 @@ export function createWorld(conditions: InitialConditions): World {
       const health = boids.health[i] ?? 0;
       const gutFill = gut / gutCapacityOf(mass);
       const healthFraction = health / maxHealthOf(mass);
+      const power = boids.power[i] ?? 0;
       gatherAverages(snapshotTraitStatistics, speciesId, {
         mass,
         health,
         healthFraction,
         energyCapacity: energyCapacityOf(mass),
         gutFill,
+        power,
       });
       const eating = isHeld(boids, i);
       snapshotBoids[i] = {
@@ -748,8 +754,10 @@ export function createWorld(conditions: InitialConditions): World {
         genome,
         sightRange: sightRangeWhere(
           isInThicket(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0),
-          genome.sightRange,
+          boids.sightRange[i] ?? 0,
         ),
+        sightConeWidthRadians: boids.sightConeWidthRadians[i] ?? 0,
+        power,
         energy: boids.energy[i] ?? 0,
         gut,
         gutFill,

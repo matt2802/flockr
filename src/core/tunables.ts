@@ -8,7 +8,7 @@ import type { Obstacle, SpeciesDefinition } from "./world";
 /**
  * A plain Boid's physical quantities, the quantities at Rating 10: speed and Sight range are in
  * World units (per tick for speed), cone width in radians, Bite in Health per Bite before
- * Toughness. The default Seed's physical Traits are these.
+ * Toughness. The default Seed's Ratings, all at 10, give these.
  */
 export const PLAIN_PHYSIQUE = {
   speed: 1.5,
@@ -73,20 +73,20 @@ export const PLAIN_SIGHT_SHAPE =
   (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
 
 /**
- * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
- * Speed and Sight range are in World units (per tick for speed); cone width is in radians.
+ * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out:
+ * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
  */
 export const DEFAULT_SEED: Genome = {
-  speed: PLAIN_PHYSIQUE.speed,
+  speedRating: 10,
   size: 4,
-  sightRange: PLAIN_PHYSIQUE.sightRange,
-  sightConeWidthRadians: PLAIN_PHYSIQUE.sightConeWidthRadians,
+  sightRating: 10,
+  sightShape: PLAIN_SIGHT_SHAPE,
   // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
-  bite: PLAIN_PHYSIQUE.bite,
+  biteRating: 10,
   // Some Toughness from the start, so that its first units already count against Bites (ADR 0006).
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
-  toughness: PLAIN_PHYSIQUE.toughness,
+  toughnessRating: 10,
   separationWeight: 3,
   alignmentWeight: 0.8,
   cohesionWeight: 1,
@@ -109,12 +109,12 @@ const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */
 export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
-  speed: { min: 0.2, max: 4 },
+  speedRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
-  sightRange: { min: 10, max: 150 },
-  sightConeWidthRadians: { min: Math.PI / 6, max: Math.PI * 2 },
-  bite: { min: 0, max: 10 },
-  toughness: { min: 0, max: 10 },
+  sightRating: RATING_BOUNDS,
+  sightShape: SIGHT_SHAPE_BOUNDS,
+  biteRating: RATING_BOUNDS,
+  toughnessRating: RATING_BOUNDS,
   separationWeight: { min: 0, max: 10 },
   alignmentWeight: { min: 0, max: 10 },
   cohesionWeight: { min: 0, max: 10 },
@@ -128,13 +128,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
 };
-
-/**
- * The largest area, in square World units, a Boid's Sight can span (range² × cone width / 2).
- * It makes range and cone width trade off: a Boid can see far or see wide, not both. Set at half
- * as much again as the default Seed's Sight, so a Species has some room to grow before trading.
- */
-export const MAX_SIGHT_AREA = 1.5 * PLAIN_SIGHT_AREA;
 
 /** The Environment a World starts with when it is given none, and the parts a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
@@ -235,33 +228,36 @@ export const REPRODUCTION_ENERGY_PER_MASS = 60;
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 
 /**
- * Energy a Boid spends each tick to keep its Mass alive, per unit of Mass raised to
- * LIVING_MASS_EXPONENT (ADR 0003). There is no flat living cost on top: a small Boid is cheap to keep
- * alive, so it digests well over its Upkeep, and the trade-off for being small is being eaten, not
- * starving (#33). A Boid of Mass 1 pays what it paid before, when a flat base
- * was part of this.
+ * The flat Energy costs per tick a plain Boid paid for its Sight range, Sight cone and Bite before
+ * stage 2 (0.0001 per unit of range, 0.001 per radian of cone, 0.005 per unit of Bite), when each
+ * physical Trait had a cost of its own. Power's share of living cost takes their place (ADR 0010),
+ * so they are folded into LIVING_ENERGY_PER_MASS rather than dropped: a Mass 1 Boid of Power 100
+ * pays what a plain Boid paid with them.
  */
-export const LIVING_ENERGY_PER_MASS = 0.018;
+export const PLAIN_FLAT_TRAIT_COSTS = 50 * 0.0001 + ((4 * Math.PI) / 3) * 0.001 + 1 * 0.005;
+
+/**
+ * Energy a Boid of Power 100 spends each tick to keep its Mass alive, per unit of Mass raised to
+ * LIVING_MASS_EXPONENT (ADR 0003): the living cost of a Mass 1 Boid before stage 2, plus the flat
+ * Sight and Bite costs it paid then (PLAIN_FLAT_TRAIT_COSTS). There is no flat living cost on top:
+ * a small Boid is cheap to keep alive, so it digests well over its Upkeep, and the trade-off for
+ * being small is being eaten, not starving (#33).
+ */
+export const LIVING_ENERGY_PER_MASS = 0.018 + PLAIN_FLAT_TRAIT_COSTS;
+
+/**
+ * The share of a Boid's living cost that grows with its Power (ADR 0010): the rest is the same at
+ * any Power. A Boid's living cost is scaled by (1 − this) + this × Power / PLAIN_POWER, so a Boid of
+ * Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat Sight and Bite costs'
+ * share of a plain Boid's living cost, which Power's share took over.
+ */
+export const POWER_SHARE_OF_LIVING = PLAIN_FLAT_TRAIT_COSTS / LIVING_ENERGY_PER_MASS;
 
 /**
  * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
  * Boids are cheap to keep alive and a big Boid's Energy Capacity outlasts its upkeep in a famine.
  */
 export const LIVING_MASS_EXPONENT = 0.75;
-
-/**
- * Energy Sight and Bite cost per tick, per unit of the Trait, on top of living, so that seeing and
- * Biting are choices with a price. Size and Toughness have no entry: they are paid for through
- * Mass (LIVING_ENERGY_PER_MASS and MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED). Nor has speed: it is
- * charged only through moving, so a movement cost of 0 makes speed free.
- */
-export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
-  sightRange: 0.0001,
-  sightConeWidthRadians: 0.001,
-  // Dear enough that a herbivore keeps only a little Bite to Bite back with. Dearer, and the default
-  // World's carnivores gave up their Bite to live as Scavengers on the herbivores that starve.
-  bite: 0.005,
-};
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
@@ -515,9 +511,29 @@ const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 export const PLAIN_HERBIVORE_SEED: Genome = DEFAULT_SEED;
 
 /**
+ * The plain carnivore's Bite Rating: the one that Bites twice as hard as a plain Boid, on Bite's
+ * line between Rating 10 and 20 in RATING_SCALES (the inverse `ratingOf` works out, written out here
+ * because the Rating maths reads these tunables).
+ */
+const PLAIN_CARNIVORE_BITE_RATING =
+  10 +
+  (10 * (2 * PLAIN_PHYSIQUE.bite - RATING_SCALES.biteRating.atTen)) /
+    (RATING_SCALES.biteRating.atTwenty - RATING_SCALES.biteRating.atTen);
+
+/**
+ * The plain carnivore's Toughness Rating: lowered to give back the Power its extra Bite costs, so
+ * its Power stays a plain Boid's. A Rating's price grows as its POWER_PRICE_EXPONENT power, and two
+ * plain Ratings price at twice one, so the two Ratings' prices, as powers of Rating / 10, sum to 2.
+ */
+const PLAIN_CARNIVORE_TOUGHNESS_RATING =
+  10 *
+  (2 - (PLAIN_CARNIVORE_BITE_RATING / 10) ** POWER_PRICE_EXPONENT) ** (1 / POWER_PRICE_EXPONENT);
+
+/**
  * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
  * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases what runs from it or is
- * smaller. Provisional: stage 2 reshapes every Attitude.
+ * smaller. It Bites twice as hard as the plain herbivore, paid for by less Toughness, at the same
+ * Power. Provisional: stage 2 reshapes every Attitude.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
@@ -526,7 +542,8 @@ export const PLAIN_CARNIVORE_SEED: Genome = {
   carcassAttitude: 1,
   approachAttitude: -1,
   sizeAttitude: -1,
-  bite: 2,
+  biteRating: PLAIN_CARNIVORE_BITE_RATING,
+  toughnessRating: PLAIN_CARNIVORE_TOUGHNESS_RATING,
 };
 
 /**

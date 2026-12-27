@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sightOf } from "../../tests/seamHelpers";
 import { createWorld, type BoidPlacement, type Genome, type Thicket } from ".";
 
 const EAST = 0;
@@ -11,8 +12,7 @@ const SIGHT_RANGE = 50;
 const watcher = { x: 200, y: 200, headingRadians: EAST };
 // It sees all round but behind it, and nothing but the Player steers it.
 const WATCHER_GENOME: Partial<Genome> = {
-  sightRange: SIGHT_RANGE,
-  sightConeWidthRadians: (Math.PI * 4) / 3,
+  ...sightOf(SIGHT_RANGE, (Math.PI * 4) / 3),
   foodAttitude: 0,
 };
 
@@ -134,9 +134,9 @@ describe("Thicket's Sight cut", () => {
     });
 
     const [inThicket, inOpenGround] = world.snapshot().boids;
-    expect(inThicket?.sightRange).toBe(SIGHT_RANGE / 2);
-    expect(inOpenGround?.sightRange).toBe(SIGHT_RANGE);
-    // The Trait itself is untouched, so the Sight a Boid pays for stays its whole range.
-    expect(inThicket?.genome.sightRange).toBe(SIGHT_RANGE);
+    expect(inThicket?.sightRange).toBeCloseTo(SIGHT_RANGE / 2, 9);
+    expect(inOpenGround?.sightRange).toBeCloseTo(SIGHT_RANGE, 9);
+    // Its Sight Rating is untouched, so the Sight a Boid pays for stays its whole range.
+    expect(inThicket?.genome.sightRating).toBe(inOpenGround?.genome.sightRating);
   });
 });
