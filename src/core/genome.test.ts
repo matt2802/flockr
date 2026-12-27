@@ -50,7 +50,7 @@ describe("Genome", () => {
       ...unvaried,
       species: [
         { name: "Blue", colour: "#7fd4ff" },
-        { name: "Coral", colour: "#ff8a7a", seed: { speedRating: 16, cohesionWeight: 0.3 } },
+        { name: "Coral", colour: "#ff8a7a", seed: { speedRating: 16, herding: 0.3 } },
       ],
     });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 100, y: 100 });
@@ -61,7 +61,7 @@ describe("Genome", () => {
     const snapshot = world.snapshot();
     const [blueSeed, coralSeed] = snapshot.species.map((species) => species.seed);
     expect(coralSeed?.speedRating).toBe(16);
-    expect(coralSeed?.cohesionWeight).toBe(0.3);
+    expect(coralSeed?.herding).toBe(0.3);
     // Traits a Seed leaves out come from the default Seed, which every new Species starts from.
     expect(coralSeed?.sightRating).toBe(blueSeed?.sightRating);
     expect(snapshot.boids).toHaveLength(4);
@@ -104,18 +104,16 @@ describe("Genome", () => {
     expect(turnFrom(sightOf(45, (Math.PI * 5) / 3), beside)).not.toBe(0);
   });
 
-  it("sets how strongly a Boid follows each Flocking Rule", () => {
-    const noRules = { separationWeight: 0, alignmentWeight: 0, cohesionWeight: 0 };
-    // Close ahead and to the north: separation turns the Boid south, cohesion north.
+  it("sets whether a Boid herds with, ignores or avoids its Species", () => {
+    // Close ahead and to the north: separation, a law, turns the Boid south whatever its Herding.
     const crowding = { x: 205, y: 195, headingRadians: 0 };
-    // Ahead and heading north-east: alignment turns the Boid north.
-    const veering = { x: 230, y: 200, headingRadians: -Math.PI / 4 };
+    // Ahead and heading north-east: a herding Boid aligns north and coheres towards it.
+    const veering = { x: 230, y: 180, headingRadians: -Math.PI / 4 };
 
-    expect(turnFrom(noRules, crowding)).toBe(0);
-    expect(turnFrom(noRules, veering)).toBe(0);
-    expect(turnFrom({ ...noRules, separationWeight: 3 }, crowding)).toBeGreaterThan(0);
-    expect(turnFrom({ ...noRules, cohesionWeight: 1 }, crowding)).toBeLessThan(0);
-    expect(turnFrom({ ...noRules, alignmentWeight: 1 }, veering)).toBeLessThan(0);
+    expect(turnFrom({ herding: 0 }, veering)).toBe(0);
+    expect(turnFrom({ herding: 0 }, crowding)).toBeGreaterThan(0);
+    expect(turnFrom({ herding: 1 }, veering)).toBeLessThan(0);
+    expect(turnFrom({ herding: -1 }, veering)).toBeGreaterThan(0);
   });
 
   it("trades Sight range off against cone width at the same Sight Rating", () => {
@@ -178,7 +176,7 @@ describe("Genome", () => {
         {
           name: "Blue",
           colour: "#7fd4ff",
-          seed: { speedRating: -2, size: 0, sightShape: 20, cohesionWeight: NaN },
+          seed: { speedRating: -2, size: 0, sightShape: 20, herding: NaN },
         },
       ],
     }).snapshot().species[0]?.seed;
@@ -186,7 +184,7 @@ describe("Genome", () => {
     expect(seed?.speedRating).toBeGreaterThanOrEqual(0);
     expect(seed?.size).toBeGreaterThan(0);
     expect(seed?.sightShape).toBeLessThanOrEqual(1);
-    expect(Number.isFinite(seed?.cohesionWeight)).toBe(true);
+    expect(Number.isFinite(seed?.herding)).toBe(true);
   });
 });
 
@@ -216,7 +214,7 @@ describe("Species statistics", () => {
 
   it("give every Trait a Spread of 0 for a Species whose Boids all share one Genome", () => {
     // Values that don't divide back exactly after summing, so only a careful Spread is exactly 0.
-    const shared = { speedRating: 0.1, size: 3.3, diet: 0.7, cohesionWeight: 1.1 };
+    const shared = { speedRating: 0.1, size: 3.3, diet: 0.7, herding: 1.1 };
     const world = createWorld({
       ...unvaried,
       species: [
@@ -297,9 +295,7 @@ describe("Starting Spread", () => {
     sightShape: 0.5,
     biteRating: 12,
     toughnessRating: 8,
-    separationWeight: 3,
-    alignmentWeight: 2,
-    cohesionWeight: 2,
+    herding: 2,
     diet: 0.5,
     smallerAttitude: 0,
     similarAttitude: -1,

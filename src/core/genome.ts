@@ -38,10 +38,12 @@ export const TRAIT_NAMES = [
    * diminishing returns, and never makes it immune (ADR 0006). Toughness also adds Mass.
    */
   "toughnessRating",
-  // Flocking Rule weights, towards the Boid's own Species only.
-  "separationWeight",
-  "alignmentWeight",
-  "cohesionWeight",
+  /**
+   * How the Boid steers towards its own Species in Sight: positive herds (cohesion and alignment),
+   * 0 ignores them, negative avoids them (cohesion reversed, no alignment). Separation is a law,
+   * not a Trait.
+   */
+  "herding",
   /**
    * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
    * Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by

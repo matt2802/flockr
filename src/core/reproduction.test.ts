@@ -115,6 +115,8 @@ describe("Lineage Depth", () => {
     const world = createWorld({
       ...roomy,
       species,
+      // No Mutation, so the 50-Energy Boid is a plain one that cannot afford to reproduce.
+      environment: { mutationRate: 0 },
       boids: [boidWith(1000, { speciesId: 1 }), boidWith(50, { speciesId: 0, x: 200 })],
     });
     const deepest = () => world.snapshot().species.map((entry) => entry.deepestLineageDepth);

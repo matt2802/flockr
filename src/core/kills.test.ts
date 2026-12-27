@@ -31,7 +31,7 @@ const HUNTER: Partial<Genome> = {
   smallerAttitude: 5,
   similarAttitude: 5,
   largerAttitude: 5,
-  separationWeight: 0,
+  herding: 0,
   speedRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),

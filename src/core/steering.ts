@@ -22,8 +22,11 @@ import { findThicketEdgeInSight, isInThicket, sightRangeWhere, type Thickets } f
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
+  ALIGNMENT_PER_HERDING,
+  COHESION_PER_HERDING,
   OBSTACLE_CLEARANCE,
   SEPARATION_RANGE,
+  SEPARATION_WEIGHT,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
 
@@ -188,17 +191,18 @@ export function steerBoids(world: SteeringWorld): void {
       desire.y = forwardY;
       desire.steered = false;
       if (seen > 0) {
-        const separationWeight = traits[traitBase + TRAIT_INDEX.separationWeight] ?? 0;
-        const alignmentWeight = traits[traitBase + TRAIT_INDEX.alignmentWeight] ?? 0;
-        const cohesionWeight = traits[traitBase + TRAIT_INDEX.cohesionWeight] ?? 0;
+        const herding = traits[traitBase + TRAIT_INDEX.herding] ?? 0;
+        // Herding below 0 avoids the flock: cohesion reversed, and no alignment.
+        const alignment = herding > 0 ? herding * ALIGNMENT_PER_HERDING : 0;
+        const cohesion = (herding * COHESION_PER_HERDING) / seen / wholeSightRange;
         desire.x +=
-          separationWeight * separationX +
-          alignmentWeight * (headingSumX / seen - forwardX) +
-          (cohesionWeight * offsetSumX) / seen / wholeSightRange;
+          SEPARATION_WEIGHT * separationX +
+          alignment * (headingSumX / seen - forwardX) +
+          cohesion * offsetSumX;
         desire.y +=
-          separationWeight * separationY +
-          alignmentWeight * (headingSumY / seen - forwardY) +
-          (cohesionWeight * offsetSumY) / seen / wholeSightRange;
+          SEPARATION_WEIGHT * separationY +
+          alignment * (headingSumY / seen - forwardY) +
+          cohesion * offsetSumY;
         desire.steered = true;
       }
       if (attitudeX !== 0 || attitudeY !== 0) {

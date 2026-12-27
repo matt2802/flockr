@@ -46,7 +46,7 @@ function toughness(amount: number): Partial<Genome> {
   return { toughnessRating: ratingOf("toughnessRating", amount) };
 }
 // Biters that don't push each other apart, so a pack stays on its prey.
-const PACK: Partial<Genome> = { ...HUNTER, separationWeight: 0 };
+const PACK: Partial<Genome> = { ...HUNTER, herding: 0 };
 
 function placed(
   speciesId: number,

@@ -76,9 +76,7 @@ describe("World", () => {
       speedRating: 20,
       size: 4,
       toughnessRating: ratingOf("toughnessRating", 1),
-      separationWeight: 10,
-      alignmentWeight: 10,
-      cohesionWeight: 10,
+      herding: 5,
       playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });

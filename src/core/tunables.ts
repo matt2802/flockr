@@ -93,9 +93,7 @@ export const DEFAULT_SEED: Genome = {
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
   toughnessRating: 10,
-  separationWeight: 3,
-  alignmentWeight: 0.8,
-  cohesionWeight: 1,
+  herding: 1,
   diet: 0,
   smallerAttitude: 0,
   similarAttitude: 0,
@@ -121,9 +119,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   sightShape: SIGHT_SHAPE_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
-  separationWeight: { min: 0, max: 10 },
-  alignmentWeight: { min: 0, max: 10 },
-  cohesionWeight: { min: 0, max: 10 },
+  herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
   similarAttitude: ATTITUDE_BOUNDS,
@@ -425,6 +421,15 @@ export const THICKET_SIGHT_RANGE_FRACTION = 0.5;
 
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
+
+/** How hard the separation Flocking Rule pushes every Boid: a law, not a Trait. */
+export const SEPARATION_WEIGHT = 3;
+
+/** How strongly each point of Herding pulls a Boid towards the middle of its flockmates in Sight. */
+export const COHESION_PER_HERDING = 1;
+
+/** How strongly each point of Herding turns a Boid to the heading of its flockmates in Sight. */
+export const ALIGNMENT_PER_HERDING = 0.8;
 
 /**
  * The Size bands, on the relative size Cue ρ = (other − own) / (other + own): an Attitude by a

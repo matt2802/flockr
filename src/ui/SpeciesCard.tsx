@@ -113,13 +113,7 @@ const TRAIT_DISPLAY: {
       `Toughness Rating: Toughness ${physiqueOf(genome).toughness.toFixed(2)}, which cuts ` +
       "every Bite and adds Mass",
   },
-  separationWeight: {
-    section: "Flocking",
-    label: "Separation",
-    format: (value) => value.toFixed(2),
-  },
-  alignmentWeight: { section: "Flocking", label: "Alignment", format: (value) => value.toFixed(2) },
-  cohesionWeight: { section: "Flocking", label: "Cohesion", format: (value) => value.toFixed(2) },
+  herding: { section: "Flocking", label: "Herding", format: (value) => value.toFixed(2) },
   diet: {
     section: "Diet and Attitudes",
     label: "Diet",

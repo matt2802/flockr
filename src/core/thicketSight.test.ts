@@ -111,9 +111,7 @@ describe("Thicket's Sight cut", () => {
       genome: WATCHER_GENOME,
     };
     const cohering: Partial<Genome> = {
-      cohesionWeight: 0.2,
-      alignmentWeight: 0,
-      separationWeight: 0,
+      herding: 0.2,
     };
 
     const inOpenGround = turnFrom(cohering, [flockmate], []);
