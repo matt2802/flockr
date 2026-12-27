@@ -9,7 +9,7 @@ function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
 const average = { mass: 1, cohesionWeight: 1 };
 
 describe("the balance harness's Niches", () => {
-  it("a Species that kept nothing over the window has no Niche", () => {
+  it("a Species that kept nothing over the closing stretch has no Niche", () => {
     expect(nicheOf(recent(), average)).toBeNull();
   });
 
@@ -39,7 +39,7 @@ describe("the balance harness's Niches", () => {
     expect(nicheOf(food, { mass: 1, cohesionWeight: 1 })?.label).toBe("grazer");
   });
 
-  it("the recent Food Web is the end Tallies less the start's, and a Species founded in the window counts from 0", () => {
+  it("the recent Food Web is the end Tallies less the start's, and a Species founded in the closing stretch counts from 0", () => {
     const tallies = (foodWeb: Tallies["foodWeb"]) => ({ foodWeb }) as Tallies;
     const start = tallies([
       {

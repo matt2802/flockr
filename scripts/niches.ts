@@ -14,11 +14,11 @@ export const NICHE_RULES = {
   /** Average Mass below which a Species is small, and above which it is large (a Mass-1 Boid is the default Seed's size). */
   smallMass: 0.5,
   largeMass: 2,
-  /** Average cohesion weight at or above which a Species is herding: twice the default Seed's. */
+  /** Average cohesion Trait at or above which a Species is herding: twice the default Seed's. */
   herdingCohesion: 2,
 } as const;
 
-/** What one Species ate over the window, summed over the Species it ate. */
+/** What one Species ate over the closing stretch, summed over the Species it ate. */
 export interface RecentFoodWeb {
   readonly foodKept: number;
   readonly killKept: number;
@@ -52,7 +52,7 @@ function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
   return { foodKept: tally.foodKept, killKept, carcassKept, kills, packKills };
 }
 
-/** Each Species' Food Web over the window: the end Tallies less the Tallies at its start, by Species id. Species absent at the start count from 0. */
+/** Each Species' Food Web over the closing stretch: the end Tallies less the Tallies at its start, by Species id. Species absent at the start count from 0. */
 export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, RecentFoodWeb> {
   const before = new Map<number, RecentFoodWeb>();
   for (const tally of start.foodWeb) before.set(tally.speciesId, totalFoodWeb(tally));
@@ -83,7 +83,7 @@ function roleOf(recent: RecentFoodWeb, kept: number): NicheRole {
   return "omnivore";
 }
 
-/** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the window. */
+/** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the closing stretch. */
 export function nicheOf(
   recent: RecentFoodWeb,
   averages: { readonly mass: number; readonly cohesionWeight: number },
