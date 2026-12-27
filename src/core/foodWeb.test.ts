@@ -215,6 +215,28 @@ describe("Food Web tallies", () => {
     });
   });
 
+  it("a Species created mid-run tallies the Food it eats before any snapshot", () => {
+    const world = createWorld({
+      ...roomy,
+      boids: [placed(PREY, 100, 100, {})],
+      foodPatches: [{ x: 500, y: 500, radius: 40 }],
+    });
+    world.submit({ type: "createSpecies", tick: 5, name: "Newcomers", colour: "#aaaaaa" });
+    const newcomers = roomy.species.length;
+    for (const y of [490, 500, 510]) {
+      world.submit({ type: "spawn", tick: 6, speciesId: newcomers, x: 500, y });
+    }
+    world.advance(300);
+    const { tallies } = world.snapshot();
+    const { foodWeb } = tallies;
+
+    expect(foodWeb[newcomers]?.foodKept).toBeGreaterThan(0);
+    expect(foodWeb.reduce((total, row) => total + row.foodKept, 0)).toBeCloseTo(
+      tallies.foodKept,
+      6,
+    );
+  });
+
   it("the Food Web tallies add up to the World's Mouthful tallies", () => {
     const world = createWorld({ randomSeed: 1, ...DEFAULT_WORLD });
     world.advance(1200);
