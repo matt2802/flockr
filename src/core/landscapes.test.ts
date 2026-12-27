@@ -4,7 +4,6 @@ import {
   DEFAULT_WORLD,
   FOOD_BUDGET_PER_TICK,
   foodBudgetShareOf,
-  CARNIVORE_DIET_THRESHOLD,
   discsOf,
   LANDSCAPES,
   landscapeConditions,
@@ -141,10 +140,17 @@ describe("every Landscape but Classic", () => {
     (_label, landscape) => {
       for (const randomSeed of randomSeeds) {
         const lineUp = lineUpOf(landscape, randomSeed);
-        const diets = lineUp.map(({ seed }) => seed?.diet ?? 0);
+        const [herbivore, carnivore] = lineUp;
 
-        expect(diets.some((diet) => diet <= CARNIVORE_DIET_THRESHOLD)).toBe(true);
-        expect(diets.some((diet) => diet > CARNIVORE_DIET_THRESHOLD)).toBe(true);
+        expect(lineUp).toHaveLength(2);
+        expect(herbivore?.seed?.diet).toBe(0);
+        expect(herbivore?.seed?.foodAttitude).toBe(1);
+        expect(carnivore?.seed?.diet).toBe(1);
+        expect(carnivore?.seed?.foodAttitude).toBe(0);
+        // The same build: the carnivore differs from the herbivore in what it eats, not how it is made.
+        for (const trait of ["size", "speed", "sightRange", "toughness"] as const) {
+          expect(carnivore?.seed?.[trait], trait).toBe(herbivore?.seed?.[trait]);
+        }
         expect(new Set(lineUp.map(({ name }) => name)).size).toBe(lineUp.length);
         expect(new Set(lineUp.map(({ colour }) => colour)).size).toBe(lineUp.length);
       }

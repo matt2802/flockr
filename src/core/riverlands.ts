@@ -2,7 +2,7 @@ import { foodPatchOf } from "./food";
 import { sizeForFoodBudget } from "./foodBudget";
 import { blobOf, discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
-import { lineUpFrom } from "./lineUps";
+import { plainLineUp } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random, type Range } from "./random";
 import { LANDSCAPE_WORLD_SIZE, RIVERLANDS_LAYOUT } from "./tunables";
@@ -37,7 +37,7 @@ export const RIVERLANDS: Landscape = {
     const thickets = banksOf(random, foodPatches.map(discsOf));
     return { foodPatches, thickets };
   },
-  lineUp: (random) => lineUpFrom(RIVERLANDS_LAYOUT.lineUp, random),
+  lineUp: plainLineUp,
 };
 
 /** How long a stretch of the river is drawn beside an even share of it, and how rich its Food is. */

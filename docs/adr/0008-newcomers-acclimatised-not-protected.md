@@ -1,3 +1,5 @@
+Superseded by ADR 0009.
+
 # Newcomers are acclimatised, not protected
 
 A Species the user creates mid-run joins a World where selection has been at work for minutes. With the bare default Seed it starts at none of the places evolution has taken the Boids around it: it doesn't flee carnivores, and its speed, Toughness and Sight owe nothing to what this World has selected for. So a newcomer's Seed is now drawn from a Template the user picks, and then **acclimatised**: its speed, Toughness, Sight range and cone and Diet Attitude are drawn near the living averages of the World's herbivores, or of its carnivores for a carnivore Template, so that it starts where evolution has already got to. Its other Traits stay the Template's draw, so that a grazer or a scavenger keeps its character. With no living Boid of its kind, acclimatising leaves the draw as it is.

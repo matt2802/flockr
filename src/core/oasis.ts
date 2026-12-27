@@ -3,13 +3,12 @@ import { FOOD_BUDGET_PER_TICK } from "./foodBudget";
 import { blobOf, discsOf, type Disc } from "./geometry";
 import type { Landscape } from "./landscapes";
 import type { Thicket } from "./thicket";
-import { lineUpFrom } from "./lineUps";
+import { plainLineUp } from "./lineUps";
 import { foodRichnessOfMouthfuls } from "./mass";
 import { between, wholeBetween, type Random } from "./random";
 import { LANDSCAPE_WORLD_SIZE, OASIS_LAYOUT } from "./tunables";
 
 const {
-  lineUp,
   bushRichnessMouthfuls,
   bushDiscs,
   bushDiscSpacingRadii,
@@ -56,7 +55,7 @@ export const OASIS: Landscape = {
       thickets: ring,
     };
   },
-  lineUp: (random) => lineUpFrom(lineUp, random),
+  lineUp: plainLineUp,
 };
 
 /**

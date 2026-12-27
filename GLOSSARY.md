@@ -50,11 +50,14 @@ _Avoid_: Seed (that means a starting **Genome**)
 
 **Landscape**:
 A named recipe that lays out a **World** from its **Random Seed**: its **Food Patches**, **Obstacles**, **Thicket** and **Line-up** of starting **Species**, each Species starting with its share of the **Boids** the **Food Budget** feeds. The same Landscape and Random Seed lay out the same World, so the two replay it, layout and all. Classic, the first, lays out the same World whatever the Random Seed, which only scatters its Boids and draws their starting **Spread**.
-_Avoid_: Map, scenario, level, Template (that is a recipe for **Seeds**)
+_Avoid_: Map, scenario, level
 
 **Line-up**:
-The **Species** a **Landscape** starts a **World** with. Classic's is fixed; every other Landscape draws its own from **Templates** by its **Random Seed**, each Landscape favouring the Templates its Food and **Obstacles** suit: one or two herbivore Species, one carnivore Species and sometimes a scavenger, named and coloured from a fixed palette without repeats. Drawing it never moves the Landscape's layout.
+The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Coral and Blue; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
 _Avoid_: Roster
+
+**Plain Seed**:
+One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -70,7 +73,7 @@ A named, coloured group of **Boids** that recognise one another as their own kin
 _Avoid_: Type, team, faction, class
 
 **Herbivore** / **Carnivore**:
-The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, a random herbivore or carnivore **Template**, and **Acclimatisation**, which counts each living Boid by its own Diet.
+The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**.
 
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.

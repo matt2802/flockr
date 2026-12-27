@@ -20,3 +20,8 @@ export function livingFamilies({ species }: WorldSnapshot): number {
   return new Set(species.filter((entry) => entry.population > 0).map(({ id }) => founderOf(id)))
     .size;
 }
+
+/** How many Species have a living Boid. */
+export function livingSpecies({ species }: WorldSnapshot): number {
+  return species.filter((entry) => entry.population > 0).length;
+}

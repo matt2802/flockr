@@ -2,7 +2,6 @@ import type { Environment } from "./environment";
 import type { Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
 import type { Range } from "./random";
-import type { LineUpRecipe } from "./lineUps";
 import type { Template } from "./templates";
 import type { Thicket } from "./thicket";
 import type { Obstacle, SpeciesDefinition } from "./world";
@@ -441,8 +440,7 @@ export const STARTING_HERBIVORES_AT_FOOD_BUDGET = 300;
 export const STARTING_HERBIVORES_PER_CARNIVORE = 7.5;
 
 /**
- * The grazer Template's centre, which Classic's Coral takes as its Seed: tuned with Classic's Food
- * Patches and HUNTER_CENTRE.
+ * The grazer Template's centre: tuned with Classic's Food Patches and HUNTER_CENTRE.
  */
 const GRAZER_CENTRE = {
   // Some Toughness from the start, so that its first units count against Bites (ADR 0006), and a
@@ -456,7 +454,7 @@ const GRAZER_CENTRE = {
   dietAttitude: -4,
 } satisfies Partial<Genome>;
 
-/** The hunter Template's centre, which Classic's Blue takes as its Seed: tuned with GRAZER_CENTRE. */
+/** The hunter Template's centre: tuned with GRAZER_CENTRE. */
 const HUNTER_CENTRE = {
   diet: 1,
   // Bigger than a herbivore, so its size Attitude makes it chase them.
@@ -483,6 +481,24 @@ const CORAL = { name: "Coral", colour: "#ff8a7a" } as const;
 /** The name and colour of Classic's carnivore Species, the second in the palette. */
 const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 
+/** The plain herbivore every Landscape starts with: the default Seed, which leans towards no Niche. */
+export const PLAIN_HERBIVORE_SEED: Genome = DEFAULT_SEED;
+
+/**
+ * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
+ * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases what runs from it or is
+ * smaller. Provisional: stage 2 reshapes every Attitude.
+ */
+export const PLAIN_CARNIVORE_SEED: Genome = {
+  ...DEFAULT_SEED,
+  diet: 1,
+  foodAttitude: 0,
+  carcassAttitude: 1,
+  approachAttitude: -1,
+  sizeAttitude: -1,
+  bite: 2,
+};
+
 /**
  * Classic, the fixed Landscape that tests and `npm run balance`'s baseline run on, with its Food
  * richness in a Mass 1 Boid's Mouthfuls; its Landscape turns that into Energy. Its Food Patches set
@@ -500,8 +516,8 @@ export const CLASSIC_IN_MOUTHFULS: {
   readonly obstacles: readonly Obstacle[];
 } = {
   species: [
-    { ...CORAL, seed: GRAZER_CENTRE },
-    { ...BLUE, seed: HUNTER_CENTRE },
+    { ...CORAL, seed: PLAIN_HERBIVORE_SEED },
+    { ...BLUE, seed: PLAIN_CARNIVORE_SEED },
   ],
   // Full of Food when the World opens, so there is something to graze, in World units of a
   // 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the middle, which
@@ -556,16 +572,6 @@ const BIGGEST_BOID_PASSAGE = 2 * (TRAIT_BOUNDS.size.max + OBSTACLE_CLEARANCE);
  * pass between one Valley's Food and the next.
  */
 export const CANYONS_LAYOUT = {
-  /**
-   * The line-up: mostly grazers, for the bushes most Valleys grow, and a hunter to wait at the gaps
-   * they must pass.
-   */
-  lineUp: {
-    herbivoreSpecies: { min: 1, max: 2 },
-    herbivoreTemplates: { grazer: 2, darter: 1 },
-    carnivoreTemplates: { hunter: 1 },
-    scavengerChance: 0.25,
-  } satisfies LineUpRecipe,
   /** How many Ridges cross the World, evenly spaced across it before they are shifted. */
   ridges: { min: 2, max: 3 } satisfies Range,
   /** How far a Ridge may be shifted either way from evenly spaced, as a share of the spacing. */
@@ -624,13 +630,6 @@ export const CANYONS_LAYOUT = {
  * big each is varies with the Random Seed but their Food together doesn't. Sizes are in World units.
  */
 export const ARCHIPELAGO_LAYOUT = {
-  /** The line-up: mostly darters, to search the crumbs from island to island, and a hunter. */
-  lineUp: {
-    herbivoreSpecies: { min: 1, max: 2 },
-    herbivoreTemplates: { darter: 2, grazer: 1 },
-    carnivoreTemplates: { hunter: 1 },
-    scavengerChance: 0.25,
-  } satisfies LineUpRecipe,
   /** Crumbs, as Classic's poor Patches grow: a Mouthful for a small Boid. */
   richnessMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
   /** How many Food Patches share the Food Budget: many, each a small part of it. */
@@ -667,16 +666,6 @@ export const ARCHIPELAGO_LAYOUT = {
  * a few sparse crumbs out by the Walls for the searchers.
  */
 export const OASIS_LAYOUT = {
-  /**
-   * The line-up: mostly grazers, to stand and eat at the one big bush, and a hunter to wait for them
-   * at the Thicket's edge.
-   */
-  lineUp: {
-    herbivoreSpecies: { min: 1, max: 2 },
-    herbivoreTemplates: { grazer: 2, darter: 1 },
-    carnivoreTemplates: { hunter: 1 },
-    scavengerChance: 0.25,
-  } satisfies LineUpRecipe,
   /** The bush's Food: as rich as Classic's bushes, a meal a big Boid stands at. */
   bushRichnessMouthfuls: BUSH_RICHNESS_MOUTHFULS,
   /** The crumbs' Food: as poor as Classic's crumbs, a Mouthful for a small Boid. */
@@ -749,13 +738,6 @@ export const OASIS_LAYOUT = {
  * from stretch to stretch and hunters can work from the Banks.
  */
 export const RIVERLANDS_LAYOUT = {
-  /** The line-up: grazers and darters, to follow the river's Food, and a hunter. */
-  lineUp: {
-    herbivoreSpecies: { min: 1, max: 2 },
-    herbivoreTemplates: { grazer: 1, darter: 1 },
-    carnivoreTemplates: { hunter: 1 },
-    scavengerChance: 0.25,
-  } satisfies LineUpRecipe,
   /** The height the river winds about, as a share of the World's height: near its middle. */
   middleHeightShare: { min: 0.42, max: 0.58 } satisfies Range,
   /**
