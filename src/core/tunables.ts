@@ -97,10 +97,10 @@ export const DEFAULT_SEED: Genome = {
   alignmentWeight: 0.8,
   cohesionWeight: 1,
   diet: 0,
-  sizeAttitude: 0,
-  approachAttitude: 0,
+  smallerAttitude: 0,
+  similarAttitude: 0,
+  largerAttitude: 0,
   dietAttitude: 0,
-  groupAttitude: 0,
   // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
   foodAttitude: 1,
   carcassAttitude: 0,
@@ -125,10 +125,10 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   alignmentWeight: { min: 0, max: 10 },
   cohesionWeight: { min: 0, max: 10 },
   diet: { min: 0, max: 1 },
-  sizeAttitude: ATTITUDE_BOUNDS,
-  approachAttitude: ATTITUDE_BOUNDS,
+  smallerAttitude: ATTITUDE_BOUNDS,
+  similarAttitude: ATTITUDE_BOUNDS,
+  largerAttitude: ATTITUDE_BOUNDS,
   dietAttitude: ATTITUDE_BOUNDS,
-  groupAttitude: ATTITUDE_BOUNDS,
   foodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
@@ -427,17 +427,12 @@ export const THICKET_SIGHT_RANGE_FRACTION = 0.5;
 export const SEPARATION_RANGE = 20;
 
 /**
- * A Boid's group, for the group size Cue, is itself and the Boids of its Species within this many
- * World units, in any direction. A little wider than the separation range, so a flock holding its
- * spacing still reads as one group.
+ * The Size bands, on the relative size Cue ρ = (other − own) / (other + own): an Attitude by a
+ * band is full strength beyond `distinctFrom` of |ρ| and fades smoothly (smoothstep) to nothing at
+ * `similarWithin`, where the similar band takes over, so a Boid's Attitude never jumps as the
+ * other's size crosses a band edge.
  */
-export const GROUP_RANGE = 25;
-
-/**
- * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
- * towards 1, so a flock of hundreds doesn't drown out every other Cue.
- */
-export const GROUP_CUE_HALF_SIZE = 5;
+export const SIZE_BANDS = { similarWithin: 0.05, distinctFrom: 0.2 };
 
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
@@ -537,8 +532,8 @@ const PLAIN_CARNIVORE_TOUGHNESS_RATING =
 
 /**
  * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
- * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases what runs from it or is
- * smaller. It Bites twice as hard as the plain herbivore, paid for by less Toughness, at the same
+ * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases the smaller and
+ * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Toughness, at the same
  * Power. Provisional: stage 2 reshapes every Attitude.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
@@ -546,8 +541,9 @@ export const PLAIN_CARNIVORE_SEED: Genome = {
   diet: 1,
   foodAttitude: 0,
   carcassAttitude: 1,
-  approachAttitude: -1,
-  sizeAttitude: -1,
+  smallerAttitude: 1,
+  similarAttitude: 1,
+  largerAttitude: 0,
   biteRating: PLAIN_CARNIVORE_BITE_RATING,
   toughnessRating: PLAIN_CARNIVORE_TOUGHNESS_RATING,
 };

@@ -25,8 +25,12 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it, as prey fleeing ahead of it does: the approach Cue reads −1.
-const HUNTER: Partial<Genome> = { approachAttitude: -5 };
+// Chases any Boid, whatever its size.
+const HUNTER: Partial<Genome> = {
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
+};
 // Slow, so a biter just behind its prey stays touching it for the whole run.
 const SLOW: Partial<Genome> = { speedRating: 0 };
 // Bites nothing back, so the prey's Health changes only through what is done to it.

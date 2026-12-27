@@ -126,28 +126,28 @@ const TRAIT_DISPLAY: {
     format: formatDiet,
     formatSpread: formatDietSpread,
   },
-  // The four Cue Attitudes, labelled by the end of each Cue that a chase is drawn towards.
-  sizeAttitude: {
+  // The Attitudes towards other Boids, labelled by what a chase is drawn towards.
+  smallerAttitude: {
     section: "Diet and Attitudes",
-    label: "Bigger Boids",
+    label: "Smaller Boids",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
-  approachAttitude: {
+  similarAttitude: {
     section: "Diet and Attitudes",
-    label: "Approaching Boids",
+    label: "Boids its size",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  largerAttitude: {
+    section: "Diet and Attitudes",
+    label: "Larger Boids",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   dietAttitude: {
     section: "Diet and Attitudes",
     label: "Carnivores",
-    format: formatAttitude,
-    formatSpread: formatAttitudeSpread,
-  },
-  groupAttitude: {
-    section: "Diet and Attitudes",
-    label: "Groups",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },

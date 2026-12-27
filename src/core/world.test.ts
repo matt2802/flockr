@@ -84,7 +84,7 @@ describe("World", () => {
     const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });
     const hunter = {
       diet: 1,
-      sizeAttitude: -3,
+      smallerAttitude: 3,
       biteRating: ratingOf("biteRating", 2),
       foodAttitude: 0,
       carcassAttitude: 2,

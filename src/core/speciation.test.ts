@@ -97,8 +97,8 @@ const DIVERGENT: Partial<Genome> = {
   speedRating: 0,
   biteRating: 20,
   diet: 0,
-  approachAttitude: -5,
-  sizeAttitude: -5,
+  smallerAttitude: 5,
+  similarAttitude: 5,
 };
 
 /**

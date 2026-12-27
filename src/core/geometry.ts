@@ -59,6 +59,12 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** 0 at or below `from`, 1 at or above `to`, and a smooth S-curve between (zero slope at both ends). */
+export function smoothstep(from: number, to: number, value: number): number {
+  const t = clamp((value - from) / (to - from), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /** An angle brought into [-π, π). */
 export function wrapAngle(radians: number): number {
   return radians - TWO_PI * Math.floor((radians + Math.PI) / TWO_PI);

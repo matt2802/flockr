@@ -95,9 +95,9 @@ describe("Thicket's Sight cut", () => {
     // Thicket round the Coral Boid only, well clear of the watcher.
     const thicketRoundCoral: Thicket = { ...aheadNorthAt(0.8), radius: 0.2 * SIGHT_RANGE };
 
-    // A positive size Attitude flees what is smaller: the watcher sees the Coral Boid and turns away.
+    // A negative smaller Attitude flees what is smaller: the watcher sees the Coral Boid and turns away.
     expect(
-      turnFrom({ size: 8, sizeAttitude: 3 }, [smallCoral], [thicketRoundCoral]),
+      turnFrom({ size: 8, smallerAttitude: -3 }, [smallCoral], [thicketRoundCoral]),
     ).toBeGreaterThan(0);
   });
 

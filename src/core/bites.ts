@@ -112,8 +112,7 @@ function settleBites(
  * no Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid
  * feels what touches it from behind. Any Bite on an eating Boid ends its Eating Time at once, even
  * one its Toughness absorbs, so it can flee; a Bite never holds its biter. Contact is judged on
- * where Boids are now, and the approach Cue on the headings cached at the start of the tick
- * (`forwardX`, `forwardY`). `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE.
+ * where Boids are now. `grid` is the World's contact grid, with cells of CONTACT_CELL_SIZE.
  * Leaves this tick's Bites written down in `ledger`, and counts them in `tally`.
  */
 export function biteBoids(
@@ -153,13 +152,8 @@ export function biteBoids(
       const dy = bounds.offsetY((ys[j] ?? 0) - y);
       const touching = size + (traits[j * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0);
       const distanceSquared = dx * dx + dy * dy;
-      // Two Boids exactly on top of each other have no direction between them to read Cues by.
-      if (distanceSquared > touching * touching || distanceSquared === 0) continue;
-      const distance = Math.sqrt(distanceSquared);
-      if (
-        attitudeTowardsBoid(boids, i, j, dx, dy, distance) <= 0 &&
-        attitudeTowardsBoid(boids, j, i, -dx, -dy, distance) <= 0
-      ) {
+      if (distanceSquared > touching * touching) continue;
+      if (attitudeTowardsBoid(boids, i, j) <= 0 && attitudeTowardsBoid(boids, j, i) <= 0) {
         continue;
       }
       // Each Bite's strength: the Health it takes each tick from a target of no Toughness.

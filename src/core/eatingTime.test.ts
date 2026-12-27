@@ -225,9 +225,9 @@ describe("a Bite on an eating Boid", () => {
       { name: "Biters", colour: "#ff7f7f" },
     ],
   } as const;
-  // Bigger than the grazer, so its size Attitude makes it chase it, and slow, so it stays touching
+  // Bigger than the grazer, so its smaller Attitude makes it chase it, and slow, so it stays touching
   // the grazer it starts just behind. It ignores Food.
-  const BITER: Partial<Genome> = { size: 6, speedRating: 0, sizeAttitude: -5, foodAttitude: 0 };
+  const BITER: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
 
   /**
    * A grazer of `genome` placed on a lone Food, with or without a biter of `biterGenome` touching it
@@ -301,7 +301,7 @@ describe("Eating Time and hunting", () => {
               speedRating: ratingOf("speedRating", 1),
               size: 5,
               diet: 1,
-              sizeAttitude: -5,
+              smallerAttitude: 5,
               foodAttitude: 0,
               ...sightOf(100, Math.PI / 2),
             },

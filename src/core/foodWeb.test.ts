@@ -28,10 +28,12 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it and keeps all the Energy of the Boids it eats. Slow, so it
+// Chases any Boid and keeps all the Energy of the Boids it eats. Slow, so it
 // stays touching its prey.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
   separationWeight: 0,
   speedRating: 0,
   diet: 1,

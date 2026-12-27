@@ -80,13 +80,6 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache {
   forwardX: Float64Array;
   forwardY: Float64Array;
   /**
-   * How many Boids each Boid's group holds, itself included, for the group size Cue. Counted
-   * during steering into `nextGroupSize` and swapped in afterwards, so it is a tick old when read:
-   * every Boid then reads the same counts whatever order Boids are visited in.
-   */
-  groupSize: Float64Array;
-  nextGroupSize: Float64Array;
-  /**
    * Each Boid's Genome as the snapshot hands it out, made the first time a snapshot asks and kept
    * while the Boid lives, since its Genome never changes. Undefined until then.
    */
@@ -124,8 +117,6 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     inThicket: new Uint8Array(capacity),
     forwardX: new Float64Array(capacity),
     forwardY: new Float64Array(capacity),
-    groupSize: new Float64Array(capacity),
-    nextGroupSize: new Float64Array(capacity),
     genomes: [],
   };
 }
@@ -220,8 +211,6 @@ export function appendBoid(
     boids.inThicket = growUint8(boids.inThicket, capacity);
     boids.forwardX = growFloat64(boids.forwardX, capacity);
     boids.forwardY = growFloat64(boids.forwardY, capacity);
-    boids.groupSize = growFloat64(boids.groupSize, capacity);
-    boids.nextGroupSize = growFloat64(boids.nextGroupSize, capacity);
   }
   const i = boids.count;
   boids.species[i] = speciesId;
@@ -237,7 +226,6 @@ export function appendBoid(
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
   // Counted properly from its first tick of steering; until then it reads as alone.
-  boids.groupSize[i] = 1;
   boids.genomes[i] = undefined;
   boids.count++;
   return i;
@@ -272,7 +260,6 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
-    boids.groupSize[kept] = boids.groupSize[i] ?? 1;
     boids.genomes[kept] = boids.genomes[i];
     kept++;
   }

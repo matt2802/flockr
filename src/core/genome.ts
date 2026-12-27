@@ -51,25 +51,19 @@ export const TRAIT_NAMES = [
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
   // like a Flocking Rule weight.
   /**
-   * Attitude towards other Boids by the relative size Cue, which runs from -1 (the other is much
-   * smaller) to 1 (much bigger). Negative chases smaller Boids and flees bigger ones.
+   * Attitude towards other Boids much smaller than it, by the relative size Cue (a Size band).
+   * Positive chases them, negative flees.
    */
-  "sizeAttitude",
-  /**
-   * Attitude towards other Boids by the approach Cue, which runs from -1 (heading straight away
-   * from the Boid) to 1 (heading straight at it). Negative flees what comes at it.
-   */
-  "approachAttitude",
+  "smallerAttitude",
+  /** Attitude towards other Boids about its size (a Size band). */
+  "similarAttitude",
+  /** Attitude towards other Boids much larger than it (a Size band). */
+  "largerAttitude",
   /**
    * Attitude towards other Boids by the Diet Cue, the other's Diet from 0 (herbivore) to 1
    * (carnivore). Negative flees carnivores.
    */
   "dietAttitude",
-  /**
-   * Attitude towards other Boids by the group size Cue, which runs from 0 (alone) towards 1 (in a
-   * crowd of its own Species). Negative flees groups.
-   */
-  "groupAttitude",
   /**
    * Attitude towards the nearest Food it can see. Only a Boid that chases Food (positive) eats it.
    */

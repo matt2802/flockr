@@ -25,10 +25,12 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it, as prey fleeing ahead of it does, and keeps all the Energy of
+// Chases any Boid and keeps all the Energy of
 // the Boids it eats. Slow, so it stays touching its prey.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
   separationWeight: 0,
   speedRating: 0,
   diet: 1,
@@ -219,8 +221,9 @@ describe("Kill, then eat", () => {
     const CARRION = 2;
     const killer: Partial<Genome> = {
       ...HUNTER,
-      approachAttitude: 0,
-      sizeAttitude: -4,
+      smallerAttitude: 4,
+      similarAttitude: 0,
+      largerAttitude: 0,
       biteRating: ratingOf("biteRating", 3),
     };
     const world = (attitude: Partial<Genome>, boids: readonly BoidPlacement[]) =>

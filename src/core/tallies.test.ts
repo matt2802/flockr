@@ -29,9 +29,11 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it and eats what it kills. Slow, so it stays touching its prey.
+// Chases any Boid and eats what it kills. Slow, so it stays touching its prey.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
   separationWeight: 0,
   speedRating: 0,
   diet: 1,
@@ -137,7 +139,12 @@ describe("Tallies", () => {
     // Prey Spawn small, slow and harmless, with so little Health that one hunter's Bite can't kill
     // one in a tick but two hunters' can. Hunters chase what is smaller than themselves and eat
     // what they kill.
-    const hunter: Partial<Genome> = { ...HUNTER, approachAttitude: 0, sizeAttitude: -4 };
+    const hunter: Partial<Genome> = {
+      ...HUNTER,
+      smallerAttitude: 4,
+      similarAttitude: 0,
+      largerAttitude: 0,
+    };
     const world = createWorld({
       ...roomy,
       species: [

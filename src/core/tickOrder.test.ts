@@ -55,10 +55,12 @@ function placed(
   };
 }
 
-// Chases any Boid retreating from it, as a grazer ahead of it does, and keeps all the Energy of the
+// Chases any Boid and keeps all the Energy of the
 // Boids it eats. Slow, so it stays touching what it starts beside.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
   separationWeight: 0,
   speedRating: 0,
   diet: 1,
@@ -108,8 +110,8 @@ describe("the order a Tick runs in", () => {
 
   // Biting comes after eating.
   it("a Bite ends the Eating Time of a Mouthful taken on the same Tick, so its victim can flee on the next", () => {
-    // Bigger than the grazer, so its size Attitude makes it chase it. It ignores Food.
-    const biter: Partial<Genome> = { size: 6, speedRating: 0, sizeAttitude: -5, foodAttitude: 0 };
+    // Bigger than the grazer, so its smaller Attitude makes it chase it. It ignores Food.
+    const biter: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
     const world = createWorld({
       ...roomy,
       foodPatches: [loneFood],
@@ -183,8 +185,8 @@ describe("the order a Tick runs in", () => {
       speedRating: 0,
       biteRating: 20,
       diet: 1,
-      approachAttitude: -5,
-      sizeAttitude: -5,
+      smallerAttitude: 5,
+      similarAttitude: 5,
     };
     const world = createWorld({
       ...roomy,
