@@ -309,6 +309,10 @@ _Avoid_: Settings, globals
 The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
 _Avoid_: Relationships, food chain, interaction matrix
 
+**Niche**:
+A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**), its size, and whether it herds. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
+_Avoid_: archetype
+
 **Species Card**:
 A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
 
