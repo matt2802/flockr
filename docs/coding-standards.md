@@ -57,10 +57,9 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 
 ## Dependencies
 
-- The stack is TypeScript, Vite, PixiJS, React and Vitest. Propose any new runtime dependency in the ticket or PR, with the reason it beats writing the code.
+- The stack is TypeScript, Vite, PixiJS, React and Vitest. Propose any new runtime dependency in the spec or PR, with the reason it beats writing the code.
 
 ## Pull requests
 
-- One ticket per PR. The PR body includes `Closes #N`.
-- A spec built on an integration branch may go up as one PR, whose body closes the spec and all its tickets.
+- One spec, or one fix, per PR, on its own branch. When the PR fixes a GitHub issue, its body includes `Closes #N`.
 - A PR merges when typecheck, lint and tests are green in CI.
