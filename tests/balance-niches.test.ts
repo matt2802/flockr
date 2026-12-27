@@ -39,6 +39,25 @@ describe("the balance harness's Niches", () => {
     expect(nicheOf(food, { mass: 1, cohesionWeight: 1 })?.label).toBe("grazer");
   });
 
+  it("a Species keeping exactly three quarters from Food is a grazer", () => {
+    expect(nicheOf(recent({ foodKept: 75, killKept: 25, kills: 5 }), average)?.role).toBe("grazer");
+  });
+
+  it("an average Mass of exactly 0.5 or exactly 2 gives no size", () => {
+    const food = recent({ foodKept: 100 });
+    expect(nicheOf(food, { mass: 0.5, cohesionWeight: 1 })?.size).toBeNull();
+    expect(nicheOf(food, { mass: 2, cohesionWeight: 1 })?.size).toBeNull();
+  });
+
+  it("a Species keeping as much from its kills as from Carcasses is a hunter", () => {
+    const even = recent({ killKept: 50, carcassKept: 50, kills: 5 });
+    expect(nicheOf(even, average)?.role).toBe("hunter");
+  });
+
+  it("a meat specialist eating its kills with no kills tallied is a hunter, not a pack hunter", () => {
+    expect(nicheOf(recent({ killKept: 100 }), average)?.role).toBe("hunter");
+  });
+
   it("the recent Food Web is the end Tallies less the start's, and a Species founded in the closing stretch counts from 0", () => {
     const tallies = (foodWeb: Tallies["foodWeb"]) => ({ foodWeb }) as Tallies;
     const start = tallies([
