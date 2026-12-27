@@ -5,6 +5,7 @@ import {
   NEWCOMER_JITTER,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  physiqueOf,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type Genome,
@@ -109,5 +110,18 @@ describe("Newcomers", () => {
     const [seed] = seedsOfNewcomers(1, [undefined]);
 
     expect(seed).toEqual(PLAIN_HERBIVORE_SEED);
+  });
+
+  it("a Newcomer's Power is 100", () => {
+    for (const kind of ["herbivore", "carnivore"] as const) {
+      const seeds = seedsOfNewcomers(
+        1,
+        Array.from({ length: 50 }, () => kind),
+      );
+
+      expect(seeds).toHaveLength(50);
+      for (const seed of seeds) expect(Math.abs(physiqueOf(seed).power - 100)).toBeLessThan(0.5);
+      expect(new Set(seeds.map((seed) => seed.speedRating)).size).toBeGreaterThan(1);
+    }
   });
 });

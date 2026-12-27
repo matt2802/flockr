@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   massLawsOf,
+  physiqueOf,
   PLAIN_HERBIVORE_SEED,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
@@ -201,5 +202,77 @@ describe("Mutation", () => {
     world.advance(1);
 
     expect(world.snapshot().environment.mutationRate).toBe(0);
+  });
+});
+
+/** The Genomes of the Children 200 parents with `genome` split off in one tick, and the parents' Power. */
+function childrenOfParents(
+  genome: Partial<Genome>,
+  environment: Partial<InitialConditions["environment"]> = {},
+): { children: Genome[]; parentPower: number } {
+  const full = { ...PLAIN_HERBIVORE_SEED, ...genome };
+  const energy = 2 * massLawsOf(full).reproductionEnergy;
+  const world = createWorld({
+    ...roomy,
+    environment: { movementCost: 0, ...environment },
+    boids: Array.from({ length: 200 }, () => boidWith(energy, { genome })),
+  });
+  world.advance(1);
+  const boids = world.snapshot().boids;
+  if (boids.length !== 400) throw new Error(`expected 400 Boids, got ${boids.length}`);
+  return {
+    children: boids.slice(200).map((boid) => boid.genome),
+    parentPower: physiqueOf(full).power,
+  };
+}
+
+const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+const everyRating = (rating: number): Partial<Genome> => ({
+  speedRating: rating,
+  sightRating: rating,
+  biteRating: rating,
+  toughnessRating: rating,
+});
+
+describe("The pull to the middle", () => {
+  it("Mutation pulls a Child's Power part of the way towards 100", () => {
+    const { children, parentPower } = childrenOfParents(everyRating(15));
+
+    const expected = parentPower + 0.1 * (100 - parentPower);
+    expect(Math.abs(mean(children.map((c) => physiqueOf(c).power)) - expected)).toBeLessThan(3);
+  });
+
+  it("the pull keeps the shape of a Boid's Ratings", () => {
+    const { children } = childrenOfParents({
+      speedRating: 18,
+      sightRating: 10,
+      biteRating: 4,
+      toughnessRating: 4,
+    });
+
+    const ratio =
+      mean(children.map((c) => c.speedRating)) / mean(children.map((c) => c.sightRating));
+    expect(Math.abs(ratio / 1.8 - 1)).toBeLessThan(0.05);
+  });
+
+  it("a weak Boid is pulled up towards 100", () => {
+    const { children, parentPower } = childrenOfParents(everyRating(5));
+
+    expect(mean(children.map((c) => physiqueOf(c).power))).toBeGreaterThan(parentPower);
+  });
+
+  it("a Boid with every Rating at 0 reproduces without a NaN", () => {
+    const { children } = childrenOfParents(everyRating(0));
+
+    for (const child of children) {
+      for (const name of TRAIT_NAMES) expect(Number.isFinite(child[name]), name).toBe(true);
+    }
+  });
+
+  it("at the highest Mutation rate no Child's Power overshoots 100", () => {
+    const { children } = childrenOfParents(everyRating(15), { mutationRate: 0.5 });
+
+    for (const child of children)
+      expect(physiqueOf(child).power).toBeGreaterThanOrEqual(100 - 1e-9);
   });
 });

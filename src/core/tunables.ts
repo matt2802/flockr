@@ -55,6 +55,12 @@ export const RATING_SCALES = {
 /** The power of a Rating its Power price rises with: above 1, so each point costs more than the last. */
 export const POWER_PRICE_EXPONENT = 1.5;
 
+/**
+ * The share of the way to a plain Boid's Power (100) that a Child's Power moves in Reproduction at
+ * the default Mutation rate. It scales with the Mutation rate, to a whole pull at most.
+ */
+export const POWER_PULL_AT_DEFAULT_MUTATION = 0.1;
+
 /** The Power of a plain Boid, every Rating at 10: the Power the Ratings' prices are scaled to. */
 export const PLAIN_POWER = 100;
 

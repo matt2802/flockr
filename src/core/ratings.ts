@@ -65,6 +65,24 @@ export function powerOfTraits(traits: Float64Array, base: number): number {
   return power;
 }
 
+/**
+ * Moves the Ratings of the Genome at `base` so its Power goes `share` of the way to a plain Boid's
+ * (PLAIN_POWER): every Rating scaled by the same factor, so their shape is kept, then clamped to
+ * the Rating bounds. Part of Mutation, applied after jitter; exact because a price is a power of
+ * its Rating (if the price curve changes shape, so must this). A Boid of no Power is left as it
+ * is. Works on the buffer in place, so the hot path allocates nothing.
+ */
+export function pullTowardsPower(traits: Float64Array, base: number, share: number): void {
+  const power = powerOfTraits(traits, base);
+  if (power <= 0) return;
+  const target = power + share * (PLAIN_POWER - power);
+  const factor = (target / power) ** (1 / POWER_PRICE_EXPONENT);
+  for (let r = 0; r < RATING_INDEXES.length; r++) {
+    const at = base + (RATING_INDEXES[r] ?? 0);
+    traits[at] = clamp((traits[at] ?? 0) * factor, RATING_BOUNDS.min, RATING_BOUNDS.max);
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

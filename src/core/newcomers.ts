@@ -1,4 +1,14 @@
-import { jitterGenome, TRAIT_NAMES, type Genome, type TraitName, type TraitShares } from "./genome";
+import {
+  jitterGenome,
+  readGenome,
+  TRAIT_COUNT,
+  TRAIT_NAMES,
+  writeGenome,
+  type Genome,
+  type TraitName,
+  type TraitShares,
+} from "./genome";
+import { pullTowardsPower } from "./ratings";
 import type { Random } from "./random";
 import { NEWCOMER_JITTER, PLAIN_CARNIVORE_SEED, PLAIN_HERBIVORE_SEED } from "./tunables";
 
@@ -7,11 +17,16 @@ export type NewcomerKind = "herbivore" | "carnivore";
 
 /**
  * A Newcomer's Seed: the Plain Seed of its kind with every Trait jittered by NEWCOMER_JITTER, but
- * the Thicket Attitude, which every Seed starts at ignore.
+ * the Thicket Attitude, which every Seed starts at ignore. Its Ratings then take the full pull to
+ * Power 100, so a Newcomer is a random shape of a plain Boid's Power, not a stronger or weaker one.
  */
 export function newcomerSeed(kind: NewcomerKind, random: Random): Genome {
   const plain = kind === "carnivore" ? PLAIN_CARNIVORE_SEED : PLAIN_HERBIVORE_SEED;
-  return jitterGenome(plain, newcomerShares(), random);
+  const jittered = jitterGenome(plain, newcomerShares(), random);
+  const scratch = new Float64Array(TRAIT_COUNT);
+  writeGenome(scratch, 0, jittered);
+  pullTowardsPower(scratch, 0, 1);
+  return readGenome(scratch, 0);
 }
 
 /** NEWCOMER_JITTER for every Trait a draw varies, and none for the one it leaves as the Plain Seed has it. */
