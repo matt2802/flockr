@@ -306,7 +306,7 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Species Card**:
@@ -316,7 +316,7 @@ A live summary of a **Species**: its population, the average and spread of its *
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
 **Tallies**:
-Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused, and, for each **Species**, the **Energy** it kept from **Food** and from each other Species' kills and **Carcasses**, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
 _Avoid_: Stats, metrics, telemetry
 
 **In Play**:

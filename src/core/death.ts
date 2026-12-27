@@ -4,7 +4,7 @@ import { leaveCarcass, type CarcassSupply } from "./carcasses";
 import { eatKill } from "./eating";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { worthAtDeathOf } from "./mass";
-import type { RunningTallies } from "./tallies";
+import { tallyKill, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 
 /**
@@ -26,17 +26,45 @@ export function settleDeathsByWounds(
   boids: BoidBuffers,
   bites: BiteLedger,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed">,
+  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies, species);
+}
+
+/**
+ * Tallies the kill of Boid `victim` against each Species with a Boid that Bit it this tick, as a
+ * pack kill if two or more of them did. Counts in the Food Web's scratch buffer, which it leaves
+ * all 0, so it allocates nothing.
+ */
+function tallyKillsOf(
+  victim: number,
+  bites: BiteLedger,
+  species: Int32Array,
+  web: RunningTallies["foodWeb"],
+): void {
+  const { biter, target } = bites;
+  const { biters } = web;
+  for (let b = 0; b < bites.count; b++) {
+    if (target[b] !== victim) continue;
+    const s = species[biter[b] ?? 0] ?? 0;
+    biters[s] = (biters[s] ?? 0) + 1;
+  }
+  for (let b = 0; b < bites.count; b++) {
+    if (target[b] !== victim) continue;
+    const s = species[biter[b] ?? 0] ?? 0;
+    const count = biters[s] ?? 0;
+    if (count === 0) continue;
+    tallyKill(web, s, species[victim] ?? 0, count);
+    biters[s] = 0;
+  }
 }
 
 /** Settles every Death by starvation this tick: each Boid whose Energy has run out. */
 export function settleStarvations(
   boids: BoidBuffers,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed">,
+  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies, species);
@@ -55,7 +83,7 @@ function settleDeaths(
   store: Float64Array,
   bites: BiteLedger | null,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed">,
+  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   let deaths = 0;
@@ -64,7 +92,10 @@ function settleDeaths(
     deaths++;
     species.died(boids.species[i] ?? 0);
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
-    const left = bites ? eatKill(carcasses, i, worth, bites, boids, tallies.killed) : worth;
+    if (bites) tallyKillsOf(i, bites, boids.species, tallies.foodWeb);
+    const left = bites
+      ? eatKill(carcasses, i, worth, bites, boids, tallies.killed, tallies.foodWeb)
+      : worth;
     if (left <= worth * LEFTOVER_ROUNDING) continue;
     leaveCarcass(
       carcasses,

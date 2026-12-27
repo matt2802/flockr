@@ -109,6 +109,7 @@ export function indexCarcasses(supply: CarcassSupply): void {
  */
 export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
   ...CARCASS_EATING,
+  speciesOf: (supply) => supply.species,
   nearestReached(supply, x, y, size, species, bounds) {
     const { x: carcassXs, y: carcassYs, species: carcassSpecies, size: sizes, grid } = supply;
     let nearest = -1;

@@ -5,7 +5,7 @@ import type { CarcassSupply } from "./carcasses";
 import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, roomInGut, type GutStores } from "./gut";
 import { eatingTicksOf, mouthfulOf } from "./mass";
-import type { MouthfulTally } from "./tallies";
+import { tallyFoodKept, tallyMeatKept, type FoodWebTally, type MouthfulTally } from "./tallies";
 
 // The eating module. Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still
 // for its Eating Time, both laws through Mass (ADR 0005). Eating either is one process, `eat`; each
@@ -154,7 +154,7 @@ function askForMouthful(
  * Boid `i` swallows a Mouthful of `taken` Energy, keeping `share` of it by its Diet: what it keeps
  * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
  * Mouthful is of a whole one (ADR 0005). `foodRichness` is the Food Richness of the Food it is
- * eating, or 0 for a Carcass or a kill.
+ * eating, or 0 for a Carcass or a kill. Returns what it kept.
  */
 function swallow(
   eaters: MouthfulEaters,
@@ -163,13 +163,15 @@ function swallow(
   share: number,
   foodRichness: number,
   tally: MouthfulTally,
-): void {
+): number {
   tally.mouthfuls++;
   tally.taken += taken;
-  tally.kept += fillGut(eaters, i, taken * share);
+  const kept = fillGut(eaters, i, taken * share);
+  tally.kept += kept;
   const mass = eaters.mass[i] ?? 0;
   eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
   eaters.eatingFoodRichness[i] = foodRichness;
+  return kept;
 }
 
 /**
@@ -222,15 +224,18 @@ export function isSated(
  * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
  * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
- * Food (null for Carcasses). Each is written down in `tally`.
+ * Food (null for Carcasses), and `targetSpecies` the Species of Carcasses (null for Food). Each is
+ * written down in `tally`, and what it kept in the eater's row of `web`.
  */
 function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
   targetFoodRichness: Float64Array | null,
+  targetSpecies: Int32Array | null,
   targetCount: number,
-  eaters: MouthfulEaters,
+  eaters: Eaters,
   tally: MouthfulTally,
+  web: FoodWebTally,
 ): void {
   if (ledger.count === 0) return;
   if (ledger.askedByTarget.length < targetCount) {
@@ -252,7 +257,11 @@ function settleMouthfuls(
     const granted = total > held ? held / total : 1;
     const taken = (asked[m] ?? 0) * granted;
     const foodRichness = targetFoodRichness ? (targetFoodRichness[t] ?? 0) : 0;
-    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, foodRichness, tally);
+    const eaterIndex = eater[m] ?? 0;
+    const kept = swallow(eaters, eaterIndex, taken, share[m] ?? 0, foodRichness, tally);
+    const eaterSpecies = eaters.species[eaterIndex] ?? 0;
+    if (targetSpecies) tallyMeatKept(web, eaterSpecies, targetSpecies[t] ?? 0, kept, false);
+    else tallyFoodKept(web, eaterSpecies, kept);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {
@@ -308,6 +317,8 @@ export interface TargetSource<Supply extends Targets> {
   ): number;
   /** Each target's Food Richness, for targets that have one. */
   foodRichnessOf?(supply: Supply): Float64Array;
+  /** The Species each target was a Boid of, for targets that were: Carcasses. */
+  speciesOf?(supply: Supply): Int32Array;
   /** What happens to targets eaten to nothing, once this tick's Mouthfuls are settled, if anything. */
   afterEating?(supply: Supply): void;
 }
@@ -343,7 +354,8 @@ function chases(eaters: Eaters, i: number, attitudeTrait: number): boolean {
  * room for a whole Mouthful leaves the target for others. A target lasts until it has all been
  * eaten, and Boids taking more than is left of one share it in proportion to their Mouthfuls, so
  * the order Boids are visited in never changes who gets what. Called in the hot path, so it
- * allocates nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`.
+ * allocates nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`, and
+ * what its eater kept in `web`.
  */
 export function eat<Supply extends Targets>(
   supply: Supply,
@@ -351,6 +363,7 @@ export function eat<Supply extends Targets>(
   eaters: Eaters,
   bounds: WorldBounds,
   tally: MouthfulTally,
+  web: FoodWebTally,
 ): void {
   if (supply.count === 0) return;
   const { traits, species, x: xs, y: ys } = eaters;
@@ -374,7 +387,8 @@ export function eat<Supply extends Targets>(
   }
   if (mouthfuls.count === 0) return;
   const foodRichness = source.foodRichnessOf?.(supply) ?? null;
-  settleMouthfuls(mouthfuls, energy, foodRichness, supply.count, eaters, tally);
+  const targetSpecies = source.speciesOf?.(supply) ?? null;
+  settleMouthfuls(mouthfuls, energy, foodRichness, targetSpecies, supply.count, eaters, tally, web);
   source.afterEating?.(supply);
 }
 
@@ -390,7 +404,7 @@ export interface KillEaters extends Eaters {
  * and is held by its Eating Time. If together they ask for more than it is worth, they share it by
  * their Bites, not their Mouthfuls (`settleKill`). Uses the Carcasses' Mouthful ledger, which is
  * empty between eatings. Called in the hot path, so it allocates nothing once that ledger has grown
- * to fit. Each Mouthful is written down in `tally`. Returns the Energy the killers leave, which
+ * to fit. Each Mouthful is written down in `tally`, and what its killer kept in `web`. Returns the Energy the killers leave, which
  * becomes its Carcass.
  */
 export function eatKill(
@@ -400,6 +414,7 @@ export function eatKill(
   bites: BiteLedger,
   eaters: KillEaters,
   tally: MouthfulTally,
+  web: FoodWebTally,
 ): number {
   const { biter, target, wound } = bites;
   const { health, traits } = eaters;
@@ -415,7 +430,16 @@ export function eatKill(
     const m = askForMouthful(mouthfuls, eaters, k, worth, share);
     if (m !== -1) mouthfuls.bite[m] = b;
   }
-  return settleKill(mouthfuls, wound, wounds, worth, eaters, tally);
+  return settleKill(
+    mouthfuls,
+    wound,
+    wounds,
+    worth,
+    eaters,
+    tally,
+    web,
+    eaters.species[victim] ?? 0,
+  );
 }
 
 /**
@@ -430,8 +454,10 @@ function settleKill(
   wound: Float64Array,
   wounds: number,
   worth: number,
-  eaters: MouthfulEaters,
+  eaters: Eaters,
   tally: MouthfulTally,
+  web: FoodWebTally,
+  victimSpecies: number,
 ): number {
   const { eater, bite, asked, share } = ledger;
   let total = 0;
@@ -443,7 +469,9 @@ function settleKill(
     const byBite = (worth * (wound[bite[m] ?? 0] ?? 0)) / wounds;
     const taken = scarce ? Math.min(wanted, byBite) : wanted;
     // A kill is eaten as a Carcass, which has no Food Richness.
-    swallow(eaters, eater[m] ?? 0, taken, share[m] ?? 0, 0, tally);
+    const killer = eater[m] ?? 0;
+    const kept = swallow(eaters, killer, taken, share[m] ?? 0, 0, tally);
+    tallyMeatKept(web, eaters.species[killer] ?? 0, victimSpecies, kept, true);
     left -= taken;
   }
   ledger.count = 0;

@@ -4,7 +4,7 @@ export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
 export { massLawsOf } from "./mass";
 export type { MassLaws } from "./mass";
-export type { Tallies } from "./tallies";
+export type { MeatTally, SpeciesFoodWebTally, Tallies } from "./tallies";
 export type { Environment } from "./environment";
 export type { FoodPatch } from "./food";
 export { DEFAULT_WORLD } from "./defaultWorld";
