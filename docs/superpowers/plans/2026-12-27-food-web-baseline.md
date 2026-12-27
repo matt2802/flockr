@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Vitest, React (the new-Species form only), Node child processes (the harness).
 
-**Spec:** `docs/superpowers/specs/2026-12-27-behaviour-model-design.md`, sections *Success*, *Constraints* (the stage gate), *Starting Species and Newcomers*, *Measurement* and *Stages* (stage 1). Read it first.
+**Spec:** `docs/superpowers/specs/2026-12-27-behaviour-model-design.md`, sections _Success_, _Constraints_ (the stage gate), _Starting Species and Newcomers_, _Measurement_ and _Stages_ (stage 1). Read it first.
 
 ## Global Constraints
 
@@ -19,7 +19,7 @@
 - Test through the seam (`src/core/index.ts`); test names in Glossary terms; slow seeded scenario tests stay coarse and live in `*.scenario.test.ts`.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commit by path.
 - TDD loop: `npm run test:fast`. Before the PR: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`.
-- The stage gate (spec, *Constraints*), on every Landscape at the default Environment: no seed falls to 0 Boids; more Boids the faster Food regrows across 0.5×, 1×, 2×; at least 2 Species (not Families) alive in 4 of 5 seeds. Everything else is reported, not required.
+- The stage gate (spec, _Constraints_), on every Landscape at the default Environment: no seed falls to 0 Boids; more Boids the faster Food regrows across 0.5×, 1×, 2×; at least 2 Species (not Families) alive in 4 of 5 seeds. Everything else is reported, not required.
 
 ## Review Focus
 
@@ -34,12 +34,14 @@
 ### Task 1: Food Web tallies in the core
 
 **Files:**
+
 - Modify: `GLOSSARY.md` (entries **Tallies**, **Food Web**)
 - Modify: `src/core/tallies.ts`, `src/core/eating.ts`, `src/core/death.ts`, `src/core/world.ts` (threading the tally and growing it when a Species is added)
 - Modify: `src/core/index.ts` (export the new types)
 - Test: `src/core/foodWeb.test.ts` (create)
 
 **Interfaces:**
+
 - Produces (on the seam, in `src/core/tallies.ts`, exported from `src/core/index.ts`):
 
 ```ts
@@ -94,11 +96,13 @@ readonly foodWeb: readonly SpeciesFoodWebTally[]; // one per Species the World h
 ### Task 2: Niche reading in the harness
 
 **Files:**
+
 - Modify: `GLOSSARY.md` (new entry **Niche**)
 - Create: `scripts/niches.ts`
 - Test: `tests/balance-niches.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Tallies`, `SpeciesFoodWebTally` (Task 1).
 - Produces (`scripts/niches.ts`):
 
@@ -141,7 +145,10 @@ export interface Niche {
 export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, RecentFoodWeb>;
 
 /** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the window. */
-export function nicheOf(recent: RecentFoodWeb, averages: { readonly mass: number; readonly cohesionWeight: number }): Niche | null;
+export function nicheOf(
+  recent: RecentFoodWeb,
+  averages: { readonly mass: number; readonly cohesionWeight: number },
+): Niche | null;
 ```
 
 The rules, in order: kept = foodKept + killKept + carcassKept; 0 → null. foodKept / kept ≥ specialistShare → grazer. (killKept + carcassKept) / kept ≥ specialistShare → hunter if killKept ≥ carcassKept, else scavenger; a hunter with kills > 0 and packKills / kills ≥ packShare is a pack hunter. Otherwise omnivore. Size: mass < smallMass → small, mass > largeMass → large. Herding: cohesionWeight ≥ herdingCohesion.
@@ -170,11 +177,13 @@ The rules, in order: kept = foodKept + killKept + carcassKept; 0 → null. foodK
 ### Task 3: The stage gate and the success criteria in the Balance Bar and harness
 
 **Files:**
+
 - Modify: `GLOSSARY.md` (entry **Balance Bar**)
 - Modify: `scripts/balanceBar.ts`, `scripts/balance.mts`, `tests/balance-bar.test.ts`
 - Create: `docs/superpowers/baselines/2026-12-27-stage-1.md`
 
 **Interfaces:**
+
 - Consumes: `recentFoodWebOf`, `nicheOf`, `NICHE_RULES`, `RecentFoodWeb`, `Niche` (Task 2); `Runaway` (`scripts/runaways.ts`).
 - Produces (`scripts/balanceBar.ts`):
 
@@ -203,7 +212,7 @@ export const SUCCESS_CRITERIA = {
 // SpeciesEnding gains:  readonly recentFoodWeb: RecentFoodWeb | null;   // null when it has no Boids
 
 export interface BarJudgement {
-  readonly species: Condition;   // replaces `families`
+  readonly species: Condition; // replaces `families`
   readonly collapse: Condition;
   readonly dial: Condition;
   readonly overall: Verdict;
@@ -219,10 +228,16 @@ export interface SuccessReport {
   readonly runaways: Condition;
 }
 
-export function judgeSuccessCriteria(runs: readonly BarRun[], defaultRate: number, runaways: readonly Runaway[]): SuccessReport;
+export function judgeSuccessCriteria(
+  runs: readonly BarRun[],
+  defaultRate: number,
+  runaways: readonly Runaway[],
+): SuccessReport;
 
 /** The Niches of a run's living Species, in Species order, with each Species' name; Species with no Niche left out. */
-export function nichesAtEnd(species: readonly SpeciesEnding[]): { readonly name: string; readonly niche: Niche }[];
+export function nichesAtEnd(
+  species: readonly SpeciesEnding[],
+): { readonly name: string; readonly niche: Niche }[];
 ```
 
 `judgeBalanceBar` keeps its signature and judges `species` (living Species count ≥ `speciesNeeded` in `seedsWithSpecies` of the seeds, scaled by share as `judgeFamilies` does today) in place of Families. `familiesAlive` and `familyEndings` stay for reporting.
@@ -252,6 +267,7 @@ export function nichesAtEnd(species: readonly SpeciesEnding[]): { readonly name:
 ### Task 4: Plain Seeds and plain Line-ups
 
 **Files:**
+
 - Modify: `GLOSSARY.md` (new **Plain Seed**; rewrite **Line-up**, **Landscape**, **Herbivore / Carnivore**)
 - Create: `docs/adr/0009-worlds-and-newcomers-start-from-plain-seeds.md`
 - Modify: `docs/adr/0007-worlds-laid-out-by-landscapes-under-a-food-budget.md` (amendment line), `docs/adr/0008-newcomers-acclimatised-not-protected.md` (a first line: "Superseded by ADR 0009.")
@@ -259,6 +275,7 @@ export function nichesAtEnd(species: readonly SpeciesEnding[]): { readonly name:
 - Test: `src/core/landscapes.test.ts`, `src/core/defaultWorld.test.ts`, `src/core/*.scenario.test.ts`, `tests/seamHelpers.ts`
 
 **Interfaces:**
+
 - Produces (`src/core/tunables.ts`):
 
 ```ts
@@ -289,7 +306,7 @@ export function plainLineUp(random: Random): SpeciesDefinition[];
 
 Classic keeps its fixed Line-up, Coral with `PLAIN_HERBIVORE_SEED` and Blue with `PLAIN_CARNIVORE_SEED`. Every other Landscape's `lineUp` is `plainLineUp`. The `lineUp` fields leave `CANYONS_LAYOUT`, `ARCHIPELAGO_LAYOUT`, `OASIS_LAYOUT` and `RIVERLANDS_LAYOUT`. `GRAZER_CENTRE` and `HUNTER_CENTRE` stay until Task 5 removes the Templates that use them.
 
-- [ ] **Step 1: Write the docs.** Glossary **Plain Seed**: "One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same body living on meat. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind." Rewrite **Line-up** (one Species from each Plain Seed; Classic's names are fixed as Coral and Blue, the others drawn from a fixed palette), **Landscape** (drop "Template" from its Avoid list) and **Herbivore / Carnivore** (drop the Template and Acclimatisation uses). ADR 0009, in the shape of the others: title "Worlds and Newcomers start from Plain Seeds"; the reasoning from the spec's *Starting Species and Newcomers* (Templates start Species already leaning towards a Niche, which defeats the success test; under a Power budget a Newcomer needs no acclimatising); **Considered Options**: keep Templates for Line-ups; keep Acclimatisation; start from one Species only; **Consequences**: Landscapes differ in terrain only; carnivores may die out more often until stage 3 (stage gate, spec); Newcomers get no help beyond a Seed near a Plain Seed. ADR 0007: an amendment line saying Line-ups are now plain (ADR 0009).
+- [ ] **Step 1: Write the docs.** Glossary **Plain Seed**: "One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same body living on meat. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind." Rewrite **Line-up** (one Species from each Plain Seed; Classic's names are fixed as Coral and Blue, the others drawn from a fixed palette), **Landscape** (drop "Template" from its Avoid list) and **Herbivore / Carnivore** (drop the Template and Acclimatisation uses). ADR 0009, in the shape of the others: title "Worlds and Newcomers start from Plain Seeds"; the reasoning from the spec's _Starting Species and Newcomers_ (Templates start Species already leaning towards a Niche, which defeats the success test; under a Power budget a Newcomer needs no acclimatising); **Considered Options**: keep Templates for Line-ups; keep Acclimatisation; start from one Species only; **Consequences**: Landscapes differ in terrain only; carnivores may die out more often until stage 3 (stage gate, spec); Newcomers get no help beyond a Seed near a Plain Seed. ADR 0007: an amendment line saying Line-ups are now plain (ADR 0009).
 
 - [ ] **Step 2: Change the tests first.**
   - `landscapes.test.ts`: `"%s starts with herbivore and carnivore Species, each named and coloured apart"` now also expects exactly 2 Species: the first with Diet 0 and `foodAttitude` 1, the second with Diet 1 and `foodAttitude` 0, both with the same `size`, `speed`, `sightRange` and `toughness` (the same body). The Plain Seeds are not exported from the seam, so the interface doesn't grow. Keep `"%s draws its line-up from its Random Seed, another from another"`. `Classic` `"starts with 300 Coral herbivores and 40 Blue carnivores"` is unchanged.
@@ -309,12 +326,14 @@ Classic keeps its fixed Line-up, Coral with `PLAIN_HERBIVORE_SEED` and Blue with
 ### Task 5: Newcomers drawn near a Plain Seed; Templates and Acclimatisation removed
 
 **Files:**
+
 - Modify: `GLOSSARY.md` (rewrite **Newcomer**; remove **Template** and **Acclimatisation**; update **Spawn** or **Species** if they mention either)
 - Delete: `src/core/templates.ts`, `src/core/templates.test.ts`, `src/core/acclimatise.ts`, `src/core/acclimatise.test.ts`, `src/ui/templateChoices.ts`, `src/ui/templateChoices.test.ts`
 - Create: `src/core/newcomers.ts`, `src/core/newcomers.test.ts`, `src/ui/newcomerKinds.ts`, `src/ui/newcomerKinds.test.ts`
 - Modify: `src/core/world.ts` (the `createSpecies` action), `src/core/tunables.ts` (remove `TEMPLATES`, `TEMPLATE_JITTER`, `ACCLIMATISED_JITTER`, `GRAZER_CENTRE`, `HUNTER_CENTRE`; add `NEWCOMER_JITTER`), `src/core/index.ts`, `src/ui/SpeciesPanel.tsx`
 
 **Interfaces:**
+
 - Produces (`src/core/newcomers.ts`, `NewcomerKind` exported from `src/core/index.ts`):
 
 ```ts
@@ -348,6 +367,7 @@ export function newcomerSeed(kind: NewcomerKind, random: Random): Genome;
 ### Task 6: The plain-start baseline, and a retune only if the gate fails
 
 **Files:**
+
 - Modify: `docs/superpowers/baselines/2026-12-27-stage-1.md`
 - Modify, only if retuning: `src/core/tunables.ts`
 

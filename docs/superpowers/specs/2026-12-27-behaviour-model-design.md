@@ -31,6 +31,7 @@ Measured in the balance harness as (numbers are Claude's call):
 **Goals:** the success criteria above; a behaviour model as simple as it can be while supporting the archetypes listed in Intent, and room for surprises; every mechanism In Play.
 
 **Non-goals:**
+
 - The storytelling UI (Food Web view, Event Feed, niche labels on the Species Card): the next project.
 - User-customised Species (user): future work.
 - Discrete perks such as "waits in ambush" (Claude's call): ambush should emerge from ratings and Drives. Revisit only if a Niche won't appear.
@@ -38,6 +39,7 @@ Measured in the balance harness as (numbers are Claude's call):
 - Fixing #105 (core not deterministic across arm64/x64).
 
 **Anti-goals** (failures even if the code works):
+
 - A new single winner: one body or one Niche that every seed ends in.
 - Roles written into the model (ADR 0001): every Niche must come from laws applied to every Boid alike and from evolved Traits.
 - A model so complicated that a behaviour seen on screen can't be explained from the Traits and Drives behind it.
@@ -140,15 +142,15 @@ Each stage is its own spec (`docs/superpowers/specs/`), branch (`feat/<topic>`) 
 
 ## ADRs touched
 
-| ADR | Effect |
-|---|---|
-| 0001 Emergent behaviour | Refined: Cue list changes; Drives built. Principle kept. |
-| 0003 Traits trade off through Mass | Reopened by a new ADR (Power budget); amended (cruise and sprint taken up). |
-| 0004 Speciation | Unchanged in principle; Divergence runs over the new Genome; threshold retuned. |
-| 0005 Gut and Eating Time | Amended: small meals on the move; swallowing; trim. |
-| 0006 Bites take Health | Reopened by a new ADR (feeding style, drinking). |
-| 0007 Landscapes | Amended: line-ups become plain Seeds; no Template weighting. |
-| 0008 Newcomers acclimatised | Superseded by a new ADR (soft random Newcomers, no Acclimatisation). |
+| ADR                                | Effect                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| 0001 Emergent behaviour            | Refined: Cue list changes; Drives built. Principle kept.                        |
+| 0003 Traits trade off through Mass | Reopened by a new ADR (Power budget); amended (cruise and sprint taken up).     |
+| 0004 Speciation                    | Unchanged in principle; Divergence runs over the new Genome; threshold retuned. |
+| 0005 Gut and Eating Time           | Amended: small meals on the move; swallowing; trim.                             |
+| 0006 Bites take Health             | Reopened by a new ADR (feeding style, drinking).                                |
+| 0007 Landscapes                    | Amended: line-ups become plain Seeds; no Template weighting.                    |
+| 0008 Newcomers acclimatised        | Superseded by a new ADR (soft random Newcomers, no Acclimatisation).            |
 
 ## Glossary changes
 
