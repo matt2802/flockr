@@ -94,15 +94,16 @@ describe("Attitudes towards other Boids", () => {
     expect(toward).not.toBe(0);
     expect(turnFrom(attitudes, [heading(towardsWatcher + Math.PI)])).toBe(toward);
 
-    // Five more Coral packed behind the watcher, out of its Sight: its turn is the same.
+    // The observed Coral near the edge of the watcher's Sight (range 50), with five more of its
+    // Species packed round it, just beyond that edge: the old group Cue read these as its group.
+    const observed: BoidPlacement = { ...coralOfSize(4), x: watcher.x + 45, y: watcher.y - 15 };
     const crowd: BoidPlacement[] = [0, 1, 2, 3, 4].map((n) => ({
-      x: watcher.x - 60 - n * 3,
-      y: watcher.y,
-      headingRadians: EAST,
-      speciesId: 1,
-      genome: { size: 4 },
+      ...coralOfSize(4),
+      x: watcher.x + 49 + n,
+      y: watcher.y - 15 + (n - 2) * 2,
     }));
-    expect(turnFrom(attitudes, [coralOfSize(4), ...crowd])).toBe(toward);
+    expect(turnFrom(attitudes, [observed])).not.toBe(0);
+    expect(turnFrom(attitudes, [observed, ...crowd])).toBe(turnFrom(attitudes, [observed]));
   });
 
   it("never apply to a Boid's own Species", () => {
