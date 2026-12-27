@@ -27,6 +27,16 @@ function created(id: number, name: string, population: number): SpeciesEnding {
   };
 }
 
+/** A Species founded by Speciation from `parentSpeciesId`. */
+function founded(
+  id: number,
+  name: string,
+  parentSpeciesId: number,
+  population: number,
+): SpeciesEnding {
+  return { ...created(id, name, population), parentSpeciesId };
+}
+
 /** Coral (herbivores) and Blue (carnivores), both alive. */
 const BOTH_ALIVE = [created(0, "Coral", 200), created(1, "Blue", 30)];
 /** Coral alone: Blue is Extinct. */
@@ -50,6 +60,15 @@ describe("the Balance Bar's Species condition", () => {
     expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("pass");
   });
 
+  it("counts Species, not Species Families: one Family speciated into 2 living Species passes", () => {
+    // Blue is Extinct; Coral II, founded from Coral, lives beside it, so one Family has 2 Species.
+    const runs = [1, 2, 3, 4, 5].map((seed) =>
+      run(seed, [...CORAL_ALONE, founded(2, "Coral II", 0, 40)]),
+    );
+
+    expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("pass");
+  });
+
   it("fails when only 3 of 5 seeds keep 2 Species alive", () => {
     const runs = [
       run(1, BOTH_ALIVE),
@@ -64,11 +83,6 @@ describe("the Balance Bar's Species condition", () => {
 });
 
 describe("the Balance Bar's Species Families", () => {
-  /** A Species founded by Speciation from `parentSpeciesId`. */
-  function founded(id: number, name: string, parentSpeciesId: number, population: number) {
-    return { ...created(id, name, population), parentSpeciesId };
-  }
-
   it("counts a Species founded by Speciation towards its Family, not on its own", () => {
     // Coral II split from Coral: with Blue Extinct, one Species Family is alive, not two.
     const species = [...CORAL_ALONE, founded(2, "Coral II", 0, 40)];
@@ -331,6 +345,33 @@ describe("the success criteria", () => {
 
     expect(judgeSuccessCriteria(four, DEFAULT_RATE, []).differentEndings.verdict).toBe("fail");
     expect(judgeSuccessCriteria(three, DEFAULT_RATE, []).differentEndings.verdict).toBe("pass");
+  });
+
+  it("leaves the different-endings criterion unchecked with too few seeds to judge", () => {
+    // At 3 of 5, a single seed allows no seed at all to share its set of Niches.
+    expect(
+      judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []).differentEndings.verdict,
+    ).toBe("not checked");
+  });
+
+  it("scales the different-endings criterion to fewer than 5 seeds", () => {
+    const other = [GRAZER, HUNTER];
+    const judge = (runs: BarRun[]) =>
+      judgeSuccessCriteria(runs, DEFAULT_RATE, []).differentEndings.verdict;
+
+    // 2 or 3 seeds allow one seed a set; 4 seeds allow two.
+    expect(judge(seedsEnding(THREE_NICHES, other))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES))).toBe("fail");
+    expect(judge(seedsEnding(THREE_NICHES, other, GRAZERS_ONLY))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other))).toBe("fail");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other, other))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, other))).toBe("fail");
+  });
+
+  it("leaves the Runaway criterion unchecked without runs at the default rate", () => {
+    const report = judgeSuccessCriteria(fiveSeeds(THREE_NICHES, 2), DEFAULT_RATE, []);
+
+    expect(report.runaways.verdict).toBe("not checked");
   });
 
   it("Power is not checked in stage 1", () => {

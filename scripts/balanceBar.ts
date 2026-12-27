@@ -241,10 +241,12 @@ export function judgeSuccessCriteria(
     }
     const allowed = Math.floor((atDefault.length * mostSeedsSharingNiches) / randomSeeds.length);
     const [commonest, count] = [...endings].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+    const finding = `the commonest set, ${commonest || "no Niches"}, ended ${count} of ${atDefault.length} seeds`;
+    // Too few seeds allow no seed a set of its own, so any ending would fail: nothing to judge.
     differentEndings = {
       label: differentEndingsLabel,
-      verdict: count <= allowed ? "pass" : "fail",
-      finding: `the commonest set, ${commonest || "no Niches"}, ended ${count} of ${atDefault.length} seeds`,
+      verdict: allowed === 0 ? "not checked" : count <= allowed ? "pass" : "fail",
+      finding: allowed === 0 ? `too few seeds to judge: ${finding}` : finding,
     };
   }
 
@@ -255,14 +257,20 @@ export function judgeSuccessCriteria(
   };
 
   const flagged = runaways.filter(({ trait }) => trait === "size" || trait === "speed");
-  const runawayCondition: Condition = {
-    label: `no Runaway size or speed Trait, at ${defaultRate}×`,
-    verdict: flagged.length === 0 ? "pass" : "fail",
-    finding:
-      flagged.length === 0
-        ? "none flagged"
-        : flagged.map(({ seed, species, trait }) => `seed ${seed} ${species} ${trait}`).join(", "),
-  };
+  const runawayLabel = `no Runaway size or speed Trait, at ${defaultRate}×`;
+  const runawayCondition: Condition =
+    atDefault.length === 0
+      ? notCheckedAtDefault(runawayLabel)
+      : {
+          label: runawayLabel,
+          verdict: flagged.length === 0 ? "pass" : "fail",
+          finding:
+            flagged.length === 0
+              ? "none flagged"
+              : flagged
+                  .map(({ seed, species, trait }) => `seed ${seed} ${species} ${trait}`)
+                  .join(", "),
+        };
   return { carnivores, niches, differentEndings, power, runaways: runawayCondition };
 }
 
