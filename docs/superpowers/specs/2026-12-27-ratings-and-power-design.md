@@ -104,7 +104,7 @@ The physical attributes that are strictly better when free become Ratings from 0
 
 - **The plain herbivore Seed:** every Rating at 10 (Power 100), Herding 1, every size band and the Diet Attitude at ignore, the rest as today's plain herbivore.
 - **The plain carnivore Seed** (Claude's call): it must hunt, and with plain starts every Boid is its size, so prey fall in the about-its-size band. It chases the smaller and about-its-size bands and ignores larger Boids. It keeps today's tilt towards Bite (today it has twice the herbivore's), paid for by a lower Rating elsewhere so that its Power stays within 95–105; the builder picks which. Its Diet, Food and Carcass Attitudes stay as today.
-- **Newcomers** stay drawn near the Plain Seed of their kind with the starting jitter (stage 1, ADR 0009); with Plain Seeds near Power 100, their Power lands near 100.
+- **Newcomers** stay drawn near the Plain Seed of their kind with the starting jitter (stage 1, ADR 0009), and then take the full pull to Power 100 (Claude's call, while planning): jitter across four Ratings can move Power by ±30. So a Newcomer has a random shape of Ratings at Power 100, and joins as an equal.
 - Every Seed's Thicket Attitude still starts at ignore.
 
 ## Measurement
