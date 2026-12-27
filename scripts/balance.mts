@@ -293,6 +293,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
                 closeness: closenessAverage(closenessSums.get(id)),
+                power: averages.power,
               },
         recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
       }),
@@ -564,7 +565,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
-    `How each seed ended at Food regrowth ${rate}×, average speed Rating / Mass / Diet / Thicket Attitude`,
+    `How each seed ended at Food regrowth ${rate}×, average speed Rating / Mass / Diet / Thicket Attitude / Power`,
   );
   for (const run of runs) {
     const endings = familyEndings(run.species);
@@ -574,11 +575,11 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { speedRating, mass, diet, thicketAttitude } = averages;
+        const { speedRating, mass, diet, thicketAttitude, power } = averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
             `${formatValue(speedRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
-            ` / ${formatValue(thicketAttitude)}`,
+            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}`,
         );
       }
     }

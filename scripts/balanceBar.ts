@@ -31,13 +31,23 @@ export const SUCCESS_CRITERIA = {
   seedsWithNiches: 4,
   /** No one set of Niches may end more than this many seeds. */
   mostSeedsSharingNiches: 3,
+  /** A Species' average Power is in balance within this band... */
+  powerBand: { min: 90, max: 110 },
+  /** ...and this share of a seed's living Species must be in balance. */
+  powerShare: 0.75,
 } as const;
 
 const { randomSeeds, speciesNeeded, seedsWithSpecies, dial } = BALANCE_BAR;
 /** The share of seeds that must keep enough Species alive, however many were run. */
 const SEEDS_WITH_SPECIES_SHARE = seedsWithSpecies / randomSeeds.length;
-const { seedsWithCarnivores, nichesNeeded, seedsWithNiches, mostSeedsSharingNiches } =
-  SUCCESS_CRITERIA;
+const {
+  seedsWithCarnivores,
+  nichesNeeded,
+  seedsWithNiches,
+  mostSeedsSharingNiches,
+  powerBand,
+  powerShare,
+} = SUCCESS_CRITERIA;
 
 /** What the bar reports of a Species at the end of a run: averages over its living Boids. */
 export interface EndingAverages {
@@ -48,6 +58,8 @@ export interface EndingAverages {
   readonly thicketAttitude: number;
   /** Average others of its own Species within herding distance of each Boid, over the closing stretch. */
   readonly closeness: number;
+  /** Its average Power. */
+  readonly power: number;
 }
 
 /** A Species as a run left it: every Species the World has had, Extinct ones included. */
@@ -183,7 +195,7 @@ export interface SuccessReport {
   readonly carnivores: Condition;
   readonly niches: Condition;
   readonly differentEndings: Condition;
-  /** Always "not checked" in stage 1: Power arrives in stage 2. */
+  /** Pass when, in every seed, enough living Species have an average Power within the band. */
   readonly power: Condition;
   /** Pass when no run at the default rate flags size or the speed Rating as a Runaway Trait. */
   readonly runaways: Condition;
@@ -252,12 +264,42 @@ export function judgeSuccessCriteria(
     };
   }
 
-  const power: Condition = {
-    label: "Power is kept in balance",
-    verdict: "not checked",
-    finding: "Power arrives in stage 2",
-  };
-
+  const powerLabel = `Power is kept in balance, ${powerBand.min}–${powerBand.max} in ${powerShare * 100}% of Species, at ${defaultRate}×`;
+  const powerSeeds = atDefault.flatMap((run) => {
+    const living = run.species.filter((entry) => entry.population > 0 && entry.averages !== null);
+    return living.length === 0 ? [] : [{ seed: run.seed, living }];
+  });
+  const outsideBand = (entry: SpeciesEnding): boolean =>
+    (entry.averages?.power ?? 0) < powerBand.min || (entry.averages?.power ?? 0) > powerBand.max;
+  const outside = powerSeeds.map(({ seed, living }) => ({
+    seed,
+    living: living.length,
+    names: living.filter(outsideBand).map((entry) => entry.name),
+  }));
+  const power: Condition =
+    powerSeeds.length === 0
+      ? {
+          label: powerLabel,
+          verdict: "not checked",
+          finding:
+            atDefault.length === 0
+              ? "no runs at the default Food regrowth rate"
+              : "no Species alive at the end",
+        }
+      : {
+          label: powerLabel,
+          verdict: outside.every(
+            ({ living, names }) => living - names.length >= powerShare * living,
+          )
+            ? "pass"
+            : "fail",
+          finding: outside.some(({ names }) => names.length > 0)
+            ? outside
+                .filter(({ names }) => names.length > 0)
+                .map(({ seed, names }) => `seed ${seed} ${names.join(", ")}`)
+                .join("; ") + " outside the band"
+            : "every Species within the band",
+        };
   const flagged = runaways.filter(({ trait }) => trait === "size" || trait === "speedRating");
   const runawayLabel = `no Runaway size or speed Trait, at ${defaultRate}×`;
   const runawayCondition: Condition =

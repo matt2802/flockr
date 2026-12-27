@@ -13,7 +13,14 @@ import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
 const DEFAULT_RATE = 1;
-const AVERAGES = { speedRating: 10, mass: 1, diet: 0.1, thicketAttitude: 0, closeness: 0 };
+const AVERAGES = {
+  speedRating: 10,
+  mass: 1,
+  diet: 0.1,
+  thicketAttitude: 0,
+  closeness: 0,
+  power: 100,
+};
 
 /** A Species created with the World, alive with `population` Boids. */
 function created(id: number, name: string, population: number): SpeciesEnding {
@@ -218,9 +225,30 @@ describe("the Balance Bar's conditions", () => {
 
 describe("the balance harness's report of how a seed ended", () => {
   it("lists each surviving Species Family with the averages of each of its surviving Species", () => {
-    const coral = { speedRating: 10.5, mass: 0.9, diet: 0.05, thicketAttitude: 0.4, closeness: 0 };
-    const coralII = { speedRating: 14.2, mass: 0.6, diet: 0.1, thicketAttitude: 1.2, closeness: 0 };
-    const blueII = { speedRating: 12.8, mass: 1.6, diet: 0.9, thicketAttitude: -0.7, closeness: 0 };
+    const coral = {
+      speedRating: 10.5,
+      mass: 0.9,
+      diet: 0.05,
+      thicketAttitude: 0.4,
+      closeness: 0,
+      power: 100,
+    };
+    const coralII = {
+      speedRating: 14.2,
+      mass: 0.6,
+      diet: 0.1,
+      thicketAttitude: 1.2,
+      closeness: 0,
+      power: 100,
+    };
+    const blueII = {
+      speedRating: 12.8,
+      mass: 1.6,
+      diet: 0.9,
+      thicketAttitude: -0.7,
+      closeness: 0,
+      power: 100,
+    };
     const species: SpeciesEnding[] = [
       {
         id: 0,
@@ -316,6 +344,11 @@ const SCAVENGER = eating(2, "Green", 0.6, SCAVENGING);
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 const GRAZERS_ONLY = [GRAZER, eating(3, "Coral II", 0.1, GRAZING)];
 
+/** A living Species named "Species <id>" whose Boids average `power`. */
+function poweredSpecies(id: number, power: number): SpeciesEnding {
+  return { ...created(id, `Species ${id}`, 50), averages: { ...AVERAGES, power } };
+}
+
 /** One run per seed, ending with the given line-up of Species. */
 function seedsEnding(...lineUps: readonly (readonly SpeciesEnding[])[]): BarRun[] {
   return lineUps.map((species, k) => run(k + 1, species));
@@ -374,10 +407,30 @@ describe("the success criteria", () => {
     expect(report.runaways.verdict).toBe("not checked");
   });
 
-  it("Power is not checked in stage 1", () => {
-    const report = judgeSuccessCriteria(fiveSeeds(THREE_NICHES), DEFAULT_RATE, []);
+  it("Power passes when three-quarters of each seed's Species are within 90–110", () => {
+    const powered = [95, 100, 108, 130].map((power, k) => poweredSpecies(k, power));
 
-    expect(report.power.verdict).toBe("not checked");
+    expect(judgeSuccessCriteria(seedsEnding(powered), DEFAULT_RATE, []).power.verdict).toBe("pass");
+  });
+
+  it("Power fails and names the Species outside the band", () => {
+    const powered = [100, 130].map((power, k) => poweredSpecies(k, power));
+    const { power } = judgeSuccessCriteria(seedsEnding(powered), DEFAULT_RATE, []);
+
+    expect(power.verdict).toBe("fail");
+    expect(power.finding).toContain("Species 1");
+  });
+
+  it("skips a seed with no Species alive when judging Power, and is not checked if all are skipped", () => {
+    const dead = [created(0, "Coral", 0)];
+    const powered = [poweredSpecies(0, 100)];
+
+    expect(judgeSuccessCriteria(seedsEnding(dead, powered), DEFAULT_RATE, []).power.verdict).toBe(
+      "pass",
+    );
+    expect(judgeSuccessCriteria(seedsEnding(dead), DEFAULT_RATE, []).power.verdict).toBe(
+      "not checked",
+    );
   });
 
   const runaway = (trait: Runaway["trait"]): Runaway => ({
