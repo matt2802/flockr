@@ -16,8 +16,13 @@ export const NICHE_RULES = {
   largeMass: 2,
   /** How far, in World units, a Boid looks for others of its Species when the harness reads herding. */
   herdingRange: 25,
-  /** Average others of its own Species within herdingRange of each Boid at or above which a Species is herding. Provisional until Task 2 fixes it. */
-  herdingCloseness: 3,
+  /**
+   * Average others of its own Species within herdingRange of each Boid at or above which a Species is herding.
+   * Fixed on 2026-12-27 in the gap between 1.3 and 1.5 in the closeness values of the 158 Species of the re-read
+   * stage 1 baseline (where the dense run of Species that keep apart ends); see
+   * docs/superpowers/baselines/2026-12-27-stage-2.md.
+   */
+  herdingCloseness: 1.4,
 } as const;
 
 /** What one Species ate over the closing stretch, summed over the Species it ate. */
