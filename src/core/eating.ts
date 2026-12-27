@@ -424,8 +424,8 @@ export interface KillEaters extends Eaters {
  * and is held by its Eating Time. If together they ask for more than it is worth, they share it by
  * their Bites, not their Mouthfuls (`settleKill`). Uses the Carcasses' Mouthful ledger, which is
  * empty between eatings. Called in the hot path, so it allocates nothing once that ledger has grown
- * to fit. Each Mouthful is written down in `tally`, and what its killer kept in `web`. Returns the Energy the killers leave, which
- * becomes its Carcass.
+ * to fit. Each Mouthful is written down in `tally`, and what its killer kept in `web`. Returns the
+ * Energy the killers leave, which becomes its Carcass.
  */
 export function eatKill(
   carcasses: CarcassSupply,
