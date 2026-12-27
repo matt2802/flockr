@@ -43,9 +43,12 @@ import {
   BALANCE_BAR,
   familyEndings,
   judgeBalanceBar,
+  judgeSuccessCriteria,
+  nichesAtEnd,
   type BarRun,
   type Condition,
 } from "./balanceBar";
+import { NICHE_RULES, recentFoodWebOf } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -227,18 +230,24 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     );
   };
   const samples = emptySums();
+  // The Niche reading looks at the closing stretch of the run: its Tallies are taken from its start.
+  const closingStart = Math.max(0, options.ticks - NICHE_RULES.windowTicks);
+  let tallyAtClosingStart = world.snapshot().tallies;
   record();
   for (let tick = 0; tick < options.ticks;) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
     while (tick < nextCheckpoint) {
-      const ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
+      let ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
+      if (tick < closingStart) ticks = Math.min(ticks, closingStart - tick);
       world.advance(ticks);
       tick += ticks;
+      if (tick === closingStart) tallyAtClosingStart = world.snapshot().tallies;
       if (tick % options.sample === 0) addSample(samples, world.snapshot());
     }
     record();
   }
   const end = world.snapshot();
+  const recent = recentFoodWebOf(tallyAtClosingStart, end.tallies);
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);
   return {
     seed,
@@ -258,7 +267,9 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
                 mass: averages.mass,
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
+                cohesionWeight: averageTraits.cohesionWeight,
               },
+        recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
       }),
     ),
     speciesNames: end.species.map((species) => species.name),
@@ -500,21 +511,26 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   }
   const line = ({ label, verdict, finding }: Condition): void =>
     console.log(`  ${VERDICT_LABELS[verdict].padEnd(12)}${label}: ${finding}`);
-  line(bar.families);
+  line(bar.species);
   line(bar.collapse);
   line(bar.dial);
   console.log(`  ${VERDICT_LABELS[bar.overall].padEnd(12)}overall`);
-  printSeedEndings(
-    results.filter((run) => run.rate === defaultRate),
-    defaultRate,
-  );
+  const atDefault = results.filter((run) => run.rate === defaultRate);
+  printSeedEndings(atDefault, defaultRate);
+  console.log(`\n=== Success criteria: ${options.landscape.label} (reported, not required) ===`);
+  const success = judgeSuccessCriteria(results, defaultRate, atDefault.flatMap(findRunaways));
+  line(success.carnivores);
+  line(success.niches);
+  line(success.differentEndings);
+  line(success.power);
+  line(success.runaways);
   return bar.overall === "fail";
 }
 
 /**
- * How each seed ended at the default Food regrowth rate: which Species Families survived, and each
- * surviving Species' average speed, Mass, Diet and Thicket Attitude. Reported, not judged: seeds
- * and Landscapes may end differently.
+ * How each seed ended at the default Food regrowth rate: which Species Families survived, each
+ * surviving Species' average speed, Mass, Diet and Thicket Attitude, and each living Species' Niche.
+ * Reported, not judged: seeds and Landscapes may end differently.
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
@@ -536,6 +552,10 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
         );
       }
     }
+    const niches = nichesAtEnd(run.species)
+      .map(({ name, niche }) => `${name}: ${niche.label}`)
+      .join("; ");
+    console.log(`    Niches: ${niches || "none"}`);
   }
 }
 

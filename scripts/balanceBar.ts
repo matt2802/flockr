@@ -1,8 +1,12 @@
 // The Balance Bar every Landscape must pass in the balance harness before it ships (ADR 0007),
 // apart from the harness's running and printing so that it can be tested. It asks that several
-// Species survive, not that fixed roles do: which Species Families survive, and the speed, Mass and
-// Diet their Species end with, may differ from seed to seed, and the harness reports them without
-// judging them.
+// Species survive, not that fixed roles do: which Species survive, and the speed, Mass and Diet
+// they end with, may differ from seed to seed, and the harness reports them without judging them.
+// Beside it sit the redesign's success criteria, which it judges but doesn't require.
+
+import { CARNIVORE_DIET_THRESHOLD } from "../src/core";
+import { nicheOf, type Niche, type RecentFoodWeb } from "./niches";
+import type { Runaway } from "./runaways";
 
 /** What the Balance Bar asks, and of how many runs: every number in it, in one place. */
 export const BALANCE_BAR = {
@@ -10,17 +14,30 @@ export const BALANCE_BAR = {
   randomSeeds: [1, 2, 3, 4, 5],
   /** How long each run lasts: ten minutes at normal speed, 60 ticks a second. */
   ticks: 36_000,
-  /** How many Species Families must be alive at the end of a seed for it to count. */
-  familiesNeeded: 2,
-  /** How many of the Random Seeds must keep that many Species Families alive. */
-  seedsWithFamilies: 4,
+  /** How many Species must be alive at the end of a seed for it to count: Species, not Families (stage gate, spec Constraints). */
+  speciesNeeded: 2,
+  /** How many of the Random Seeds must keep that many Species alive. */
+  seedsWithSpecies: 4,
   /** The Food regrowth dial's rates, as multiples of the default rate: each must hold more Boids. */
   dial: [0.5, 1, 2],
 } as const;
 
-const { randomSeeds, familiesNeeded, seedsWithFamilies, dial } = BALANCE_BAR;
-/** The share of seeds that must keep enough Species Families alive, however many were run. */
-const SEEDS_WITH_FAMILIES_SHARE = seedsWithFamilies / randomSeeds.length;
+/** What the success criteria ask: reported in stages 1–3, the gate from stage 4 (spec, Success). */
+export const SUCCESS_CRITERIA = {
+  /** Carnivores (by their own Diet) alive at the end, in this many seeds. */
+  seedsWithCarnivores: 4,
+  /** Living Species in different Niches, in this many seeds. */
+  nichesNeeded: 3,
+  seedsWithNiches: 4,
+  /** No one set of Niches may end more than this many seeds. */
+  mostSeedsSharingNiches: 3,
+} as const;
+
+const { randomSeeds, speciesNeeded, seedsWithSpecies, dial } = BALANCE_BAR;
+/** The share of seeds that must keep enough Species alive, however many were run. */
+const SEEDS_WITH_SPECIES_SHARE = seedsWithSpecies / randomSeeds.length;
+const { seedsWithCarnivores, nichesNeeded, seedsWithNiches, mostSeedsSharingNiches } =
+  SUCCESS_CRITERIA;
 
 /** What the bar reports of a Species at the end of a run: averages over its living Boids. */
 export interface EndingAverages {
@@ -28,6 +45,7 @@ export interface EndingAverages {
   readonly mass: number;
   readonly diet: number;
   readonly thicketAttitude: number;
+  readonly cohesionWeight: number;
 }
 
 /** A Species as a run left it: every Species the World has had, Extinct ones included. */
@@ -39,6 +57,8 @@ export interface SpeciesEnding {
   readonly population: number;
   /** Its averages, or null when it has no Boids. */
   readonly averages: EndingAverages | null;
+  /** What it ate over the closing stretch of the run, or null when it has no Boids. */
+  readonly recentFoodWeb: RecentFoodWeb | null;
 }
 
 /** What the bar reads of one harness run. Plain data: it crosses from a child process as JSON. */
@@ -62,8 +82,8 @@ export interface Condition {
 }
 
 export interface BarJudgement {
-  /** Enough Species Families alive at the end, in enough of the seeds. */
-  readonly families: Condition;
+  /** Enough Species alive at the end, in enough of the seeds. */
+  readonly species: Condition;
   /** No seed falls to 0 Boids. */
   readonly collapse: Condition;
   /** The mean Boids at the end rise with the Food regrowth rate, across the dial's rates. */
@@ -78,21 +98,21 @@ function notCheckedAtDefault(label: string): Condition {
 }
 
 /**
- * Judges harness runs against the Balance Bar. Its Species Families and no-collapse conditions are
+ * Judges harness runs against the Balance Bar. Its Species and no-collapse conditions are
  * judged at the default Environment, so on the runs at `defaultRate`, the default Food regrowth
  * rate; a condition with no runs to judge is not checked.
  */
 export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): BarJudgement {
   const atDefault = runs.filter((run) => run.rate === defaultRate);
-  const familiesLabel =
-    `${familiesNeeded} Species Families alive in ${seedsWithFamilies} of ${randomSeeds.length} ` +
+  const speciesLabel =
+    `${speciesNeeded} Species alive in ${seedsWithSpecies} of ${randomSeeds.length} ` +
     `seeds, at ${defaultRate}×`;
   const collapseLabel = `no collapse to 0 Boids in any seed, at ${defaultRate}×`;
   const conditions = {
-    families:
+    species:
       atDefault.length === 0
-        ? notCheckedAtDefault(familiesLabel)
-        : judgeFamilies(familiesLabel, atDefault),
+        ? notCheckedAtDefault(speciesLabel)
+        : judgeSpecies(speciesLabel, atDefault),
     collapse:
       atDefault.length === 0
         ? notCheckedAtDefault(collapseLabel)
@@ -144,14 +164,122 @@ function judgeCollapse(label: string, runs: readonly BarRun[]): Condition {
   };
 }
 
-function judgeFamilies(label: string, runs: readonly BarRun[]): Condition {
-  const needed = Math.ceil(runs.length * SEEDS_WITH_FAMILIES_SHARE);
-  const kept = runs.filter((run) => familiesAlive(run.species).length >= familiesNeeded).length;
+function judgeSpecies(label: string, runs: readonly BarRun[]): Condition {
+  const needed = Math.ceil(runs.length * SEEDS_WITH_SPECIES_SHARE);
+  const kept = runs.filter(
+    (run) => run.species.filter((entry) => entry.population > 0).length >= speciesNeeded,
+  ).length;
   return {
     label,
     verdict: kept >= needed ? "pass" : "fail",
     finding: `in ${kept} of ${runs.length} seeds`,
   };
+}
+
+/** How the World is doing against the redesign's success criteria (spec, Success). */
+export interface SuccessReport {
+  readonly carnivores: Condition;
+  readonly niches: Condition;
+  readonly differentEndings: Condition;
+  /** Always "not checked" in stage 1: Power arrives in stage 2. */
+  readonly power: Condition;
+  /** Pass when no run at the default rate flags size or speed as a Runaway Trait. */
+  readonly runaways: Condition;
+}
+
+/**
+ * Judges harness runs against the success criteria, on the runs at `defaultRate`. `runaways` are
+ * those the harness found in those runs. Reported beside the Balance Bar, never part of its verdict.
+ */
+export function judgeSuccessCriteria(
+  runs: readonly BarRun[],
+  defaultRate: number,
+  runaways: readonly Runaway[],
+): SuccessReport {
+  const atDefault = runs.filter((run) => run.rate === defaultRate);
+  const seedsLabel = (needed: number): string =>
+    `in ${needed} of ${randomSeeds.length} seeds, at ${defaultRate}×`;
+  const share = (seedsNeeded: number): number =>
+    Math.ceil((atDefault.length * seedsNeeded) / randomSeeds.length);
+  const judge = (
+    label: string,
+    seedsNeeded: number,
+    holds: (run: BarRun) => boolean,
+  ): Condition => {
+    if (atDefault.length === 0) return notCheckedAtDefault(label);
+    const kept = atDefault.filter(holds).length;
+    return {
+      label,
+      verdict: kept >= share(seedsNeeded) ? "pass" : "fail",
+      finding: `in ${kept} of ${atDefault.length} seeds`,
+    };
+  };
+
+  const carnivores = judge(
+    `carnivores alive ${seedsLabel(seedsWithCarnivores)}`,
+    seedsWithCarnivores,
+    (run) =>
+      run.species.some(
+        (entry) => entry.population > 0 && (entry.averages?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
+      ),
+  );
+  const niches = judge(
+    `${nichesNeeded} Species in different Niches ${seedsLabel(seedsWithNiches)}`,
+    seedsWithNiches,
+    (run) => distinctLabels(nichesAtEnd(run.species)).length >= nichesNeeded,
+  );
+
+  const differentEndingsLabel = `no one set of Niches ending more than ${mostSeedsSharingNiches} of ${randomSeeds.length} seeds, at ${defaultRate}×`;
+  let differentEndings: Condition;
+  if (atDefault.length === 0) {
+    differentEndings = notCheckedAtDefault(differentEndingsLabel);
+  } else {
+    const endings = new Map<string, number>();
+    for (const run of atDefault) {
+      const key = distinctLabels(nichesAtEnd(run.species)).join(" + ");
+      endings.set(key, (endings.get(key) ?? 0) + 1);
+    }
+    const allowed = Math.floor((atDefault.length * mostSeedsSharingNiches) / randomSeeds.length);
+    const [commonest, count] = [...endings].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+    differentEndings = {
+      label: differentEndingsLabel,
+      verdict: count <= allowed ? "pass" : "fail",
+      finding: `the commonest set, ${commonest || "no Niches"}, ended ${count} of ${atDefault.length} seeds`,
+    };
+  }
+
+  const power: Condition = {
+    label: "Power is kept in balance",
+    verdict: "not checked",
+    finding: "Power arrives in stage 2",
+  };
+
+  const flagged = runaways.filter(({ trait }) => trait === "size" || trait === "speed");
+  const runawayCondition: Condition = {
+    label: `no Runaway size or speed Trait, at ${defaultRate}×`,
+    verdict: flagged.length === 0 ? "pass" : "fail",
+    finding:
+      flagged.length === 0
+        ? "none flagged"
+        : flagged.map(({ seed, species, trait }) => `seed ${seed} ${species} ${trait}`).join(", "),
+  };
+  return { carnivores, niches, differentEndings, power, runaways: runawayCondition };
+}
+
+/** The distinct Niche labels, sorted. */
+function distinctLabels(niches: readonly { readonly niche: Niche }[]): string[] {
+  return [...new Set(niches.map(({ niche }) => niche.label))].sort();
+}
+
+/** The Niches of a run's living Species, in Species order, with each Species' name; Species with no Niche left out. */
+export function nichesAtEnd(
+  species: readonly SpeciesEnding[],
+): { readonly name: string; readonly niche: Niche }[] {
+  return species.flatMap((entry) => {
+    if (entry.population <= 0 || entry.averages === null || entry.recentFoodWeb === null) return [];
+    const niche = nicheOf(entry.recentFoodWeb, entry.averages);
+    return niche === null ? [] : [{ name: entry.name, niche }];
+  });
 }
 
 /**
