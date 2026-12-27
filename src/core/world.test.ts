@@ -153,7 +153,7 @@ describe("World", () => {
         tick: 80,
         name: "Latecomers",
         colour: "#ffd166",
-        template: "randomHerbivore",
+        kind: "herbivore",
       });
       world.submit({ type: "placeObstacle", tick: 300, x: 450, y: 100, radius: 25 });
       world.submit({ type: "setWraparound", tick: 700, wraparound: true });

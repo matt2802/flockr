@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, landscapeConditions, landscapeNamed } from ".";
 import { livingSpecies } from "../../tests/seamHelpers";
+import { createWorld, landscapeConditions, landscapeNamed } from ".";
 
 // A seeded scenario test for Canyons. The Balance Bar runs it for ten minutes at normal speed over
 // more Random Seeds (npm run balance -- --landscape canyons); this is a shorter guard, with coarse
