@@ -48,7 +48,7 @@ import {
   type BarRun,
   type Condition,
 } from "./balanceBar";
-import { NICHE_RULES, recentFoodWebOf } from "./niches";
+import { NICHE_RULES, closenessOf, recentFoodWebOf } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -233,6 +233,16 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   // The Niche reading looks at the closing stretch of the run: its Tallies are taken from its start.
   const closingStart = Math.max(0, options.ticks - NICHE_RULES.windowTicks);
   let tallyAtClosingStart = world.snapshot().tallies;
+  // Herding is read from the samples at or after closingStart: each Species' closeness, summed per sample.
+  const closenessSums = new Map<number, { total: number; samples: number }>();
+  const addCloseness = (snapshot: WorldSnapshot): void => {
+    for (const [speciesId, closeness] of closenessOf(snapshot, NICHE_RULES.herdingRange)) {
+      const sum = closenessSums.get(speciesId) ?? { total: 0, samples: 0 };
+      sum.total += closeness;
+      sum.samples++;
+      closenessSums.set(speciesId, sum);
+    }
+  };
   record();
   for (let tick = 0; tick < options.ticks;) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
@@ -242,11 +252,17 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       world.advance(ticks);
       tick += ticks;
       if (tick === closingStart) tallyAtClosingStart = world.snapshot().tallies;
-      if (tick % options.sample === 0) addSample(samples, world.snapshot());
+      if (tick % options.sample === 0) {
+        const snapshot = world.snapshot();
+        addSample(samples, snapshot);
+        if (tick >= closingStart) addCloseness(snapshot);
+      }
     }
     record();
   }
   const end = world.snapshot();
+  // A run shorter than one sample has none in the closing stretch: read the end instead.
+  if (closenessSums.size === 0) addCloseness(end);
   const recent = recentFoodWebOf(tallyAtClosingStart, end.tallies);
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);
   return {
@@ -267,7 +283,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
                 mass: averages.mass,
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
-                cohesionWeight: averageTraits.cohesionWeight,
+                closeness: closenessAverage(closenessSums.get(id)),
               },
         recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
       }),
@@ -290,6 +306,10 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     tallies: end.tallies,
     samples,
   };
+}
+
+function closenessAverage(sum: { total: number; samples: number } | undefined): number {
+  return sum === undefined ? 0 : sum.total / sum.samples;
 }
 
 // Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
@@ -553,7 +573,7 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
       }
     }
     const niches = nichesAtEnd(run.species)
-      .map(({ name, niche }) => `${name}: ${niche.label}`)
+      .map(({ name, niche }) => `${name}: ${niche.label} (${niche.closeness.toFixed(1)})`)
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
   }

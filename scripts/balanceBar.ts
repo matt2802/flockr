@@ -45,7 +45,8 @@ export interface EndingAverages {
   readonly mass: number;
   readonly diet: number;
   readonly thicketAttitude: number;
-  readonly cohesionWeight: number;
+  /** Average others of its own Species within herding distance of each Boid, over the closing stretch. */
+  readonly closeness: number;
 }
 
 /** A Species as a run left it: every Species the World has had, Extinct ones included. */

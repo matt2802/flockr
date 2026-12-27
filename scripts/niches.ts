@@ -1,7 +1,7 @@
 // The balance harness's Niche reading, apart from its printing so that it can be tested. A Niche is
 // read from a Species' Food Web over the closing stretch of a run, never stored in the World.
 
-import type { Tallies } from "../src/core";
+import type { Tallies, WorldSnapshot } from "../src/core";
 
 /** Every number the Niche rules use. Fixed in stage 1: later stages may only add roles (spec, Measurement). */
 export const NICHE_RULES = {
@@ -14,8 +14,10 @@ export const NICHE_RULES = {
   /** Average Mass below which a Species is small, and above which it is large (a Mass-1 Boid is the default Seed's size). */
   smallMass: 0.5,
   largeMass: 2,
-  /** Average cohesion Trait at or above which a Species is herding: twice the default Seed's. */
-  herdingCohesion: 2,
+  /** How far, in World units, a Boid looks for others of its Species when the harness reads herding. */
+  herdingRange: 25,
+  /** Average others of its own Species within herdingRange of each Boid at or above which a Species is herding. Provisional until Task 2 fixes it. */
+  herdingCloseness: 3,
 } as const;
 
 /** What one Species ate over the closing stretch, summed over the Species it ate. */
@@ -33,6 +35,8 @@ export interface Niche {
   readonly role: NicheRole;
   readonly size: "small" | "large" | null;
   readonly herding: boolean;
+  /** The average others of its own Species near each of its Boids that the herding reading came from. */
+  readonly closeness: number;
   /** "[small|large] [herding] role", e.g. "large herding grazer": two Species share a Niche when their labels match. */
   readonly label: string;
 }
@@ -83,10 +87,37 @@ function roleOf(recent: RecentFoodWeb, kept: number): NicheRole {
   return "omnivore";
 }
 
+/** Per Species id, the average number of other Boids of its own Species within `range` of each of its Boids, wrapping across edges when the World wraps. Species with no Boids are absent. */
+export function closenessOf(
+  snapshot: Pick<WorldSnapshot, "boids" | "width" | "height" | "wraparound">,
+  range: number,
+): Map<number, number> {
+  const { boids, width, height, wraparound } = snapshot;
+  const near = (offset: number, size: number): number =>
+    wraparound ? offset - size * Math.round(offset / size) : offset;
+  const neighbours = new Map<number, { boids: number; others: number }>();
+  for (const boid of boids) {
+    let count = 0;
+    for (const other of boids) {
+      if (other === boid || other.speciesId !== boid.speciesId) continue;
+      const dx = near(other.x - boid.x, width);
+      const dy = near(other.y - boid.y, height);
+      if (dx * dx + dy * dy <= range * range) count++;
+    }
+    const sum = neighbours.get(boid.speciesId) ?? { boids: 0, others: 0 };
+    sum.boids++;
+    sum.others += count;
+    neighbours.set(boid.speciesId, sum);
+  }
+  const closeness = new Map<number, number>();
+  for (const [speciesId, sum] of neighbours) closeness.set(speciesId, sum.others / sum.boids);
+  return closeness;
+}
+
 /** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the closing stretch. */
 export function nicheOf(
   recent: RecentFoodWeb,
-  averages: { readonly mass: number; readonly cohesionWeight: number },
+  averages: { readonly mass: number; readonly closeness: number },
 ): Niche | null {
   const kept = recent.foodKept + recent.killKept + recent.carcassKept;
   if (kept <= 0) return null;
@@ -97,7 +128,7 @@ export function nicheOf(
       : averages.mass > NICHE_RULES.largeMass
         ? "large"
         : null;
-  const herding = averages.cohesionWeight >= NICHE_RULES.herdingCohesion;
+  const herding = averages.closeness >= NICHE_RULES.herdingCloseness;
   const label = [size, herding ? "herding" : null, role].filter(Boolean).join(" ");
-  return { role, size, herding, label };
+  return { role, size, herding, closeness: averages.closeness, label };
 }
