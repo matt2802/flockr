@@ -1,6 +1,6 @@
 import type { BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
-import { leaveCarcass, type CarcassSupply } from "./carcasses";
+import { leaveCarcass, NO_KILLERS, type CarcassSupply } from "./carcasses";
 import { eatKill } from "./eating";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { worthAtDeathOf } from "./mass";
@@ -34,30 +34,42 @@ export function settleDeathsByWounds(
 
 /**
  * Tallies the kill of Boid `victim` against each Species with a Boid that Bit it this tick, as a
- * pack kill if two or more of them did. Counts in the Food Web's scratch buffer, which it leaves
- * all 0, so it allocates nothing.
+ * pack kill if two or more of them did. Returns the Species that killed it, whose Mouthfuls of its
+ * Carcass count as eating its kill: the one whose Bites took the most Health from it this tick, the
+ * lower id if two took as much, or `NO_KILLERS` if none Bit it. Counts in the Food Web's scratch
+ * buffers, which it leaves all 0, so it allocates nothing.
  */
 function tallyKillsOf(
   victim: number,
   bites: BiteLedger,
   species: Int32Array,
   web: RunningTallies["foodWeb"],
-): void {
-  const { biter, target } = bites;
-  const { biters } = web;
+): number {
+  const { biter, target, wound } = bites;
+  const { biters, woundsBy } = web;
   for (let b = 0; b < bites.count; b++) {
     if (target[b] !== victim) continue;
     const s = species[biter[b] ?? 0] ?? 0;
     biters[s] = (biters[s] ?? 0) + 1;
+    woundsBy[s] = (woundsBy[s] ?? 0) + (wound[b] ?? 0);
   }
+  let killedBy = NO_KILLERS;
+  let mostWounds = 0;
   for (let b = 0; b < bites.count; b++) {
     if (target[b] !== victim) continue;
     const s = species[biter[b] ?? 0] ?? 0;
     const count = biters[s] ?? 0;
     if (count === 0) continue;
     tallyKill(web, s, species[victim] ?? 0, count);
+    const wounds = woundsBy[s] ?? 0;
+    if (killedBy === NO_KILLERS || wounds > mostWounds || (wounds === mostWounds && s < killedBy)) {
+      killedBy = s;
+      mostWounds = wounds;
+    }
     biters[s] = 0;
+    woundsBy[s] = 0;
   }
+  return killedBy;
 }
 
 /** Settles every Death by starvation this tick: each Boid whose Energy has run out. */
@@ -74,7 +86,8 @@ export function settleStarvations(
  * Settles every Death of `cause` this tick, by one rule whatever the cause (ADR 0006). Each Boid
  * whose `store` for that cause has run out is worth its meat, Energy left and Gut
  * (`worthAtDeathOf`). Its killers eat it first if Bites killed it, which only Deaths by wounds pass
- * `bites` to find. Whatever is left becomes its Carcass, the dead Boid is removed, `species` is
+ * `bites` to find. Whatever is left becomes its Carcass, which remembers the Species that killed
+ * it, if any (`tallyKillsOf`). The dead Boid is removed, `species` is
  * told of it, and each Death is tallied by its cause. Killers' Mouthfuls are written down in `tallies.killed`.
  */
 function settleDeaths(
@@ -92,7 +105,7 @@ function settleDeaths(
     deaths++;
     species.died(boids.species[i] ?? 0);
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
-    if (bites) tallyKillsOf(i, bites, boids.species, tallies.foodWeb);
+    const killedBy = bites ? tallyKillsOf(i, bites, boids.species, tallies.foodWeb) : NO_KILLERS;
     const left = bites
       ? eatKill(carcasses, i, worth, bites, boids, tallies.killed, tallies.foodWeb)
       : worth;
@@ -104,6 +117,7 @@ function settleDeaths(
       boids.species[i] ?? 0,
       boids.traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
       left,
+      killedBy,
     );
   }
   if (deaths === 0) return;

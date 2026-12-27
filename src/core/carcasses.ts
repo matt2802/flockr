@@ -21,6 +21,12 @@ export interface CarcassSupply {
   y: Float64Array;
   /** The Species of the Boid that died, whose own kind never eats its Carcass. */
   species: Int32Array;
+  /**
+   * The Species that killed each Carcass's Boid, whose Mouthfuls of it count as eating its kill:
+   * the one whose Bites took the most Health on the killing Tick. `NO_KILLERS` for a Death no Bite
+   * brought about.
+   */
+  killedBy: Int32Array;
   /** The dead Boid's size Trait: how far its Carcass reaches from its centre. */
   size: Float64Array;
   energy: Float64Array;
@@ -36,6 +42,9 @@ export interface CarcassSupply {
   readonly mouthfuls: MouthfulLedger;
 }
 
+/** A Carcass's `killedBy` when no Bite brought its Boid's Death about. */
+export const NO_KILLERS = -1;
+
 // Room for a few Deaths before the arrays first have to grow.
 const MIN_CARCASS_CAPACITY = 16;
 
@@ -45,6 +54,7 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
     x: new Float64Array(MIN_CARCASS_CAPACITY),
     y: new Float64Array(MIN_CARCASS_CAPACITY),
     species: new Int32Array(MIN_CARCASS_CAPACITY),
+    killedBy: new Int32Array(MIN_CARCASS_CAPACITY),
     size: new Float64Array(MIN_CARCASS_CAPACITY),
     energy: new Float64Array(MIN_CARCASS_CAPACITY),
     energyAtDeath: new Float64Array(MIN_CARCASS_CAPACITY),
@@ -57,7 +67,8 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 
 /**
  * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y), holding `energy`:
- * all it was worth (`worthAtDeathOf`), less whatever its killers ate of it.
+ * all it was worth (`worthAtDeathOf`), less whatever its killers ate of it. `killedBy` is the
+ * Species that killed it, or `NO_KILLERS`.
  */
 export function leaveCarcass(
   supply: CarcassSupply,
@@ -66,12 +77,14 @@ export function leaveCarcass(
   speciesId: number,
   size: number,
   energy: number,
+  killedBy: number,
 ): void {
   if (supply.count === supply.x.length) {
     const capacity = supply.count * 2;
     supply.x = growFloat64(supply.x, capacity);
     supply.y = growFloat64(supply.y, capacity);
     supply.species = growInt32(supply.species, capacity);
+    supply.killedBy = growInt32(supply.killedBy, capacity);
     supply.size = growFloat64(supply.size, capacity);
     supply.energy = growFloat64(supply.energy, capacity);
     supply.energyAtDeath = growFloat64(supply.energyAtDeath, capacity);
@@ -81,6 +94,7 @@ export function leaveCarcass(
   supply.x[c] = x;
   supply.y[c] = y;
   supply.species[c] = speciesId;
+  supply.killedBy[c] = killedBy;
   supply.size[c] = size;
   supply.energy[c] = energy;
   supply.energyAtDeath[c] = energy;
@@ -105,11 +119,13 @@ export function indexCarcasses(supply: CarcassSupply): void {
 /**
  * Carcasses as eating sees them, by the same law as Food (ADR 0005), eaten by whoever
  * `CARCASS_EATING` says: a Boid eats the touching Carcass whose edge is nearest its own, never one
- * of its own Species. A Carcass eaten to nothing stays until Carcasses next fade.
+ * of its own Species. A Carcass eaten to nothing stays until Carcasses next fade. Its killers'
+ * Mouthfuls of it are tallied as eating their kill.
  */
 export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
   ...CARCASS_EATING,
   speciesOf: (supply) => supply.species,
+  killedByOf: (supply) => supply.killedBy,
   nearestReached(supply, x, y, size, species, bounds) {
     const { x: carcassXs, y: carcassYs, species: carcassSpecies, size: sizes, grid } = supply;
     let nearest = -1;
@@ -169,6 +185,7 @@ export function fadeCarcasses(
     supply.x[kept] = supply.x[c] ?? 0;
     supply.y[kept] = supply.y[c] ?? 0;
     supply.species[kept] = supply.species[c] ?? 0;
+    supply.killedBy[kept] = supply.killedBy[c] ?? NO_KILLERS;
     supply.size[kept] = supply.size[c] ?? 0;
     energy[kept] = left;
     energyAtDeath[kept] = energyAtDeath[c] ?? 0;

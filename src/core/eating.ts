@@ -224,14 +224,16 @@ export function isSated(
  * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
  * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
- * Food (null for Carcasses), and `targetSpecies` the Species of Carcasses (null for Food). Each is
- * written down in `tally`, and what it kept in the eater's row of `web`.
+ * Food (null for Carcasses), `targetSpecies` the Species of Carcasses and `targetKilledBy` the
+ * Species that killed them (both null for Food). Each is written down in `tally`, and what it kept
+ * in the eater's row of `web`: as eating its kill if its Species killed the Carcass.
  */
 function settleMouthfuls(
   ledger: MouthfulLedger,
   targetEnergy: Float64Array,
   targetFoodRichness: Float64Array | null,
   targetSpecies: Int32Array | null,
+  targetKilledBy: Int32Array | null,
   targetCount: number,
   eaters: Eaters,
   tally: MouthfulTally,
@@ -260,8 +262,10 @@ function settleMouthfuls(
     const eaterIndex = eater[m] ?? 0;
     const kept = swallow(eaters, eaterIndex, taken, share[m] ?? 0, foodRichness, tally);
     const eaterSpecies = eaters.species[eaterIndex] ?? 0;
-    if (targetSpecies) tallyMeatKept(web, eaterSpecies, targetSpecies[t] ?? 0, kept, false);
-    else tallyFoodKept(web, eaterSpecies, kept);
+    if (targetSpecies) {
+      const ownKill = targetKilledBy !== null && targetKilledBy[t] === eaterSpecies;
+      tallyMeatKept(web, eaterSpecies, targetSpecies[t] ?? 0, kept, ownKill);
+    } else tallyFoodKept(web, eaterSpecies, kept);
   }
   // Taken off once every eater's share is known.
   for (let m = 0; m < ledger.count; m++) {
@@ -319,6 +323,11 @@ export interface TargetSource<Supply extends Targets> {
   foodRichnessOf?(supply: Supply): Float64Array;
   /** The Species each target was a Boid of, for targets that were: Carcasses. */
   speciesOf?(supply: Supply): Int32Array;
+  /**
+   * The Species that killed each target, or `NO_KILLERS`, for targets that were Boids: its
+   * Mouthfuls of them are tallied as eating its kill.
+   */
+  killedByOf?(supply: Supply): Int32Array;
   /** What happens to targets eaten to nothing, once this tick's Mouthfuls are settled, if anything. */
   afterEating?(supply: Supply): void;
 }
@@ -388,7 +397,18 @@ export function eat<Supply extends Targets>(
   if (mouthfuls.count === 0) return;
   const foodRichness = source.foodRichnessOf?.(supply) ?? null;
   const targetSpecies = source.speciesOf?.(supply) ?? null;
-  settleMouthfuls(mouthfuls, energy, foodRichness, targetSpecies, supply.count, eaters, tally, web);
+  const killedBy = source.killedByOf?.(supply) ?? null;
+  settleMouthfuls(
+    mouthfuls,
+    energy,
+    foodRichness,
+    targetSpecies,
+    killedBy,
+    supply.count,
+    eaters,
+    tally,
+    web,
+  );
   source.afterEating?.(supply);
 }
 

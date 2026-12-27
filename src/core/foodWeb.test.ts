@@ -155,6 +155,51 @@ describe("Food Web tallies", () => {
     expect(eaten?.kills).toBe(0);
   });
 
+  it("a killer that goes on eating its kill's Carcass tallies it all as its kill", () => {
+    const { foodWeb } = webAfter(
+      [
+        placed(PREY, 500, 500, { ...DOOMED, size: 6 }, { health: LAST_HEALTH }),
+        placed(KILLERS, 490, 500, { ...HUNTER, ...EATS_KILLS }),
+      ],
+      400,
+    );
+
+    const eaten = foodWeb[KILLERS]?.meat.find((meat) => meat.speciesId === PREY);
+    expect(eaten?.carcassKept).toBe(0);
+    expect(eaten?.killKept).toBeGreaterThan(0);
+  });
+
+  it("another Species eating a kill's Carcass tallies it as Carcass", () => {
+    const { foodWeb } = webAfter(
+      [
+        doomedPrey(),
+        placed(KILLERS, 490, 500, { ...HUNTER, ...MOVES_ON }),
+        placed(OTHER_KILLERS, 506, 500, { diet: 1, carcassAttitude: 1, bite: 0, speed: 0.2 }),
+      ],
+      100,
+    );
+
+    const eaten = foodWeb[OTHER_KILLERS]?.meat.find((meat) => meat.speciesId === PREY);
+    expect(eaten?.carcassKept).toBeGreaterThan(0);
+    expect(eaten?.killKept).toBe(0);
+  });
+
+  it("a kill's Carcass is the kill of the Species whose Bites took the most Health", () => {
+    const { foodWeb } = webAfter(
+      [
+        doomedPrey(),
+        placed(KILLERS, 490, 500, { ...HUNTER, ...EATS_KILLS, bite: 1 }),
+        placed(OTHER_KILLERS, 490, 505, { ...HUNTER, ...EATS_KILLS, bite: 3 }),
+      ],
+      100,
+    );
+
+    const byKillers = foodWeb[KILLERS]?.meat.find((meat) => meat.speciesId === PREY);
+    const byOthers = foodWeb[OTHER_KILLERS]?.meat.find((meat) => meat.speciesId === PREY);
+    expect(byOthers?.carcassKept).toBe(0);
+    expect(byKillers?.carcassKept).toBeGreaterThan(0);
+  });
+
   it("a Species created mid-run has a Food Web row from its first tick", () => {
     const world = createWorld({ ...roomy, boids: [placed(PREY, 500, 500, {})] });
     world.submit({ type: "createSpecies", tick: 5, name: "Newcomers", colour: "#aaaaaa" });
@@ -182,7 +227,12 @@ describe("Food Web tallies", () => {
       tallies.foodKept,
       6,
     );
-    expect(sum((meat) => meat.killKept)).toBeCloseTo(tallies.killKept, 6);
-    expect(sum((meat) => meat.carcassKept)).toBeCloseTo(tallies.carcassKept, 6);
+    // A killer's Mouthfuls of its kill's Carcass are Carcass Mouthfuls to the World but its kill to
+    // the Food Web, so only meat as a whole adds up, and kills hold at least the killers' Mouthfuls.
+    expect(sum((meat) => meat.killKept + meat.carcassKept)).toBeCloseTo(
+      tallies.killKept + tallies.carcassKept,
+      6,
+    );
+    expect(sum((meat) => meat.killKept)).toBeGreaterThanOrEqual(tallies.killKept - 1e-6);
   });
 });

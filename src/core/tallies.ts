@@ -38,9 +38,15 @@ export interface FertileGroundTally {
 export interface FoodWebRow {
   /** Energy kept into Guts from Food. */
   foodKept: number;
-  /** Energy kept from Mouthfuls of kills, by the Species killed. */
+  /**
+   * Energy kept from its kills, by the Species killed: its killers' first Mouthfuls, and its Boids'
+   * Mouthfuls of the Carcasses its kills left.
+   */
   killKept: Float64Array;
-  /** Energy kept from Carcasses, by the Species whose Carcass it was. */
+  /**
+   * Energy kept from Carcasses, by the Species whose Carcass it was; a Carcass of its own kill
+   * counts in `killKept`.
+   */
   carcassKept: Float64Array;
   /** Kills the Species took part in, by the Species killed. */
   kills: Float64Array;
@@ -48,11 +54,16 @@ export interface FoodWebRow {
   packKills: Float64Array;
 }
 
-/** Each Species' `FoodWebRow`, by id, and the scratch Death settling counts a victim's biters in. */
+/**
+ * Each Species' `FoodWebRow`, by id, and the scratch Death settling counts a victim's biters and
+ * wounds in.
+ */
 export interface FoodWebTally {
   readonly rows: FoodWebRow[];
   /** How many of the victim being settled each Species' Boids Bit; all 0 between victims. */
   biters: Int32Array;
+  /** The Health each Species' Bites took from the victim being settled; all 0 between victims. */
+  woundsBy: Float64Array;
 }
 
 /** The World's running counts, as the core keeps them. */
@@ -85,9 +96,9 @@ export interface SpeciesFoodWebTally {
 export interface MeatTally {
   /** The Species eaten or killed. */
   readonly speciesId: number;
-  /** Energy kept from Mouthfuls of its kills of this Species. */
+  /** Energy kept from its kills of this Species, the Carcasses they left included. */
   readonly killKept: number;
-  /** Energy kept from Carcasses of this Species, whoever made them. */
+  /** Energy kept from Carcasses of this Species that other Species' kills or starvation left. */
   readonly carcassKept: number;
   /** Boids of this Species that at least one of its Boids Bit on the killing Tick. */
   readonly kills: number;
@@ -156,7 +167,7 @@ export function createTallies(): RunningTallies {
     killed: createMouthfulTally(),
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
     fertileGround: { count: 0, energy: 0 },
-    foodWeb: { rows: [], biters: new Int32Array(0) },
+    foodWeb: { rows: [], biters: new Int32Array(0), woundsBy: new Float64Array(0) },
   };
 }
 
@@ -168,6 +179,7 @@ export function createTallies(): RunningTallies {
 export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
   const { rows } = web;
   if (web.biters.length >= speciesCount && rows.length >= speciesCount) return;
+  // Grown together with `biters`, so one check covers both.
   const widen = (counts: Float64Array): Float64Array => {
     const wider = new Float64Array(speciesCount);
     wider.set(counts);
@@ -184,6 +196,7 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
     };
   }
   web.biters = new Int32Array(speciesCount);
+  web.woundsBy = new Float64Array(speciesCount);
 }
 
 /** Writes down a kill by the Boids of Species `killer`, `biters` of which Bit its victim. */
