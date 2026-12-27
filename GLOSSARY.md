@@ -73,7 +73,7 @@ A named, coloured group of **Boids** that recognise one another as their own kin
 _Avoid_: Type, team, faction, class
 
 **Herbivore** / **Carnivore**:
-The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**.
+The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**, and the kind of a **Newcomer**, whose Seed is drawn near the Plain Seed of that kind.
 
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
@@ -284,7 +284,7 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Newcomer**:
-A **Species** the user creates in a running **World**, and that Species' **Boids**. Its **Seed** is drawn near the **Plain Seed** of the kind the user picks, herbivore or carnivore, so it starts as an equal, with no help beyond that (ADR 0009).
+A **Species** the user creates in a running **World**, and that Species' **Boids**. Its **Seed** is drawn near the **Plain Seed** of the kind the user picks, herbivore or carnivore, with no help beyond that. It meets residents that selection has already been at work on, so for now it is not yet their equal (ADR 0009).
 
 **Species Edit**:
 A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.
@@ -325,7 +325,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway** size or speed), which it judges but doesn't require until they become part of the bar.
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway Trait** in size or speed), which it judges but doesn't require until they become part of the bar.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
