@@ -6,20 +6,87 @@ import type { Thicket } from "./thicket";
 import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
+ * A plain Boid's physical quantities, the quantities at Rating 10: speed and Sight range are in
+ * World units (per tick for speed), cone width in radians, Bite in Health per Bite before
+ * Toughness. The default Seed's physical Traits are these.
+ */
+export const PLAIN_PHYSIQUE = {
+  speed: 1.5,
+  sightRange: 50,
+  sightConeWidthRadians: (Math.PI * 4) / 3,
+  bite: 1,
+  toughness: 1,
+} as const;
+
+/** The area, in square World units, a plain Boid's Sight spans (range² × cone width / 2). */
+export const PLAIN_SIGHT_AREA =
+  (PLAIN_PHYSIQUE.sightRange ** 2 * PLAIN_PHYSIQUE.sightConeWidthRadians) / 2;
+
+/** The lowest and highest a Rating can be. */
+export const RATING_BOUNDS = { min: 0, max: 20 } as const;
+
+/**
+ * Each Rating's quantity at Rating 0, 10 and 20, mapped piecewise-linearly through those points.
+ * Sight's quantity is its area in square World units. The quantities at 10 are a plain Boid's.
+ */
+export const RATING_SCALES = {
+  // Relative to a plain Boid's speed: a fifth of it at 0, twice it at 20.
+  speedRating: {
+    atZero: 0.2 * PLAIN_PHYSIQUE.speed,
+    atTen: PLAIN_PHYSIQUE.speed,
+    atTwenty: 2 * PLAIN_PHYSIQUE.speed,
+  },
+  // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
+  sightRating: {
+    atZero: 0.25 * PLAIN_SIGHT_AREA,
+    atTen: PLAIN_SIGHT_AREA,
+    atTwenty: 2 * PLAIN_SIGHT_AREA,
+  },
+  // Relative to a plain Boid's Bite: none at 0, four times it at 20.
+  biteRating: { atZero: 0, atTen: PLAIN_PHYSIQUE.bite, atTwenty: 4 * PLAIN_PHYSIQUE.bite },
+  // Relative to a plain Boid's Toughness: none at 0, five times it at 20.
+  toughnessRating: {
+    atZero: 0,
+    atTen: PLAIN_PHYSIQUE.toughness,
+    atTwenty: 5 * PLAIN_PHYSIQUE.toughness,
+  },
+} as const;
+
+/** The power of a Rating its Power price rises with: above 1, so each point costs more than the last. */
+export const POWER_PRICE_EXPONENT = 1.5;
+
+/** The Power of a plain Boid, every Rating at 10: the Power the Ratings' prices are scaled to. */
+export const PLAIN_POWER = 100;
+
+/** The lowest and highest Sight shape: 0 sees narrow and far, 1 wide and near. */
+export const SIGHT_SHAPE_BOUNDS = { min: 0, max: 1 } as const;
+
+/** The narrowest and widest Sight cone, in radians. */
+export const SIGHT_CONE_BOUNDS = { min: Math.PI / 6, max: Math.PI * 2 } as const;
+
+/** The shortest and longest Sight range, in World units, whatever the Sight Rating and shape. */
+export const SIGHT_RANGE_BOUNDS = { min: 10, max: 150 } as const;
+
+/** The Sight shape that gives a plain Boid's cone width. */
+export const PLAIN_SIGHT_SHAPE =
+  (PLAIN_PHYSIQUE.sightConeWidthRadians - SIGHT_CONE_BOUNDS.min) /
+  (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
+
+/**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
  * Speed and Sight range are in World units (per tick for speed); cone width is in radians.
  */
 export const DEFAULT_SEED: Genome = {
-  speed: 1.5,
+  speed: PLAIN_PHYSIQUE.speed,
   size: 4,
-  sightRange: 50,
-  sightConeWidthRadians: (Math.PI * 4) / 3,
+  sightRange: PLAIN_PHYSIQUE.sightRange,
+  sightConeWidthRadians: PLAIN_PHYSIQUE.sightConeWidthRadians,
   // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
-  bite: 1,
+  bite: PLAIN_PHYSIQUE.bite,
   // Some Toughness from the start, so that its first units already count against Bites (ADR 0006).
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
-  toughness: 1,
+  toughness: PLAIN_PHYSIQUE.toughness,
   separationWeight: 3,
   alignmentWeight: 0.8,
   cohesionWeight: 1,
@@ -67,8 +134,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
  * It makes range and cone width trade off: a Boid can see far or see wide, not both. Set at half
  * as much again as the default Seed's Sight, so a Species has some room to grow before trading.
  */
-export const MAX_SIGHT_AREA =
-  1.5 * ((DEFAULT_SEED.sightRange ** 2 * DEFAULT_SEED.sightConeWidthRadians) / 2);
+export const MAX_SIGHT_AREA = 1.5 * PLAIN_SIGHT_AREA;
 
 /** The Environment a World starts with when it is given none, and the parts a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
@@ -330,7 +396,7 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  * Boid did before Mass; a Boid with twice its speed × Mass turns a third less, and with five
  * times only a third as much.
  */
-export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
+export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.speed;
 
 /**
  * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
@@ -345,7 +411,8 @@ export const THICKET_MOST_SLOWING = 0.7;
  * greatest Mass most of it.
  */
 export const THICKET_HALF_SLOWING_MASS =
-  2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
+  2 *
+  (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * PLAIN_PHYSIQUE.toughness);
 
 /**
  * The fraction of its Sight range a Boid keeps while it is in Thicket: half, so that hiding in it
@@ -611,7 +678,7 @@ export const ARCHIPELAGO_LAYOUT = {
    * The open water between two Patches: half a default Boid's Sight range across, so a Boid at the
    * edge of one island sees little of the next.
    */
-  gapBetweenPatches: DEFAULT_SEED.sightRange / 2,
+  gapBetweenPatches: PLAIN_PHYSIQUE.sightRange / 2,
   /**
    * How far every Patch stays from the World's edges: a Boid's lookahead for Walls, so the Wall
    * doesn't steer Boids off the Food it grows.
@@ -650,9 +717,9 @@ export const OASIS_LAYOUT = {
    * The open ground a crumb keeps from the ring, and from other crumbs: a default Boid's Sight
    * range, so it is found by searching, not seen from the ring.
    */
-  crumbGap: DEFAULT_SEED.sightRange,
+  crumbGap: PLAIN_PHYSIQUE.sightRange,
   /** The open ground a crumb keeps from the bush: out of sight of Boids grazing it. */
-  crumbGapFromBush: 2 * DEFAULT_SEED.sightRange,
+  crumbGapFromBush: 2 * PLAIN_PHYSIQUE.sightRange,
   /** How many places a crumb tries before its share passes to the next crumb. */
   crumbPlacementTries: 200,
   /**
@@ -672,12 +739,15 @@ export const OASIS_LAYOUT = {
    * The open ground between the bush's edge and the ring of Thicket, from none to half a default
    * Boid's Sight range: narrow, so a Boid at the bush sees the ring's edge.
    */
-  ringGapFromBush: { min: 0, max: DEFAULT_SEED.sightRange / 2 } satisfies Range,
+  ringGapFromBush: { min: 0, max: PLAIN_PHYSIQUE.sightRange / 2 } satisfies Range,
   /**
    * How thick the ring is: at least a default Boid's Sight range, so that one in its middle, its
    * Sight cut, sees open ground on neither side; at most twice that.
    */
-  ringThickness: { min: DEFAULT_SEED.sightRange, max: 2 * DEFAULT_SEED.sightRange } satisfies Range,
+  ringThickness: {
+    min: PLAIN_PHYSIQUE.sightRange,
+    max: 2 * PLAIN_PHYSIQUE.sightRange,
+  } satisfies Range,
   /** Each of the ring's discs' radius, as a share of half its thickness, so its edges are ragged. */
   ringDiscRadiusShare: { min: 0.85, max: 1.15 } satisfies Range,
   /**

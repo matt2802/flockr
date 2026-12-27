@@ -1,12 +1,12 @@
 import type { WorldBounds } from "./bounds";
 import type { NeighbourGrid } from "./neighbourGrid";
-import { DEFAULT_SEED } from "./tunables";
+import { PLAIN_PHYSIQUE } from "./tunables";
 
 /**
  * Cell size for the grids that find what a Boid can see: a typical Sight range, so that most
  * lookups visit only the nine cells around a Boid.
  */
-export const SIGHT_CELL_SIZE = DEFAULT_SEED.sightRange;
+export const SIGHT_CELL_SIZE = PLAIN_PHYSIQUE.sightRange;
 
 /**
  * Stationary things a Boid can see and steer by, such as Food or Carcasses, kept in parallel

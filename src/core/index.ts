@@ -2,6 +2,8 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
+export { RATING_NAMES, physiqueOf, ratingOf } from "./ratings";
+export type { Physique, RatingGenes, RatingName } from "./ratings";
 export { massLawsOf } from "./mass";
 export type { MassLaws } from "./mass";
 export type { MeatTally, SpeciesFoodWebTally, Tallies } from "./tallies";
