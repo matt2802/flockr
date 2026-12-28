@@ -18,6 +18,7 @@ import {
   LIGHTEST_TURN_RADIANS_PER_TICK,
   LIVING_ENERGY_PER_MASS,
   LIVING_MASS_EXPONENT,
+  POWER_MASS_EXPONENT,
   MASS_PER_SQUARE_SIZE,
   MASS_PER_TOUGHNESS,
   MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED,
@@ -64,16 +65,17 @@ export function thicketSpeedFractionOf(mass: number): number {
 
 /**
  * The part of a Boid's Upkeep that is set by its Genome alone: living, which grows more slowly than
- * its Mass (ADR 0003), with a share (POWER_SHARE_OF_LIVING) that grows with its Power (ADR 0010).
- * Power's share grows with Mass as the rest does, so each point of Power costs the same share of
- * what a Boid digests, whatever its size. It is the first term of `upkeepEnergyPerTickOf`, kept
+ * its Mass (ADR 0003), plus a share (POWER_SHARE_OF_LIVING) that grows with its Power (ADR 0010).
+ * Power's share is priced in absolute Energy (ADR 0011): it grows with Mass only to
+ * POWER_MASS_EXPONENT, 0 by default, since the speed, Sight and Bite Power buys are the same at any
+ * size, so a small Boid pays as much for a Rating as a big one. At Mass 1 this is today's cost. It is the first term of `upkeepEnergyPerTickOf`, kept
  * apart only so the cache can hold it.
  */
 function livingEnergyPerTickOf(mass: number, power: number): number {
   return (
     LIVING_ENERGY_PER_MASS *
-    mass ** LIVING_MASS_EXPONENT *
-    (1 - POWER_SHARE_OF_LIVING + (POWER_SHARE_OF_LIVING * power) / PLAIN_POWER)
+    ((1 - POWER_SHARE_OF_LIVING) * mass ** LIVING_MASS_EXPONENT +
+      (POWER_SHARE_OF_LIVING * mass ** POWER_MASS_EXPONENT * power) / PLAIN_POWER)
   );
 }
 

@@ -264,6 +264,13 @@ export const POWER_SHARE_OF_LIVING = PLAIN_FLAT_TRAIT_COSTS / LIVING_ENERGY_PER_
 export const LIVING_MASS_EXPONENT = 0.75;
 
 /**
+ * The power of Mass that Power's share of living cost grows with (ADR 0011). 0: a Rating costs the
+ * same Energy at any size, as the absolute speed, Sight and Bite it gives are the same at any size.
+ * At Mass 1 any value gives today's cost. The retune may raise it towards LIVING_MASS_EXPONENT.
+ */
+export const POWER_MASS_EXPONENT = 0;
+
+/**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
  * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear. A
  * Mass 1 Boid at the default Seed's speed spends under a third of its Upkeep on moving. At 0.0025
