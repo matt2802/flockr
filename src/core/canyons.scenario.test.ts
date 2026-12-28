@@ -10,14 +10,15 @@ describe("Canyons", () => {
   const canyons = landscapeNamed("canyons");
   if (!canyons) throw new Error("Canyons is missing from the Landscapes");
 
-  it("keeps at least 2 Species alive among its Ridges, without intervention", () => {
-    for (const randomSeed of [1, 2]) {
+  it.each([1, 2])(
+    "keeps at least 2 Species alive among its Ridges, without intervention, at Random Seed %i",
+    (randomSeed) => {
       const world = createWorld(landscapeConditions(canyons, randomSeed));
 
       world.advance(20_000);
 
       const end = world.snapshot();
       expect(livingSpecies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
-    }
-  });
+    },
+  );
 });

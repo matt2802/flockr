@@ -9,8 +9,9 @@ import { createWorld, landscapeConditions } from ".";
 const oasis = landscape("oasis");
 
 describe("Oasis", () => {
-  it("keeps at least 2 Species alive around its ringed bush, without intervention", () => {
-    for (const randomSeed of [1, 2]) {
+  it.each([1, 2])(
+    "keeps at least 2 Species alive around its ringed bush, without intervention, at Random Seed %i",
+    (randomSeed) => {
       const world = createWorld(landscapeConditions(oasis, randomSeed));
       const start = world.snapshot();
 
@@ -25,6 +26,6 @@ describe("Oasis", () => {
       expect(end.tallies.boidTicksInThicket, `Random Seed ${randomSeed}`).toBeGreaterThan(
         end.tallies.boidTicks / 100,
       );
-    }
-  });
+    },
+  );
 });
