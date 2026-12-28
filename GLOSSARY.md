@@ -94,7 +94,7 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Attitude** towards Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Food bands'** blended Attitude towards that Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
@@ -135,7 +135,7 @@ The **Energy** a **Boid** spends each **Tick** living and moving, before healing
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, in proportion to its **Mass** and always above what its **Reproduction** needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid rides out famine longer because its Reproduction needs more Energy, so it holds more; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
+The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid holds more Energy, but a full store lasts about the same time at any size, since living costs and Reproduction's Energy grow alike; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
@@ -167,7 +167,7 @@ A **Boid** is Sated when, of every kind of thing its **Attitudes** let it eat (*
 _Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:
-How long a **Mouthful** holds a **Boid** still, growing with its **Mass** but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left holds it for that part of the time. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+How long a **Mouthful** holds a **Boid** still: a fixed part, the same at any **Mass**, plus a part that grows with Mass but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mass-1 Boid's whole Eating Time is unchanged by the fixed part, which is taken out of it. The fixed part gives crumbs to small Boids and bushes to big ones. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left pays the whole fixed part and its share of the rest. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:
@@ -183,7 +183,7 @@ A physical **Trait** that is strictly better when free, from 0 to 20, each mappe
 _Avoid_: Stat, level
 
 **Power**:
-The sum of a **Boid's** **Ratings'** prices, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that grows with **Mass** to a power below 1, so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape** and the **Attitudes** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
+The sum of a **Boid's** **Ratings'** prices, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape** and the **Attitudes** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Sight shape**:
@@ -197,16 +197,20 @@ _Avoid_: Sociability
 The three **Attitudes** a **Boid** has towards other Boids by their relative size (the Cue): towards Boids smaller than itself, about its size and larger than it, each from chase through ignore to flee. They blend smoothly as the other's size crosses a band's edge, so the Boid's Attitude never jumps. Together with the **Diet** Attitude they make a Boid's Attitude towards another.
 _Avoid_: Size classes
 
+**Food bands**:
+The two **Attitudes** a **Boid** has towards **Food**, by the Food's **Food Richness** measured in the Boid's own **Mouthfuls** (the **Cue**): towards small Food, whose Food Richness is below about one of its Mouthfuls, and towards rich Food, whose Food Richness is several of its Mouthfuls or more. They blend smoothly between, so the Boid's Attitude never jumps. The same crumb is a full meal to a small Boid and a scrap to a big one, so a **Species** that grows big keeps the bands' meaning.
+_Avoid_: Food preference, taste
+
 **Attitude**:
-A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. A Boid's Attitude towards another Boid is its **Size bands'** blend plus its **Diet** Attitude scaled by the other's Diet Cue. There are also Attitudes towards **Food**, **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. A Boid's Attitude towards another Boid is its **Size bands'** blend plus its **Diet** Attitude scaled by the other's Diet Cue. A Boid's Attitude towards a Food is its **Food bands'** blend, by the Food's **Food Richness** in its own **Mouthfuls**. There are also Attitudes towards **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, which the **Size bands** respond to, and its **Diet** Cue (how carnivorous it looks). Whether it is approaching or retreating, and the size of its group, are not Cues.
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, which the **Size bands** respond to, its **Diet** Cue (how carnivorous it looks), and, for **Food**, its **Food Richness** in the Boid's own **Mouthfuls**, which the **Food bands** respond to. Whether it is approaching or retreating, and the size of its group, are not Cues.
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
-A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it. The Energy needed is in proportion to the Boid's **Mass**, so small Boids breed fast on little Energy. It happens continuously, with no generations.
+A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it. The Energy needed grows with the Boid's **Mass**, but more slowly than it, so small Boids need less Energy to breed but not proportionally less. It happens continuously, with no generations.
 _Avoid_: Breeding, spawning
 
 **Child**:
@@ -226,7 +230,7 @@ A **Rating** that reduces the **Health** each **Bite** on a **Boid** takes, ever
 _Avoid_: Armour, defence
 
 **Mass**:
-How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy**, how much Energy **Reproduction** needs, its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
 _Avoid_: Weight, bulk
 
 **Turning Circle**:
