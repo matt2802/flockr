@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
   massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
   type BoidPlacement,
   type FoodPatch,
   type Genome,
@@ -26,13 +29,15 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it and eats what it kills. Slow, so it stays touching its prey.
+// Chases any Boid and eats what it kills. Slow, so it stays touching its prey.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
-  separationWeight: 0,
-  speed: 0.2,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
+  herding: 0,
+  speedRating: 0,
   diet: 1,
-  bite: 2,
+  biteRating: ratingOf("biteRating", 2),
   carcassAttitude: 1,
 };
 
@@ -48,7 +53,7 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId: PREY,
-    genome: { toughness: 0, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...extra,
   };
 }
@@ -73,7 +78,7 @@ describe("Tallies", () => {
   });
 
   it("count each Reproduction, and each Death by wounds or by starvation", () => {
-    const { reproductionEnergy } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const { tallies } = after(
       [
         // Ready to reproduce on its first tick, but not again for a long while.
@@ -81,7 +86,7 @@ describe("Tallies", () => {
         // Starves on its first tick.
         placed(800, 200, {}, { energy: 0.001 }),
         // Bitten to Death on its first tick.
-        placed(500, 500, { bite: 0, speed: 0.2 }, { health: 0.5 }),
+        placed(500, 500, { biteRating: 0, speedRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
       ],
       3,
@@ -109,13 +114,13 @@ describe("Tallies", () => {
         placed(
           706,
           700,
-          { diet: 1, foodAttitude: 0, carcassAttitude: 1, speed: 0.2, bite: 0 },
+          { diet: 1, foodAttitude: 0, carcassAttitude: 1, speedRating: 0, biteRating: 0 },
           {
             speciesId: HUNTERS,
           },
         ),
         // Bitten to Death on its first tick by a hunter that eats it.
-        placed(500, 500, { bite: 0, speed: 0.2 }, { health: 0.5 }),
+        placed(500, 500, { biteRating: 0, speedRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
       ],
       2,
@@ -134,12 +139,21 @@ describe("Tallies", () => {
     // Prey Spawn small, slow and harmless, with so little Health that one hunter's Bite can't kill
     // one in a tick but two hunters' can. Hunters chase what is smaller than themselves and eat
     // what they kill.
-    const hunter: Partial<Genome> = { ...HUNTER, approachAttitude: 0, sizeAttitude: -4 };
+    const hunter: Partial<Genome> = {
+      ...HUNTER,
+      smallerAttitude: 4,
+      similarAttitude: 0,
+      largerAttitude: 0,
+    };
     const world = createWorld({
       ...roomy,
       species: [
-        { name: "Prey", colour: "#7fd4ff", seed: { size: 1, toughness: 0, bite: 0, speed: 0.2 } },
-        { name: "Hunters", colour: "#ff7f7f", seed: { ...hunter, toughness: 0 } },
+        {
+          name: "Prey",
+          colour: "#7fd4ff",
+          seed: { size: 1, toughnessRating: 0, biteRating: 0, speedRating: 0 },
+        },
+        { name: "Hunters", colour: "#ff7f7f", seed: { ...hunter, toughnessRating: 0 } },
       ],
       boids: [
         // A big Boid that starves on its first tick, leaving a Carcass the sated hunter eats from.
@@ -147,7 +161,7 @@ describe("Tallies", () => {
         placed(490, 500, {}, { speciesId: HUNTERS }),
       ],
     });
-    const { gutCapacity, mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const sated = () => {
       const boid = world.snapshot().boids[0];
       return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
@@ -174,8 +188,17 @@ describe("Tallies", () => {
     const { tallies } = after(
       [
         // A tough grazer, eating on its first tick, Bitten by a hunter it Bites back.
-        placed(500, 500, { toughness: 2, bite: 1, speed: 0.2 }),
-        placed(494, 500, { ...HUNTER, bite: 2 }, { speciesId: HUNTERS }),
+        placed(500, 500, {
+          toughnessRating: ratingOf("toughnessRating", 2),
+          biteRating: ratingOf("biteRating", 1),
+          speedRating: 0,
+        }),
+        placed(
+          494,
+          500,
+          { ...HUNTER, biteRating: ratingOf("biteRating", 2) },
+          { speciesId: HUNTERS },
+        ),
       ],
       1,
       [pile],
@@ -189,7 +212,11 @@ describe("Tallies", () => {
 
   it("count Boid-ticks, and those in which the Turning Circle cut a turn short", () => {
     // Heavy and fast, it wants to turn round to the Food behind it but turns only a little a tick.
-    const heavy = { size: 12, speed: 3, sightConeWidthRadians: 2 * Math.PI, sightRange: 40 };
+    const heavy: Partial<Genome> = {
+      size: 12,
+      speedRating: ratingOf("speedRating", 3),
+      ...sightOf(40, 2 * Math.PI),
+    };
     const food = { x: 470, y: 500, radius: 0.01 };
     const turning = after([placed(500, 500, heavy)], 5, [food]).tallies;
     expect(turning.boidTicks).toBe(5);
@@ -201,7 +228,7 @@ describe("Tallies", () => {
   it("count the Boid-ticks spent in Thicket", () => {
     // Two Boids heading east, one deep in Thicket and one in open ground, neither leaving where it
     // starts in the ticks counted.
-    const still = { foodAttitude: 0, playerAttitude: 0, speed: 1 };
+    const still = { foodAttitude: 0, playerAttitude: 0, speedRating: ratingOf("speedRating", 1) };
     const world = createWorld({
       ...roomy,
       boids: [placed(200, 200, still), placed(200, 800, still)],
@@ -214,7 +241,7 @@ describe("Tallies", () => {
   });
 
   it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {
-    const { energyCapacity } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { energyCapacity } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const pile = { x: 500, y: 500, radius: 0.01 };
     // Above its capacity on its first tick, it reproduces at the end of it, halving its Energy.
     const full = after([placed(500, 500, {}, { energy: energyCapacity + 50 })], 2, [pile]);

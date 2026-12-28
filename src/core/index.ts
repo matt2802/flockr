@@ -2,6 +2,8 @@
 export { createWorld } from "./world";
 export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
+export { RATING_NAMES, physiqueOf, ratingOf } from "./ratings";
+export type { Physique, RatingTraits, RatingName } from "./ratings";
 export { massLawsOf } from "./mass";
 export type { MassLaws } from "./mass";
 export type { MeatTally, SpeciesFoodWebTally, Tallies } from "./tallies";
@@ -23,6 +25,7 @@ export {
   NEWCOMER_JITTER,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  SIGHT_CONE_BOUNDS,
   TRAIT_BOUNDS,
 } from "./tunables";
 export type {

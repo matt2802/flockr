@@ -7,14 +7,14 @@
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
 // in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
 // PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
-// and the average speed, Mass, Diet and Thicket Attitude each of their surviving Species ended
-// with. It exits non-zero when the bar fails.
+// and the average speed Rating, Mass, Diet and Thicket Attitude each of their surviving Species
+// ended with. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
 //   npm run balance -- --landscape classic
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
-//   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speed,bite,toughness
+//   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speedRating,biteRating,toughnessRating
 //
 // --landscape names a registered Landscape, Classic by default; --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
 // and Speciation threshold; --traits picks the Traits whose trajectories are printed (every Trait
@@ -32,6 +32,7 @@ import {
   landscapeNamed,
   LANDSCAPES,
   massLawsOf,
+  physiqueOf,
   TRAIT_NAMES,
   type Environment,
   type Landscape,
@@ -48,7 +49,7 @@ import {
   type BarRun,
   type Condition,
 } from "./balanceBar";
-import { NICHE_RULES, recentFoodWebOf } from "./niches";
+import { NICHE_RULES, closenessOf, recentFoodWebOf } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -150,7 +151,15 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
   every: 3_000,
   mutation: undefined,
   threshold: undefined,
-  traits: ["diet", "foodAttitude", "bite", "toughness", "speed", "size", "thicketAttitude"],
+  traits: [
+    "diet",
+    "foodAttitude",
+    "biteRating",
+    "toughnessRating",
+    "speedRating",
+    "size",
+    "thicketAttitude",
+  ],
   sample: 300,
 };
 
@@ -233,6 +242,16 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   // The Niche reading looks at the closing stretch of the run: its Tallies are taken from its start.
   const closingStart = Math.max(0, options.ticks - NICHE_RULES.windowTicks);
   let tallyAtClosingStart = world.snapshot().tallies;
+  // Herding is read from the samples at or after closingStart: each Species' closeness, summed per sample.
+  const closenessSums = new Map<number, { total: number; samples: number }>();
+  const addCloseness = (snapshot: WorldSnapshot): void => {
+    for (const [speciesId, closeness] of closenessOf(snapshot, NICHE_RULES.herdingRange)) {
+      const sum = closenessSums.get(speciesId) ?? { total: 0, samples: 0 };
+      sum.total += closeness;
+      sum.samples++;
+      closenessSums.set(speciesId, sum);
+    }
+  };
   record();
   for (let tick = 0; tick < options.ticks;) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
@@ -242,11 +261,17 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       world.advance(ticks);
       tick += ticks;
       if (tick === closingStart) tallyAtClosingStart = world.snapshot().tallies;
-      if (tick % options.sample === 0) addSample(samples, world.snapshot());
+      if (tick % options.sample === 0) {
+        const snapshot = world.snapshot();
+        addSample(samples, snapshot);
+        if (tick >= closingStart) addCloseness(snapshot);
+      }
     }
     record();
   }
   const end = world.snapshot();
+  // A run shorter than one sample has none in the closing stretch: read the end instead.
+  if (closenessSums.size === 0) addCloseness(end);
   const recent = recentFoodWebOf(tallyAtClosingStart, end.tallies);
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);
   return {
@@ -263,11 +288,12 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
           averageTraits === null || averages === null
             ? null
             : {
-                speed: averageTraits.speed,
+                speedRating: averageTraits.speedRating,
                 mass: averages.mass,
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
-                cohesionWeight: averageTraits.cohesionWeight,
+                closeness: closenessAverage(closenessSums.get(id)),
+                power: averages.power,
               },
         recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
       }),
@@ -290,6 +316,10 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     tallies: end.tallies,
     samples,
   };
+}
+
+function closenessAverage(sum: { total: number; samples: number } | undefined): number {
+  return sum === undefined ? 0 : sum.total / sum.samples;
 }
 
 // Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
@@ -331,7 +361,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     if (boid.sated) sums.sated[c]++;
     if (boid.eating) sums.eating[c]++;
     if (boid.healthFraction < 1 - 1e-9) sums.wounded[c]++;
-    sums.toughness[c] += genome.toughness;
+    sums.toughness[c] += physiqueOf(genome).toughness;
     if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
       mutable.generalists++;
     }
@@ -529,12 +559,13 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
 
 /**
  * How each seed ended at the default Food regrowth rate: which Species Families survived, each
- * surviving Species' average speed, Mass, Diet and Thicket Attitude, and each living Species' Niche.
+ * surviving Species' average speed Rating, Mass, Diet and Thicket Attitude, and each living
+ * Species' Niche.
  * Reported, not judged: seeds and Landscapes may end differently.
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
-    `How each seed ended at Food regrowth ${rate}×, average speed / Mass / Diet / Thicket Attitude`,
+    `How each seed ended at Food regrowth ${rate}×, average speed Rating / Mass / Diet / Thicket Attitude / Power`,
   );
   for (const run of runs) {
     const endings = familyEndings(run.species);
@@ -544,16 +575,16 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { speed, mass, diet, thicketAttitude } = averages;
+        const { speedRating, mass, diet, thicketAttitude, power } = averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
-            `${formatValue(speed)} / ${formatValue(mass)} / ${formatValue(diet)}` +
-            ` / ${formatValue(thicketAttitude)}`,
+            `${formatValue(speedRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
+            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}`,
         );
       }
     }
     const niches = nichesAtEnd(run.species)
-      .map(({ name, niche }) => `${name}: ${niche.label}`)
+      .map(({ name, niche }) => `${name}: ${niche.label} (${niche.closeness.toFixed(1)})`)
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
   }

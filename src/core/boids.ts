@@ -1,18 +1,46 @@
 import { growFloat64, growInt32, growUint8 } from "./buffers";
-import { readGenome, TRAIT_COUNT, writeGenome, type Genome } from "./genome";
+import { readGenome, TRAIT_COUNT, TRAIT_INDEX, writeGenome, type Genome } from "./genome";
 import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
+import { powerOfTraits, quantityOf, sightConeWidthOf, sightRangeOf } from "./ratings";
+
+/**
+ * The physical quantities each Boid's Ratings and Sight shape give (`physiqueOf`), and its Power,
+ * worked out once when it is added, since its Genome never changes, so the hot path reads them
+ * rather than working them out from the Ratings every tick.
+ */
+export interface PhysiqueCache {
+  /** World units each Boid moves per tick, before Thicket slows it. */
+  readonly speed: Float64Array;
+  /** How far each Boid sees, in World units, before Thicket cuts it. */
+  readonly sightRange: Float64Array;
+  /** The full width of each Boid's forward-facing Sight cone. */
+  readonly sightConeWidthRadians: Float64Array;
+  /** The Health each Boid's Bite takes per tick from a target of no Toughness. */
+  readonly bite: Float64Array;
+  /** How much each Boid cuts every Bite on it, and how much Mass that adds (ADR 0006). */
+  readonly toughness: Float64Array;
+  /** Each Boid's Power: the sum of its Ratings' prices (ADR 0010). */
+  readonly power: Float64Array;
+}
 
 /**
  * Every Boid in the World. Boids live in parallel typed arrays, reused across ticks, to keep the
  * hot path allocation-free. A new per-Boid buffer must be grown in `appendBoid` and copied in
  * `keepBoids`.
  */
-export interface BoidBuffers extends MassLawCache {
+export interface BoidBuffers extends MassLawCache, PhysiqueCache {
   count: number;
   species: Int32Array;
   /** Each Boid's Genome: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
   traits: Float64Array;
   energy: Float64Array;
+  // What each Boid's Ratings give, cached per Boid: `PhysiqueCache` says what each holds.
+  speed: Float64Array;
+  sightRange: Float64Array;
+  sightConeWidthRadians: Float64Array;
+  bite: Float64Array;
+  toughness: Float64Array;
+  power: Float64Array;
   // The laws through Mass the hot path caches per Boid: `MassLawCache` says which, and why.
   livingEnergyPerTick: Float64Array;
   mass: Float64Array;
@@ -52,13 +80,6 @@ export interface BoidBuffers extends MassLawCache {
   forwardX: Float64Array;
   forwardY: Float64Array;
   /**
-   * How many Boids each Boid's group holds, itself included, for the group size Cue. Counted
-   * during steering into `nextGroupSize` and swapped in afterwards, so it is a tick old when read:
-   * every Boid then reads the same counts whatever order Boids are visited in.
-   */
-  groupSize: Float64Array;
-  nextGroupSize: Float64Array;
-  /**
    * Each Boid's Genome as the snapshot hands it out, made the first time a snapshot asks and kept
    * while the Boid lives, since its Genome never changes. Undefined until then.
    */
@@ -71,6 +92,12 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     species: new Int32Array(capacity),
     traits: new Float64Array(capacity * TRAIT_COUNT),
     energy: new Float64Array(capacity),
+    speed: new Float64Array(capacity),
+    sightRange: new Float64Array(capacity),
+    sightConeWidthRadians: new Float64Array(capacity),
+    bite: new Float64Array(capacity),
+    toughness: new Float64Array(capacity),
+    power: new Float64Array(capacity),
     livingEnergyPerTick: new Float64Array(capacity),
     mass: new Float64Array(capacity),
     maxTurnRadiansPerTick: new Float64Array(capacity),
@@ -90,8 +117,6 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     inThicket: new Uint8Array(capacity),
     forwardX: new Float64Array(capacity),
     forwardY: new Float64Array(capacity),
-    groupSize: new Float64Array(capacity),
-    nextGroupSize: new Float64Array(capacity),
     genomes: [],
   };
 }
@@ -120,12 +145,25 @@ export function addBoid(
 
 /**
  * Works out everything about Boid `i` that follows from its Genome alone, once its Traits are
- * written: the laws through Mass the hot path caches (`MassLawCache`). Its Genome never changes, so
- * this runs once, when it is added, and so it also starts the Boid at full Health, as every Boid is
- * born or Spawned (ADR 0006).
+ * written: what its Ratings give (`PhysiqueCache`), then the laws through Mass the hot path caches
+ * (`MassLawCache`), which read them. Its Genome never changes, so this runs once, when it is added,
+ * and so it also starts the Boid at full Health, as every Boid is born or Spawned (ADR 0006). It
+ * runs for every Child, in the hot path, so it reads the Trait buffer and allocates nothing.
  */
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
-  cacheMassLaws(boids, i, boids.traits, i * TRAIT_COUNT);
+  const { traits } = boids;
+  const base = i * TRAIT_COUNT;
+  const speed = quantityOf("speedRating", traits[base + TRAIT_INDEX.speedRating] ?? 0);
+  const cone = sightConeWidthOf(traits[base + TRAIT_INDEX.sightShape] ?? 0);
+  const toughness = quantityOf("toughnessRating", traits[base + TRAIT_INDEX.toughnessRating] ?? 0);
+  const power = powerOfTraits(traits, base);
+  boids.speed[i] = speed;
+  boids.sightConeWidthRadians[i] = cone;
+  boids.sightRange[i] = sightRangeOf(traits[base + TRAIT_INDEX.sightRating] ?? 0, cone);
+  boids.bite[i] = quantityOf("biteRating", traits[base + TRAIT_INDEX.biteRating] ?? 0);
+  boids.toughness[i] = toughness;
+  boids.power[i] = power;
+  cacheMassLaws(boids, i, traits[base + TRAIT_INDEX.size] ?? 0, toughness, speed, power);
   boids.health[i] = maxHealthOf(boids.mass[i] ?? 0);
 }
 
@@ -148,6 +186,12 @@ export function appendBoid(
     boids.species = growInt32(boids.species, capacity);
     boids.traits = growFloat64(boids.traits, capacity * TRAIT_COUNT);
     boids.energy = growFloat64(boids.energy, capacity);
+    boids.speed = growFloat64(boids.speed, capacity);
+    boids.sightRange = growFloat64(boids.sightRange, capacity);
+    boids.sightConeWidthRadians = growFloat64(boids.sightConeWidthRadians, capacity);
+    boids.bite = growFloat64(boids.bite, capacity);
+    boids.toughness = growFloat64(boids.toughness, capacity);
+    boids.power = growFloat64(boids.power, capacity);
     boids.livingEnergyPerTick = growFloat64(boids.livingEnergyPerTick, capacity);
     boids.mass = growFloat64(boids.mass, capacity);
     boids.maxTurnRadiansPerTick = growFloat64(boids.maxTurnRadiansPerTick, capacity);
@@ -167,8 +211,6 @@ export function appendBoid(
     boids.inThicket = growUint8(boids.inThicket, capacity);
     boids.forwardX = growFloat64(boids.forwardX, capacity);
     boids.forwardY = growFloat64(boids.forwardY, capacity);
-    boids.groupSize = growFloat64(boids.groupSize, capacity);
-    boids.nextGroupSize = growFloat64(boids.nextGroupSize, capacity);
   }
   const i = boids.count;
   boids.species[i] = speciesId;
@@ -183,8 +225,7 @@ export function appendBoid(
   boids.x[i] = x;
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
-  // Counted properly from its first tick of steering; until then it reads as alone.
-  boids.groupSize[i] = 1;
+  // The Genome object is a cache, built on first read by `genomeOf`.
   boids.genomes[i] = undefined;
   boids.count++;
   return i;
@@ -198,6 +239,12 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.species[kept] = boids.species[i] ?? 0;
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
     boids.energy[kept] = boids.energy[i] ?? 0;
+    boids.speed[kept] = boids.speed[i] ?? 0;
+    boids.sightRange[kept] = boids.sightRange[i] ?? 0;
+    boids.sightConeWidthRadians[kept] = boids.sightConeWidthRadians[i] ?? 0;
+    boids.bite[kept] = boids.bite[i] ?? 0;
+    boids.toughness[kept] = boids.toughness[i] ?? 0;
+    boids.power[kept] = boids.power[i] ?? 0;
     boids.livingEnergyPerTick[kept] = boids.livingEnergyPerTick[i] ?? 0;
     boids.mass[kept] = boids.mass[i] ?? 0;
     boids.maxTurnRadiansPerTick[kept] = boids.maxTurnRadiansPerTick[i] ?? 0;
@@ -213,7 +260,6 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
-    boids.groupSize[kept] = boids.groupSize[i] ?? 1;
     boids.genomes[kept] = boids.genomes[i];
     kept++;
   }

@@ -22,9 +22,11 @@ import { findThicketEdgeInSight, isInThicket, sightRangeWhere, type Thickets } f
 import {
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
-  GROUP_RANGE,
+  ALIGNMENT_PER_HERDING,
+  COHESION_PER_HERDING,
   OBSTACLE_CLEARANCE,
   SEPARATION_RANGE,
+  SEPARATION_WEIGHT,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
 
@@ -34,8 +36,6 @@ export interface PlayerState {
   x: number;
   y: number;
 }
-
-const GROUP_RANGE_SQUARED = GROUP_RANGE * GROUP_RANGE;
 
 /** What steering and moving read of the World, and the Tallies they keep, as a Tick holds them. */
 export interface SteeringWorld {
@@ -92,8 +92,9 @@ export function steerBoids(world: SteeringWorld): void {
     inThicket: inThickets,
     forwardX: forwardXs,
     forwardY: forwardYs,
-    nextGroupSize,
     traits,
+    sightRange: sightRanges,
+    sightConeWidthRadians: sightConeWidths,
     maxTurnRadiansPerTick,
   } = boids;
   const { width, height, wraparound } = bounds;
@@ -118,16 +119,14 @@ export function steerBoids(world: SteeringWorld): void {
     const traitBase = i * TRAIT_COUNT;
     // Thicket cuts how far a Boid inside it sees, and so everything it sees, but not how it
     // responds to what it still sees: cohesion below is scaled by its whole Sight range.
-    const wholeSightRange = traits[traitBase + TRAIT_INDEX.sightRange] ?? 0;
+    const wholeSightRange = sightRanges[i] ?? 0;
     const inThicket = isInThicket(thickets, x, y);
     inThickets[i] = inThicket ? 1 : 0;
     if (inThicket) inThicketCount++;
     const sightRange = sightRangeWhere(inThicket, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
     // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
-    const sightConeMinCosine = Math.cos(
-      (traits[traitBase + TRAIT_INDEX.sightConeWidthRadians] ?? 0) / 2,
-    );
+    const sightConeMinCosine = Math.cos((sightConeWidths[i] ?? 0) / 2);
     viewer.x = x;
     viewer.y = y;
     viewer.forwardX = forwardX;
@@ -148,11 +147,7 @@ export function steerBoids(world: SteeringWorld): void {
     let attitudeX = 0;
     let attitudeY = 0;
 
-    let groupSize = 1;
-
-    // Reach far enough for both Sight and the Boid's group, which ignores Sight.
-    const reach = sightRange > GROUP_RANGE ? sightRange : GROUP_RANGE;
-    const candidates = grid.collectNear(x, y, reach, wraparound);
+    const candidates = grid.collectNear(x, y, sightRange, wraparound);
     for (let c = 0; c < candidates; c++) {
       const j = found[c] ?? 0;
       if (j === i) continue;
@@ -160,14 +155,13 @@ export function steerBoids(world: SteeringWorld): void {
       const dy = bounds.offsetY((ys[j] ?? 0) - y);
       const distanceSquared = dx * dx + dy * dy;
       const ownSpecies = speciesIds[j] === speciesId;
-      if (ownSpecies && distanceSquared <= GROUP_RANGE_SQUARED) groupSize++;
       if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
       const distance = Math.sqrt(distanceSquared);
       if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
 
       if (!ownSpecies) {
         // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
-        const attitude = attitudeTowardsBoid(boids, i, j, dx, dy, distance);
+        const attitude = attitudeTowardsBoid(boids, i, j);
         attitudeX += (attitude * dx) / distance;
         attitudeY += (attitude * dy) / distance;
         continue;
@@ -186,7 +180,6 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumX += dx;
       offsetSumY += dy;
     }
-    nextGroupSize[i] = groupSize;
 
     const avoidHeading = obstacleAvoidanceHeading(obstacles, x, y, forwardX, forwardY);
     let desiredHeading: number;
@@ -198,17 +191,18 @@ export function steerBoids(world: SteeringWorld): void {
       desire.y = forwardY;
       desire.steered = false;
       if (seen > 0) {
-        const separationWeight = traits[traitBase + TRAIT_INDEX.separationWeight] ?? 0;
-        const alignmentWeight = traits[traitBase + TRAIT_INDEX.alignmentWeight] ?? 0;
-        const cohesionWeight = traits[traitBase + TRAIT_INDEX.cohesionWeight] ?? 0;
+        const herding = traits[traitBase + TRAIT_INDEX.herding] ?? 0;
+        // Herding below 0 avoids the flock: cohesion reversed, and no alignment.
+        const alignment = herding > 0 ? herding * ALIGNMENT_PER_HERDING : 0;
+        const cohesion = (herding * COHESION_PER_HERDING) / seen / wholeSightRange;
         desire.x +=
-          separationWeight * separationX +
-          alignmentWeight * (headingSumX / seen - forwardX) +
-          (cohesionWeight * offsetSumX) / seen / wholeSightRange;
+          SEPARATION_WEIGHT * separationX +
+          alignment * (headingSumX / seen - forwardX) +
+          cohesion * offsetSumX;
         desire.y +=
-          separationWeight * separationY +
-          alignmentWeight * (headingSumY / seen - forwardY) +
-          (cohesionWeight * offsetSumY) / seen / wholeSightRange;
+          SEPARATION_WEIGHT * separationY +
+          alignment * (headingSumY / seen - forwardY) +
+          cohesion * offsetSumY;
         desire.steered = true;
       }
       if (attitudeX !== 0 || attitudeY !== 0) {
@@ -271,9 +265,6 @@ export function steerBoids(world: SteeringWorld): void {
     if ((turn > maxTurn || turn < -maxTurn) && !isHeld(boids, i)) cutShort++;
   }
 
-  // Every Boid has read last tick's group sizes; this tick's counts take over from the next.
-  boids.nextGroupSize = boids.groupSize;
-  boids.groupSize = nextGroupSize;
   world.tallies.turnsCutShort += cutShort;
   world.tallies.boidTicksInThicket += inThicketCount;
 }
@@ -329,7 +320,7 @@ function obstacleAvoidanceHeading(
  */
 export function moveBoids(world: SteeringWorld): void {
   const { boids, obstacles, bounds, random } = world;
-  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, traits, mass } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, speed: speeds, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
@@ -337,7 +328,7 @@ export function moveBoids(world: SteeringWorld): void {
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const startX = xs[i] ?? 0;
     const startY = ys[i] ?? 0;
-    let speed = traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0;
+    let speed = speeds[i] ?? 0;
     if (inThicket[i] === 1) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
     let x = startX + Math.cos(heading) * speed;
     let y = startY + Math.sin(heading) * speed;

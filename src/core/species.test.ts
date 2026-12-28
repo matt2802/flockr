@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massLawsOf, type BoidSnapshot, type Genome, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  massLawsOf,
+  physiqueOf,
+  PLAIN_HERBIVORE_SEED,
+  type BoidSnapshot,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const blue = { name: "Blue", colour: "#7fd4ff" };
 const coral = { name: "Coral", colour: "#ff8a7a" };
@@ -171,8 +179,8 @@ describe("Removing Boids", () => {
 });
 
 describe("Species averages", () => {
-  const SMALL = { size: 2, toughness: 0 };
-  const BIG = { size: 8, toughness: 0 };
+  const SMALL = { size: 2, toughnessRating: 0 };
+  const BIG = { size: 8, toughnessRating: 0 };
 
   it("a Species' average Mass is the average of its Boids' Masses, not the Mass of their average size", () => {
     const world = createWorld({
@@ -183,14 +191,14 @@ describe("Species averages", () => {
         { x: 300, y: 300, headingRadians: 0, genome: BIG },
       ],
     });
-    // Mass depends on size and Toughness alone; the query asks for a speed too.
-    const massOf = (genome: Pick<Genome, "size" | "toughness">) =>
-      massLawsOf({ ...genome, speed: 0 }).mass;
+    // Mass depends on size and Toughness alone; the query asks for every Rating too.
+    const massOf = (genome: Pick<Genome, "size" | "toughnessRating">) =>
+      massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).mass;
     const averageMass = world.snapshot().species[0]?.averages?.mass;
 
     expect(averageMass).toBeCloseTo((massOf(SMALL) + massOf(BIG)) / 2, 12);
     // Mass grows with the square of size, so the Mass of the average size is far lighter.
-    expect(averageMass).toBeGreaterThan(1.2 * massOf({ size: 5, toughness: 0 }));
+    expect(averageMass).toBeGreaterThan(1.2 * massOf({ size: 5, toughnessRating: 0 }));
   });
 
   it("are each Species' Health, Health fraction, Energy Capacity and Gut fill averaged over its living Boids, and an Extinct Species has none", () => {
@@ -230,5 +238,26 @@ describe("Species averages", () => {
       12,
     );
     expect(snapshot.species[1]).toMatchObject({ extinct: true, averages: null });
+  });
+
+  it("a Species' average Power is the average of its Boids' Powers, not the Power of their average Ratings", () => {
+    const WEAK = { speedRating: 2, sightRating: 2 };
+    const STRONG = { speedRating: 18, sightRating: 18 };
+    const world = createWorld({
+      ...roomy,
+      species: [blue],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0, genome: WEAK },
+        { x: 300, y: 300, headingRadians: 0, genome: STRONG },
+      ],
+    });
+    const snapshot = world.snapshot();
+    const powers = snapshot.boids.map((boid) => boid.power);
+    const averageRatings = { ...PLAIN_HERBIVORE_SEED, speedRating: 10, sightRating: 10 };
+    const averagePower = snapshot.species[0]?.averages?.power;
+
+    expect(averagePower).toBeCloseTo(((powers[0] ?? NaN) + (powers[1] ?? NaN)) / 2, 12);
+    // A Rating's price grows faster than the Rating, so the Boids' average Power is the higher.
+    expect(averagePower).toBeGreaterThan(physiqueOf(averageRatings).power + 1);
   });
 });

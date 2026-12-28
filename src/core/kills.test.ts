@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massLawsOf, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
+  type BoidPlacement,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const EAST = 0;
 const PREY = 0;
@@ -17,21 +25,23 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid retreating from it, as prey fleeing ahead of it does, and keeps all the Energy of
+// Chases any Boid and keeps all the Energy of
 // the Boids it eats. Slow, so it stays touching its prey.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
-  separationWeight: 0,
-  speed: 0.2,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
+  herding: 0,
+  speedRating: 0,
   diet: 1,
-  bite: 2,
+  biteRating: ratingOf("biteRating", 2),
 };
 // Chases Carcasses, so it eats what it kills.
 const EATS_KILLS: Partial<Genome> = { carcassAttitude: 1 };
 // Ignores Carcasses, so it moves on from what it kills.
 const MOVES_ON: Partial<Genome> = { carcassAttitude: 0 };
 // Bites nothing back, and is one Bite from Death, so it dies on the first tick.
-const DOOMED: Partial<Genome> = { bite: 0, speed: 0.2 };
+const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0 };
 const LAST_HEALTH = 0.5;
 
 function placed(
@@ -48,7 +58,7 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
-    genome: { toughness: 0, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -147,9 +157,14 @@ describe("Kill, then eat", () => {
 
   it("a killer that doesn't chase Carcasses moves on, leaving its share in the Carcass", () => {
     // A herbivore that kills the hunter Biting it, in self-defence.
-    const hunter = placed(PREY, 494, 500, { ...HUNTER, bite: 0 }, undefined, LAST_HEALTH);
+    const hunter = placed(PREY, 494, 500, { ...HUNTER, biteRating: 0 }, undefined, LAST_HEALTH);
     const grazer = (attitude: Partial<Genome>) =>
-      placed(KILLERS, 500, 500, { bite: 2, diet: 0, speed: 0.2, ...attitude });
+      placed(KILLERS, 500, 500, {
+        biteRating: ratingOf("biteRating", 2),
+        diet: 0,
+        speedRating: 0,
+        ...attitude,
+      });
     const fleeing = after([hunter, grazer({ carcassAttitude: -1 })]);
     const ignoring = after([hunter, grazer(MOVES_ON)]);
 
@@ -165,8 +180,8 @@ describe("Kill, then eat", () => {
   it("two killers share a dead Boid too small for both their Mouthfuls in proportion to their Bites, leaving nothing", () => {
     // A tiny Boid, worth less than one Mouthful of either big killer.
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: 1 }, 0.001, LAST_HEALTH);
-    const weak = { ...HUNTER, size: 8, bite: 1 };
-    const strong = { ...HUNTER, size: 8, bite: 3 };
+    const weak = { ...HUNTER, size: 8, biteRating: ratingOf("biteRating", 1) };
+    const strong = { ...HUNTER, size: 8, biteRating: ratingOf("biteRating", 3) };
     const { eating, worth, gains } = killBy(prey, [
       { genome: weak, x: 494, y: 500 },
       { genome: strong, x: 494, y: 505 },
@@ -204,13 +219,27 @@ describe("Kill, then eat", () => {
     // Prey Spawn small, slow and harmless; one Bite of a killer kills one. Killers chase what is
     // smaller than themselves.
     const CARRION = 2;
-    const killer: Partial<Genome> = { ...HUNTER, approachAttitude: 0, sizeAttitude: -4, bite: 3 };
+    const killer: Partial<Genome> = {
+      ...HUNTER,
+      smallerAttitude: 4,
+      similarAttitude: 0,
+      largerAttitude: 0,
+      biteRating: ratingOf("biteRating", 3),
+    };
     const world = (attitude: Partial<Genome>, boids: readonly BoidPlacement[]) =>
       createWorld({
         ...roomy,
         species: [
-          { name: "Prey", colour: "#7fd4ff", seed: { size: 1, toughness: 0, bite: 0, speed: 0.2 } },
-          { name: "Killers", colour: "#ff7f7f", seed: { ...killer, toughness: 0, ...attitude } },
+          {
+            name: "Prey",
+            colour: "#7fd4ff",
+            seed: { size: 1, toughnessRating: 0, biteRating: 0, speedRating: 0 },
+          },
+          {
+            name: "Killers",
+            colour: "#ff7f7f",
+            seed: { ...killer, toughnessRating: 0, ...attitude },
+          },
           { name: "Carrion", colour: "#ffd27f" },
         ],
         boids,
@@ -230,7 +259,7 @@ describe("Kill, then eat", () => {
       placed(CARRION, 500, 500, { size: 8 }, 0.001),
       placed(KILLERS, 490, 500, {}),
     ]);
-    const { gutCapacity, mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const killerNow = () => sated.snapshot().boids.find((boid) => boid.speciesId === KILLERS);
     const isSated = () => {
       const boid = killerNow();
@@ -288,7 +317,9 @@ describe("What a dead Boid is worth", () => {
     expect(plain).toBeGreaterThan(0);
     expect(big - 0.001).toBeCloseTo(4 * (plain - 0.001), 9);
     // Toughness adds Mass, and so meat.
-    expect(worthOf({ size: 4, toughness: 2 }, 0.001)).toBeGreaterThan(plain);
+    expect(
+      worthOf({ size: 4, toughnessRating: ratingOf("toughnessRating", 2) }, 0.001),
+    ).toBeGreaterThan(plain);
   });
 
   it("a better-fed Boid leaves a Carcass worth more, by all the Energy it had left", () => {

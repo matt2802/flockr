@@ -95,8 +95,7 @@ function eating(world: TickWorld): void {
 /**
  * Boids touching Boids they chase Bite them, and those Bitten to no Health die of their wounds.
  * Biting comes after moving and eating: it judges contact by where Boids have got to, and a Bite
- * ends the Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick. The
- * approach Cue it reads still uses the headings from the start of the Tick, as steering did.
+ * ends the Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick.
  * Deaths by wounds are settled at once, while this Tick's Bites are still written down to find the
  * killers by, so that the killers eat their kills now.
  */

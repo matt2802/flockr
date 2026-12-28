@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massLawsOf, type World, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
+  type World,
+  type WorldSnapshot,
+} from ".";
 
 const conditions = { width: 400, height: 300, boidCount: 50 };
 
@@ -66,19 +73,17 @@ describe("World", () => {
     const GRAZERS = 0;
     const HUNTERS = 1;
     const divergentGrazer = {
-      speed: 4,
+      speedRating: 20,
       size: 4,
-      toughness: 1,
-      separationWeight: 10,
-      alignmentWeight: 10,
-      cohesionWeight: 10,
+      toughnessRating: ratingOf("toughnessRating", 1),
+      herding: 5,
       playerAttitude: 5,
     };
-    const { reproductionEnergy } = massLawsOf(divergentGrazer);
+    const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });
     const hunter = {
       diet: 1,
-      sizeAttitude: -3,
-      bite: 2,
+      smallerAttitude: 3,
+      biteRating: ratingOf("biteRating", 2),
       foodAttitude: 0,
       carcassAttitude: 2,
       size: 7,
@@ -93,7 +98,11 @@ describe("World", () => {
           {
             name: "Grazers",
             colour: "#7fd4ff",
-            seed: { foodAttitude: 2, dietAttitude: -3, toughness: 1 },
+            seed: {
+              foodAttitude: 2,
+              dietAttitude: -3,
+              toughnessRating: ratingOf("toughnessRating", 1),
+            },
             boidCount: 100,
           },
           {

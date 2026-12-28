@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massLawsOf, type BoidPlacement, type Genome } from ".";
+import { sightOf } from "../../tests/seamHelpers";
+import {
+  createWorld,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
+  type BoidPlacement,
+  type Genome,
+} from ".";
+
+const speed = (quantity: number) => ratingOf("speedRating", quantity);
+const toughness = (quantity: number) => ratingOf("toughnessRating", quantity);
 
 const EAST = 0;
 
@@ -29,27 +40,25 @@ const CHASER_SPEED = 2;
 const CHASER_SIZE = 8;
 // Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
-  speed: CHASER_SPEED,
+  speedRating: speed(CHASER_SPEED),
   size: CHASER_SIZE,
-  toughness: 0,
+  toughnessRating: 0,
   diet: 1,
   dietAttitude: 5,
-  bite: 0,
+  biteRating: 0,
   foodAttitude: 0,
   playerAttitude: 0,
-  sightRange: 50,
-  sightConeWidthRadians: 2 * Math.PI,
+  ...sightOf(50, 2 * Math.PI),
 };
 // Looks carnivorous, so the chaser chases it, and flees anything that does, so it flees the chaser.
 const QUARRY: Partial<Genome> = {
-  toughness: 0,
+  toughnessRating: 0,
   diet: 1,
   dietAttitude: -5,
-  bite: 0,
+  biteRating: 0,
   foodAttitude: 0,
   playerAttitude: 0,
-  sightRange: 50,
-  sightConeWidthRadians: 2 * Math.PI,
+  ...sightOf(50, 2 * Math.PI),
 };
 
 /**
@@ -62,7 +71,9 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
   // a small quarry has little, so the chase is kept short enough for it.
   const fed = (genome: Partial<Genome>): Partial<BoidPlacement> => ({
     genome,
-    energy: 0.99 * massLawsOf({ speed: 0, size: 4, toughness: 0, ...genome }).reproductionEnergy,
+    energy:
+      0.99 *
+      massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0, ...genome }).reproductionEnergy,
   });
   // The shorter way round along one axis of the wrapping World.
   const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
@@ -96,14 +107,16 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
 describe("the Turning Circle", () => {
   it("lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed", () => {
     // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
-    expect(ticksCaught({ speed: 1.2, size: 2 })).toBeLessThan(100);
+    expect(ticksCaught({ speedRating: speed(1.2), size: 2 })).toBeLessThan(100);
     // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
-    expect(ticksCaught({ speed: CHASER_SPEED, size: CHASER_SIZE })).toBeGreaterThan(350);
+    expect(ticksCaught({ speedRating: speed(CHASER_SPEED), size: CHASER_SIZE })).toBeGreaterThan(
+      350,
+    );
   });
 
   it("is wider for a tougher Boid of the same size", () => {
-    const tender = hardestTurn({ size: 4, toughness: 0 });
-    const tough = hardestTurn({ size: 4, toughness: 8 });
+    const tender = hardestTurn({ size: 4, toughnessRating: 0 });
+    const tough = hardestTurn({ size: 4, toughnessRating: 20 });
 
     expect(tough).toBeGreaterThan(0);
     expect(tough).toBeLessThan(tender);
@@ -111,34 +124,43 @@ describe("the Turning Circle", () => {
 
   it("is the one the core's exported Mass and Turning Circle say, for any Genome", () => {
     for (const genome of [
-      { speed: 0.5, size: 2, toughness: 0 },
-      { speed: 1.5, size: 4, toughness: 0 },
-      { speed: 3, size: 12, toughness: 6 },
+      { speedRating: speed(0.5), size: 2, toughnessRating: 0 },
+      { speedRating: speed(1.5), size: 4, toughnessRating: 0 },
+      { speedRating: speed(3), size: 12, toughnessRating: toughness(5) },
     ]) {
-      expect(hardestTurn(genome)).toBeCloseTo(massLawsOf(genome).maxTurnRadiansPerTick, 10);
+      expect(hardestTurn(genome)).toBeCloseTo(
+        massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).maxTurnRadiansPerTick,
+        10,
+      );
     }
   });
 });
 
 describe("Mass", () => {
-  // A default Seed's speed, size and Toughness, but for those `genome` changes.
-  const physical = (genome: Partial<Genome>) => ({ speed: 1.5, size: 4, toughness: 0, ...genome });
+  // A default Seed's speed and size with no Toughness, but for those `genome` changes.
+  const physical = (genome: Partial<Genome>) => ({
+    ...PLAIN_HERBIVORE_SEED,
+    toughnessRating: 0,
+    ...genome,
+  });
   const massOf = (genome: Partial<Genome>) => massLawsOf(physical(genome)).mass;
   const turningCircleRadiusOf = (genome: Partial<Genome>) =>
     massLawsOf(physical(genome)).turningCircleRadius;
 
   it("grows with size, and with Toughness at the same size", () => {
     expect(massOf({ size: 8 })).toBeGreaterThan(massOf({ size: 4 }));
-    expect(massOf({ size: 4, toughness: 5 })).toBeGreaterThan(massOf({ size: 4, toughness: 0 }));
+    expect(massOf({ size: 4, toughnessRating: toughness(5) })).toBeGreaterThan(
+      massOf({ size: 4, toughnessRating: 0 }),
+    );
   });
 
   it("widens the Turning Circle, as speed does", () => {
     expect(turningCircleRadiusOf({ size: 8 })).toBeGreaterThan(turningCircleRadiusOf({ size: 4 }));
-    expect(turningCircleRadiusOf({ toughness: 5 })).toBeGreaterThan(
-      turningCircleRadiusOf({ toughness: 0 }),
+    expect(turningCircleRadiusOf({ toughnessRating: toughness(5) })).toBeGreaterThan(
+      turningCircleRadiusOf({ toughnessRating: 0 }),
     );
-    expect(turningCircleRadiusOf({ speed: 3 })).toBeGreaterThan(
-      turningCircleRadiusOf({ speed: 1 }),
+    expect(turningCircleRadiusOf({ speedRating: speed(3) })).toBeGreaterThan(
+      turningCircleRadiusOf({ speedRating: speed(1) }),
     );
   });
 });

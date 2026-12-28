@@ -57,7 +57,7 @@ The **Species** a **Landscape** starts a **World** with: one from each **Plain S
 _Avoid_: Roster
 
 **Plain Seed**:
-One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
+One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. The herbivore has every **Rating** at 10, so a **Power** of 100, every **Size band** and the **Diet** **Attitude** at ignore, and a **Herding** of 1. The carnivore is that build except for what it needs to hunt: it chases the smaller and about-its-size bands, ignores larger Boids, has a carnivorous Diet, and tilts towards **Bite**, paid for by a lower Rating elsewhere so that its Power stays within 95 to 105. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -82,7 +82,7 @@ Descriptive roles for **Species** whose observed behaviour amounts to one huntin
 A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
 
 **Sight**:
-What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. Its range and cone width are **Traits** that trade off against each other: the area Sight covers is capped, so a Boid can see far or wide, not both. **Thicket** halves the range of a Boid inside it.
+What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. The Boid's Sight **Rating** sets the area Sight covers, and its **Sight shape** splits that area between range and cone width, so a Boid can see far or wide, not both. Range and cone width are derived from the two, not **Traits**. **Thicket** halves the range of a Boid inside it.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:
@@ -90,7 +90,7 @@ How a **Boid** looks, derived entirely from its **Traits**: herbivores round and
 _Avoid_: Skin, sprite, look
 
 **Flocking Rule**:
-One of the steering tendencies that make up a **Boid's** behaviour towards its own **Species**, such as cohesion, separation or alignment. How strongly a **Boid** follows each rule is a **Trait**.
+One of the steering tendencies that make up a **Boid's** behaviour towards its own **Species**: separation, cohesion and alignment. Separation is a law every Boid follows at one fixed weight, so it is not a **Trait**. Cohesion and alignment are both set by one Trait, **Herding**: steering towards the Species' Boids in **Sight** and matching their heading, or, when Herding is negative, steering away from them.
 _Avoid_: Force, behaviour
 
 **Food**:
@@ -131,7 +131,7 @@ The store a **Boid** lives on, held up to its **Energy Capacity**. Living, movin
 _Avoid_: HP, fitness
 
 **Upkeep**:
-The **Energy** a **Boid** spends each **Tick** living and moving, before healing. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of **Mass** 1, the default **Seed's** size with no **Toughness**, so they stay in step however living and moving costs are tuned.
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. Living grows as **Mass** to a power below 1, and a share of it grows with the Boid's **Power**; moving grows with Mass and the square of speed. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of Mass 1, the default **Seed's** size with no **Toughness** and a Power of 100, so they stay in step however living and moving costs are tuned.
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
@@ -175,15 +175,34 @@ The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is either behavioural (a **Flocking Rule** weight, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical (speed, size, **Sight** range and cone width, **Bite**, **Toughness**). Physical Traits have a downside: size and **Toughness** add **Mass**, speed costs **Energy** through moving, and **Sight** and **Bite** carry Energy costs of their own.
+One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (speed, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers, not how strong it is. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while speed also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
 _Avoid_: Stat, attribute, parameter
 
+**Rating**:
+A physical **Trait** that is strictly better when free, from 0 to 20, each mapped to a physical quantity: speed, **Sight**, **Bite** and **Toughness**. A Rating of 10 is a plain **Boid's**, the default **Seed's** value of its quantity. The Genome stores it as a continuous number, and **Mutation**, **Spread** and **Divergence** treat it like any Trait. A Rating is paid for through **Power**.
+_Avoid_: Stat, level
+
+**Power**:
+The sum of a **Boid's** **Ratings'** prices, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that grows with **Mass** to a power below 1, so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape** and the **Attitudes** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
+_Avoid_: Stats, score
+
+**Sight shape**:
+A behavioural **Trait**, outside **Power**, that splits the area a Boid's **Sight** covers between range and cone width, from narrow and far to wide and near.
+
+**Herding**:
+A behavioural **Trait** on a scale from herd through ignore to avoid. Positive steers a **Boid** towards its own **Species** in **Sight** and aligns it with them (the **Flocking Rules** of cohesion and alignment), more the higher it is; negative steers it away from them, with no alignment. It replaces a weight for each of those rules. A plain Boid's Herding is 1.
+_Avoid_: Sociability
+
+**Size bands**:
+The three **Attitudes** a **Boid** has towards other Boids by their relative size (the Cue): towards Boids smaller than itself, about its size and larger than it, each from chase through ignore to flee. They blend smoothly as the other's size crosses a band's edge, so the Boid's Attitude never jumps. Together with the **Diet** Attitude they make a Boid's Attitude towards another.
+_Avoid_: Size classes
+
 **Attitude**:
-A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. There are also Attitudes towards **Food**, **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. A Boid's Attitude towards another Boid is its **Size bands'** blend plus its **Diet** Attitude scaled by the other's Diet Cue. There are also Attitudes towards **Food**, **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, whether it is approaching or retreating, its **Diet** Cue (how carnivorous it looks), and the size of its group (itself and the Boids of its **Species** close around it).
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, which the **Size bands** respond to, and its **Diet** Cue (how carnivorous it looks). Whether it is approaching or retreating, and the size of its group, are not Cues.
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
@@ -199,11 +218,11 @@ A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energ
 _Avoid_: Food type, carnivory
 
 **Bite**:
-The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also the physical **Trait** that sets how much Health one Bite takes from a Boid with no **Toughness**. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill and whose **Attitude** towards **Carcasses** is to chase takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough; any other killer moves on.
+The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also a **Rating**: the Boid's Bite Rating sets how much Health one Bite takes from a Boid with no **Toughness**, and is paid for through **Power**, not a cost of its own. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill and whose **Attitude** towards **Carcasses** is to chase takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough; any other killer moves on.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
-A physical **Trait** that reduces the **Health** each **Bite** on a **Boid** takes, every Bite by the same fraction: more Toughness always helps, with diminishing returns, and never makes a Boid immune. So a pack can still kill a tough Boid, if it is big enough for its Health. Toughness adds **Mass**, so it is paid for in agility and **Energy**, and it raises the Boid's maximum Health too.
+A **Rating** that reduces the **Health** each **Bite** on a **Boid** takes, every Bite by the same fraction: more Toughness always helps, with diminishing returns, and never makes a Boid immune. So a pack can still kill a tough Boid, if it is big enough for its Health. It is paid for twice: through **Power**, like every Rating, and through **Mass**, since Toughness adds Mass, so it costs agility and **Energy** and raises the Boid's maximum Health too.
 _Avoid_: Armour, defence
 
 **Mass**:
@@ -234,7 +253,7 @@ The number of **Reproductions** separating a **Boid** from the **Boid** original
 _Avoid_: Generation
 
 **Mutation**:
-A small random change to a **Trait** during **Reproduction**.
+A small random change to a **Trait** during **Reproduction**. It comes with a pull: after the changes, a **Child's** **Ratings** are scaled together so that its **Power** moves a share of the way back towards 100, keeping what the Boid specialises in and changing only its total. The pull scales with the **Environment's** mutation rate, so at a rate of 0 a Child is an exact copy of its parent. It applies to Children only.
 
 **Divergence**:
 How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species whose Boids change together stays one Species.
@@ -284,7 +303,7 @@ The starting **Genome** given to a **Species** when it is created, from which ev
 _Avoid_: Starting stats, preset
 
 **Newcomer**:
-A **Species** the user creates in a running **World**, and that Species' **Boids**. Its **Seed** is drawn near the **Plain Seed** of the kind the user picks, herbivore or carnivore, with no help beyond that. It meets residents that selection has already been at work on, so for now it is not yet their equal (ADR 0009).
+A **Species** the user creates in a running **World**, and that Species' **Boids**. Its **Seed** is drawn near the **Plain Seed** of the kind the user picks, herbivore or carnivore, with the starting jitter, and then pulled fully to a **Power** of 100, so it has a random shape of **Ratings** and joins as an equal, with no help beyond that (ADR 0009, ADR 0010).
 
 **Species Edit**:
 A deliberate user intervention that overwrites a **Trait** across every member of a **Species**.

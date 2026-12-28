@@ -6,28 +6,99 @@ import type { Thicket } from "./thicket";
 import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
- * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out.
- * Speed and Sight range are in World units (per tick for speed); cone width is in radians.
+ * A plain Boid's physical quantities, the quantities at Rating 10: speed and Sight range are in
+ * World units (per tick for speed), cone width in radians, Bite in Health per Bite before
+ * Toughness. The default Seed's Ratings, all at 10, give these.
  */
-export const DEFAULT_SEED: Genome = {
+export const PLAIN_PHYSIQUE = {
   speed: 1.5,
-  size: 4,
   sightRange: 50,
   sightConeWidthRadians: (Math.PI * 4) / 3,
-  // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
   bite: 1,
+  toughness: 1,
+} as const;
+
+/** The area, in square World units, a plain Boid's Sight spans (range² × cone width / 2). */
+export const PLAIN_SIGHT_AREA =
+  (PLAIN_PHYSIQUE.sightRange ** 2 * PLAIN_PHYSIQUE.sightConeWidthRadians) / 2;
+
+/** The lowest and highest a Rating can be. */
+export const RATING_BOUNDS = { min: 0, max: 20 } as const;
+
+/**
+ * Each Rating's quantity at Rating 0, 10 and 20, mapped piecewise-linearly through those points.
+ * Sight's quantity is its area in square World units. The quantities at 10 are a plain Boid's.
+ */
+export const RATING_SCALES = {
+  // Relative to a plain Boid's speed: a fifth of it at 0, twice it at 20.
+  speedRating: {
+    atZero: 0.2 * PLAIN_PHYSIQUE.speed,
+    atTen: PLAIN_PHYSIQUE.speed,
+    atTwenty: 2 * PLAIN_PHYSIQUE.speed,
+  },
+  // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
+  sightRating: {
+    atZero: 0.25 * PLAIN_SIGHT_AREA,
+    atTen: PLAIN_SIGHT_AREA,
+    atTwenty: 2 * PLAIN_SIGHT_AREA,
+  },
+  // Relative to a plain Boid's Bite: none at 0, four times it at 20.
+  biteRating: { atZero: 0, atTen: PLAIN_PHYSIQUE.bite, atTwenty: 4 * PLAIN_PHYSIQUE.bite },
+  // Relative to a plain Boid's Toughness: none at 0, five times it at 20.
+  toughnessRating: {
+    atZero: 0,
+    atTen: PLAIN_PHYSIQUE.toughness,
+    atTwenty: 5 * PLAIN_PHYSIQUE.toughness,
+  },
+} as const;
+
+/** The power of a Rating its Power price rises with: above 1, so each point costs more than the last. */
+export const POWER_PRICE_EXPONENT = 1.5;
+
+/**
+ * The share of the way to a plain Boid's Power (100) that a Child's Power moves in Reproduction at
+ * the default Mutation rate. It scales with the Mutation rate, to a whole pull at most.
+ */
+export const POWER_PULL_AT_DEFAULT_MUTATION = 0.1;
+
+/** The Power of a plain Boid, every Rating at 10: the Power the Ratings' prices are scaled to. */
+export const PLAIN_POWER = 100;
+
+/** The lowest and highest Sight shape: 0 sees narrow and far, 1 wide and near. */
+export const SIGHT_SHAPE_BOUNDS = { min: 0, max: 1 } as const;
+
+/** The narrowest and widest Sight cone, in radians. */
+export const SIGHT_CONE_BOUNDS = { min: Math.PI / 6, max: Math.PI * 2 } as const;
+
+/** The shortest and longest Sight range, in World units, whatever the Sight Rating and shape. */
+export const SIGHT_RANGE_BOUNDS = { min: 10, max: 150 } as const;
+
+/** The Sight shape that gives a plain Boid's cone width. */
+export const PLAIN_SIGHT_SHAPE =
+  (PLAIN_PHYSIQUE.sightConeWidthRadians - SIGHT_CONE_BOUNDS.min) /
+  (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
+
+/**
+ * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out:
+ * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
+ */
+export const DEFAULT_SEED: Genome = {
+  speedRating: 10,
+  size: 4,
+  sightRating: 10,
+  sightShape: PLAIN_SIGHT_SHAPE,
+  // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
+  biteRating: 10,
   // Some Toughness from the start, so that its first units already count against Bites (ADR 0006).
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
-  toughness: 1,
-  separationWeight: 3,
-  alignmentWeight: 0.8,
-  cohesionWeight: 1,
+  toughnessRating: 10,
+  herding: 1,
   diet: 0,
-  sizeAttitude: 0,
-  approachAttitude: 0,
+  smallerAttitude: 0,
+  similarAttitude: 0,
+  largerAttitude: 0,
   dietAttitude: 0,
-  groupAttitude: 0,
   // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
   foodAttitude: 1,
   carcassAttitude: 0,
@@ -42,33 +113,23 @@ const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */
 export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
-  speed: { min: 0.2, max: 4 },
+  speedRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
-  sightRange: { min: 10, max: 150 },
-  sightConeWidthRadians: { min: Math.PI / 6, max: Math.PI * 2 },
-  bite: { min: 0, max: 10 },
-  toughness: { min: 0, max: 10 },
-  separationWeight: { min: 0, max: 10 },
-  alignmentWeight: { min: 0, max: 10 },
-  cohesionWeight: { min: 0, max: 10 },
+  sightRating: RATING_BOUNDS,
+  sightShape: SIGHT_SHAPE_BOUNDS,
+  biteRating: RATING_BOUNDS,
+  toughnessRating: RATING_BOUNDS,
+  herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
-  sizeAttitude: ATTITUDE_BOUNDS,
-  approachAttitude: ATTITUDE_BOUNDS,
+  smallerAttitude: ATTITUDE_BOUNDS,
+  similarAttitude: ATTITUDE_BOUNDS,
+  largerAttitude: ATTITUDE_BOUNDS,
   dietAttitude: ATTITUDE_BOUNDS,
-  groupAttitude: ATTITUDE_BOUNDS,
   foodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
 };
-
-/**
- * The largest area, in square World units, a Boid's Sight can span (range² × cone width / 2).
- * It makes range and cone width trade off: a Boid can see far or see wide, not both. Set at half
- * as much again as the default Seed's Sight, so a Species has some room to grow before trading.
- */
-export const MAX_SIGHT_AREA =
-  1.5 * ((DEFAULT_SEED.sightRange ** 2 * DEFAULT_SEED.sightConeWidthRadians) / 2);
 
 /** The Environment a World starts with when it is given none, and the parts a partial one leaves out. */
 export const DEFAULT_ENVIRONMENT: Environment = {
@@ -79,9 +140,11 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: at 0.13 it splits
-  // a few times as often, at 0.15 hardly ever, and a richer World splits more often.
-  speciationThreshold: 0.145,
+  // About one to three Speciations in ten minutes of the default World. Steep: a slightly lower
+  // threshold splits several times as often, a slightly higher one hardly ever, and a richer World
+  // splits more often. Raised in stage 2: Divergence over the reshaped Genome (ADR 0004) runs
+  // higher, and at the old threshold the default World split far too often (ADR 0010).
+  speciationThreshold: 0.19,
 };
 
 /**
@@ -169,33 +232,36 @@ export const REPRODUCTION_ENERGY_PER_MASS = 60;
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
 
 /**
- * Energy a Boid spends each tick to keep its Mass alive, per unit of Mass raised to
- * LIVING_MASS_EXPONENT (ADR 0003). There is no flat living cost on top: a small Boid is cheap to keep
- * alive, so it digests well over its Upkeep, and the trade-off for being small is being eaten, not
- * starving (#33). A Boid of Mass 1 pays what it paid before, when a flat base
- * was part of this.
+ * The flat Energy costs per tick a plain Boid paid for its Sight range, Sight cone and Bite before
+ * stage 2 (0.0001 per unit of range, 0.001 per radian of cone, 0.005 per unit of Bite), when each
+ * physical Trait had a cost of its own. Power's share of living cost takes their place (ADR 0010),
+ * so they are folded into LIVING_ENERGY_PER_MASS rather than dropped: a Mass 1 Boid of Power 100
+ * pays what a plain Boid paid with them.
  */
-export const LIVING_ENERGY_PER_MASS = 0.018;
+export const PLAIN_FLAT_TRAIT_COSTS = 50 * 0.0001 + ((4 * Math.PI) / 3) * 0.001 + 1 * 0.005;
+
+/**
+ * Energy a Boid of Power 100 spends each tick to keep its Mass alive, per unit of Mass raised to
+ * LIVING_MASS_EXPONENT (ADR 0003): the living cost of a Mass 1 Boid before stage 2, plus the flat
+ * Sight and Bite costs it paid then (PLAIN_FLAT_TRAIT_COSTS). There is no flat living cost on top:
+ * a small Boid is cheap to keep alive, so it digests well over its Upkeep, and the trade-off for
+ * being small is being eaten, not starving (#33).
+ */
+export const LIVING_ENERGY_PER_MASS = 0.018 + PLAIN_FLAT_TRAIT_COSTS;
+
+/**
+ * The share of a Boid's living cost that grows with its Power (ADR 0010): the rest is the same at
+ * any Power. A Boid's living cost is scaled by (1 − this) + this × Power / PLAIN_POWER, so a Boid of
+ * Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat Sight and Bite costs'
+ * share of a plain Boid's living cost, which Power's share took over.
+ */
+export const POWER_SHARE_OF_LIVING = PLAIN_FLAT_TRAIT_COSTS / LIVING_ENERGY_PER_MASS;
 
 /**
  * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
  * Boids are cheap to keep alive and a big Boid's Energy Capacity outlasts its upkeep in a famine.
  */
 export const LIVING_MASS_EXPONENT = 0.75;
-
-/**
- * Energy Sight and Bite cost per tick, per unit of the Trait, on top of living, so that seeing and
- * Biting are choices with a price. Size and Toughness have no entry: they are paid for through
- * Mass (LIVING_ENERGY_PER_MASS and MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED). Nor has speed: it is
- * charged only through moving, so a movement cost of 0 makes speed free.
- */
-export const TRAIT_ENERGY_PER_TICK: { readonly [Name in TraitName]?: number } = {
-  sightRange: 0.0001,
-  sightConeWidthRadians: 0.001,
-  // Dear enough that a herbivore keeps only a little Bite to Bite back with. Dearer, and the default
-  // World's carnivores gave up their Bite to live as Scavengers on the herbivores that starve.
-  bite: 0.005,
-};
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
@@ -330,7 +396,7 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  * Boid did before Mass; a Boid with twice its speed × Mass turns a third less, and with five
  * times only a third as much.
  */
-export const SPEED_MASS_HALVING_TURN = DEFAULT_SEED.speed;
+export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.speed;
 
 /**
  * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
@@ -345,7 +411,8 @@ export const THICKET_MOST_SLOWING = 0.7;
  * greatest Mass most of it.
  */
 export const THICKET_HALF_SLOWING_MASS =
-  2 * (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * DEFAULT_SEED.toughness);
+  2 *
+  (MASS_PER_SQUARE_SIZE * DEFAULT_SEED.size ** 2 + MASS_PER_TOUGHNESS * PLAIN_PHYSIQUE.toughness);
 
 /**
  * The fraction of its Sight range a Boid keeps while it is in Thicket: half, so that hiding in it
@@ -357,18 +424,22 @@ export const THICKET_SIGHT_RANGE_FRACTION = 0.5;
 /** Flockmates in Sight closer than this, in World units, push a Boid away (separation). */
 export const SEPARATION_RANGE = 20;
 
-/**
- * A Boid's group, for the group size Cue, is itself and the Boids of its Species within this many
- * World units, in any direction. A little wider than the separation range, so a flock holding its
- * spacing still reads as one group.
- */
-export const GROUP_RANGE = 25;
+/** How hard the separation Flocking Rule pushes every Boid: a law, not a Trait. */
+export const SEPARATION_WEIGHT = 3;
+
+/** How strongly each point of Herding pulls a Boid towards the middle of its flockmates in Sight. */
+export const COHESION_PER_HERDING = 1;
+
+/** How strongly each point of Herding turns a Boid to the heading of its flockmates in Sight. */
+export const ALIGNMENT_PER_HERDING = 0.8;
 
 /**
- * How many others a Boid's group must hold for the group size Cue to read 0.5. The Cue saturates
- * towards 1, so a flock of hundreds doesn't drown out every other Cue.
+ * The Size bands, on the relative size Cue ρ = (other − own) / (other + own): an Attitude by a
+ * band is full strength beyond `distinctFrom` of |ρ| and fades smoothly (smoothstep) to nothing at
+ * `similarWithin`, where the similar band takes over, so a Boid's Attitude never jumps as the
+ * other's size crosses a band edge.
  */
-export const GROUP_CUE_HALF_SIZE = 5;
+export const SIZE_BANDS = { similarWithin: 0.05, distinctFrom: 0.2 };
 
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
@@ -448,18 +519,47 @@ const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
 export const PLAIN_HERBIVORE_SEED: Genome = DEFAULT_SEED;
 
 /**
+ * The plain carnivore's Bite Rating: the one that Bites twice as hard as a plain Boid, on Bite's
+ * line between Rating 10 and 20 in RATING_SCALES (the inverse `ratingOf` works out, written out here
+ * because the Rating maths reads these tunables).
+ */
+const PLAIN_CARNIVORE_BITE_RATING =
+  10 +
+  (10 * (2 * PLAIN_PHYSIQUE.bite - RATING_SCALES.biteRating.atTen)) /
+    (RATING_SCALES.biteRating.atTwenty - RATING_SCALES.biteRating.atTen);
+
+/**
+ * The plain carnivore's Sight Rating: lowered to give back the Power its extra Bite costs, so its
+ * Power stays a plain Boid's. A Rating's price grows as its POWER_PRICE_EXPONENT power, and two
+ * plain Ratings price at twice one, so the two Ratings' prices, as powers of Rating / 10, sum to 2.
+ * It pays with Sight rather than Toughness: paid for with Toughness, it lost so much Health to the
+ * Bites back of the herds it hunted that it died out in the opening minutes of most Random Seeds
+ * (stage 2's retune). It sees somewhat less far than a plain Boid.
+ */
+const PLAIN_CARNIVORE_SIGHT_RATING =
+  10 *
+  (2 - (PLAIN_CARNIVORE_BITE_RATING / 10) ** POWER_PRICE_EXPONENT) ** (1 / POWER_PRICE_EXPONENT);
+
+/**
  * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
- * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases what runs from it or is
- * smaller. Provisional: stage 2 reshapes every Attitude.
+ * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases the smaller and
+ * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Sight, at
+ * the same Power.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
   foodAttitude: 0,
   carcassAttitude: 1,
-  approachAttitude: -1,
-  sizeAttitude: -1,
-  bite: 2,
+  // A light chase, under a third of its pull towards Carcasses: it closes on prey it meets without
+  // diving into a herd, every Boid of which Bites back (ADR 0006). Chasing as hard as it heads for
+  // Carcasses, it was wiped out in the opening minutes of most Archipelago seeds (stage 2's
+  // retune). Evolution can strengthen it.
+  smallerAttitude: 0.3,
+  similarAttitude: 0.3,
+  largerAttitude: 0,
+  biteRating: PLAIN_CARNIVORE_BITE_RATING,
+  sightRating: PLAIN_CARNIVORE_SIGHT_RATING,
 };
 
 /**
@@ -611,7 +711,7 @@ export const ARCHIPELAGO_LAYOUT = {
    * The open water between two Patches: half a default Boid's Sight range across, so a Boid at the
    * edge of one island sees little of the next.
    */
-  gapBetweenPatches: DEFAULT_SEED.sightRange / 2,
+  gapBetweenPatches: PLAIN_PHYSIQUE.sightRange / 2,
   /**
    * How far every Patch stays from the World's edges: a Boid's lookahead for Walls, so the Wall
    * doesn't steer Boids off the Food it grows.
@@ -650,9 +750,9 @@ export const OASIS_LAYOUT = {
    * The open ground a crumb keeps from the ring, and from other crumbs: a default Boid's Sight
    * range, so it is found by searching, not seen from the ring.
    */
-  crumbGap: DEFAULT_SEED.sightRange,
+  crumbGap: PLAIN_PHYSIQUE.sightRange,
   /** The open ground a crumb keeps from the bush: out of sight of Boids grazing it. */
-  crumbGapFromBush: 2 * DEFAULT_SEED.sightRange,
+  crumbGapFromBush: 2 * PLAIN_PHYSIQUE.sightRange,
   /** How many places a crumb tries before its share passes to the next crumb. */
   crumbPlacementTries: 200,
   /**
@@ -672,12 +772,15 @@ export const OASIS_LAYOUT = {
    * The open ground between the bush's edge and the ring of Thicket, from none to half a default
    * Boid's Sight range: narrow, so a Boid at the bush sees the ring's edge.
    */
-  ringGapFromBush: { min: 0, max: DEFAULT_SEED.sightRange / 2 } satisfies Range,
+  ringGapFromBush: { min: 0, max: PLAIN_PHYSIQUE.sightRange / 2 } satisfies Range,
   /**
    * How thick the ring is: at least a default Boid's Sight range, so that one in its middle, its
    * Sight cut, sees open ground on neither side; at most twice that.
    */
-  ringThickness: { min: DEFAULT_SEED.sightRange, max: 2 * DEFAULT_SEED.sightRange } satisfies Range,
+  ringThickness: {
+    min: PLAIN_PHYSIQUE.sightRange,
+    max: 2 * PLAIN_PHYSIQUE.sightRange,
+  } satisfies Range,
   /** Each of the ring's discs' radius, as a share of half its thickness, so its edges are ragged. */
   ringDiscRadiusShare: { min: 0.85, max: 1.15 } satisfies Range,
   /**

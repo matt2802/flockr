@@ -1,4 +1,5 @@
-import { TRAIT_COUNT, TRAIT_INDEX, TRAIT_NAMES, type Genome } from "./genome";
+import type { Genome } from "./genome";
+import { physiqueOf, type RatingName } from "./ratings";
 import {
   CARCASS_ENERGY_PER_MASS,
   DEFAULT_ENVIRONMENT,
@@ -20,11 +21,13 @@ import {
   MASS_PER_SQUARE_SIZE,
   MASS_PER_TOUGHNESS,
   MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED,
+  PLAIN_PHYSIQUE,
+  PLAIN_POWER,
+  POWER_SHARE_OF_LIVING,
   REPRODUCTION_ENERGY_PER_MASS,
   SPEED_MASS_HALVING_TURN,
   THICKET_HALF_SLOWING_MASS,
   THICKET_MOST_SLOWING,
-  TRAIT_ENERGY_PER_TICK,
 } from "./tunables";
 
 // The laws through Mass: every quantity a Boid's Mass sets, each defined here and nowhere else
@@ -32,9 +35,6 @@ import {
 // 0006's Health, healing and the Energy a Boid is worth at Death). None is stored in the Genome.
 // The mechanics read them through the scalar laws, which allocate nothing, or from the per-Boid
 // cache (`MassLawCache`); a Genome not yet in a World through the Genome query at the end.
-
-// Each Trait's Energy cost per tick in TRAIT_NAMES order, so the living cost loops by index.
-const TRAIT_ENERGY = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_ENERGY_PER_TICK[name] ?? 0);
 
 /**
  * A Boid's Mass, from its size and Toughness: 1 at the default Seed's size with no Toughness, and
@@ -63,16 +63,18 @@ export function thicketSpeedFractionOf(mass: number): number {
 }
 
 /**
- * The part of a Boid's Upkeep that is set by its Genome alone: the upkeep of its Mass, which grows
- * more slowly than its Mass (ADR 0003), and the costs of its Sight and Bite. It is the first term of
- * `upkeepEnergyPerTickOf`, kept apart only so the cache can hold it.
+ * The part of a Boid's Upkeep that is set by its Genome alone: living, which grows more slowly than
+ * its Mass (ADR 0003), with a share (POWER_SHARE_OF_LIVING) that grows with its Power (ADR 0010).
+ * Power's share grows with Mass as the rest does, so each point of Power costs the same share of
+ * what a Boid digests, whatever its size. It is the first term of `upkeepEnergyPerTickOf`, kept
+ * apart only so the cache can hold it.
  */
-function livingEnergyPerTickOf(traits: Float64Array, base: number, mass: number): number {
-  let energyPerTick = LIVING_ENERGY_PER_MASS * mass ** LIVING_MASS_EXPONENT;
-  for (let t = 0; t < TRAIT_COUNT; t++) {
-    energyPerTick += (traits[base + t] ?? 0) * (TRAIT_ENERGY[t] ?? 0);
-  }
-  return energyPerTick;
+function livingEnergyPerTickOf(mass: number, power: number): number {
+  return (
+    LIVING_ENERGY_PER_MASS *
+    mass ** LIVING_MASS_EXPONENT *
+    (1 - POWER_SHARE_OF_LIVING + (POWER_SHARE_OF_LIVING * power) / PLAIN_POWER)
+  );
 }
 
 /**
@@ -92,22 +94,19 @@ export function upkeepEnergyPerTickOf(
 }
 
 /**
- * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness, with the default
- * Seed's other Traits, moving at the default movement cost. The foraging rates below are
- * scaled from it (ADR 0005), so Digestion, Mouthfuls, the Gut and Food richness follow Upkeep
- * however living and moving costs are tuned. It is worked out by the same Upkeep law the World
- * charges, so it can't differ from what such a Boid pays. A default Seed's own Boid, with its
- * Toughness, is a little heavier.
+ * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness Mass, at a plain Boid's
+ * Power and speed, moving at the default movement cost. The foraging rates below are scaled from it
+ * (ADR 0005), so Digestion, Mouthfuls, the Gut and Food richness follow Upkeep however living and
+ * moving costs are tuned, and stay put when Power's share of living is. It is worked out by the
+ * same Upkeep law the World charges, so it can't differ from what such a Boid pays. A default
+ * Seed's own Boid, with its Toughness, is a little heavier.
  */
 const MASS_1_UPKEEP = (() => {
-  const traits = Float64Array.from(TRAIT_NAMES, (name) =>
-    name === "toughness" ? 0 : DEFAULT_SEED[name],
-  );
   const mass = massOf(DEFAULT_SEED.size, 0);
   return upkeepEnergyPerTickOf(
-    livingEnergyPerTickOf(traits, 0, mass),
+    livingEnergyPerTickOf(mass, PLAIN_POWER),
     mass,
-    DEFAULT_SEED.speed,
+    PLAIN_PHYSIQUE.speed,
     DEFAULT_ENVIRONMENT.movementCost,
   );
 })();
@@ -214,8 +213,8 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  *
  * - Mass itself, which nearly every law and mechanic reads;
  * - its Turning Circle, which steering reads every tick (a division);
- * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass
- *   plus a sum over its Traits);
+ * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass,
+ *   scaled by its Power);
  * - its Digestion, run every tick it has anything in its Gut (a power of Mass);
  * - its healing, run every tick it is wounded (a power of Mass).
  *
@@ -232,7 +231,7 @@ export interface MassLawCache {
   /** The most each Boid can turn in one tick, which sets its Turning Circle. */
   readonly maxTurnRadiansPerTick: Float64Array;
   /**
-   * The Energy each Boid spends per tick on living and on its physical Traits: the first term of its
+   * The Energy each Boid spends per tick on living, with Power's share: the first term of its
    * Upkeep. `upkeepEnergyPerTickOf` adds moving each tick, because the Environment's movement cost
    * can change while it lives, and Eating Time can hold it still.
    */
@@ -243,23 +242,22 @@ export interface MassLawCache {
   readonly healthHealedPerTick: Float64Array;
 }
 
-/** Works out and caches the laws `MassLawCache` holds for Boid `i`, whose Traits are at `base`. */
+/**
+ * Works out and caches the laws `MassLawCache` holds for Boid `i`, from its size and the Toughness,
+ * speed and Power its Ratings give (as `PhysiqueCache` holds them).
+ */
 export function cacheMassLaws(
   cache: MassLawCache,
   i: number,
-  traits: Float64Array,
-  base: number,
+  size: number,
+  toughness: number,
+  speed: number,
+  power: number,
 ): void {
-  const mass = massOf(
-    traits[base + TRAIT_INDEX.size] ?? 0,
-    traits[base + TRAIT_INDEX.toughness] ?? 0,
-  );
-  cache.livingEnergyPerTick[i] = livingEnergyPerTickOf(traits, base, mass);
+  const mass = massOf(size, toughness);
+  cache.livingEnergyPerTick[i] = livingEnergyPerTickOf(mass, power);
   cache.mass[i] = mass;
-  cache.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(
-    traits[base + TRAIT_INDEX.speed] ?? 0,
-    mass,
-  );
+  cache.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(speed, mass);
   cache.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
@@ -303,18 +301,20 @@ export interface MassLaws {
 
 /**
  * Everything Mass sets for a Boid with `genome`, worked out by the same laws the core runs, so it
- * can't disagree with a Boid in a World. It needs only the Traits those laws read.
+ * can't disagree with a Boid in a World. It needs only the Traits those laws read: size, and the
+ * Ratings and Sight shape its Toughness and speed come from.
  */
-export function massLawsOf(genome: Pick<Genome, "speed" | "size" | "toughness">): MassLaws {
-  const mass = massOf(genome.size, genome.toughness);
-  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(genome.speed, mass);
+export function massLawsOf(genome: Pick<Genome, "size" | RatingName | "sightShape">): MassLaws {
+  const { speed, toughness } = physiqueOf(genome);
+  const mass = massOf(genome.size, toughness);
+  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(speed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
     mass,
     maxTurnRadiansPerTick,
     // Each tick the Boid turns, then moves `speed` in a straight line: a chord of the circle that
     // subtends the turn.
-    turningCircleRadius: genome.speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
+    turningCircleRadius: speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
     reproductionEnergy: reproductionEnergyOf(mass),
     energyCapacity: energyCapacityOf(mass),
     gutCapacity: gutCapacityOf(mass),

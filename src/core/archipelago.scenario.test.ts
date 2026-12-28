@@ -9,8 +9,9 @@ import { createWorld, landscapeConditions } from ".";
 const archipelago = landscape("archipelago");
 
 describe("Archipelago", () => {
-  it("keeps at least 2 Species alive, without intervention", () => {
-    for (const randomSeed of [1, 2]) {
+  it.each([1, 2])(
+    "keeps at least 2 Species alive, without intervention, at Random Seed %i",
+    (randomSeed) => {
       const world = createWorld(landscapeConditions(archipelago, randomSeed));
       const start = world.snapshot();
 
@@ -22,6 +23,6 @@ describe("Archipelago", () => {
       expect(livingSpecies(world.snapshot()), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(
         2,
       );
-    }
-  });
+    },
+  );
 });

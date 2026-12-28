@@ -18,7 +18,8 @@ function turnFrom(
   {
     watching = watcher,
     wraparound = false,
-  }: { watching?: BoidPlacement; wraparound?: boolean } = {},
+    herding,
+  }: { watching?: BoidPlacement; wraparound?: boolean; herding?: number } = {},
 ): number {
   const heading = (boids: readonly BoidPlacement[]) => {
     const world = createWorld({
@@ -29,7 +30,11 @@ function turnFrom(
       // No Mutation, so the other Boid starts as an exact copy of its Seed, drawing nothing.
       environment: { mutationRate: 0 },
       species: [
-        { name: "Blue", colour: "#7fd4ff" },
+        {
+          name: "Blue",
+          colour: "#7fd4ff",
+          seed: herding === undefined ? {} : { herding },
+        },
         { name: "Coral", colour: "#ff8a7a" },
       ],
       boids,
@@ -70,13 +75,13 @@ describe("Sight", () => {
   it("is reported for each Boid as a range and a cone width", () => {
     const boid = watcherSnapshot();
 
-    expect(boid?.genome.sightRange).toBeGreaterThan(0);
-    expect(boid?.genome.sightConeWidthRadians).toBeGreaterThan(0);
-    expect(boid?.genome.sightConeWidthRadians).toBeLessThan(Math.PI * 2);
+    expect(boid?.sightRange).toBeGreaterThan(0);
+    expect(boid?.sightConeWidthRadians).toBeGreaterThan(0);
+    expect(boid?.sightConeWidthRadians).toBeLessThan(Math.PI * 2);
   });
 
   it("lets a Boid ignore another Boid beyond its Sight range", () => {
-    const range = watcherSnapshot()?.genome.sightRange;
+    const range = watcherSnapshot()?.sightRange;
     if (range === undefined) throw new Error("no Boid");
 
     expect(turnFrom({ x: watcher.x + range + 5, y: watcher.y, headingRadians: NORTH })).toBe(0);
@@ -90,32 +95,29 @@ describe("Sight", () => {
 });
 
 describe("Flocking Rules", () => {
-  it("separation turns a Boid away from a flockmate that is too close", () => {
-    // Close ahead and to the north: the watcher turns south, away from it.
-    expect(turnFrom({ x: watcher.x + 5, y: watcher.y - 5, headingRadians: EAST })).toBeGreaterThan(
-      0,
-    );
-    expect(turnFrom({ x: watcher.x + 5, y: watcher.y + 5, headingRadians: EAST })).toBeLessThan(0);
+  it("a herding Boid steers towards and aligns with its own Species", () => {
+    // 40 units ahead to the north, heading north: cohesion and alignment both turn the watcher north.
+    const flockmate = { x: watcher.x + 40, y: watcher.y - 20, headingRadians: NORTH };
+
+    expect(turnFrom(flockmate, { herding: 2 })).toBeLessThan(0);
   });
 
-  it("alignment turns a Boid towards the heading of a flockmate in Sight", () => {
-    // Dead ahead, so cohesion pulls straight on and only alignment turns the watcher.
-    expect(turnFrom({ x: watcher.x + 30, y: watcher.y, headingRadians: NORTH_EAST })).toBeLessThan(
-      0,
-    );
-    expect(
-      turnFrom({ x: watcher.x + 30, y: watcher.y, headingRadians: -NORTH_EAST }),
-    ).toBeGreaterThan(0);
+  it("an avoiding Boid steers away from its own Species", () => {
+    // The same flockmate: an avoiding Boid turns south, away from it, and does not align.
+    const flockmate = { x: watcher.x + 40, y: watcher.y - 20, headingRadians: NORTH };
+
+    expect(turnFrom(flockmate, { herding: -2 })).toBeGreaterThan(0);
   });
 
-  it("cohesion turns a Boid towards a flockmate in Sight that is not too close", () => {
-    // Same heading, so alignment has nothing to correct and only cohesion turns the watcher.
-    expect(turnFrom({ x: watcher.x + 30, y: watcher.y - 20, headingRadians: EAST })).toBeLessThan(
-      0,
-    );
+  it("a Boid that ignores its Species still keeps its distance", () => {
+    // Inside the separation range, ahead and to the north: the watcher turns south.
     expect(
-      turnFrom({ x: watcher.x + 30, y: watcher.y + 20, headingRadians: EAST }),
+      turnFrom({ x: watcher.x + 5, y: watcher.y - 5, headingRadians: EAST }, { herding: 0 }),
     ).toBeGreaterThan(0);
+    // Beyond it, nothing turns the watcher.
+    expect(
+      turnFrom({ x: watcher.x + 40, y: watcher.y - 20, headingRadians: NORTH }, { herding: 0 }),
+    ).toBe(0);
   });
 
   it("apply only between Boids of the same Species", () => {

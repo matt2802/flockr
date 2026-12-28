@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sightOf } from "../../tests/seamHelpers";
 import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
@@ -37,7 +38,7 @@ function placed(
     speciesId,
     // No Toughness, so a Boid's Mass is set by its size alone, and no eye for Food, so a Boid
     // placed to die can't save itself by eating.
-    genome: { toughness: 0, foodAttitude: 0, ...genome },
+    genome: { toughnessRating: 0, foodAttitude: 0, ...genome },
     ...(energy !== undefined && { energy }),
   };
 }
@@ -143,7 +144,7 @@ describe("Fertile Ground", () => {
   it("gives back only the Energy a Carcass faded away, not the Energy eaten from it", () => {
     // A scavenger beside the Carcass eats from it for a while and is then taken away, so the rest
     // of the Carcass fades.
-    const scavenger: Partial<Genome> = { carcassAttitude: 1, diet: 1, speed: 0.2, size: 4 };
+    const scavenger: Partial<Genome> = { carcassAttitude: 1, diet: 1, speedRating: 0, size: 4 };
     const world = createWorld({
       ...bare,
       boids: [placed(DEAD, 500, 500, {}, LAST_GASP), placed(EATERS, 497, 500, scavenger, 30)],
@@ -163,7 +164,7 @@ describe("Fertile Ground", () => {
   it("a Carcass eaten completely leaves no Fertile Ground", () => {
     // A small Carcass, which a big scavenger beside it eats whole in its first Mouthful, before the
     // Carcass has faded at all.
-    const bigScavenger: Partial<Genome> = { carcassAttitude: 1, diet: 1, speed: 0.2, size: 15 };
+    const bigScavenger: Partial<Genome> = { carcassAttitude: 1, diet: 1, speedRating: 0, size: 15 };
     const world = createWorld({
       ...bare,
       boids: [
@@ -190,9 +191,8 @@ describe("Fertile Ground", () => {
     // all it holds, can eat all of it: slow and seeing all round, so it finds every crumb.
     const grazer: Partial<Genome> = {
       foodAttitude: 3,
-      speed: 0.3,
-      sightConeWidthRadians: 2 * Math.PI,
-      sightRange: 40,
+      speedRating: 0,
+      ...sightOf(40, 2 * Math.PI),
     };
     const world = createWorld({
       ...bare,

@@ -1,12 +1,14 @@
 import { appendBoid, deriveFromGenome, type BoidBuffers } from "./boids";
 import { wasHeldThisTick } from "./eating";
 import type { Environment } from "./environment";
-import { mutateTraits, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { mutateTraits, TRAIT_COUNT } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
 import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import type { Random } from "./random";
+import { pullTowardsPower } from "./ratings";
 import type { RunningTallies } from "./tallies";
+import { DEFAULT_ENVIRONMENT, POWER_PULL_AT_DEFAULT_MUTATION } from "./tunables";
 
 /**
  * Charges every Boid its Upkeep and heals every wounded Boid that can pay for it. A Boid whose
@@ -16,12 +18,10 @@ import type { RunningTallies } from "./tallies";
  * and a held Boid pays nothing for moving (ADR 0005).
  */
 export function spendEnergy(boids: BoidBuffers, environment: Environment): void {
-  const { energy, livingEnergyPerTick, mass, traits } = boids;
+  const { energy, livingEnergyPerTick, mass, speed: speeds } = boids;
   const { movementCost } = environment;
   for (let i = 0; i < boids.count; i++) {
-    const speed = wasHeldThisTick(boids, i)
-      ? 0
-      : (traits[i * TRAIT_COUNT + TRAIT_INDEX.speed] ?? 0);
+    const speed = wasHeldThisTick(boids, i) ? 0 : (speeds[i] ?? 0);
     const upkeep = upkeepEnergyPerTickOf(
       livingEnergyPerTick[i] ?? 0,
       mass[i] ?? 0,
@@ -66,6 +66,16 @@ export function reproduceBoids(
     // Read after appending, which may have replaced the buffer to fit the Child.
     const { traits } = boids;
     mutateTraits(traits, i * TRAIT_COUNT, child * TRAIT_COUNT, environment.mutationRate, random);
+    // The rest of Mutation: the Child's Power pulled towards 100. Done here, not in `mutateTraits`,
+    // because ratings.ts reads genome.ts at load. A rate of zero leaves an exact copy.
+    if (environment.mutationRate > 0) {
+      const share = Math.min(
+        1,
+        (POWER_PULL_AT_DEFAULT_MUTATION * environment.mutationRate) /
+          DEFAULT_ENVIRONMENT.mutationRate,
+      );
+      pullTowardsPower(traits, child * TRAIT_COUNT, share);
+    }
     deriveFromGenome(boids, child);
     boids.heading[child] = random() * TWO_PI;
     speciate(i, child);

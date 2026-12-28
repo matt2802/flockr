@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   ENVIRONMENT_BOUNDS,
+  ratingOf,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
@@ -48,24 +49,26 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
-    genome: { toughness: 0, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
 }
 
-// Chases any Boid retreating from it, as a grazer ahead of it does, and keeps all the Energy of the
+// Chases any Boid and keeps all the Energy of the
 // Boids it eats. Slow, so it stays touching what it starts beside.
 const HUNTER: Partial<Genome> = {
-  approachAttitude: -5,
-  separationWeight: 0,
-  speed: 0.2,
+  smallerAttitude: 5,
+  similarAttitude: 5,
+  largerAttitude: 5,
+  herding: 0,
+  speedRating: 0,
   diet: 1,
-  bite: 2,
+  biteRating: ratingOf("biteRating", 2),
   foodAttitude: 0,
 };
 // Bites nothing back, and is slow, so a hunter behind it stays touching it.
-const DOOMED: Partial<Genome> = { bite: 0, speed: 0.2, size: 8 };
+const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0, size: 8 };
 
 describe("the order a Tick runs in", () => {
   // Eating comes before spending Energy.
@@ -107,8 +110,8 @@ describe("the order a Tick runs in", () => {
 
   // Biting comes after eating.
   it("a Bite ends the Eating Time of a Mouthful taken on the same Tick, so its victim can flee on the next", () => {
-    // Bigger than the grazer, so its size Attitude makes it chase it. It ignores Food.
-    const biter: Partial<Genome> = { size: 6, speed: 0.2, sizeAttitude: -5, foodAttitude: 0 };
+    // Bigger than the grazer, so its smaller Attitude makes it chase it. It ignores Food.
+    const biter: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
     const world = createWorld({
       ...roomy,
       foodPatches: [loneFood],
@@ -179,11 +182,11 @@ describe("the order a Tick runs in", () => {
   it("Divergence is measured against the living, not the Boids that died this Tick", () => {
     // Far from the default Seed in many Traits.
     const unlike: Partial<Genome> = {
-      speed: 0.2,
-      bite: 10,
+      speedRating: 0,
+      biteRating: 20,
       diet: 1,
-      approachAttitude: -5,
-      sizeAttitude: -5,
+      smallerAttitude: 5,
+      similarAttitude: 5,
     };
     const world = createWorld({
       ...roomy,

@@ -43,38 +43,67 @@ function turnFrom(
 }
 
 describe("Attitudes towards other Boids", () => {
-  it("make a Boid that chases smaller Boids steer towards a smaller Boid of another Species", () => {
-    const smallCoral: BoidPlacement = {
-      ...aheadNorth,
-      headingRadians: EAST,
-      speciesId: 1,
-      genome: { size: 2 },
-    };
-
-    // A negative size Attitude chases what is smaller and flees what is bigger.
-    expect(turnFrom({ size: 8, sizeAttitude: -3 }, [smallCoral])).toBeLessThan(0);
+  const coralOfSize = (size: number, at = aheadNorth): BoidPlacement => ({
+    ...at,
+    headingRadians: EAST,
+    speciesId: 1,
+    genome: { size },
   });
 
-  it("make a Boid that flees smaller Boids steer away from a smaller Boid of another Species", () => {
-    const smallCoral: BoidPlacement = {
-      ...aheadNorth,
-      headingRadians: EAST,
-      speciesId: 1,
-      genome: { size: 2 },
-    };
+  it("a Boid chases another of about its size by its similar Attitude", () => {
+    const same = coralOfSize(4);
 
-    expect(turnFrom({ size: 8, sizeAttitude: 3 }, [smallCoral])).toBeGreaterThan(0);
+    expect(turnFrom({ size: 4, similarAttitude: 3 }, [same])).toBeLessThan(0);
+    expect(turnFrom({ size: 4, similarAttitude: -3 }, [same])).toBeGreaterThan(0);
   });
 
-  it("make a Boid that chases smaller Boids flee a bigger one", () => {
-    const bigCoral: BoidPlacement = {
-      ...aheadNorth,
-      headingRadians: EAST,
-      speciesId: 1,
-      genome: { size: 12 },
-    };
+  it("a Boid treats much smaller and much larger Boids by their own bands", () => {
+    const small = coralOfSize(1);
+    expect(turnFrom({ size: 4, smallerAttitude: 3 }, [small])).toBeLessThan(0);
+    expect(turnFrom({ size: 4, largerAttitude: 3 }, [small])).toBe(0);
 
-    expect(turnFrom({ size: 4, sizeAttitude: -3 }, [bigCoral])).toBeGreaterThan(0);
+    const large = coralOfSize(15);
+    expect(turnFrom({ size: 4, largerAttitude: 3 }, [large])).toBeLessThan(0);
+    expect(turnFrom({ size: 4, smallerAttitude: 3 }, [large])).toBe(0);
+  });
+
+  it("an Attitude changes smoothly as the other's size crosses a band edge", () => {
+    // Clear of the watcher at every size, and in its Sight. The Attitudes are weak enough that
+    // the turn stays under the watcher's Turning Circle, which would hide any jump if it clamped.
+    const turnAt = (size: number) =>
+      turnFrom({ size: 4, smallerAttitude: -0.1, similarAttitude: 0.1, largerAttitude: 0 }, [
+        coralOfSize(size),
+      ]);
+    let previous = turnAt(2);
+    for (let size = 2.01; size <= 6.0001; size += 0.01) {
+      const turn = turnAt(size);
+      expect(Math.abs(turn - previous)).toBeLessThan(0.01);
+      previous = turn;
+    }
+  });
+
+  it("no Attitude responds to which way another Boid heads or to its group", () => {
+    const attitudes = { size: 4, smallerAttitude: 2, similarAttitude: 3, largerAttitude: -2 };
+    const heading = (headingRadians: number): BoidPlacement => ({
+      ...coralOfSize(4),
+      headingRadians,
+    });
+    const towardsWatcher = Math.atan2(watcher.y - aheadNorth.y, watcher.x - aheadNorth.x);
+
+    const toward = turnFrom(attitudes, [heading(towardsWatcher)]);
+    expect(toward).not.toBe(0);
+    expect(turnFrom(attitudes, [heading(towardsWatcher + Math.PI)])).toBe(toward);
+
+    // The observed Coral near the edge of the watcher's Sight (range 50), with five more of its
+    // Species packed round it, just beyond that edge: the old group Cue read these as its group.
+    const observed: BoidPlacement = { ...coralOfSize(4), x: watcher.x + 45, y: watcher.y - 15 };
+    const crowd: BoidPlacement[] = [0, 1, 2, 3, 4].map((n) => ({
+      ...coralOfSize(4),
+      x: watcher.x + 49 + n,
+      y: watcher.y - 15 + (n - 2) * 2,
+    }));
+    expect(turnFrom(attitudes, [observed])).not.toBe(0);
+    expect(turnFrom(attitudes, [observed, ...crowd])).toBe(turnFrom(attitudes, [observed]));
   });
 
   it("never apply to a Boid's own Species", () => {
@@ -84,10 +113,10 @@ describe("Attitudes towards other Boids", () => {
       speciesId: 0,
       genome: { size: 2 },
     };
-    const heading = (sizeAttitude: number) =>
-      watcherHeading({ size: 8, sizeAttitude }, [smallBlue]);
+    const heading = (smallerAttitude: number) =>
+      watcherHeading({ size: 8, smallerAttitude }, [smallBlue]);
 
-    expect(heading(-3)).toBe(heading(0));
+    expect(heading(3)).toBe(heading(0));
   });
 
   it("ignore a Boid outside the observer's Sight", () => {
@@ -100,8 +129,8 @@ describe("Attitudes towards other Boids", () => {
     };
     const beyondRange: BoidPlacement = { ...behind, x: watcher.x + 80, y: watcher.y };
 
-    expect(turnFrom({ size: 8, sizeAttitude: -3 }, [behind])).toBe(0);
-    expect(turnFrom({ size: 8, sizeAttitude: -3 }, [beyondRange])).toBe(0);
+    expect(turnFrom({ size: 8, smallerAttitude: 3 }, [behind])).toBe(0);
+    expect(turnFrom({ size: 8, smallerAttitude: 3 }, [beyondRange])).toBe(0);
   });
 
   it("draw the same reaction to any Species showing the same Cues", () => {
@@ -111,13 +140,7 @@ describe("Attitudes towards other Boids", () => {
       speciesId,
       genome: { size: 2, diet: 0.8 },
     });
-    const observer = {
-      size: 6,
-      sizeAttitude: -2,
-      approachAttitude: 1,
-      dietAttitude: -1,
-      groupAttitude: 1,
-    };
+    const observer = { size: 6, smallerAttitude: 2, dietAttitude: -1 };
 
     expect(turnFrom(observer, [stranger(1)])).not.toBe(0);
     expect(turnFrom(observer, [stranger(2)])).toBe(turnFrom(observer, [stranger(1)]));
@@ -125,13 +148,13 @@ describe("Attitudes towards other Boids", () => {
 
   it("make existing Boids react to a newly Spawned Species by its Cues alone", () => {
     // The new Species gets the default Seed, so its Boids are smaller than the big watcher.
-    const headingAfterSpawn = (sizeAttitude: number) => {
+    const headingAfterSpawn = (smallerAttitude: number) => {
       const world = createWorld({
         randomSeed: 1,
         width: 400,
         height: 400,
         species: [blue],
-        boids: [{ ...watcher, genome: { size: 10, sizeAttitude } }],
+        boids: [{ ...watcher, genome: { size: 10, smallerAttitude } }],
       });
       world.submit({ type: "createSpecies", tick: 0, ...coral });
       world.submit({ type: "spawn", tick: 0, speciesId: 1, ...aheadNorth });
@@ -139,23 +162,7 @@ describe("Attitudes towards other Boids", () => {
       return world.snapshot().boids[0]?.headingRadians ?? NaN;
     };
 
-    expect(headingAfterSpawn(-3) - headingAfterSpawn(0)).toBeLessThan(0);
-  });
-
-  it("respond to whether another Boid is approaching or retreating", () => {
-    // Same size as the watcher, so only the approach Cue differs between the two.
-    const coralHeading = (headingRadians: number): BoidPlacement => ({
-      ...aheadNorth,
-      headingRadians,
-      speciesId: 1,
-    });
-    const towardsWatcher = Math.atan2(watcher.y - aheadNorth.y, watcher.x - aheadNorth.x);
-    const awayFromWatcher = towardsWatcher + Math.PI;
-    const wary = { approachAttitude: -3 };
-
-    // Fleeing what comes at it, and following what goes away from it.
-    expect(turnFrom(wary, [coralHeading(towardsWatcher)])).toBeGreaterThan(0);
-    expect(turnFrom(wary, [coralHeading(awayFromWatcher)])).toBeLessThan(0);
+    expect(headingAfterSpawn(3) - headingAfterSpawn(0)).toBeLessThan(0);
   });
 
   it("respond to another Boid's Diet Cue", () => {
@@ -171,40 +178,15 @@ describe("Attitudes towards other Boids", () => {
     expect(turnFrom(fearsCarnivores, [coralWithDiet(1)])).toBeGreaterThan(0);
     expect(turnFrom(fearsCarnivores, [coralWithDiet(0)])).toBe(0);
   });
-
-  it("respond to the size of another Boid's group", () => {
-    const lone: BoidPlacement = { ...aheadNorth, headingRadians: EAST, speciesId: 1 };
-    // Four more Coral Boids packed round the first, all within the watcher's Sight.
-    const pack: BoidPlacement[] = [
-      lone,
-      ...[
-        [5, 0],
-        [-5, 0],
-        [0, 5],
-        [0, -5],
-      ].map(([offsetX = 0, offsetY = 0]) => ({
-        ...lone,
-        x: lone.x + offsetX,
-        y: lone.y + offsetY,
-      })),
-    ];
-    // Compared against the same World with no group Attitude, so wander draws match.
-    const turnByGroupAttitude = (others: readonly BoidPlacement[]) =>
-      watcherHeading({ groupAttitude: -3 }, others, { ticks: 2 }) -
-      watcherHeading({ groupAttitude: 0 }, others, { ticks: 2 });
-
-    expect(turnByGroupAttitude(pack)).toBeGreaterThan(0);
-    expect(turnByGroupAttitude([lone])).toBe(0);
-  });
 });
 
 describe("Attitude Traits", () => {
   it("are carried in every Boid's Genome and averaged on its Species' statistics", () => {
     const attitudes = {
-      sizeAttitude: -1,
-      approachAttitude: -2,
+      smallerAttitude: -1,
+      similarAttitude: -2,
+      largerAttitude: 0.5,
       dietAttitude: -3,
-      groupAttitude: 0.5,
       foodAttitude: 2,
       carcassAttitude: 1.5,
       playerAttitude: 1,
@@ -219,14 +201,14 @@ describe("Attitude Traits", () => {
       environment: { mutationRate: 0 },
       boids: [
         { x: 100, y: 100, headingRadians: EAST },
-        { x: 300, y: 300, headingRadians: EAST, genome: { sizeAttitude: 3 } },
+        { x: 300, y: 300, headingRadians: EAST, genome: { smallerAttitude: 3 } },
       ],
     });
 
     const { boids, species } = world.snapshot();
     expect(boids[0]?.genome).toMatchObject(attitudes);
     expect(species[0]?.seed).toMatchObject(attitudes);
-    expect(species[0]?.averageTraits).toMatchObject({ ...attitudes, sizeAttitude: 1 });
+    expect(species[0]?.averageTraits).toMatchObject({ ...attitudes, smallerAttitude: 1 });
   });
 });
 

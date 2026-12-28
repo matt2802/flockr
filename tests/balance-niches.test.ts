@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { Tallies } from "../src/core";
-import { nicheOf, recentFoodWebOf, type RecentFoodWeb } from "../scripts/niches";
+import type { Tallies, WorldSnapshot } from "../src/core";
+import {
+  NICHE_RULES,
+  closenessOf,
+  nicheOf,
+  recentFoodWebOf,
+  type RecentFoodWeb,
+} from "../scripts/niches";
 
 function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
   return { foodKept: 0, killKept: 0, carcassKept: 0, kills: 0, packKills: 0, ...given };
 }
 
-const average = { mass: 1, cohesionWeight: 1 };
+const average = { mass: 1, closeness: 0 };
 
 describe("the balance harness's Niches", () => {
   it("a Species that kept nothing over the closing stretch has no Niche", () => {
@@ -34,9 +40,10 @@ describe("the balance harness's Niches", () => {
 
   it("size and herding prefix the label", () => {
     const food = recent({ foodKept: 100 });
-    expect(nicheOf(food, { mass: 2.5, cohesionWeight: 2 })?.label).toBe("large herding grazer");
-    expect(nicheOf(food, { mass: 0.4, cohesionWeight: 1 })?.label).toBe("small grazer");
-    expect(nicheOf(food, { mass: 1, cohesionWeight: 1 })?.label).toBe("grazer");
+    const herding = NICHE_RULES.herdingCloseness;
+    expect(nicheOf(food, { mass: 2.5, closeness: herding })?.label).toBe("large herding grazer");
+    expect(nicheOf(food, { mass: 0.4, closeness: herding - 0.01 })?.label).toBe("small grazer");
+    expect(nicheOf(food, { mass: 1, closeness: 0 })?.label).toBe("grazer");
   });
 
   it("a Species keeping exactly three quarters from Food is a grazer", () => {
@@ -45,8 +52,8 @@ describe("the balance harness's Niches", () => {
 
   it("an average Mass of exactly 0.5 or exactly 2 gives no size", () => {
     const food = recent({ foodKept: 100 });
-    expect(nicheOf(food, { mass: 0.5, cohesionWeight: 1 })?.size).toBeNull();
-    expect(nicheOf(food, { mass: 2, cohesionWeight: 1 })?.size).toBeNull();
+    expect(nicheOf(food, { mass: 0.5, closeness: 0 })?.size).toBeNull();
+    expect(nicheOf(food, { mass: 2, closeness: 0 })?.size).toBeNull();
   });
 
   it("a Species keeping as much from its kills as from Carcasses is a hunter", () => {
@@ -89,5 +96,46 @@ describe("the balance harness's Niches", () => {
       packKills: 1,
     });
     expect(web.get(1)).toEqual(recent({ foodKept: 7 }));
+  });
+
+  describe("closeness", () => {
+    function world(
+      boids: readonly [number, number, number][],
+      wraparound: boolean,
+    ): Pick<WorldSnapshot, "boids" | "width" | "height" | "wraparound"> {
+      return {
+        boids: boids.map(([speciesId, x, y]) => ({ speciesId, x, y })),
+        width: 1000,
+        height: 1000,
+        wraparound,
+      } as unknown as Pick<WorldSnapshot, "boids" | "width" | "height" | "wraparound">;
+    }
+
+    it("counts the others of a Boid's own Species within the herding range", () => {
+      const snapshot = world(
+        [
+          [0, 0, 0],
+          [0, 10, 0],
+          [0, 100, 0],
+          [1, 5, 0],
+        ],
+        false,
+      );
+
+      const closeness = closenessOf(snapshot, 25);
+
+      expect(closeness.get(0)).toBeCloseTo((1 + 1 + 0) / 3);
+      expect(closeness.get(1)).toBe(0);
+    });
+
+    it("wraps across edges in a wrapping World", () => {
+      const boids: [number, number, number][] = [
+        [0, 2, 500],
+        [0, 998, 500],
+      ];
+
+      expect(closenessOf(world(boids, true), 25).get(0)).toBe(1);
+      expect(closenessOf(world(boids, false), 25).get(0)).toBe(0);
+    });
   });
 });

@@ -1,8 +1,8 @@
 # Emergent behaviour through continuous, energy-based selection
 
-Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Bite and Toughness are evolved Traits. Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out, or when Bites wear their Health away (ADR 0006). There are no generations, no fitness function and no resets.
+Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, rather than being told to. So nothing about who hunts whom is configured. Every Boid carries its own Genome. Its Attitudes, Diet, Herding and physical Ratings (speed, Sight, Bite and Toughness) are evolved Traits. _(Amended in ADR 0010: the physical Traits are Ratings priced by Power, Herding replaces the cohesion and alignment weights as the Flocking Rules, separation is a law every Boid follows rather than a Trait, and the Cues are relative size, through the size bands, and Diet.)_ Selection is continuous and runs on Energy: Boids reproduce when they have gathered enough and die when they run out, or when Bites wear their Health away (ADR 0006). There are no generations, no fitness function and no resets.
 
-A Boid recognises its own Species and nothing else. Its Attitudes towards other Boids respond to visible Cues (relative size, whether the other is approaching, and so on), never to Species identity. So "red hunts blue" is never stored anywhere: it is observed behaviour, measured and shown to the user. Predator, Prey, pack hunter and solo hunter are labels for what we observe, not types in the model.
+A Boid recognises its own Species and nothing else. Its Attitudes towards other Boids respond to visible Cues (the other's relative size, through the size bands, and its Diet), never to Species identity. So "red hunts blue" is never stored anywhere: it is observed behaviour, measured and shown to the user. Predator, Prey, pack hunter and solo hunter are labels for what we observe, not types in the model.
 
 ## Considered Options
 
@@ -16,4 +16,4 @@ A Boid recognises its own Species and nothing else. Its Attitudes towards other 
 
 - Balance is hard to guarantee: Species can go Extinct or stagnate. The levers for this are Environment controls, Seeds and Templates, and re-Spawning Extinct Species, never hard-coded roles. _(Amended: Templates are gone; Worlds and Newcomers start from Plain Seeds (ADR 0009).)_
 - Everything interesting is a measured population statistic, so readability depends on the Species Card, Population Graph and Event Feed. These are core to the product, not polish.
-- User sliders cannot simply "set cohesion", because that would fight evolution. Users act through a deliberate Species Edit, by changing the Environment, or by placing in-World things such as Food Patches, Hazards and Shelter. There is no magic lever.
+- User sliders cannot simply "set Herding", because that would fight evolution. Users act through a deliberate Species Edit, by changing the Environment, or by placing in-World things such as Food Patches, Hazards and Shelter. There is no magic lever.

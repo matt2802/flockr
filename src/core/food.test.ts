@@ -168,13 +168,13 @@ describe("eating Food", () => {
       x: 497,
       y: 500,
       headingRadians: EAST,
-      genome: { speed: 0.2, diet: 0, size: 4 },
+      genome: { speedRating: 0, diet: 0, size: 4 },
     };
     const east: BoidPlacement = {
       x: 503,
       y: 500,
       headingRadians: Math.PI,
-      genome: { speed: 0.2, diet: 0, size: 8 },
+      genome: { speedRating: 0, diet: 0, size: 8 },
     };
     /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
@@ -334,7 +334,7 @@ describe("Food regrowth and richness", () => {
     expect(grown.foodPatches[0]?.foodCap).toBe(2);
     expect(grown.food).toHaveLength(2);
 
-    const smallEater: Partial<Genome> = { size: 3, toughness: 0, speed: 0.2 };
+    const smallEater: Partial<Genome> = { size: 3, toughnessRating: 0, speedRating: 0 };
     const world = createWorld({
       ...conditions,
       foodPatches: [patch],

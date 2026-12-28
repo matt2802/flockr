@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, massLawsOf, type BoidPlacement, type Genome } from ".";
+import { sightOf } from "../../tests/seamHelpers";
+import {
+  createWorld,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
+  type BoidPlacement,
+  type Genome,
+} from ".";
 
 const EAST = 0;
 
@@ -12,8 +20,8 @@ const roomy = {
 } as const;
 
 // Mass 0.25 and 4: a sixteenfold difference.
-const SMALL: Partial<Genome> = { size: 2, toughness: 0 };
-const BIG: Partial<Genome> = { size: 8, toughness: 0 };
+const SMALL: Partial<Genome> = { size: 2, toughnessRating: 0 };
+const BIG: Partial<Genome> = { size: 8, toughnessRating: 0 };
 
 /** A Food Patch so small that it holds a single Food, right at (500, 500). */
 const loneFood = { x: 500, y: 500, radius: 0.01 };
@@ -21,7 +29,13 @@ const loneFood = { x: 500, y: 500, radius: 0.01 };
 /** A Boid of `genome` placed right on the lone Food, too hungry for even a small one to reproduce. */
 function onTheFood(genome: Partial<Genome>): BoidPlacement {
   // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
-  return { x: 500, y: 500, headingRadians: EAST, genome: { toughness: 0, ...genome }, energy: 10 };
+  return {
+    x: 500,
+    y: 500,
+    headingRadians: EAST,
+    genome: { toughnessRating: 0, ...genome },
+    energy: 10,
+  };
 }
 
 describe("Mouthfuls", () => {
@@ -133,7 +147,7 @@ describe("Eating Time", () => {
   });
 
   it("holds a Boid for only the part of its Eating Time that a part Mouthful is of a whole one", () => {
-    const { mouthful } = massLawsOf({ speed: 0, size: 4, toughness: 0 });
+    const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     // A Food of two Mouthfuls, and one of half a Mouthful, which it eats in one go.
     const whole = firstMouthful({}, 2 * mouthful);
     const half = firstMouthful({}, mouthful / 2);
@@ -168,7 +182,7 @@ describe("Eating Time", () => {
       return before - held();
     }
     // Fast and big, so moving would cost it plenty.
-    const heavy = { size: 8, speed: 3 };
+    const heavy = { size: 8, speedRating: ratingOf("speedRating", 3) };
     expect(spentWhileEating(heavy, 5)).toBeCloseTo(spentWhileEating(heavy, 0), 9);
   });
 });
@@ -211,9 +225,9 @@ describe("a Bite on an eating Boid", () => {
       { name: "Biters", colour: "#ff7f7f" },
     ],
   } as const;
-  // Bigger than the grazer, so its size Attitude makes it chase it, and slow, so it stays touching
+  // Bigger than the grazer, so its smaller Attitude makes it chase it, and slow, so it stays touching
   // the grazer it starts just behind. It ignores Food.
-  const BITER: Partial<Genome> = { size: 6, speed: 0.2, sizeAttitude: -5, foodAttitude: 0 };
+  const BITER: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
 
   /**
    * A grazer of `genome` placed on a lone Food, with or without a biter of `biterGenome` touching it
@@ -251,7 +265,10 @@ describe("a Bite on an eating Boid", () => {
   });
 
   it("interrupts it even when its Toughness absorbs the whole Bite", () => {
-    const bitten = grazerAfterAMouthful({ toughness: 10 }, { ...BITER, bite: 1 });
+    const bitten = grazerAfterAMouthful(
+      { toughnessRating: 20 },
+      { ...BITER, biteRating: ratingOf("biteRating", 1) },
+    );
     expect(bitten.tookAMouthful).toBe(true);
     expect(bitten.moved).toBe(true);
   });
@@ -281,13 +298,12 @@ describe("Eating Time and hunting", () => {
             speciesId: HUNTERS,
             // Chases what is smaller than itself, seeing far ahead, and ignores Food.
             genome: {
-              speed: 1,
+              speedRating: ratingOf("speedRating", 1),
               size: 5,
               diet: 1,
-              sizeAttitude: -5,
+              smallerAttitude: 5,
               foodAttitude: 0,
-              sightRange: 100,
-              sightConeWidthRadians: Math.PI / 2,
+              ...sightOf(100, Math.PI / 2),
             },
           },
         ],

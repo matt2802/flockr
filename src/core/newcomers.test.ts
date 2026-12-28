@@ -5,6 +5,7 @@ import {
   NEWCOMER_JITTER,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  physiqueOf,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type Genome,
@@ -53,10 +54,14 @@ describe("Newcomers", () => {
         const seed = seedOf(kind, randomSeed);
         for (const name of TRAIT_NAMES) {
           const { min, max } = TRAIT_BOUNDS[name];
+          // A Rating is also pulled to Power 100, which can carry it beyond the jitter, though
+          // never as far again: scaling four jittered Ratings back to Power 100 moves each by
+          // less than one more jitter.
+          const reach = name.endsWith("Rating") ? 2 : 1;
           expect(
             Math.abs(seed[name] - plain[name]),
             `${kind} ${name}, Random Seed ${randomSeed}`,
-          ).toBeLessThanOrEqual(NEWCOMER_JITTER * (max - min) + 1e-9);
+          ).toBeLessThanOrEqual(reach * NEWCOMER_JITTER * (max - min) + 1e-9);
         }
         if (kind === "carnivore") expect(seed.diet).toBeGreaterThan(CARNIVORE_DIET_THRESHOLD);
         else expect(seed.diet).toBeLessThanOrEqual(CARNIVORE_DIET_THRESHOLD);
@@ -109,5 +114,18 @@ describe("Newcomers", () => {
     const [seed] = seedsOfNewcomers(1, [undefined]);
 
     expect(seed).toEqual(PLAIN_HERBIVORE_SEED);
+  });
+
+  it("a Newcomer's Power is 100", () => {
+    for (const kind of ["herbivore", "carnivore"] as const) {
+      const seeds = seedsOfNewcomers(
+        1,
+        Array.from({ length: 50 }, () => kind),
+      );
+
+      expect(seeds).toHaveLength(50);
+      for (const seed of seeds) expect(Math.abs(physiqueOf(seed).power - 100)).toBeLessThan(0.5);
+      expect(new Set(seeds.map((seed) => seed.speedRating)).size).toBeGreaterThan(1);
+    }
   });
 });

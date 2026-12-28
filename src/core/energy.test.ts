@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { ratingForPower } from "../../tests/seamHelpers";
 import {
   createWorld,
   massLawsOf,
+  physiqueOf,
+  PLAIN_HERBIVORE_SEED,
+  ratingOf,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
@@ -66,8 +70,8 @@ describe("Energy", () => {
       boids: [
         boidAt(200, 200),
         boidAt(500, 500, { size: 12 }),
-        // Further Sight at the default cone width, still inside the Sight area cap.
-        boidAt(800, 800, { sightRange: 60 }),
+        // A higher Sight Rating, which costs more Power.
+        boidAt(800, 800, { sightRating: 12 }),
       ],
     });
 
@@ -75,40 +79,57 @@ describe("Energy", () => {
     expect(farSighted).toBeGreaterThan(plain ?? NaN);
   });
 
-  it("charges a Boid for its Bite every tick, in proportion to the Bite, with nothing to Bite", () => {
-    // Bite adds no Mass, so the difference is the Bite's own Energy cost.
-    const [noBite = NaN, bite2 = NaN, bite4 = NaN] = livingCostOf([
-      { bite: 0 },
-      { bite: 2 },
-      { bite: 4 },
+  it("charges a Boid for its Bite Rating every tick through its Power, more for each point, with nothing to Bite", () => {
+    // Bite adds no Mass, so the difference is what its Power costs.
+    const [noBite = NaN, plainBite = NaN, topBite = NaN] = livingCostOf([
+      { biteRating: 0 },
+      { biteRating: 10 },
+      { biteRating: 20 },
     ]);
 
-    expect(bite2).toBeGreaterThan(noBite);
-    expect(bite4 - noBite).toBeCloseTo(2 * (bite2 - noBite), 9);
+    expect(plainBite).toBeGreaterThan(noBite);
+    expect(topBite - plainBite).toBeGreaterThan(plainBite - noBite);
   });
 
-  it("charges nothing for speed when moving is free, however heavy the Boid", () => {
+  it("charges speed through Power alone when moving is free, however heavy the Boid", () => {
+    // Speed and Bite Ratings swapped, so each pair has the same Power, and neither adds Mass.
+    const fastBuild = { speedRating: 15, biteRating: 5 };
+    const slowBuild = { speedRating: 5, biteRating: 15 };
+    const heavy = { size: 12, toughnessRating: 20 };
     const [slow = NaN, fast = NaN, bigAndSlow = NaN, bigAndFast = NaN] = livingCostOf([
-      { speed: 0.5 },
-      { speed: 3 },
-      { speed: 0.5, size: 12, toughness: 8 },
-      { speed: 3, size: 12, toughness: 8 },
+      slowBuild,
+      fastBuild,
+      { ...slowBuild, ...heavy },
+      { ...fastBuild, ...heavy },
     ]);
 
-    // Speed costs Energy only through moving, so the Environment's movement cost fully controls it.
+    // Beyond its Power, speed costs Energy only through moving, so the Environment's movement cost
+    // fully controls it.
     expect(fast).toBeCloseTo(slow, 10);
     expect(bigAndFast).toBeCloseTo(bigAndSlow, 10);
   });
 
   it("costs a heavier Boid more Upkeep for living, but less than in proportion to its Mass", () => {
-    // Heavier by size, and heavier by Toughness at one size.
-    const heavier: Pick<Genome, "speed" | "size" | "toughness">[][] = [
-      [4, 8, 12].map((size) => ({ speed: 1, size, toughness: 0 })),
-      [0, 4, 8].map((toughness) => ({ speed: 1, size: 4, toughness })),
+    // Heavier by size, and heavier by Toughness at one size, its Bite Rating lowered as its
+    // Toughness Rating rises so that its Power stays the same and only its Mass changes.
+    const allInToughnessAndBite = { speedRating: 0, sightRating: 0, toughnessRating: 20 };
+    const { power } = physiqueOf({
+      ...PLAIN_HERBIVORE_SEED,
+      ...allInToughnessAndBite,
+      biteRating: 0,
+    });
+    const heavier: Partial<Genome>[][] = [
+      [4, 8, 12].map((size) => ({ size, toughnessRating: 0 })),
+      [0, 13, 20].map((toughnessRating) => {
+        const genome = { ...allInToughnessAndBite, toughnessRating };
+        return { ...genome, biteRating: ratingForPower(genome, "biteRating", power) };
+      }),
     ];
     for (const genomes of heavier) {
       const costs = livingCostOf(genomes);
-      const masses = genomes.map((genome) => massLawsOf(genome).mass);
+      const masses = genomes.map(
+        (genome) => massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).mass,
+      );
       // What each extra unit of Mass adds to living, from the lightest to the middle Boid, and from
       // the middle to the heaviest.
       const [lighterStep = NaN, heavierStep = NaN] = [0, 1].map(
@@ -125,7 +146,7 @@ describe("Energy", () => {
   });
 
   it("charges a tougher Boid more to live and to move than a less tough one of the same size", () => {
-    const genomes = [{ toughness: 1 }, { toughness: 6 }];
+    const genomes = [{ toughnessRating: 10 }, { toughnessRating: 20 }];
     const [lessToughLiving = NaN, tougherLiving = NaN] = livingCostOf(genomes);
     const [lessToughMoving = NaN, tougherMoving = NaN] = movingCostOf(genomes);
 
@@ -136,7 +157,10 @@ describe("Energy", () => {
   it("is spent faster while moving than from living alone", () => {
     const slowAndFast = {
       ...roomy,
-      boids: [boidAt(300, 300, { speed: 0.5 }), boidAt(700, 700, { speed: 3 })],
+      boids: [
+        boidAt(300, 300, { speedRating: ratingOf("speedRating", 0.5) }),
+        boidAt(700, 700, { speedRating: ratingOf("speedRating", 3) }),
+      ],
     };
     const [slowWhenMovingIsFree = NaN, fastWhenMovingIsFree = NaN] = spentOver({
       ...slowAndFast,
@@ -144,7 +168,7 @@ describe("Energy", () => {
     });
     const [slow = NaN, fast = NaN] = spentOver(slowAndFast);
 
-    // Living and Traits cost Energy even when moving is free.
+    // Living costs Energy even when moving is free.
     expect(slowWhenMovingIsFree).toBeGreaterThan(0);
     // Moving costs Energy on top of that, more for the Boid that covers more ground.
     expect(slow).toBeGreaterThan(slowWhenMovingIsFree);
@@ -153,9 +177,9 @@ describe("Energy", () => {
 
   it("costs a big, fast Boid more Upkeep for moving than a big, slow one or a small, fast one", () => {
     const [bigAndFast = NaN, bigAndSlow = NaN, smallAndFast = NaN] = movingCostOf([
-      { size: 10, speed: 3 },
-      { size: 10, speed: 1 },
-      { size: 3, speed: 3 },
+      { size: 10, speedRating: ratingOf("speedRating", 3) },
+      { size: 10, speedRating: ratingOf("speedRating", 1) },
+      { size: 3, speedRating: ratingOf("speedRating", 3) },
     ]);
 
     expect(bigAndFast).toBeGreaterThan(bigAndSlow);

@@ -2,7 +2,7 @@
 
 A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to one weak Bite, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
 
-**Bites.** A Bite takes Health from its victim, not Energy, and moves no Energy at all. The rest of Biting is unchanged: fights stay mutual (any Boid can Bite what Bites it), a Boid never Bites its own Species, and any Bite on an eating Boid ends its Eating Time. Bite keeps its own per-tick Energy cost.
+**Bites.** A Bite takes Health from its victim, not Energy, and moves no Energy at all. The rest of Biting is unchanged: fights stay mutual (any Boid can Bite what Bites it), a Boid never Bites its own Species, and any Bite on an eating Boid ends its Eating Time. Bite keeps its own per-tick Energy cost. _(Amended in ADR 0010: Bite is paid through Power, not a flat per-tick cost, and the rejection of Bite adding Mass below no longer rests on that cost.)_
 
 **Health.**
 
