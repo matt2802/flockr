@@ -149,16 +149,19 @@ describe("Sated", () => {
     });
     world.advance(1);
     expect(world.snapshot().carcasses).toHaveLength(1);
-    const carcassMouthfuls = () => world.snapshot().tallies.carcassMouthfuls;
 
+    // Long enough for its Gut to fill: it keeps only a fifth of what it takes, so it fills slowly,
+    // and may reproduce first. It is followed alone, as the first Boid: a Mouthful is a tick its Gut
+    // grows, since a Mouthful keeps far more than a tick digests.
     let satedTicks = 0;
     let mouthfuls = 0;
-    for (let t = 0; t < 1000; t++) {
+    for (let t = 0; t < 3000 && satedTicks <= 10; t++) {
       const before = world.snapshot().boids[0];
-      const mouthfulsBefore = carcassMouthfuls();
       world.advance(1);
-      if (world.snapshot().boids.length > 1 || before === undefined) break;
-      const tookAMouthful = carcassMouthfuls() > mouthfulsBefore;
+      const after = world.snapshot().boids[0];
+      if (before === undefined || after === undefined) break;
+      expect(after.speciesId).toBe(1);
+      const tookAMouthful = after.gut > before.gut;
       if (tookAMouthful) mouthfuls++;
       if (before.sated) {
         satedTicks++;

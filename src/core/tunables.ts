@@ -144,11 +144,14 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: a slightly lower
-  // threshold splits several times as often, a slightly higher one hardly ever, and a richer World
-  // splits more often. Raised in stage 2: Divergence over the reshaped Genome (ADR 0004) runs
-  // higher, and at the old threshold the default World split far too often (ADR 0010).
-  speciationThreshold: 0.19,
+  // Steep: a slightly lower threshold splits several times as often, a slightly higher one hardly
+  // ever, and a richer World splits more often. Raised to 0.19 in stage 2, where Divergence over
+  // the reshaped Genome (ADR 0004) ran higher (ADR 0010). Lowered back in the size-balance retune
+  // (ADR 0011): with Boids no longer drifting small, 0.19 all but stopped Speciation, so no second
+  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145 the
+  // default World founds about 20 to 50 Species in ten minutes, most of a Boid or two that soon
+  // die; at 0.125 Speciation came in bursts of hundreds at fast Food regrowth.
+  speciationThreshold: 0.145,
 };
 
 /**
@@ -326,9 +329,11 @@ export const EATING_TIME_TICKS_PER_MASS = 10;
  * The share of a Mass-1 Boid's whole Eating Time that is fixed, the same at any Mass, and paid in
  * full by every Mouthful, even one cut short (ADR 0011). A small Boid at a bush pays it on each of
  * its many tiny Mouthfuls; a big Boid on crumbs pays it for each scrap. So crumbs favour small Boids,
- * bushes big ones, and Food of a few Mouthfuls a medium one.
+ * bushes big ones, and Food of a few Mouthfuls a medium one. At a bush, the Energy taken in per
+ * tick of eating, against Upkeep, peaks at Mass (share / (1 − share))²: Mass 1 at a half, 2.25 at
+ * 0.6, where the size-balance retune set it, so bushes lean to Boids bigger than plain.
  */
-export const EATING_TIME_FIXED_SHARE = 0.5;
+export const EATING_TIME_FIXED_SHARE = 0.6;
 
 /**
  * The power of Mass that Eating Time grows with. Below 1, the power Mouthfuls grow with, so a big
@@ -503,8 +508,13 @@ export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;
 /** A rich "bush" Patch's Food, in a Mass 1 Boid's Mouthfuls: a meal a big Boid stands at. */
 const BUSH_RICHNESS_MOUTHFULS = 10;
 
-/** A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a Mouthful for a small Boid. */
-const CRUMB_RICHNESS_MOUTHFULS = 0.5;
+/**
+ * A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a whole Mouthful only for a Boid of a
+ * quarter of that Mass. Lowered from half a Mouthful in the size-balance retune: with the fixed part
+ * of Eating Time paid on every scrap, smaller crumbs leave a medium Boid less on them for its time,
+ * so mixed Food can hold a small Species beside a big one.
+ */
+const CRUMB_RICHNESS_MOUTHFULS = 0.25;
 
 /**
  * Fertile Ground's Food, in a Mass 1 Boid's Mouthfuls: crumbs, as a poor Patch grows, so that the
