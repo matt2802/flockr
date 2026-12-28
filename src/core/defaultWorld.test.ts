@@ -127,59 +127,63 @@ describe("the default World", () => {
     expect(population(world.snapshot(), false)).toBe(0);
   });
 
-  // Task 9: fails at random seed 1 since the Food Attitude became two Food bands (Task 7). The extra
-  // Trait shifts every Spawned Genome's random draws, and the herd's Food bands now start unequal.
-  // It was already seed luck: before Task 7 it failed at 2 of random seeds 1 to 8, after it at 3.
-  // Retune or reseed it in Task 9.
-  it.skip("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time", () => {
+  // One carnivore alone in a herd, all of whose Boids Bite back (ADR 0006), is sometimes killed
+  // before it kills: about one Random Seed in three. So this asks for half of them, not each.
+  it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least half of ten Random Seeds", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
     // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
-    // starts with Energy enough to hunt for the whole time, but not to reproduce.
+    // starts with Energy enough to hunt for the whole time, but not to reproduce. It is placed with
+    // its Seed's exact Genome: Spawned with a jittered one, a lighter Boid needs less Energy to
+    // reproduce, and could reproduce on its first tick, halving its Energy.
     const carnivoreId = species.findIndex(
       (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
     );
-    const { reproductionEnergy } = massLawsOf({
-      ...PLAIN_HERBIVORE_SEED,
-      ...species[carnivoreId]?.seed,
-    });
-    const world = createWorld({
-      randomSeed: 1,
-      width: 800,
-      height: 600,
-      species: speciesStartingWith(() => 0),
-      boids: [
-        {
-          x: 400,
-          y: 300,
-          headingRadians: 0,
-          speciesId: carnivoreId,
-          energy: 0.99 * reproductionEnergy,
-        },
-      ],
-    });
-    const herbivoreId = world.snapshot().species.findIndex((entry) => !isCarnivore(entry));
-    world.submit({
-      type: "spawn",
-      tick: 0,
-      speciesId: herbivoreId,
-      x: 400,
-      y: 300,
-      count: 40,
-      radius: 150,
-    });
+    const carnivoreSeed = { ...PLAIN_HERBIVORE_SEED, ...species[carnivoreId]?.seed };
+    const { reproductionEnergy } = massLawsOf(carnivoreSeed);
 
-    let gained = false;
-    let previous = Infinity;
-    for (let tick = 0; tick < 1_500 && !gained; tick++) {
-      world.advance(1);
-      const energy = world
-        .snapshot()
-        .boids.filter((boid) => boid.speciesId === carnivoreId)
-        .reduce((total, boid) => total + boid.energy, 0);
-      gained = energy > previous;
-      previous = energy;
+    function gainsEnergyFromAKill(randomSeed: number): boolean {
+      const world = createWorld({
+        randomSeed,
+        width: 800,
+        height: 600,
+        species: speciesStartingWith(() => 0),
+        boids: [
+          {
+            x: 400,
+            y: 300,
+            headingRadians: 0,
+            speciesId: carnivoreId,
+            genome: carnivoreSeed,
+            energy: 0.99 * reproductionEnergy,
+          },
+        ],
+      });
+      const herbivoreId = world.snapshot().species.findIndex((entry) => !isCarnivore(entry));
+      world.submit({
+        type: "spawn",
+        tick: 0,
+        speciesId: herbivoreId,
+        x: 400,
+        y: 300,
+        count: 40,
+        radius: 150,
+      });
+
+      let previous = Infinity;
+      for (let tick = 0; tick < 1_500; tick++) {
+        world.advance(1);
+        const carnivores = world.snapshot().boids.filter((boid) => boid.speciesId === carnivoreId);
+        const energy = carnivores.reduce((total, boid) => total + boid.energy, 0);
+        if (energy > previous) return true;
+        previous = energy;
+      }
+      return false;
     }
 
-    expect(gained).toBe(true);
+    const randomSeeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const gaining = randomSeeds.filter(gainsEnergyFromAKill);
+    expect(gaining.length, `gained in Random Seeds ${gaining.join(", ")}`).toBeGreaterThanOrEqual(
+      randomSeeds.length / 2,
+    );
   });
 });
