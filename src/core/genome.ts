@@ -38,6 +38,7 @@ export const TRAIT_NAMES = [
    * diminishing returns, and never makes it immune (ADR 0006). Toughness also adds Mass.
    */
   "toughnessRating",
+  // Behavioural Traits.
   /**
    * How the Boid steers towards its own Species in Sight: positive herds (cohesion and alignment),
    * 0 ignores them, negative avoids them (cohesion reversed, no alignment). Separation is a law,
@@ -120,7 +121,8 @@ export function constrainGenome(partial: Partial<Genome>): Genome {
  * Writes a Child's Genome into `traits` at `childBase`: the parent's at `parentBase` with a
  * Mutation to every Trait, each a uniformly random change of up to `mutationRate` times the range
  * the Trait can take, then constrained like any Genome. At a rate of zero it is an exact copy,
- * untouched even by the constraints' rounding. Called in the hot path, so it works on the buffer
+ * untouched even by the constraints' rounding. This is not the whole of Mutation: the pull towards
+ * Power 100 is applied by the caller (`pullTowardsPower`), which this module cannot import. Called in the hot path, so it works on the buffer
  * in place rather than building a Genome.
  */
 export function mutateTraits(

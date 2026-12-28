@@ -140,10 +140,10 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: at 0.17 it splits
-  // a few times as often, at 0.2 hardly ever, and a richer World splits more often. Raised from
-  // 0.145 in stage 2: Divergence over the reshaped Genome (ADR 0004) runs higher, and at 0.145 the
-  // default World split dozens of times in ten minutes.
+  // About one to three Speciations in ten minutes of the default World. Steep: a slightly lower
+  // threshold splits several times as often, a slightly higher one hardly ever, and a richer World
+  // splits more often. Raised in stage 2: Divergence over the reshaped Genome (ADR 0004) runs
+  // higher, and at the old threshold the default World split far too often (ADR 0010).
   speciationThreshold: 0.19,
 };
 
@@ -534,7 +534,7 @@ const PLAIN_CARNIVORE_BITE_RATING =
  * plain Ratings price at twice one, so the two Ratings' prices, as powers of Rating / 10, sum to 2.
  * It pays with Sight rather than Toughness: paid for with Toughness, it lost so much Health to the
  * Bites back of the herds it hunted that it died out in the opening minutes of most Random Seeds
- * (stage 2's retune). It sees about 83% as far as a plain Boid.
+ * (stage 2's retune). It sees somewhat less far than a plain Boid.
  */
 const PLAIN_CARNIVORE_SIGHT_RATING =
   10 *

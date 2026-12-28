@@ -225,7 +225,7 @@ export function appendBoid(
   boids.x[i] = x;
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
-  // Counted properly from its first tick of steering; until then it reads as alone.
+  // The Genome object is a cache, built on first read by `genomeOf`.
   boids.genomes[i] = undefined;
   boids.count++;
   return i;

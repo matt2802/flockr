@@ -16,6 +16,6 @@ Acclimatisation (ADR 0008) existed because residents outgrew any Newcomer: a fre
 
 - Landscapes differ in terrain only: their Food Patches, Obstacles and Thicket, not which Species start there.
 - Carnivores may die out more often until stage 3 of the redesign, when hunting is reshaped; the stage gate in the spec judges this. The plain carnivore's Attitudes are provisional until stage 2 reshapes every Attitude.
-- Newcomers get no help beyond a Seed near a Plain Seed. Whether they survive is up to selection.
-- Until stage 2 brings the Power budget, a Newcomer is not yet an equal: it faces residents that selection has been at work on for minutes, with no help, so it is likely to struggle. Acclimatisation is gone and the budget has not arrived, so this gap is accepted for stage 1 only.
+- Newcomers get no help beyond a Seed near a Plain Seed. Whether they survive is up to selection. _(Amended in ADR 0010: a Newcomer takes the full pull to Power 100 once drawn, so it joins as an equal, as the next bullet awaited.)_
+- Until stage 2 brings the Power budget, a Newcomer is not yet an equal: it faces residents that selection has been at work on for minutes, with no help, so it is likely to struggle. Acclimatisation is gone and the budget has not arrived, so this gap is accepted for stage 1 only. _(Amended in ADR 0010: stage 2 brought the Power budget, and Newcomers take the full pull to Power 100.)_
 - Templates and Acclimatisation go from the core, and with them the Template picker on the new-Species form.

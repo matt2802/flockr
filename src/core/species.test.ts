@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   massLawsOf,
+  physiqueOf,
   PLAIN_HERBIVORE_SEED,
   type BoidSnapshot,
   type Genome,
@@ -237,5 +238,26 @@ describe("Species averages", () => {
       12,
     );
     expect(snapshot.species[1]).toMatchObject({ extinct: true, averages: null });
+  });
+
+  it("a Species' average Power is the average of its Boids' Powers, not the Power of their average Ratings", () => {
+    const WEAK = { speedRating: 2, sightRating: 2 };
+    const STRONG = { speedRating: 18, sightRating: 18 };
+    const world = createWorld({
+      ...roomy,
+      species: [blue],
+      boids: [
+        { x: 100, y: 100, headingRadians: 0, genome: WEAK },
+        { x: 300, y: 300, headingRadians: 0, genome: STRONG },
+      ],
+    });
+    const snapshot = world.snapshot();
+    const powers = snapshot.boids.map((boid) => boid.power);
+    const averageRatings = { ...PLAIN_HERBIVORE_SEED, speedRating: 10, sightRating: 10 };
+    const averagePower = snapshot.species[0]?.averages?.power;
+
+    expect(averagePower).toBeCloseTo(((powers[0] ?? NaN) + (powers[1] ?? NaN)) / 2, 12);
+    // A Rating's price grows faster than the Rating, so the Boids' average Power is the higher.
+    expect(averagePower).toBeGreaterThan(physiqueOf(averageRatings).power + 1);
   });
 });

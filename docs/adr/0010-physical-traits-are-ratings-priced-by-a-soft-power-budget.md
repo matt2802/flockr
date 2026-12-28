@@ -12,7 +12,7 @@ The flat Energy costs of Sight and Bite go. Power's share of living cost takes t
 
 - **Flat per-Trait costs** (ADR 0003's rejected option, what the first playable did). Dropped for the reason ADR 0003 gave: each Trait priced on its own, so one worth its price was worth maximising everywhere. This differs in three ways. The prices rise, so each extra point costs more and extremes cost the most; they are shared, so a point spent on one Rating is a point not spent on another, since the budget is the total; and they are soft, with a pull to the middle, so a Boid can sit away from 100 but selection has to keep it there. Retuning flat prices only moves the arms race.
 - **Pricing size in Power.** Rejected: size is already paid for through Mass. Pricing it would let small Boids buy speed with the points they save, or reward big ones twice, which is the power creep this removes.
-- **A hard budget** (every Boid at exactly 100, Ratings only traded between). Rejected: no Boid could ever be stronger or weaker overall, so Mutation and selection could not explore the edges, and Newcomers, jittered near a Plain Seed, would need rounding onto it. A soft one lets Power vary, at a price in living Energy.
+- **A hard budget** (every Boid at exactly 100, Ratings only traded between). Rejected: no Boid could ever be stronger or weaker overall, so Mutation and selection could not explore the edges. A soft one lets Power vary, at a price in living Energy.
 - **No pull to the middle.** Rejected: prices alone would only slow the drift. Mutation moves Power in a random walk, and selection that rewards more would raise it without limit. The pull is what keeps Power near 100 unless selection works to hold it away.
 
 ## Consequences
