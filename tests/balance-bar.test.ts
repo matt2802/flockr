@@ -5,6 +5,7 @@ import {
   judgeBalanceBar,
   judgeSuccessCriteria,
   nichesAtEnd,
+  sizeEndingsOf,
   type BarRun,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
@@ -489,5 +490,97 @@ describe("the success criteria", () => {
       ["Coral", "grazer"],
       ["Blue", "hunter"],
     ]);
+  });
+});
+
+/** A living Species whose Boids average `mass` and `diet`. */
+function sized(id: number, mass: number, population: number, diet = 0.1): SpeciesEnding {
+  return { ...created(id, `Species ${id}`, population), averages: { ...AVERAGES, mass, diet } };
+}
+
+describe("the size endings", () => {
+  const endingOf = (...species: SpeciesEnding[]) =>
+    sizeEndingsOf([run(1, species)], DEFAULT_RATE)[0];
+
+  it("call a seed with a small and a big herbivore Species a split", () => {
+    expect(endingOf(sized(0, 0.3, 40), sized(1, 1, 30))?.ending).toBe("split");
+  });
+
+  it("don't count a herbivore Species that isn't established", () => {
+    // 3 of 300 herbivores is under both 10 Boids and 5%.
+    const ending = endingOf(sized(0, 0.3, 3), sized(1, 1, 297));
+
+    expect(ending?.ending).toBe("medium");
+    expect(ending?.herbivoreMasses).toEqual([1]);
+  });
+
+  it("call a seed with one herbivore Species of Mass 1 medium", () => {
+    expect(endingOf(sized(0, 1, 50))?.ending).toBe("medium");
+  });
+
+  it("call a seed with herbivore Masses 0.8 and 1.1 medium", () => {
+    expect(endingOf(sized(0, 0.8, 50), sized(1, 1.1, 50))?.ending).toBe("medium");
+  });
+
+  it("call a seed whose only herbivore Species has Mass 0.3 other", () => {
+    expect(endingOf(sized(0, 0.3, 50))?.ending).toBe("other");
+  });
+
+  it("never count a carnivore Species", () => {
+    const ending = endingOf(sized(0, 1, 50), sized(1, 0.2, 50, 0.9));
+
+    expect(ending?.herbivoreMasses).toEqual([1]);
+    expect(ending?.ending).toBe("medium");
+  });
+
+  it("are judged at the default Food regrowth rate only", () => {
+    const runs = [run(1, [sized(0, 1, 50)], 2), run(2, [sized(0, 1, 50)], 1)];
+
+    expect(sizeEndingsOf(runs, DEFAULT_RATE).map(({ seed }) => seed)).toEqual([2]);
+  });
+
+  it("are reported, naming the split and medium seeds and the median herbivore Mass", () => {
+    const runs = [
+      run(1, [sized(0, 1, 50)]),
+      run(2, [sized(0, 0.3, 40), sized(1, 1, 30)]),
+      run(3, [sized(0, 0.9, 50)]),
+      run(4, [sized(0, 0.3, 40), sized(1, 1, 30)]),
+    ];
+    const { sizeEndings } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(sizeEndings.verdict).toBe("reported");
+    expect(sizeEndings.finding).toBe(
+      "splits in seeds 2, 4; medium in 1, 3; median herbivore Mass 0.95",
+    );
+  });
+
+  it("report no median herbivore Mass when no herbivore is established", () => {
+    const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.9, 50, 0.9)])], 1, []);
+
+    expect(sizeEndings.finding).toContain("median herbivore Mass none");
+  });
+});
+
+describe("the Balance Bar's crowding condition", () => {
+  const withTwoTimesEnding = (coral: number): BarRun[] => [
+    ...fiveSeeds([created(0, "Coral", 100), created(1, "Blue", 10)], 0.5),
+    ...fiveSeeds(BOTH_ALIVE, 1),
+    ...fiveSeeds([created(0, "Coral", coral), created(1, "Blue", 100)], 2),
+  ];
+
+  it("fails when the 2× runs average 2,100 Boids at the end, and so does the overall verdict", () => {
+    const bar = judgeBalanceBar(withTwoTimesEnding(2000), DEFAULT_RATE);
+
+    expect(bar.crowding.verdict).toBe("fail");
+    expect(bar.crowding.finding).toContain("2×");
+    expect(bar.crowding.finding).toContain("2100");
+    expect(bar.overall).toBe("fail");
+  });
+
+  it("passes when the 2× runs average 1,900 Boids at the end", () => {
+    const bar = judgeBalanceBar(withTwoTimesEnding(1800), DEFAULT_RATE);
+
+    expect(bar.crowding.verdict).toBe("pass");
+    expect(bar.overall).toBe("pass");
   });
 });

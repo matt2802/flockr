@@ -43,6 +43,7 @@ import {
 import {
   BALANCE_BAR,
   familyEndings,
+  sizeEndingsOf,
   judgeBalanceBar,
   judgeSuccessCriteria,
   nichesAtEnd,
@@ -520,7 +521,12 @@ function startingSpeciesNames(runs: readonly RunResult[], landscape: Landscape):
   return [...new Set(starting)];
 }
 
-const VERDICT_LABELS = { pass: "PASS", fail: "FAIL", "not checked": "NOT CHECKED" } as const;
+const VERDICT_LABELS = {
+  pass: "PASS",
+  fail: "FAIL",
+  "not checked": "NOT CHECKED",
+  reported: "REPORT",
+} as const;
 
 /**
  * Judges the runs against the Balance Bar, printing each condition's verdict and how each seed
@@ -544,6 +550,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(bar.species);
   line(bar.collapse);
   line(bar.dial);
+  line(bar.crowding);
   console.log(`  ${VERDICT_LABELS[bar.overall].padEnd(12)}overall`);
   const atDefault = results.filter((run) => run.rate === defaultRate);
   printSeedEndings(atDefault, defaultRate);
@@ -554,6 +561,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.differentEndings);
   line(success.power);
   line(success.runaways);
+  line(success.sizeEndings);
   return bar.overall === "fail";
 }
 
@@ -587,6 +595,10 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
       .map(({ name, niche }) => `${name}: ${niche.label} (${niche.closeness.toFixed(1)})`)
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
+    const masses = sizeEndingsOf(runs, rate).find(({ seed }) => seed === run.seed);
+    console.log(
+      `    Established herbivore Masses: ${masses?.herbivoreMasses.map((mass) => mass.toFixed(2)).join(", ") || "none"} (${masses?.ending ?? "other"})`,
+    );
   }
 }
 
