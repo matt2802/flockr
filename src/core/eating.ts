@@ -4,7 +4,7 @@ import { growFloat64, growInt32 } from "./buffers";
 import type { CarcassSupply } from "./carcasses";
 import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, roomInGut, type GutStores } from "./gut";
-import { eatingTicksOf, mouthfulOf } from "./mass";
+import { heldTicksOf, mouthfulOf } from "./mass";
 import { tallyFoodKept, tallyMeatKept, type FoodWebTally, type MouthfulTally } from "./tallies";
 
 // The eating module. Food and Carcasses are eaten in Mouthfuls, each of which holds its eater still
@@ -169,7 +169,7 @@ function swallow(
   const kept = fillGut(eaters, i, taken * share);
   tally.kept += kept;
   const mass = eaters.mass[i] ?? 0;
-  eaters.eatingTicksLeft[i] = (eatingTicksOf(mass) * taken) / mouthfulOf(mass);
+  eaters.eatingTicksLeft[i] = heldTicksOf(mass, taken, mouthfulOf(mass));
   eaters.eatingFoodRichness[i] = foodRichness;
   return kept;
 }

@@ -314,9 +314,17 @@ export const GUT_CAPACITY_DIGESTION_TICKS = 400;
  * The ticks a whole Mouthful holds a Boid still, per unit of Mass raised to
  * EATING_TIME_MASS_EXPONENT (ADR 0005), so a Mass 1 Boid eats a default Food in
  * DEFAULT_FOOD_RICHNESS_MOUTHFULS of these. A part Mouthful, cut short by its Gut or by what is
- * left, holds it for that part of the time.
+ * left, holds it for the whole fixed part (EATING_TIME_FIXED_SHARE) and that part of the rest.
  */
 export const EATING_TIME_TICKS_PER_MASS = 10;
+
+/**
+ * The share of a Mass-1 Boid's whole Eating Time that is fixed, the same at any Mass, and paid in
+ * full by every Mouthful, even one cut short (ADR 0011). A small Boid at a bush pays it on each of
+ * its many tiny Mouthfuls; a big Boid on crumbs pays it for each scrap. So crumbs favour small Boids,
+ * bushes big ones, and Food of a few Mouthfuls a medium one.
+ */
+export const EATING_TIME_FIXED_SHARE = 0.5;
 
 /**
  * The power of Mass that Eating Time grows with. Below 1, the power Mouthfuls grow with, so a big

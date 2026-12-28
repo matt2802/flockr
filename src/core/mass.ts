@@ -6,6 +6,7 @@ import {
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
   DIGESTION_PER_UPKEEP,
+  EATING_TIME_FIXED_SHARE,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
   ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY,
@@ -183,9 +184,21 @@ export function foodRichnessOfMouthfuls(mouthfuls: number): number {
   return mouthfuls * MASS_1_MOUTHFUL;
 }
 
-/** The ticks a whole Mouthful holds a Boid of `mass` still. */
+/** The fixed part of every Mouthful's Eating Time, in ticks: EATING_TIME_FIXED_SHARE of a Mass-1 Boid's whole one. */
+const EATING_TIME_FIXED_TICKS = EATING_TIME_FIXED_SHARE * EATING_TIME_TICKS_PER_MASS;
+
+/** The ticks a whole Mouthful holds a Boid of `mass` still: the fixed part, and the rest growing with Mass. Unchanged at Mass 1. */
 export function eatingTicksOf(mass: number): number {
-  return EATING_TIME_TICKS_PER_MASS * mass ** EATING_TIME_MASS_EXPONENT;
+  return (
+    EATING_TIME_FIXED_TICKS +
+    (EATING_TIME_TICKS_PER_MASS - EATING_TIME_FIXED_TICKS) * mass ** EATING_TIME_MASS_EXPONENT
+  );
+}
+
+/** The ticks a Mouthful of `taken`, out of a whole one of `mouthful`, holds a Boid of `mass` still: the whole fixed part, and its share of the rest. */
+export function heldTicksOf(mass: number, taken: number, mouthful: number): number {
+  const scaling = eatingTicksOf(mass) - EATING_TIME_FIXED_TICKS;
+  return EATING_TIME_FIXED_TICKS + (scaling * taken) / mouthful;
 }
 
 /** The Health a Boid of `mass` has when whole (ADR 0006). */
