@@ -16,14 +16,14 @@ function readings(
 
 describe("the balance harness's runaway flags", () => {
   it("flags a Trait whose average is running away to its bound", () => {
-    const { max } = TRAIT_BOUNDS.foodAttitude;
+    const { max } = TRAIT_BOUNDS.richFoodAttitude;
     const run = {
       seed: 1,
       speciesNames: ["Coral", "Blue"],
       traits: [
-        [readings({ foodAttitude: 1 }), readings()],
-        [readings({ foodAttitude: 2.6 }), readings()],
-        [readings({ foodAttitude: 4.2 }), readings()],
+        [readings({ richFoodAttitude: 1 }), readings()],
+        [readings({ richFoodAttitude: 2.6 }), readings()],
+        [readings({ richFoodAttitude: 4.2 }), readings()],
       ],
     };
 
@@ -31,7 +31,7 @@ describe("the balance harness's runaway flags", () => {
       {
         seed: 1,
         species: "Coral",
-        trait: "foodAttitude",
+        trait: "richFoodAttitude",
         bound: "max",
         boundValue: max,
         start: 1,

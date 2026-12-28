@@ -114,7 +114,14 @@ describe("Tallies", () => {
         placed(
           706,
           700,
-          { diet: 1, foodAttitude: 0, carcassAttitude: 1, speedRating: 0, biteRating: 0 },
+          {
+            diet: 1,
+            smallFoodAttitude: 0,
+            richFoodAttitude: 0,
+            carcassAttitude: 1,
+            speedRating: 0,
+            biteRating: 0,
+          },
           {
             speciesId: HUNTERS,
           },
@@ -228,7 +235,12 @@ describe("Tallies", () => {
   it("count the Boid-ticks spent in Thicket", () => {
     // Two Boids heading east, one deep in Thicket and one in open ground, neither leaving where it
     // starts in the ticks counted.
-    const still = { foodAttitude: 0, playerAttitude: 0, speedRating: ratingOf("speedRating", 1) };
+    const still = {
+      smallFoodAttitude: 0,
+      richFoodAttitude: 0,
+      playerAttitude: 0,
+      speedRating: ratingOf("speedRating", 1),
+    };
     const world = createWorld({
       ...roomy,
       boids: [placed(200, 200, still), placed(200, 800, still)],
@@ -256,8 +268,8 @@ describe("Tallies", () => {
       ...roomy,
       environment: { ...roomy.environment, carcassFadeTicks: 300 },
       boids: [
-        placed(200, 500, { foodAttitude: 0 }, { energy: 0.001 }),
-        placed(800, 500, { foodAttitude: 0 }, { energy: 0.001 }),
+        placed(200, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { energy: 0.001 }),
+        placed(800, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { energy: 0.001 }),
       ],
     });
     world.advance(1);

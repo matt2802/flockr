@@ -46,7 +46,8 @@ const CHASER: Partial<Genome> = {
   diet: 1,
   dietAttitude: 5,
   biteRating: 0,
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
   playerAttitude: 0,
   ...sightOf(50, 2 * Math.PI),
 };
@@ -56,7 +57,8 @@ const QUARRY: Partial<Genome> = {
   diet: 1,
   dietAttitude: -5,
   biteRating: 0,
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
   playerAttitude: 0,
   ...sightOf(50, 2 * Math.PI),
 };

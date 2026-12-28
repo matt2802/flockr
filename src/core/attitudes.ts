@@ -1,6 +1,6 @@
 import { smoothstep } from "./geometry";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
-import { SIZE_BANDS } from "./tunables";
+import { FOOD_BANDS, SIZE_BANDS } from "./tunables";
 
 /** What an observing Boid can see of the others: their Traits, in the core's per-Boid buffer. */
 export interface CueSource {
@@ -54,5 +54,41 @@ export function mayChaseBoids(traits: Float64Array, observer: number): boolean {
     (traits[base + TRAIT_INDEX.similarAttitude] ?? 0) > 0 ||
     (traits[base + TRAIT_INDEX.largerAttitude] ?? 0) > 0 ||
     (traits[base + TRAIT_INDEX.dietAttitude] ?? 0) > 0
+  );
+}
+
+/**
+ * A Boid's Attitude towards a Food of `foodRichness`, from its Food bands, for its whole Mouthful of
+ * `mouthful`. The Cue is the Food's Food Richness in the Boid's own Mouthfuls, the Energy the Food
+ * grew with rather than what is left of it, so a part-eaten bush stays rich Food until it is gone
+ * and the Attitude never changes mid-meal. The bands blend smoothly between their edges, as the Size
+ * bands do. Written so that two equal bands give exactly their value whatever the Food, as one Food
+ * Attitude did. Called in the hot path, per Food in Sight, so it is plain arithmetic.
+ */
+export function foodBandAttitudeOf(
+  smallFoodAttitude: number,
+  richFoodAttitude: number,
+  foodRichness: number,
+  mouthful: number,
+): number {
+  if (smallFoodAttitude === richFoodAttitude) return smallFoodAttitude;
+  const rich = smoothstep(
+    FOOD_BANDS.smallBelowMouthfuls,
+    FOOD_BANDS.richAboveMouthfuls,
+    foodRichness / mouthful,
+  );
+  return smallFoodAttitude + (richFoodAttitude - smallFoodAttitude) * rich;
+}
+
+/**
+ * Whether Boid `i`'s Attitude towards some Food could be to chase, judged from its Food bands alone:
+ * either above 0. Lets eating and steering skip the Boids that chase no Food whatever its Food
+ * Richness.
+ */
+export function mayChaseFood(traits: Float64Array, i: number): boolean {
+  const base = i * TRAIT_COUNT;
+  return (
+    (traits[base + TRAIT_INDEX.smallFoodAttitude] ?? 0) > 0 ||
+    (traits[base + TRAIT_INDEX.richFoodAttitude] ?? 0) > 0
   );
 }

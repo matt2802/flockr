@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   foodBudgetShareOf,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
   type BoidPlacement,
   type FoodPatch,
   type Genome,
@@ -157,7 +159,9 @@ describe("eating Food", () => {
   });
 
   it("a Boid that doesn't chase Food leaves it uneaten", () => {
-    expect(energyGainedFromFood({ diet: 0, foodAttitude: 0 })).toBeCloseTo(0, 9);
+    expect(
+      energyGainedFromFood({ diet: 0, smallFoodAttitude: 0, richFoodAttitude: 0 }),
+    ).toBeCloseTo(0, 9);
   });
 
   it("Boids taking more of one Food than is left share it in proportion to their Mouthfuls, whatever order they were placed in", () => {
@@ -213,11 +217,13 @@ describe("eating Food", () => {
 });
 
 describe("Attitude towards Food", () => {
-  // A Patch so small that it holds a single Food, within a couple of units of (x, y).
-  function boidNearOneFood(foodX: number, foodY: number, foodAttitude: number, ticks = 15) {
+  // A Patch so small that it holds a single Food, within a couple of units of (x, y). Both Food
+  // bands are `attitude`, so the Boid treats this Food by it whatever its Food Richness.
+  function boidNearOneFood(foodX: number, foodY: number, attitude: number, ticks = 15) {
+    const genome = { smallFoodAttitude: attitude, richFoodAttitude: attitude };
     const world = createWorld({
       ...empty,
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { foodAttitude } }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome }],
       foodPatches: [{ x: foodX, y: foodY, radius: 2 }],
     });
     expect(world.snapshot().food).toHaveLength(1);
@@ -248,6 +254,175 @@ describe("Attitude towards Food", () => {
     const ignoring = boidNearOneFood(460, 500, 0);
     const chasing = boidNearOneFood(460, 500, 2);
     expect(chasing).toEqual(ignoring);
+  });
+});
+
+describe("Food bands", () => {
+  // A Mass 1 Boid's whole Mouthful, the plain Mouthful Food Richness is counted in: a Mouthful
+  // grows in proportion to Mass.
+  const plainLaws = massLawsOf(PLAIN_HERBIVORE_SEED);
+  const plainMouthful = plainLaws.mouthful / plainLaws.mass;
+  const crumb = 0.5 * plainMouthful;
+  const bush = 10 * plainMouthful;
+  // Sees far enough for the bush, in a cone wide enough for both.
+  const farSight: Partial<Genome> = { sightRating: 20, sightShape: 0.2 };
+
+  /** Where a lone Boid with `genome` ends up after `ticks`, among the given Food Patches. */
+  function boidAmong(genome: Partial<Genome>, foodPatches: FoodPatch[], ticks: number) {
+    const world = createWorld({
+      ...empty,
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome }],
+      foodPatches,
+      environment: { foodRegrowthRate: 0 },
+    });
+    expect(world.snapshot().food).toHaveLength(foodPatches.length);
+    world.advance(ticks);
+    const boid = world.snapshot().boids[0];
+    return { x: boid?.x ?? NaN, y: boid?.y ?? NaN };
+  }
+
+  /**
+   * The Energy a slow Boid with `genome`, placed on a single Food of `richness`, gains from it over
+   * `ticks`, counting its Gut: against the same Boid with no Food.
+   */
+  function energyGainedFromOneFood(genome: Partial<Genome>, richness: number, ticks = 20): number {
+    const boid: BoidPlacement = {
+      x: 500,
+      y: 500,
+      headingRadians: EAST,
+      genome: { speedRating: 0, diet: 0, ...genome },
+    };
+    const conditions = {
+      ...empty,
+      boids: [boid],
+      environment: { foodRegrowthRate: 0, movementCost: 0 },
+    };
+    const fed = createWorld({
+      ...conditions,
+      foodPatches: [{ x: 500, y: 500, radius: 2, richness }],
+    });
+    const unfed = createWorld(conditions);
+    expect(fed.snapshot().food).toHaveLength(1);
+    fed.advance(ticks);
+    unfed.advance(ticks);
+    const eater = fed.snapshot().boids[0];
+    const hungry = unfed.snapshot().boids[0];
+    return (
+      (eater?.energy ?? NaN) + (eater?.gut ?? NaN) - (hungry?.energy ?? NaN) - (hungry?.gut ?? NaN)
+    );
+  }
+
+  it("heads for rich Food over nearer small Food when it flees small Food and chases rich Food", () => {
+    // A single crumb 40 units ahead and a little to the right, and a single bush 80 units ahead
+    // and further right. Fleeing the crumb turns the Boid away from the bush, so only heading for
+    // the bush past the nearer crumb takes it there. A plain speed covers 1.5 units a tick, so it
+    // takes 40 ticks to close most of the way.
+    const crumbTowards = Math.PI / 9;
+    const crumbAt = { x: 500 + 40 * Math.cos(crumbTowards), y: 500 + 40 * Math.sin(crumbTowards) };
+    const bushAt = { x: 500 + 80 * Math.SQRT1_2, y: 500 + 80 * Math.SQRT1_2 };
+    const patches: FoodPatch[] = [
+      { ...crumbAt, radius: 2, richness: crumb },
+      { ...bushAt, radius: 2, richness: bush },
+    ];
+    const distanceTo = (at: { x: number; y: number }, to: { x: number; y: number }) =>
+      Math.hypot(at.x - to.x, at.y - to.y);
+
+    const banded = boidAmong(
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 2 },
+      patches,
+      40,
+    );
+    expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(banded, crumbAt));
+    // Fleeing the crumb alone doesn't take it there: the bush draws it.
+    const fleeingOnly = boidAmong(
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 0 },
+      patches,
+      40,
+    );
+    expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(fleeingOnly, bushAt) - 10);
+  });
+
+  it("doesn't eat small Food it touches when it doesn't chase small Food", () => {
+    expect(
+      energyGainedFromOneFood({ smallFoodAttitude: 0, richFoodAttitude: 2 }, crumb),
+    ).toBeCloseTo(0, 9);
+    // The same crumb, chased, is eaten.
+    expect(
+      energyGainedFromOneFood({ smallFoodAttitude: 2, richFoodAttitude: 2 }, crumb),
+    ).toBeGreaterThan(0);
+  });
+
+  it("judges Food by its own Mouthfuls, so a crumb is rich Food to a tiny Boid", () => {
+    const tiny: Partial<Genome> = { size: 1, toughnessRating: 0 };
+    const tinyLaws = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...tiny });
+    // Half a plain Mouthful is eight of the tiny Boid's own, and under one of a plain Boid's.
+    expect(crumb / tinyLaws.mouthful).toBeCloseTo(8, 9);
+    expect(crumb / plainLaws.mouthful).toBeLessThan(1);
+    const bands = { smallFoodAttitude: 0, richFoodAttitude: 2 };
+
+    expect(energyGainedFromOneFood({ ...tiny, ...bands }, crumb)).toBeGreaterThan(0);
+    expect(energyGainedFromOneFood(bands, crumb)).toBeCloseTo(0, 9);
+  });
+
+  it("a Boid whose Food bands are equal moves and eats exactly as one Food Attitude of that value did", () => {
+    // Recorded from the code before Food bands (commit 3e891f8), with every Boid's one Food Attitude
+    // set to 1 and then 2 and these same placements, Patches and seed: each Boid's x, y and Energy
+    // after 300 ticks, in snapshot order (a Child among them). No Mutation, so that the Genome's
+    // reshaping can't move Mutation's random draws. Food from a tenth of a plain Mouthful to 20
+    // spans both bands for every size here, and the size-15 Boid's Mouthful dwarfs every Food.
+    const recorded: Record<number, readonly (readonly [number, number, number])[]> = {
+      1: [
+        [210.18953398814728, 286.03832934386753, 4.689436435020316],
+        [180.66688719730735, 231.577898690644, 34.037655927426854],
+        [461.2987008585501, 414.60831895033965, 70.02028427287918],
+        [444.5416427185174, 398.94152699212555, 60.85006717120587],
+        [887.4774850446595, 83.98952561602643, 115.0019924897811],
+        [583.5987472017205, 426.5007069222735, 382.5680278511109],
+        [369.7546477136434, 891.4703315186006, 43.26135375072558],
+        [430.2811013835602, 396.8305799876084, 59.18124408448681],
+      ],
+      2: [
+        [214.40382034678726, 268.59536134344427, 4.689436435020316],
+        [204.84727520047542, 283.98175613536995, 33.98365592742684],
+        [539.0537652259129, 596.4652941285731, 69.7840342728792],
+        [440.49832652840945, 512.8682509194264, 61.14696027526613],
+        [633.9607564281093, 73.02993695271215, 115.0019924897811],
+        [676.9705653122963, 374.048644536308, 389.9884500003743],
+        [197.0125930907906, 897.199726400968, 43.26135375072558],
+        [441.52853669935524, 524.7749552845734, 59.07062500742724],
+      ],
+    };
+    for (const attitude of [1, 2]) {
+      const bands = { smallFoodAttitude: attitude, richFoodAttitude: attitude };
+      const boids: BoidPlacement[] = [
+        { x: 200, y: 200, headingRadians: 0, genome: { size: 1, toughnessRating: 0, ...bands } },
+        { x: 220, y: 260, headingRadians: 1, genome: { size: 2, ...bands } },
+        { x: 480, y: 470, headingRadians: 2, genome: { size: 4, ...bands } },
+        { x: 520, y: 540, headingRadians: 3, genome: { size: 6, ...bands } },
+        { x: 760, y: 300, headingRadians: 4, genome: { size: 10, ...bands } },
+        { x: 700, y: 720, headingRadians: 5, genome: { size: 15, toughnessRating: 20, ...bands } },
+        { x: 300, y: 700, headingRadians: 0.5, genome: { size: 3, ...bands } },
+      ];
+      const world = createWorld({
+        randomSeed: 7,
+        width: 1000,
+        height: 1000,
+        boidCount: 0,
+        boids,
+        environment: { mutationRate: 0 },
+        foodPatches: [
+          { x: 220, y: 230, radius: 80, richness: 0.1 * plainMouthful },
+          { x: 500, y: 500, radius: 120, richness: 0.5 * plainMouthful },
+          { x: 760, y: 320, radius: 100, richness: 2 * plainMouthful },
+          { x: 700, y: 700, radius: 140, richness: 10 * plainMouthful },
+          { x: 300, y: 720, radius: 90, richness: 20 * plainMouthful },
+        ],
+      });
+      world.advance(300);
+      expect(world.snapshot().boids.map((boid) => [boid.x, boid.y, boid.energy])).toEqual(
+        recorded[attitude],
+      );
+    }
   });
 });
 

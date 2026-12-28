@@ -131,7 +131,8 @@ describe("Sated", () => {
       speedRating: 0,
       sightShape: ALL_ROUND,
       diet: 0.45,
-      foodAttitude: 0,
+      smallFoodAttitude: 0,
+      richFoodAttitude: 0,
       carcassAttitude: 1,
     };
     const world = createWorld({

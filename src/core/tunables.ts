@@ -99,8 +99,11 @@ export const DEFAULT_SEED: Genome = {
   similarAttitude: 0,
   largerAttitude: 0,
   dietAttitude: 0,
-  // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
-  foodAttitude: 1,
+  // A default Boid is a herbivore, so it heads for Food it sees, small or rich alike, and leaves
+  // Carcasses alone. Its two Food bands start equal, so it treats all Food as one Food Attitude did,
+  // and Mutation gives each a gradient to evolve along.
+  smallFoodAttitude: 1,
+  richFoodAttitude: 1,
   carcassAttitude: 0,
   // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
   playerAttitude: -2,
@@ -125,7 +128,8 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
   dietAttitude: ATTITUDE_BOUNDS,
-  foodAttitude: ATTITUDE_BOUNDS,
+  smallFoodAttitude: ATTITUDE_BOUNDS,
+  richFoodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
@@ -464,6 +468,14 @@ export const ALIGNMENT_PER_HERDING = 0.8;
  */
 export const SIZE_BANDS = { similarWithin: 0.05, distinctFrom: 0.2 };
 
+/**
+ * Where the Food bands meet, in the eater's own Mouthfuls of a Food's Food Richness (ADR 0011): below
+ * smallBelowMouthfuls a Food is small Food, above richAboveMouthfuls rich Food, blending smoothly
+ * between (smoothstep, as SIZE_BANDS do). In its own Mouthfuls, the same crumb is a meal to a small
+ * Boid and a scrap to a big one.
+ */
+export const FOOD_BANDS = { smallBelowMouthfuls: 1, richAboveMouthfuls: 4 } as const;
+
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
 
@@ -572,7 +584,8 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
   carcassAttitude: 1,
   // A light chase, under a third of its pull towards Carcasses: it closes on prey it meets without
   // diving into a herd, every Boid of which Bites back (ADR 0006). Chasing as hard as it heads for

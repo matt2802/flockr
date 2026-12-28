@@ -21,7 +21,12 @@ function headingAfter(sight: Partial<Genome>, thicketAttitude: number, x: number
     randomSeed: 1,
     width: 1000,
     height: 1000,
-    boids: [{ ...watcher, genome: { ...sight, foodAttitude: 0, thicketAttitude } }],
+    boids: [
+      {
+        ...watcher,
+        genome: { ...sight, smallFoodAttitude: 0, richFoodAttitude: 0, thicketAttitude },
+      },
+    ],
   });
   const dab = TOOLS.paintThicket.act({ x, y, tick: 0, speciesId: undefined, foodRichness: 1 });
   world.submit(dab);

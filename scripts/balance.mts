@@ -154,7 +154,8 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
   threshold: undefined,
   traits: [
     "diet",
-    "foodAttitude",
+    "smallFoodAttitude",
+    "richFoodAttitude",
     "biteRating",
     "toughnessRating",
     "speedRating",

@@ -145,9 +145,15 @@ const TRAIT_DISPLAY: {
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
-  foodAttitude: {
+  smallFoodAttitude: {
     section: "Diet and Attitudes",
-    label: "Food",
+    label: "Small Food",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  richFoodAttitude: {
+    section: "Diet and Attitudes",
+    label: "Rich Food",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },

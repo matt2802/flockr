@@ -7,7 +7,8 @@ const EAST = 0;
 const SPEED = 2;
 // Nothing steers these Boids towards or away from anything, so only Thicket changes how far they move.
 const STILL_MINDED: Partial<Genome> = {
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
   playerAttitude: 0,
   speedRating: ratingOf("speedRating", SPEED),
 };

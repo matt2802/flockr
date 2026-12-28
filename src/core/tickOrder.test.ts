@@ -65,7 +65,8 @@ const HUNTER: Partial<Genome> = {
   speedRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
 };
 // Bites nothing back, and is slow, so a hunter behind it stays touching it.
 const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0, size: 8 };
@@ -111,7 +112,13 @@ describe("the order a Tick runs in", () => {
   // Biting comes after eating.
   it("a Bite ends the Eating Time of a Mouthful taken on the same Tick, so its victim can flee on the next", () => {
     // Bigger than the grazer, so its smaller Attitude makes it chase it. It ignores Food.
-    const biter: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
+    const biter: Partial<Genome> = {
+      size: 6,
+      speedRating: 0,
+      smallerAttitude: 5,
+      smallFoodAttitude: 0,
+      richFoodAttitude: 0,
+    };
     const world = createWorld({
       ...roomy,
       foodPatches: [loneFood],

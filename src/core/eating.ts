@@ -206,12 +206,12 @@ function hasRoomForMouthful(eaters: GutStores, i: number, share: number): boolea
 export function isSated(
   eaters: Eaters,
   i: number,
-  sources: readonly Pick<TargetSource<Targets>, "attitudeTrait" | "shareOf">[],
+  sources: readonly Pick<TargetSource<Targets>, "mayChase" | "shareOf">[],
 ): boolean {
   const diet = eaters.traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0;
   let eatsAny = false;
   for (const source of sources) {
-    if (!chases(eaters, i, source.attitudeTrait)) continue;
+    if (!source.mayChase(eaters.traits, i)) continue;
     eatsAny = true;
     if (hasRoomForMouthful(eaters, i, source.shareOf(diet))) return false;
   }
@@ -301,24 +301,21 @@ export interface Targets {
  * a constant beside its supply, so eating allocates nothing to use one.
  */
 export interface TargetSource<Supply extends Targets> {
-  /** The Trait that sets a Boid's Attitude towards these targets: it eats them only if it chases. */
-  readonly attitudeTrait: number;
+  /**
+   * Whether Boid `i`'s Attitudes, in `traits`, could be to chase some of these targets: it eats only
+   * targets it chases, so one that chases none of them never eats them. Where its Attitude differs
+   * target by target, as by Food bands, `nearestReached` also rules out the ones it doesn't chase.
+   */
+  readonly mayChase: (traits: Float64Array, i: number) => boolean;
   /** The part of what it takes that a Boid of `diet` keeps: one end of its Diet's curve. */
   readonly shareOf: (diet: number) => number;
   /**
-   * The target that a Boid of Species `species` and of `size` at (x, y) can reach and eats, since
-   * it eats one thing at a time: the nearest it touches, the first found if two are as near; -1 if
-   * none. Each kind of target says whether the eater's Species rules any out. The targets are
+   * The target that Boid `i` of `eaters` can reach and eats, since it eats one thing at a time: the
+   * nearest it touches, the first found if two are as near; -1 if none. Each kind of target says
+   * whether the eater's Species or its Attitude towards each target rules any out. The targets are
    * indexed this tick.
    */
-  nearestReached(
-    supply: Supply,
-    x: number,
-    y: number,
-    size: number,
-    species: number,
-    bounds: WorldBounds,
-  ): number;
+  nearestReached(supply: Supply, eaters: Eaters, i: number, bounds: WorldBounds): number;
   /** Each target's Food Richness, for targets that have one. */
   foodRichnessOf?(supply: Supply): Float64Array;
   /** The Species each target was a Boid of, for targets that were: Carcasses. */
@@ -337,24 +334,23 @@ export interface TargetSource<Supply extends Targets> {
  * chase, keeping the carnivore end of its Diet's curve. A kill is eaten as a Carcass by this same
  * rule (ADR 0006), so `CARCASS_SOURCE` and `eatKill` both take it from here.
  */
-export const CARCASS_EATING: Pick<TargetSource<CarcassSupply>, "attitudeTrait" | "shareOf"> = {
-  attitudeTrait: TRAIT_INDEX.carcassAttitude,
+export const CARCASS_EATING: Pick<TargetSource<CarcassSupply>, "mayChase" | "shareOf"> = {
+  mayChase: (traits, i) => (traits[i * TRAIT_COUNT + TRAIT_INDEX.carcassAttitude] ?? 0) > 0,
   shareOf: carcassShareOf,
 };
 
 /**
- * Whether Boid `i` may start eating a target whose Attitude is set by `attitudeTrait`: like a
- * Bite, eating needs a chasing Attitude, so a Boid that ignores or flees a kind of target never
- * eats it, and it isn't already eating, since a Boid eats one thing at a time. The one rule for
- * every target, a kill included (ADR 0006), so a herbivore that kills in self-defence moves on.
+ * Whether Boid `i` may start eating one of `source`'s targets: like a Bite, eating needs a chasing
+ * Attitude, so a Boid that ignores or flees a kind of target never eats it, and it isn't already
+ * eating, since a Boid eats one thing at a time. The one rule for every target, a kill included (ADR
+ * 0006), so a herbivore that kills in self-defence moves on.
  */
-function mayEat(eaters: Eaters, i: number, attitudeTrait: number): boolean {
-  return !isHeld(eaters, i) && chases(eaters, i, attitudeTrait);
-}
-
-/** Whether Boid `i`'s Attitude set by `attitudeTrait` is to chase. */
-function chases(eaters: Eaters, i: number, attitudeTrait: number): boolean {
-  return (eaters.traits[i * TRAIT_COUNT + attitudeTrait] ?? 0) > 0;
+function mayEat(
+  eaters: Eaters,
+  i: number,
+  source: Pick<TargetSource<Targets>, "mayChase">,
+): boolean {
+  return !isHeld(eaters, i) && source.mayChase(eaters.traits, i);
 }
 
 /**
@@ -375,22 +371,13 @@ export function eat<Supply extends Targets>(
   web: FoodWebTally,
 ): void {
   if (supply.count === 0) return;
-  const { traits, species, x: xs, y: ys } = eaters;
+  const { traits } = eaters;
   const { energy, mouthfuls } = supply;
   for (let i = 0; i < eaters.count; i++) {
-    if (!mayEat(eaters, i, source.attitudeTrait)) continue;
-    const traitBase = i * TRAIT_COUNT;
-    const size = traits[traitBase + TRAIT_INDEX.size] ?? 0;
-    const target = source.nearestReached(
-      supply,
-      xs[i] ?? 0,
-      ys[i] ?? 0,
-      size,
-      species[i] ?? 0,
-      bounds,
-    );
+    if (!mayEat(eaters, i, source)) continue;
+    const target = source.nearestReached(supply, eaters, i, bounds);
     if (target === -1) continue;
-    const share = source.shareOf(traits[traitBase + TRAIT_INDEX.diet] ?? 0);
+    const share = source.shareOf(traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
     const m = askForMouthful(mouthfuls, eaters, i, energy[target] ?? 0, share);
     if (m !== -1) mouthfuls.target[m] = target;
   }
@@ -445,7 +432,7 @@ export function eatKill(
     wounds += wound[b] ?? 0;
     const k = biter[b] ?? 0;
     // A killer Bitten to Death in the same fight eats nothing.
-    if ((health[k] ?? 0) <= 0 || !mayEat(eaters, k, CARCASS_EATING.attitudeTrait)) continue;
+    if ((health[k] ?? 0) <= 0 || !mayEat(eaters, k, CARCASS_EATING)) continue;
     const share = CARCASS_EATING.shareOf(traits[k * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
     const m = askForMouthful(mouthfuls, eaters, k, worth, share);
     if (m !== -1) mouthfuls.bite[m] = b;

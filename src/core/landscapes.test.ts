@@ -151,9 +151,11 @@ describe("every Landscape but Classic", () => {
 
         expect(lineUp).toHaveLength(2);
         expect(herbivore?.seed?.diet).toBe(0);
-        expect(herbivore?.seed?.foodAttitude).toBe(1);
+        expect(herbivore?.seed?.smallFoodAttitude).toBe(1);
+        expect(herbivore?.seed?.richFoodAttitude).toBe(1);
         expect(carnivore?.seed?.diet).toBe(1);
-        expect(carnivore?.seed?.foodAttitude).toBe(0);
+        expect(carnivore?.seed?.smallFoodAttitude).toBe(0);
+        expect(carnivore?.seed?.richFoodAttitude).toBe(0);
         // The same build but for Bite traded for Sight: the carnivore differs from the herbivore in
         // what it eats, how it fights and how far it sees, not how it moves or what it can take.
         for (const trait of ["size", "speedRating", "toughnessRating", "sightShape"] as const) {
