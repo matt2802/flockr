@@ -713,12 +713,11 @@ export const CANYONS_LAYOUT = {
    */
   foodClearance: OBSTACLE_CLEARANCE + TRAIT_BOUNDS.size.max,
   /**
-   * How many Valleys grow crumbs: the rest grow bushes. Like Classic, most of the Food's Energy is
-   * in rich bushes for big Boids that stand and eat, and some is in crumbs for fast searchers.
+   * The Mouthfuls of every Valley's Food: medium Food, the painting default, so that a medium
+   * Species can take all of it. Crumbs lean to small Boids and bushes to big ones; Canyons leans to
+   * neither.
    */
-  poorValleys: 1,
-  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
-  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  foodMouthfuls: DEFAULT_FOOD_RICHNESS_MOUTHFULS,
 } as const;
 
 /**

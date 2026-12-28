@@ -29,18 +29,12 @@ export const CANYONS: Landscape = {
     const sideAt = (i: number) =>
       ridges[i - 1]?.middleAt ?? (i === 0 ? () => 0 : () => LANDSCAPE_WORLD_SIZE.width);
     const valleys = ridges.length + 1;
-    const poorValley = new Set(drawWithout(random, valleys, CANYONS_LAYOUT.poorValleys));
     const valleyDiscs = Array.from({ length: valleys }, (_, i) =>
       valleyFood(random, sideAt(i), sideAt(i + 1), obstacles),
     );
     const radius = radiusForFoodBudget(valleyDiscs);
-    const foodPatches = valleyDiscs.map((discs, i) =>
-      foodPatchOf(
-        heldTo(discs, radius),
-        foodRichnessOfMouthfuls(
-          poorValley.has(i) ? CANYONS_LAYOUT.poorFoodMouthfuls : CANYONS_LAYOUT.richFoodMouthfuls,
-        ),
-      ),
+    const foodPatches = valleyDiscs.map((discs) =>
+      foodPatchOf(heldTo(discs, radius), foodRichnessOfMouthfuls(CANYONS_LAYOUT.foodMouthfuls)),
     );
     return { obstacles, foodPatches };
   },
@@ -157,14 +151,4 @@ function radiusForFoodBudget(valleyDiscs: readonly (readonly Disc[])[]): number 
 /** `discs`, each held to `radius` at most. */
 function heldTo(discs: readonly Disc[], radius: number): Disc[] {
   return discs.map((disc) => ({ ...disc, radius: Math.min(disc.radius, radius) }));
-}
-
-/** `count` different whole numbers below `below`, drawn at random. */
-function drawWithout(random: Random, below: number, count: number): number[] {
-  const left = Array.from({ length: below }, (_, i) => i);
-  const drawn: number[] = [];
-  while (drawn.length < count && left.length > 0) {
-    drawn.push(...left.splice(Math.floor(random() * left.length), 1));
-  }
-  return drawn;
 }
