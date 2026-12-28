@@ -94,9 +94,10 @@ describe("Power", () => {
     expect(power).toBeLessThanOrEqual(105);
   });
 
-  it("the plain carnivore Bites twice as hard as a plain Boid, for less Toughness", () => {
+  it("the plain carnivore Bites twice as hard as a plain Boid, for less Sight", () => {
     expect(PLAIN_CARNIVORE_SEED.biteRating).toBeCloseTo(ratingOf("biteRating", 2), 9);
     expect(physiqueOf(PLAIN_CARNIVORE_SEED).bite).toBeCloseTo(2, 9);
-    expect(PLAIN_CARNIVORE_SEED.toughnessRating).toBeLessThan(PLAIN_HERBIVORE_SEED.toughnessRating);
+    expect(PLAIN_CARNIVORE_SEED.sightRating).toBeLessThan(PLAIN_HERBIVORE_SEED.sightRating);
+    expect(PLAIN_CARNIVORE_SEED.toughnessRating).toBe(PLAIN_HERBIVORE_SEED.toughnessRating);
   });
 });

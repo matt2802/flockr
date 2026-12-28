@@ -47,9 +47,7 @@ describe("the default World", () => {
   // shorter guard.
   // Carnivore survival returns as a requirement in stage 4 of the redesign; until
   // then the plain carnivore may die out.
-  // Task 10: fails since Ratings and Power's living cost (Random Seed 2 ends with 1 Species
-  // alive); the retune brings it back rather than this task tuning towards it.
-  it.skip("keeps at least 2 Species alive without collapsing, at its Mutation rate of 0.05", () => {
+  it("keeps at least 2 Species alive without collapsing, at its Mutation rate of 0.05", () => {
     for (const randomSeed of [1, 2, 3]) {
       const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
       const start = world.snapshot();
@@ -127,10 +125,7 @@ describe("the default World", () => {
     expect(population(world.snapshot(), false)).toBe(0);
   });
 
-  // Task 10: fails since the plain carnivore pays for its doubled Bite with Toughness (Power 100):
-  // with less Toughness the herd's Bites back stop it gaining from a kill in time. It passes with the
-  // old Toughness; the retune decides how the carnivore is built.
-  it.skip("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time", () => {
+  it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
     // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
     // starts with Energy enough to hunt for the whole time, but not to reproduce.

@@ -140,9 +140,11 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: at 0.13 it splits
-  // a few times as often, at 0.15 hardly ever, and a richer World splits more often.
-  speciationThreshold: 0.145,
+  // About one to three Speciations in ten minutes of the default World. Steep: at 0.17 it splits
+  // a few times as often, at 0.2 hardly ever, and a richer World splits more often. Raised from
+  // 0.145 in stage 2: Divergence over the reshaped Genome (ADR 0004) runs higher, and at 0.145 the
+  // default World split dozens of times in ten minutes.
+  speciationThreshold: 0.19,
 };
 
 /**
@@ -527,30 +529,37 @@ const PLAIN_CARNIVORE_BITE_RATING =
     (RATING_SCALES.biteRating.atTwenty - RATING_SCALES.biteRating.atTen);
 
 /**
- * The plain carnivore's Toughness Rating: lowered to give back the Power its extra Bite costs, so
- * its Power stays a plain Boid's. A Rating's price grows as its POWER_PRICE_EXPONENT power, and two
+ * The plain carnivore's Sight Rating: lowered to give back the Power its extra Bite costs, so its
+ * Power stays a plain Boid's. A Rating's price grows as its POWER_PRICE_EXPONENT power, and two
  * plain Ratings price at twice one, so the two Ratings' prices, as powers of Rating / 10, sum to 2.
+ * It pays with Sight rather than Toughness: paid for with Toughness, it lost so much Health to the
+ * Bites back of the herds it hunted that it died out in the opening minutes of most Random Seeds
+ * (stage 2's retune). It sees about 83% as far as a plain Boid.
  */
-const PLAIN_CARNIVORE_TOUGHNESS_RATING =
+const PLAIN_CARNIVORE_SIGHT_RATING =
   10 *
   (2 - (PLAIN_CARNIVORE_BITE_RATING / 10) ** POWER_PRICE_EXPONENT) ** (1 / POWER_PRICE_EXPONENT);
 
 /**
  * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
  * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases the smaller and
- * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Toughness, at the same
- * Power. Provisional: stage 2 reshapes every Attitude.
+ * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Sight, at
+ * the same Power.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
   foodAttitude: 0,
   carcassAttitude: 1,
-  smallerAttitude: 1,
-  similarAttitude: 1,
+  // A light chase, under a third of its pull towards Carcasses: it closes on prey it meets without
+  // diving into a herd, every Boid of which Bites back (ADR 0006). Chasing as hard as it heads for
+  // Carcasses, it was wiped out in the opening minutes of most Archipelago seeds (stage 2's
+  // retune). Evolution can strengthen it.
+  smallerAttitude: 0.3,
+  similarAttitude: 0.3,
   largerAttitude: 0,
   biteRating: PLAIN_CARNIVORE_BITE_RATING,
-  toughnessRating: PLAIN_CARNIVORE_TOUGHNESS_RATING,
+  sightRating: PLAIN_CARNIVORE_SIGHT_RATING,
 };
 
 /**

@@ -53,13 +53,15 @@ describe("Newcomers", () => {
       for (let randomSeed = 1; randomSeed <= 10; randomSeed++) {
         const seed = seedOf(kind, randomSeed);
         for (const name of TRAIT_NAMES) {
-          // A Rating is also pulled to Power 100, which can carry it beyond the jitter.
-          if (name.endsWith("Rating")) continue;
           const { min, max } = TRAIT_BOUNDS[name];
+          // A Rating is also pulled to Power 100, which can carry it beyond the jitter, though
+          // never as far again: scaling four jittered Ratings back to Power 100 moves each by
+          // less than one more jitter.
+          const reach = name.endsWith("Rating") ? 2 : 1;
           expect(
             Math.abs(seed[name] - plain[name]),
             `${kind} ${name}, Random Seed ${randomSeed}`,
-          ).toBeLessThanOrEqual(NEWCOMER_JITTER * (max - min) + 1e-9);
+          ).toBeLessThanOrEqual(reach * NEWCOMER_JITTER * (max - min) + 1e-9);
         }
         if (kind === "carnivore") expect(seed.diet).toBeGreaterThan(CARNIVORE_DIET_THRESHOLD);
         else expect(seed.diet).toBeLessThanOrEqual(CARNIVORE_DIET_THRESHOLD);

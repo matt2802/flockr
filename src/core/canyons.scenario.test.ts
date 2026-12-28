@@ -10,8 +10,7 @@ describe("Canyons", () => {
   const canyons = landscapeNamed("canyons");
   if (!canyons) throw new Error("Canyons is missing from the Landscapes");
 
-  // Task 10: fails since Herding replaced the flocking weights; rebalance there.
-  it.skip("keeps at least 2 Species alive among its Ridges, without intervention", () => {
+  it("keeps at least 2 Species alive among its Ridges, without intervention", () => {
     for (const randomSeed of [1, 2]) {
       const world = createWorld(landscapeConditions(canyons, randomSeed));
 
