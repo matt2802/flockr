@@ -584,3 +584,23 @@ describe("the Balance Bar's crowding condition", () => {
     expect(bar.overall).toBe("pass");
   });
 });
+
+describe("the crowding finding's rates", () => {
+  it("names the rate as a multiple of the default rate", () => {
+    const runs = [
+      ...fiveSeeds([created(0, "Coral", 100)], 0.02),
+      ...fiveSeeds([created(0, "Coral", 150)], 0.04),
+      ...fiveSeeds([created(0, "Coral", 2100)], 0.08),
+    ];
+
+    expect(judgeBalanceBar(runs, 0.04).crowding.finding).toBe("2× averaged 2100");
+  });
+});
+
+describe("the size endings finding when a kind is empty", () => {
+  it("says no splits and no medium endings", () => {
+    const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.3, 50)])], 1, []);
+
+    expect(sizeEndings.finding).toBe("no splits; no medium endings; median herbivore Mass 0.30");
+  });
+});

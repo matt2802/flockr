@@ -149,7 +149,7 @@ export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): B
         ? notCheckedAtDefault(collapseLabel)
         : judgeCollapse(collapseLabel, atDefault),
     dial: judgeDial(runs, defaultRate),
-    crowding: judgeCrowding(runs),
+    crowding: judgeCrowding(runs, defaultRate),
   };
   const verdicts = Object.values(conditions).map((condition) => condition.verdict);
   const overall = verdicts.includes("fail")
@@ -160,7 +160,7 @@ export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): B
   return { ...conditions, overall };
 }
 
-function judgeCrowding(runs: readonly BarRun[]): Condition {
+function judgeCrowding(runs: readonly BarRun[], defaultRate: number): Condition {
   const label = `mean Boids at the end under ${mostMeanBoids}, at every rate`;
   const rates = [...new Set(runs.map((run) => run.rate))].sort((a, b) => a - b);
   const crowded = rates
@@ -173,7 +173,9 @@ function judgeCrowding(runs: readonly BarRun[]): Condition {
     finding:
       crowded.length === 0
         ? "no rate crowded"
-        : crowded.map(({ rate, mean }) => `${rate}× averaged ${Math.round(mean)}`).join(", "),
+        : crowded
+            .map(({ rate, mean }) => `${rate / defaultRate}× averaged ${Math.round(mean)}`)
+            .join(", "),
   };
 }
 
@@ -353,16 +355,17 @@ export function judgeSuccessCriteria(
                   .join(", "),
         };
   const endings = sizeEndingsOf(runs, defaultRate);
-  const seedsOf = (kind: SizeEnding["ending"]): string => {
-    const seeds = endings.filter(({ ending }) => ending === kind).map(({ seed }) => seed);
-    return seeds.length === 0 ? "none" : seeds.join(", ");
-  };
+  const seedsEnding = (kind: SizeEnding["ending"]): number[] =>
+    endings.filter(({ ending }) => ending === kind).map(({ seed }) => seed);
+  const splitSeeds = seedsEnding("split");
+  const mediumSeeds = seedsEnding("medium");
   const medianMass = median(endings.flatMap(({ herbivoreMasses }) => herbivoreMasses));
   const sizeEndingsCondition: Condition = {
     label: `size endings, at ${defaultRate}×`,
     verdict: "reported",
     finding:
-      `splits in seeds ${seedsOf("split")}; medium in ${seedsOf("medium")}; ` +
+      `${splitSeeds.length === 0 ? "no splits" : `splits in seeds ${splitSeeds.join(", ")}`}; ` +
+      `${mediumSeeds.length === 0 ? "no medium endings" : `medium in ${mediumSeeds.join(", ")}`}; ` +
       `median herbivore Mass ${medianMass === null ? "none" : medianMass.toFixed(2)}`,
   };
   return {
