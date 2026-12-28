@@ -213,14 +213,22 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 export const CARCASS_ENERGY_PER_MASS = 40;
 
 /**
- * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
- * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
+ * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
+ * other Boids need this times Mass to REPRODUCTION_MASS_EXPONENT (ADR 0011). A Spawned
  * Boid starts with half of what it needs, as a Child does. With DIGESTION_PER_UPKEEP it sets how fast
  * Boids breed: a well-fed Mass 1 Boid makes up that half from what it nets each tick of Digestion,
  * DIGESTION_PER_UPKEEP − 1 times its Upkeep. Low enough that a default World's Boid reproduces many
  * times in ten minutes.
  */
 export const REPRODUCTION_ENERGY_PER_MASS = 60;
+
+/**
+ * The power of Mass that the Energy needed for Reproduction grows with (ADR 0011). Below 1, as living
+ * costs and Digestion grow with LIVING_MASS_EXPONENT, so a small Boid no longer breeds proportionally
+ * faster on the same Food, and so no longer evolves faster. At Mass 1 any value gives today's
+ * REPRODUCTION_ENERGY_PER_MASS. The retune may move it between 0.75 and 1.
+ */
+export const REPRODUCTION_MASS_EXPONENT = 0.75;
 
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a

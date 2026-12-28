@@ -26,6 +26,7 @@ import {
   PLAIN_POWER,
   POWER_SHARE_OF_LIVING,
   REPRODUCTION_ENERGY_PER_MASS,
+  REPRODUCTION_MASS_EXPONENT,
   SPEED_MASS_HALVING_TURN,
   THICKET_HALF_SLOWING_MASS,
   THICKET_MOST_SLOWING,
@@ -133,11 +134,13 @@ const MOUTHFUL_ENERGY_PER_MASS =
 const GUT_CAPACITY_PER_MASS = GUT_CAPACITY_DIGESTION_TICKS * DIGESTION_ENERGY_PER_MASS;
 
 /**
- * The Energy at which a Boid of `mass` reproduces. Small Boids breed fast on little Energy; big
- * ones breed slowly but store more against a famine.
+ * The Energy at which a Boid of `mass` reproduces. It grows with Mass to REPRODUCTION_MASS_EXPONENT,
+ * as living costs and Digestion do (ADR 0011), so a small Boid needs less Energy in absolute terms
+ * but takes about as long to earn it as a big one, and breeds no faster for its size. A big Boid
+ * needs and stores more Energy, which lasts it about as long against a famine.
  */
 export function reproductionEnergyOf(mass: number): number {
-  return REPRODUCTION_ENERGY_PER_MASS * mass;
+  return REPRODUCTION_ENERGY_PER_MASS * mass ** REPRODUCTION_MASS_EXPONENT;
 }
 
 /** The most Energy a Boid of `mass` can hold: always above what its Reproduction needs. */
