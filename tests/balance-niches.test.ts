@@ -9,7 +9,16 @@ import {
 } from "../scripts/niches";
 
 function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
-  return { foodKept: 0, killKept: 0, carcassKept: 0, kills: 0, packKills: 0, ...given };
+  return {
+    foodKept: 0,
+    killKept: 0,
+    carcassKept: 0,
+    swallowKept: 0,
+    drinkKept: 0,
+    kills: 0,
+    packKills: 0,
+    ...given,
+  };
 }
 
 // A plain Boid's cruise speed and Stamina Rating, which give no movement word.
@@ -69,6 +78,63 @@ describe("the balance harness's Niches", () => {
 
   it("a meat specialist eating its kills with no kills tallied is a hunter, not a pack hunter", () => {
     expect(nicheOf(recent({ killKept: 100 }), average)?.role).toBe("hunter");
+  });
+
+  describe("feeding words", () => {
+    const { swallowerShare, drinkerShare } = NICHE_RULES;
+
+    it("a Species keeping at least the swallower share from Swallowing is a swallower", () => {
+      // Out of 100 kept: half from Food, the rest from Swallowing and Carcasses.
+      const swallowKept = 100 * swallowerShare + 5;
+      const niche = nicheOf(recent({ foodKept: 50, swallowKept, carcassKept: 50 - swallowKept }), {
+        ...average,
+        mass: 3,
+      });
+
+      expect(niche?.swallower).toBe(true);
+      expect(niche?.drinker).toBe(false);
+      expect(niche?.label).toBe("large swallower omnivore");
+    });
+
+    it("a Species keeping less than the swallower share from Swallowing is no swallower", () => {
+      const swallowKept = 100 * swallowerShare - 5;
+      const niche = nicheOf(recent({ foodKept: 80 - swallowKept, swallowKept, carcassKept: 20 }), {
+        ...average,
+        mass: 3,
+      });
+
+      expect(niche?.swallower).toBe(false);
+      expect(niche?.label).toBe("large omnivore");
+    });
+
+    it("a Species keeping at least the drinker share from Drinking is a drinker, and its drinks are live meat", () => {
+      const drinkKept = Math.max(80, 100 * drinkerShare);
+      const niche = nicheOf(recent({ drinkKept, killKept: 100 - drinkKept }), average);
+
+      expect(niche?.drinker).toBe(true);
+      expect(niche?.swallower).toBe(false);
+      expect(niche?.label).toBe("drinker hunter");
+    });
+
+    it("Swallows and drinks count as meat from live Boids against Carcasses", () => {
+      // 30 from Carcasses against 20 from kills and 20 from each of Swallowing and Drinking: no scavenger.
+      const niche = nicheOf(
+        recent({ killKept: 20, swallowKept: 20, drinkKept: 20, carcassKept: 30 }),
+        average,
+      );
+
+      expect(niche?.role).toBe("hunter");
+    });
+
+    it("reports the shares of what a Species kept that came from Swallowing and from Drinking", () => {
+      const niche = nicheOf(
+        recent({ foodKept: 90, swallowKept: 4, drinkKept: 6, carcassKept: 0 }),
+        average,
+      );
+
+      expect(niche?.swallowedShare).toBeCloseTo(0.04);
+      expect(niche?.drunkShare).toBeCloseTo(0.06);
+    });
   });
 
   describe("movement words", () => {
@@ -151,8 +217,8 @@ describe("the balance harness's Niches", () => {
             speciesId: 1,
             killKept: 5,
             carcassKept: 1,
-            swallowKept: 0,
-            drinkKept: 0,
+            swallowKept: 1,
+            drinkKept: 0.5,
             kills: 2,
             packKills: 1,
           },
@@ -168,8 +234,8 @@ describe("the balance harness's Niches", () => {
             speciesId: 1,
             killKept: 9,
             carcassKept: 4,
-            swallowKept: 0,
-            drinkKept: 0,
+            swallowKept: 4,
+            drinkKept: 3,
             kills: 5,
             packKills: 2,
           },
@@ -177,7 +243,7 @@ describe("the balance harness's Niches", () => {
             speciesId: 2,
             killKept: 3,
             carcassKept: 0,
-            swallowKept: 0,
+            swallowKept: 3,
             drinkKept: 0,
             kills: 1,
             packKills: 0,
@@ -193,6 +259,8 @@ describe("the balance harness's Niches", () => {
       foodKept: 15,
       killKept: 7,
       carcassKept: 3,
+      swallowKept: 6,
+      drinkKept: 2.5,
       kills: 4,
       packKills: 1,
     });

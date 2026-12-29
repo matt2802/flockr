@@ -6,12 +6,13 @@
 // with and its population two minutes later), and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
-// PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
+// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, the gate,
+// printing PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
 // and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
-// their surviving Species ended with. Beside the bar it reports the success criteria, among them the
-// foundings, the seeds split by size, and the ambusher and endurance hunter Species. It exits
-// non-zero when the bar fails.
+// their surviving Species ended with, and each living Species' Niche with the shares of what it kept
+// that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
+// Power, Runaway Traits, the foundings, the seeds split by size, the ambusher and endurance hunter
+// Species, and the swallower and drinker Species. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -57,7 +58,7 @@ import {
   type Condition,
   type FoundingRecord,
 } from "./balanceBar";
-import { NICHE_RULES, closenessOf, recentFoodWebOf } from "./niches";
+import { NICHE_RULES, closenessOf, recentFoodWebOf, type Niche } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -508,6 +509,12 @@ function printReport(results: readonly RunResult[], options: Options): void {
       console.log(
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
+      const { kills, starvations, drunkDry, swallows, drinks } = run.tallies;
+      console.log(
+        `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations} ` +
+          `(of which drunk dry ${drunkDry}), Swallowing ${swallows}; ` +
+          `Swallows ${swallows}, drinks ${drinks}`,
+      );
       for (const founding of run.foundings) {
         const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
         const later =
@@ -551,6 +558,7 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
+    printFeedingShares(runs);
     const measures = activityMeasures(runs, options);
     printActivity(measures);
     printTrajectories(runs, ticks, options);
@@ -592,7 +600,7 @@ const VERDICT_LABELS = {
 function printBalanceBar(results: readonly RunResult[], options: Options): boolean {
   const defaultRate = defaultEnvironment(options.landscape).foodRegrowthRate;
   const bar = judgeBalanceBar(results, defaultRate);
-  console.log(`\n=== Balance bar: ${options.landscape.label} ===`);
+  console.log(`\n=== Balance bar (the gate): ${options.landscape.label} ===`);
   if (
     options.ticks !== BALANCE_BAR.ticks ||
     options.seeds.length !== BALANCE_BAR.randomSeeds.length
@@ -604,20 +612,21 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   }
   const line = ({ label, verdict, finding }: Condition): void =>
     console.log(`  ${VERDICT_LABELS[verdict].padEnd(12)}${label}: ${finding}`);
-  line(bar.species);
   line(bar.collapse);
   line(bar.dial);
   line(bar.crowding);
+  line(bar.carnivores);
+  line(bar.niches);
+  line(bar.differentEndings);
   console.log(`  ${VERDICT_LABELS[bar.overall].padEnd(12)}overall`);
   const atDefault = results.filter((run) => run.rate === defaultRate);
   printSeedEndings(atDefault, defaultRate);
   console.log(`\n=== Success criteria: ${options.landscape.label} (reported, not required) ===`);
   const success = judgeSuccessCriteria(results, defaultRate, atDefault.flatMap(findRunaways));
-  line(success.carnivores);
-  line(success.niches);
-  line(success.differentEndings);
   line(success.power);
   line(success.runaways);
+  line(success.otherRates);
+  line(success.feeding);
   line(success.sizeEndings);
   line(success.sizeSplits);
   line(success.foundings);
@@ -657,7 +666,11 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
       }
     }
     const niches = nichesAtEnd(run.species)
-      .map(({ name, niche }) => `${name}: ${niche.label} (${niche.closeness.toFixed(1)})`)
+      .map(
+        ({ name, niche }) =>
+          `${name}: ${niche.label} (${niche.closeness.toFixed(1)}; ` +
+          `swallowed ${percentOf(niche.swallowedShare)}, drunk ${percentOf(niche.drunkShare)})`,
+      )
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
     const masses = sizeEndingsOf(runs, rate).find(({ seed }) => seed === run.seed);
@@ -701,9 +714,9 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Mass costs", "herbivore Mass", "mean", (r) => ratio(r.samples.mass[0], r.samples.boids[0]));
   add("Mass costs", "herbivore Mass spread", "std dev", (r) => massStd(r, 0));
   add("Mass costs", "carnivore Mass", "mean", (r) => ratio(r.samples.mass[1], r.samples.boids[1]));
-  add("Mass costs", "starvations", "% of Deaths", (r) =>
-    percent(r.tallies.starvations, r.tallies.starvations + r.tallies.kills),
-  );
+  const deaths = (r: RunResult): number =>
+    r.tallies.starvations + r.tallies.kills + r.tallies.swallows;
+  add("Mass costs", "starvations", "% of Deaths", (r) => percent(r.tallies.starvations, deaths(r)));
   add("Reproduction", "Reproductions", "per minute", (r) => r.tallies.reproductions / minutes);
   add("Reproduction", "Boid-ticks per Reproduction", "ticks", (r) =>
     ratio(r.tallies.boidTicks, r.tallies.reproductions),
@@ -777,6 +790,18 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     }
     return percent(killKept, killKept + carcassKept);
   });
+  // Meat kept: every Carcass Mouthful, a kill's included, and every Swallow and drink.
+  const meatKept = (r: RunResult): number =>
+    r.tallies.carcassKept + r.tallies.swallowKept + r.tallies.drinkKept;
+  add("Swallowing", "Swallows", "per minute", (r) => r.tallies.swallows / minutes);
+  add("Swallowing", "Energy from Swallowing", "% of meat kept", (r) =>
+    percent(r.tallies.swallowKept, meatKept(r)),
+  );
+  add("Drinking", "drinks", "per minute", (r) => r.tallies.drinks / minutes);
+  add("Drinking", "Energy from drinking", "% of meat kept", (r) =>
+    percent(r.tallies.drinkKept, meatKept(r)),
+  );
+  add("Drinking", "drunk dry", "% of Deaths", (r) => percent(r.tallies.drunkDry, deaths(r)));
   add(
     "Fertile Ground",
     "Fertile Ground left",
@@ -801,6 +826,36 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;
+}
+
+/** A share as a whole percentage: 0.237 is "24%". */
+function percentOf(share: number): string {
+  return `${Math.round(100 * share)}%`;
+}
+
+/**
+ * The highest shares of what a living Species kept that it swallowed and that it drank, over the
+ * runs at one rate, naming the Species and seed: what the swallower and drinker shares are set
+ * against.
+ */
+function printFeedingShares(runs: readonly RunResult[]): void {
+  const niches = runs.flatMap((run) =>
+    nichesAtEnd(run.species).map((entry) => ({ seed: run.seed, ...entry })),
+  );
+  const highest = (share: (niche: Niche) => number): string => {
+    const top = niches.reduce<(typeof niches)[number] | null>(
+      (best, entry) => (best === null || share(entry.niche) > share(best.niche) ? entry : best),
+      null,
+    );
+    // To a tenth of a percent: the shares are set by rounding the highest up.
+    return top === null
+      ? "none"
+      : `${(100 * share(top.niche)).toFixed(1)}% (seed ${top.seed} ${top.name})`;
+  };
+  console.log(
+    `  Highest shares a living Species kept: swallowed ${highest((n) => n.swallowedShare)}, ` +
+      `drunk ${highest((n) => n.drunkShare)}`,
+  );
 }
 
 /** Each activity measure: the mean over the runs, with its lowest and highest run. */

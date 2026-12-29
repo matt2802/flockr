@@ -73,38 +73,148 @@ function run(
   };
 }
 
-describe("the Balance Bar's Species condition", () => {
-  it("passes when at least 2 Species are alive in 4 of 5 seeds", () => {
-    const runs = [
-      run(1, BOTH_ALIVE),
-      run(2, BOTH_ALIVE),
-      run(3, CORAL_ALONE),
-      run(4, BOTH_ALIVE),
-      run(5, BOTH_ALIVE),
-    ];
+// What the gate's carnivore and Niche conditions read: each living Species' Diet and recent Food Web.
+const GRAZING: RecentFoodWeb = {
+  foodKept: 100,
+  killKept: 0,
+  carcassKept: 0,
+  swallowKept: 0,
+  drinkKept: 0,
+  kills: 0,
+  packKills: 0,
+};
+const HUNTING: RecentFoodWeb = {
+  foodKept: 0,
+  killKept: 100,
+  carcassKept: 0,
+  swallowKept: 0,
+  drinkKept: 0,
+  kills: 10,
+  packKills: 0,
+};
+const SCAVENGING: RecentFoodWeb = {
+  foodKept: 0,
+  killKept: 0,
+  carcassKept: 100,
+  swallowKept: 0,
+  drinkKept: 0,
+  kills: 0,
+  packKills: 0,
+};
 
-    expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("pass");
+/** A living Species with the given Diet and recent Food Web. */
+function eating(
+  id: number,
+  name: string,
+  diet: number,
+  recentFoodWeb: RecentFoodWeb,
+): SpeciesEnding {
+  return { ...created(id, name, 50), averages: { ...AVERAGES, diet }, recentFoodWeb };
+}
+
+const GRAZER = eating(0, "Coral", 0.1, GRAZING);
+const HUNTER = eating(1, "Blue", 0.9, HUNTING);
+const SCAVENGER = eating(2, "Green", 0.6, SCAVENGING);
+const OMNIVORE = eating(4, "Lime", 0.4, { ...GRAZING, foodKept: 50, killKept: 50, kills: 5 });
+const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
+/** Another set of 3 Niches with a carnivore. */
+const OTHER_THREE = [GRAZER, HUNTER, OMNIVORE];
+/** 3 Niches, none of them a carnivore: Green and Lime are below the carnivore Diet. */
+const THREE_WITHOUT_CARNIVORES = [
+  GRAZER,
+  { ...SCAVENGER, averages: { ...AVERAGES, diet: 0.4 } },
+  OMNIVORE,
+];
+const GRAZERS_ONLY = [GRAZER, eating(3, "Coral II", 0.1, GRAZING)];
+
+/** A living Species named "Species <id>" whose Boids average `power`. */
+function poweredSpecies(id: number, power: number): SpeciesEnding {
+  return { ...created(id, `Species ${id}`, 50), averages: { ...AVERAGES, power } };
+}
+
+/** One run per seed, ending with the given line-up of Species. */
+function seedsEnding(...lineUps: readonly (readonly SpeciesEnding[])[]): BarRun[] {
+  return lineUps.map((species, k) => run(k + 1, species));
+}
+
+/** Five seeds at 1× that pass the gate's carnivore and Niche conditions: two sets of 3 Niches, each a carnivore. */
+const VARIED = (): BarRun[] =>
+  seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, OTHER_THREE, OTHER_THREE);
+
+describe("the Balance Bar's carnivore and Niche conditions, the gate", () => {
+  it("passes carnivores alive in 4 of 5 seeds", () => {
+    const four = seedsEnding(THREE_NICHES, THREE_NICHES, OTHER_THREE, OTHER_THREE, GRAZERS_ONLY);
+
+    expect(judgeBalanceBar(four, DEFAULT_RATE).carnivores.verdict).toBe("pass");
   });
 
-  it("counts Species, not Species Families: one Family speciated into 2 living Species passes", () => {
-    // Blue is Extinct; Coral II, founded from Coral, lives beside it, so one Family has 2 Species.
-    const runs = [1, 2, 3, 4, 5].map((seed) =>
-      run(seed, [...CORAL_ALONE, founded(2, "Coral II", 0, 40)]),
+  it("fails the bar when carnivores live in only 3 of 5 seeds at 1×, though the rest passes", () => {
+    const lineUps = [THREE_NICHES, THREE_NICHES, OTHER_THREE];
+    const runs = [
+      ...fiveSeeds([created(0, "Coral", 100)], 0.5),
+      ...seedsEnding(...lineUps, THREE_WITHOUT_CARNIVORES, THREE_WITHOUT_CARNIVORES),
+      ...fiveSeeds([created(0, "Coral", 400)], 2),
+    ];
+
+    const bar = judgeBalanceBar(runs, DEFAULT_RATE);
+
+    expect(bar.carnivores.verdict).toBe("fail");
+    expect(bar.carnivores.finding).toBe("in 3 of 5 seeds");
+    expect(
+      [bar.collapse, bar.dial, bar.crowding, bar.niches, bar.differentEndings].map(
+        (c) => c.verdict,
+      ),
+    ).toEqual(["pass", "pass", "pass", "pass", "pass"]);
+    expect(bar.overall).toBe("fail");
+  });
+
+  it("passes Species in 3 different Niches in 4 of 5 seeds", () => {
+    const four = seedsEnding(THREE_NICHES, THREE_NICHES, OTHER_THREE, OTHER_THREE, GRAZERS_ONLY);
+
+    expect(judgeBalanceBar(four, DEFAULT_RATE).niches.verdict).toBe("pass");
+  });
+
+  it("fails it when no 3 Species in different Niches live in 4 of 5", () => {
+    const two = [GRAZER, HUNTER];
+    const runs = [
+      ...fiveSeeds([created(0, "Coral", 50)], 0.5),
+      ...seedsEnding(THREE_NICHES, THREE_NICHES, OTHER_THREE, two, two),
+      ...fiveSeeds([created(0, "Coral", 400)], 2),
+    ];
+
+    const bar = judgeBalanceBar(runs, DEFAULT_RATE);
+
+    expect(bar.niches.verdict).toBe("fail");
+    expect(bar.niches.finding).toBe("in 3 of 5 seeds");
+    expect(bar.carnivores.verdict).toBe("pass");
+    expect(bar.overall).toBe("fail");
+  });
+
+  it("the same set of Niches ending 4 of 5 seeds fails the different-endings condition, and 3 of 5 passes", () => {
+    const four = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, THREE_NICHES, OTHER_THREE);
+
+    expect(judgeBalanceBar(four, DEFAULT_RATE).differentEndings.verdict).toBe("fail");
+    expect(judgeBalanceBar(VARIED(), DEFAULT_RATE).differentEndings.verdict).toBe("pass");
+  });
+
+  it("leaves the different-endings condition unchecked with too few seeds to judge", () => {
+    // At 3 of 5, a single seed allows no seed at all to share its set of Niches.
+    expect(judgeBalanceBar(seedsEnding(THREE_NICHES), DEFAULT_RATE).differentEndings.verdict).toBe(
+      "not checked",
     );
-
-    expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("pass");
   });
 
-  it("fails when only 3 of 5 seeds keep 2 Species alive", () => {
-    const runs = [
-      run(1, BOTH_ALIVE),
-      run(2, CORAL_ALONE),
-      run(3, CORAL_ALONE),
-      run(4, BOTH_ALIVE),
-      run(5, BOTH_ALIVE),
-    ];
+  it("scales the different-endings condition to fewer than 5 seeds", () => {
+    const other = [GRAZER, HUNTER];
+    const judge = (runs: BarRun[]) => judgeBalanceBar(runs, DEFAULT_RATE).differentEndings.verdict;
 
-    expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("fail");
+    // 2 or 3 seeds allow one seed a set; 4 seeds allow two.
+    expect(judge(seedsEnding(THREE_NICHES, other))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES))).toBe("fail");
+    expect(judge(seedsEnding(THREE_NICHES, other, GRAZERS_ONLY))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other))).toBe("fail");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other, other))).toBe("pass");
+    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, other))).toBe("fail");
   });
 });
 
@@ -135,16 +245,20 @@ function fiveSeeds(species: readonly SpeciesEnding[], rate = 1): BarRun[] {
 }
 
 describe("the Balance Bar's conditions at the default Environment", () => {
-  it("judges the Species at Food regrowth 1×, whatever the other rates do", () => {
-    const runs = [...fiveSeeds(CORAL_ALONE, 0.5), ...fiveSeeds(BOTH_ALIVE, 1)];
+  it("judges carnivores and Niches at Food regrowth 1×, whatever the other rates do", () => {
+    const runs = [...fiveSeeds(GRAZERS_ONLY, 0.5), ...VARIED(), ...fiveSeeds(GRAZERS_ONLY, 2)];
+    const bar = judgeBalanceBar(runs, DEFAULT_RATE);
 
-    expect(judgeBalanceBar(runs, DEFAULT_RATE).species.verdict).toBe("pass");
+    expect(bar.carnivores.verdict).toBe("pass");
+    expect(bar.niches.verdict).toBe("pass");
   });
 
-  it("leaves the Species unchecked without runs at Food regrowth 1×", () => {
-    expect(judgeBalanceBar(fiveSeeds(BOTH_ALIVE, 2), DEFAULT_RATE).species.verdict).toBe(
-      "not checked",
-    );
+  it("leaves carnivores, Niches and endings unchecked without runs at Food regrowth 1×", () => {
+    const bar = judgeBalanceBar(fiveSeeds(THREE_NICHES, 2), DEFAULT_RATE);
+
+    expect(bar.carnivores.verdict).toBe("not checked");
+    expect(bar.niches.verdict).toBe("not checked");
+    expect(bar.differentEndings.verdict).toBe("not checked");
   });
 });
 
@@ -218,30 +332,37 @@ describe("the Balance Bar's Food regrowth dial", () => {
 });
 
 describe("the Balance Bar's overall verdict", () => {
-  const dialRising = (species: readonly SpeciesEnding[]): BarRun[] => [
+  const dialRising = (atDefault: readonly BarRun[]): BarRun[] => [
     ...fiveSeeds([created(0, "Coral", 100), created(1, "Blue", 10)], 0.5),
-    ...fiveSeeds(species),
+    ...atDefault,
     ...fiveSeeds([created(0, "Coral", 400), created(1, "Blue", 50)], 2),
   ];
 
   it("passes when every condition passes", () => {
-    expect(judgeBalanceBar(dialRising(BOTH_ALIVE), DEFAULT_RATE).overall).toBe("pass");
+    expect(judgeBalanceBar(dialRising(VARIED()), DEFAULT_RATE).overall).toBe("pass");
   });
 
   it("fails when any condition fails", () => {
-    expect(judgeBalanceBar(dialRising(CORAL_ALONE), DEFAULT_RATE).overall).toBe("fail");
+    expect(judgeBalanceBar(dialRising(fiveSeeds(CORAL_ALONE)), DEFAULT_RATE).overall).toBe("fail");
   });
 
   it("is not checked when a condition is unchecked and none fails", () => {
-    expect(judgeBalanceBar(fiveSeeds(BOTH_ALIVE), DEFAULT_RATE).overall).toBe("not checked");
+    expect(judgeBalanceBar(VARIED(), DEFAULT_RATE).overall).toBe("not checked");
   });
 });
 
 describe("the Balance Bar's conditions", () => {
   it("each say what they ask, at the default Food regrowth rate given", () => {
-    const { species, collapse, dial } = judgeBalanceBar(fiveSeeds(BOTH_ALIVE), 2);
+    const { collapse, dial, carnivores, niches, differentEndings } = judgeBalanceBar(
+      fiveSeeds(BOTH_ALIVE),
+      2,
+    );
 
-    expect(species.label).toBe("2 Species alive in 4 of 5 seeds, at 2×");
+    expect(carnivores.label).toBe("carnivores alive in 4 of 5 seeds, at 2×");
+    expect(niches.label).toBe("3 Species in different Niches in 4 of 5 seeds, at 2×");
+    expect(differentEndings.label).toBe(
+      "no one set of Niches ending more than 3 of 5 seeds, at 2×",
+    );
     expect(collapse.label).toBe("no collapse to 0 Boids in any seed, at 2×");
     expect(dial.label).toBe("Food regrowth dial, Boids at 0.5× < 1× < 2×");
   });
@@ -335,128 +456,35 @@ describe("the balance harness's report of how a seed ended", () => {
   });
 });
 
-// What the success criteria ask, reported beside the bar and not yet judged by it.
-const GRAZING: RecentFoodWeb = {
-  foodKept: 100,
-  killKept: 0,
-  carcassKept: 0,
-  kills: 0,
-  packKills: 0,
-};
-const HUNTING: RecentFoodWeb = {
-  foodKept: 0,
-  killKept: 100,
-  carcassKept: 0,
-  kills: 10,
-  packKills: 0,
-};
-const SCAVENGING: RecentFoodWeb = {
-  foodKept: 0,
-  killKept: 0,
-  carcassKept: 100,
-  kills: 0,
-  packKills: 0,
-};
-
-/** A living Species with the given Diet and recent Food Web. */
-function eating(
-  id: number,
-  name: string,
-  diet: number,
-  recentFoodWeb: RecentFoodWeb,
-): SpeciesEnding {
-  return { ...created(id, name, 50), averages: { ...AVERAGES, diet }, recentFoodWeb };
-}
-
-const GRAZER = eating(0, "Coral", 0.1, GRAZING);
-const HUNTER = eating(1, "Blue", 0.9, HUNTING);
-const SCAVENGER = eating(2, "Green", 0.6, SCAVENGING);
-const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
-const GRAZERS_ONLY = [GRAZER, eating(3, "Coral II", 0.1, GRAZING)];
-
-/** A living Species named "Species <id>" whose Boids average `power`. */
-function poweredSpecies(id: number, power: number): SpeciesEnding {
-  return { ...created(id, `Species ${id}`, 50), averages: { ...AVERAGES, power } };
-}
-
-/** One run per seed, ending with the given line-up of Species. */
-function seedsEnding(...lineUps: readonly (readonly SpeciesEnding[])[]): BarRun[] {
-  return lineUps.map((species, k) => run(k + 1, species));
-}
-
-describe("the success criteria", () => {
-  it("carnivores alive in 4 of 5 seeds pass the carnivore criterion", () => {
-    const four = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, THREE_NICHES, GRAZERS_ONLY);
-    const three = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, GRAZERS_ONLY, GRAZERS_ONLY);
-
-    expect(judgeSuccessCriteria(four, DEFAULT_RATE, []).carnivores.verdict).toBe("pass");
-    expect(judgeSuccessCriteria(three, DEFAULT_RATE, []).carnivores.verdict).toBe("fail");
-  });
-
-  it("Species in 3 different Niches in 4 of 5 seeds pass the Niche criterion", () => {
-    const four = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, THREE_NICHES, GRAZERS_ONLY);
-    const three = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, GRAZERS_ONLY, GRAZERS_ONLY);
-
-    expect(judgeSuccessCriteria(four, DEFAULT_RATE, []).niches.verdict).toBe("pass");
-    expect(judgeSuccessCriteria(three, DEFAULT_RATE, []).niches.verdict).toBe("fail");
-  });
-
-  it("the same set of Niches ending 4 of 5 seeds fails the different-endings criterion, and 3 of 5 passes", () => {
-    const other = [GRAZER, HUNTER];
-    const four = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, THREE_NICHES, other);
-    const three = seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, other, GRAZERS_ONLY);
-
-    expect(judgeSuccessCriteria(four, DEFAULT_RATE, []).differentEndings.verdict).toBe("fail");
-    expect(judgeSuccessCriteria(three, DEFAULT_RATE, []).differentEndings.verdict).toBe("pass");
-  });
-
-  it("leaves the different-endings criterion unchecked with too few seeds to judge", () => {
-    // At 3 of 5, a single seed allows no seed at all to share its set of Niches.
-    expect(
-      judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []).differentEndings.verdict,
-    ).toBe("not checked");
-  });
-
-  it("scales the different-endings criterion to fewer than 5 seeds", () => {
-    const other = [GRAZER, HUNTER];
-    const judge = (runs: BarRun[]) =>
-      judgeSuccessCriteria(runs, DEFAULT_RATE, []).differentEndings.verdict;
-
-    // 2 or 3 seeds allow one seed a set; 4 seeds allow two.
-    expect(judge(seedsEnding(THREE_NICHES, other))).toBe("pass");
-    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES))).toBe("fail");
-    expect(judge(seedsEnding(THREE_NICHES, other, GRAZERS_ONLY))).toBe("pass");
-    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other))).toBe("fail");
-    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, other, other))).toBe("pass");
-    expect(judge(seedsEnding(THREE_NICHES, THREE_NICHES, THREE_NICHES, other))).toBe("fail");
-  });
-
+describe("the success criteria, reported", () => {
   it("leaves the Runaway criterion unchecked without runs at the default rate", () => {
     const report = judgeSuccessCriteria(fiveSeeds(THREE_NICHES, 2), DEFAULT_RATE, []);
 
     expect(report.runaways.verdict).toBe("not checked");
   });
 
-  it("Power passes when three-quarters of each seed's Species are within 90–110", () => {
+  it("reports Power in balance in a seed when three-quarters of its Species are within 90–110", () => {
     const powered = [95, 100, 108, 130].map((power, k) => poweredSpecies(k, power));
+    const { power } = judgeSuccessCriteria(seedsEnding(powered), DEFAULT_RATE, []);
 
-    expect(judgeSuccessCriteria(seedsEnding(powered), DEFAULT_RATE, []).power.verdict).toBe("pass");
+    expect(power.verdict).toBe("reported");
+    expect(power.finding).toBe("in balance in 1 of 1 seeds; seed 1 Species 3 outside the band");
   });
 
-  it("Power fails and names the Species outside the band", () => {
+  it("reports Power out of balance, naming the Species outside the band", () => {
     const powered = [100, 130].map((power, k) => poweredSpecies(k, power));
     const { power } = judgeSuccessCriteria(seedsEnding(powered), DEFAULT_RATE, []);
 
-    expect(power.verdict).toBe("fail");
-    expect(power.finding).toContain("Species 1");
+    expect(power.verdict).toBe("reported");
+    expect(power.finding).toBe("in balance in 0 of 1 seeds; seed 1 Species 1 outside the band");
   });
 
   it("skips a seed with no Species alive when judging Power, and is not checked if all are skipped", () => {
     const dead = [created(0, "Coral", 0)];
     const powered = [poweredSpecies(0, 100)];
 
-    expect(judgeSuccessCriteria(seedsEnding(dead, powered), DEFAULT_RATE, []).power.verdict).toBe(
-      "pass",
+    expect(judgeSuccessCriteria(seedsEnding(dead, powered), DEFAULT_RATE, []).power.finding).toBe(
+      "in balance in 1 of 1 seeds; every Species within the band",
     );
     expect(judgeSuccessCriteria(seedsEnding(dead), DEFAULT_RATE, []).power.verdict).toBe(
       "not checked",
@@ -474,40 +502,64 @@ describe("the success criteria", () => {
     end: 0.9,
   });
 
-  it("a size or speed Runaway Trait at the default rate fails the Runaway criterion", () => {
+  it("reports a size or speed Runaway Trait at the default rate, and no other", () => {
     const runs = fiveSeeds(THREE_NICHES);
+    const runaways = (trait: Runaway["trait"]) =>
+      judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway(trait)]).runaways;
 
-    expect(judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("size")]).runaways.verdict).toBe(
-      "fail",
+    expect(runaways("size")).toMatchObject({ verdict: "reported", finding: "seed 1 Coral size" });
+    expect(runaways("sprintRating").finding).toBe("seed 1 Coral sprintRating");
+    expect(runaways("biteRating")).toMatchObject({ verdict: "reported", finding: "none flagged" });
+  });
+
+  it("passes it with Power out of the band and a Runaway size Trait, both reported", () => {
+    const strong = (lineUp: readonly SpeciesEnding[]) =>
+      lineUp.map((entry) => ({
+        ...entry,
+        averages: { ...AVERAGES, ...entry.averages, power: 130 },
+      }));
+    const atDefault = seedsEnding(
+      strong(THREE_NICHES),
+      strong(THREE_NICHES),
+      strong(THREE_NICHES),
+      strong(OTHER_THREE),
+      strong(OTHER_THREE),
     );
-    expect(
-      judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("sprintRating")]).runaways.verdict,
-    ).toBe("fail");
-    expect(judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("biteRating")]).runaways.verdict).toBe(
-      "pass",
+    const runs = [
+      ...fiveSeeds([created(0, "Coral", 100)], 0.5),
+      ...atDefault,
+      ...fiveSeeds([created(0, "Coral", 400)], 2),
+    ];
+
+    const report = judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("size")]);
+
+    expect(report.power.verdict).toBe("reported");
+    expect(report.power.finding).toContain("in balance in 0 of 5 seeds");
+    expect(report.runaways).toMatchObject({ verdict: "reported", finding: "seed 1 Coral size" });
+    expect(judgeBalanceBar(runs, DEFAULT_RATE).overall).toBe("pass");
+  });
+
+  it("reports carnivores and Niches at the other rates, naming 0.5× and 2×", () => {
+    const runs = [
+      ...seedsEnding(THREE_NICHES, GRAZERS_ONLY).map((entry) => ({ ...entry, rate: 0.5 })),
+      ...VARIED(),
+      ...seedsEnding(THREE_NICHES, OTHER_THREE, [GRAZER, HUNTER]).map((entry) => ({
+        ...entry,
+        rate: 2,
+      })),
+    ];
+
+    const { otherRates } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(otherRates.verdict).toBe("reported");
+    expect(otherRates.finding).toBe(
+      "at 0.5×, carnivores alive in 1 of 2 seeds and 3 Niches in 1 of 2; " +
+        "at 2×, carnivores alive in 3 of 3 seeds and 3 Niches in 2 of 3",
     );
   });
 
-  it("the success criteria never decide the bar's verdict", () => {
-    const failing = fiveSeeds(GRAZERS_ONLY);
-    const runs = [
-      ...fiveSeeds(
-        GRAZERS_ONLY.map((s) => ({ ...s, population: 10 })),
-        0.5,
-      ),
-      ...failing,
-      ...fiveSeeds(
-        GRAZERS_ONLY.map((s) => ({ ...s, population: 400 })),
-        2,
-      ),
-    ];
-    const report = judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("size")]);
-
-    expect(report.carnivores.verdict).toBe("fail");
-    expect(report.niches.verdict).toBe("fail");
-    expect(report.differentEndings.verdict).toBe("fail");
-    expect(report.runaways.verdict).toBe("fail");
-    expect(judgeBalanceBar(runs, DEFAULT_RATE).overall).toBe("pass");
+  it("leaves the other rates unchecked with runs at the default rate only", () => {
+    expect(judgeSuccessCriteria(VARIED(), DEFAULT_RATE, []).otherRates.verdict).toBe("not checked");
   });
 
   it("lists the Niches of the living Species by name, leaving out Species with none", () => {
@@ -519,6 +571,36 @@ describe("the success criteria", () => {
       ["Coral", "grazer"],
       ["Blue", "hunter"],
     ]);
+  });
+});
+
+describe("the feeding words criterion", () => {
+  // All they kept came from Swallowing, or from Drinking: above any share the words could ask.
+  const swallower = eating(5, "Grey", 0.9, { ...HUNTING, killKept: 0, swallowKept: 100 });
+  const drinker = eating(6, "Pink", 0.9, { ...HUNTING, killKept: 0, drinkKept: 100 });
+
+  it("names the swallower and drinker Species at the default rate, seed by seed", () => {
+    const runs = [
+      run(1, [GRAZER, swallower, drinker]),
+      run(2, THREE_NICHES),
+      run(3, [GRAZER, drinker]),
+      // Not at the default rate, so not counted.
+      run(1, [GRAZER, swallower], 2),
+    ];
+
+    const { feeding } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(feeding.verdict).toBe("reported");
+    expect(feeding.finding).toBe(
+      "1 swallower and 2 drinker Species, 3 in all, in 2 of 3 seeds: " +
+        "seed 1 Grey (swallower hunter), Pink (drinker hunter); seed 3 Pink (drinker hunter)",
+    );
+  });
+
+  it("says none when no Species swallows or drinks enough", () => {
+    const { feeding } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
+
+    expect(feeding.finding).toBe("0 swallower and 0 drinker Species, 0 in all, in 0 of 1 seeds");
   });
 });
 
@@ -625,7 +707,7 @@ describe("the deepest fall", () => {
 describe("the Balance Bar's crowding condition", () => {
   const withTwoTimesEnding = (coral: number): BarRun[] => [
     ...fiveSeeds([created(0, "Coral", 100), created(1, "Blue", 10)], 0.5),
-    ...fiveSeeds(BOTH_ALIVE, 1),
+    ...VARIED(),
     ...fiveSeeds([created(0, "Coral", coral), created(1, "Blue", 100)], 2),
   ];
 
