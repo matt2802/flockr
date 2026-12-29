@@ -284,6 +284,89 @@ describe("Speciation", () => {
     expect(new Set([...sizesOf(0), ...sizesOf(2)])).toEqual(new Set([2, 4]));
   });
 
+  describe("after a split, as both Species live on", () => {
+    // These Boids cruise, to find the Food that lets them reproduce; lean regrowth keeps their
+    // numbers, and the test, small, and starves some. Their peaks differ only in Player Attitude,
+    // which nothing steers by while the Player is away, so every peak lives alike.
+    const { cruiseSpeed } = PLAIN_HERBIVORE_SEED;
+    const peakAt = (count: number, playerAttitude: number): Peak => ({
+      count,
+      genome: { playerAttitude, cruiseSpeed },
+    });
+    const livingOn = (peaks: readonly Peak[], threshold: number, energyShare = 1) =>
+      worldOf(
+        speciesOf(peaks).map((boid) => ({ ...boid, energy: energyShare * (boid.energy ?? 0) })),
+        threshold,
+        {
+          environment: { mutationRate: 0, speciationThreshold: threshold, foodRegrowthRate: 0.2 },
+          foodPatches: [feast],
+        },
+      );
+    const isChild = (boid: WorldSnapshot["boids"][number]) => boid.lineageDepth > 0;
+
+    it("a Child belongs to its parent's new Species, and each Species' population is its Boids", () => {
+      const placed = 100;
+      const split = peakAt(2 * FOUNDING_MINIMUM.boids, 4);
+      // Half the usual Energy, so no Boid reproduces before the split.
+      const world = livingOn([peakAt(placed - split.count, -4), split], 0.05, 0.5);
+
+      world.advance(SPECIATION_CHECK_TICKS);
+      const atSplit = world.snapshot();
+      expect(atSplit.species).toHaveLength(2);
+      expect(atSplit.boids.some(isChild)).toBe(false);
+
+      // Every check up to the end of the Speciation pause, so neither Species splits again.
+      const checks = SPECIATION_PAUSE_TICKS / SPECIATION_CHECK_TICKS - 1;
+      for (let k = 0; k < checks; k++) {
+        world.advance(SPECIATION_CHECK_TICKS);
+        const snapshot = world.snapshot();
+        expect(snapshot.species).toHaveLength(2);
+        for (const entry of snapshot.species) {
+          expect(entry.population).toBe(boidsOf(snapshot, entry.id).length);
+        }
+        // No Mutation, so a Child has its parent's Genome: the peak it was born to tells its Species.
+        for (const boid of snapshot.boids) {
+          expect(boid.speciesId).toBe(
+            boid.genome.playerAttitude === split.genome.playerAttitude ? 1 : 0,
+          );
+        }
+      }
+
+      const end = world.snapshot();
+      expect(boidsOf(end, 1).some(isChild)).toBe(true);
+      expect(boidsOf(end, 0).some(isChild)).toBe(true);
+      // Some of the placed Boids have died.
+      expect(end.boids.filter((boid) => !isChild(boid)).length).toBeLessThan(placed);
+    });
+
+    it("a new Species with two peaks of its own waits out its Speciation pause before it splits", () => {
+      // Each of its peaks is twice the founding minimum, so either could found a Species.
+      const near = peakAt(2 * FOUNDING_MINIMUM.boids, 3);
+      const far = peakAt(2 * FOUNDING_MINIMUM.boids, 5);
+      // Far enough apart to split, once checked.
+      const threshold = divergence(wholeGenome(near.genome), wholeGenome(far.genome)) / 2;
+      const world = livingOn([peakAt(8 * FOUNDING_MINIMUM.boids, -4), near, far], threshold);
+
+      // Both of its peaks split off together at the first check, far from the parent's.
+      world.advance(SPECIATION_CHECK_TICKS);
+      const atSplit = world.snapshot();
+      expect(atSplit.species).toHaveLength(2);
+      expect(new Set(boidsOf(atSplit, 1).map((boid) => boid.genome.playerAttitude))).toEqual(
+        new Set([near.genome.playerAttitude, far.genome.playerAttitude]),
+      );
+
+      // Not checked again within its Speciation pause…
+      world.advance(SPECIATION_PAUSE_TICKS - SPECIATION_CHECK_TICKS);
+      expect(world.snapshot().species).toHaveLength(2);
+
+      // …and split at a check past it.
+      world.advance(2 * SPECIATION_CHECK_TICKS);
+      const snapshot = world.snapshot();
+      expect(snapshot.species).toHaveLength(3);
+      expect(snapshot.species[2]?.parentSpeciesId).toBe(1);
+    });
+  });
+
   it("never founds a Species past the most living Species, even when two could split at once", () => {
     // Species 1 and 3 each have two peaks; every other Species has a single Boid.
     const worldWith = (speciesCount: number) => {
