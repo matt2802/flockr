@@ -344,6 +344,55 @@ describe("Food bands", () => {
     expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(fleeingOnly, bushAt) - 10);
   });
 
+  it("is drawn to Food between its bands' edges by a blend strictly between its small-Food and rich-Food Attitudes", () => {
+    // Food of two of the Boid's own Mouthfuls: past the small band's edge, short of the rich one's.
+    const between = 2 * plainLaws.mouthful;
+    expect(between / plainLaws.mouthful).toBeGreaterThan(FOOD_BANDS.smallBelowMouthfuls);
+    expect(between / plainLaws.mouthful).toBeLessThan(FOOD_BANDS.richAboveMouthfuls);
+    // Ahead and off to one side, inside Sight, and too far to reach in the time.
+    const foodAt = { x: 530, y: 470 };
+    const patches: FoodPatch[] = [{ ...foodAt, radius: 2, richness: between }];
+    const distanceAfter = (bands: Partial<Genome>) => {
+      const at = boidAmong(bands, patches, 15);
+      return Math.hypot(at.x - foodAt.x, at.y - foodAt.y);
+    };
+
+    // Ignoring small Food and chasing rich Food, it is drawn to this Food, but less than a Boid
+    // that chases all Food as hard as it chases rich Food.
+    const blended = distanceAfter({ smallFoodAttitude: 0, richFoodAttitude: 2 });
+    const asSmall = distanceAfter({ smallFoodAttitude: 0, richFoodAttitude: 0 });
+    const asRich = distanceAfter({ smallFoodAttitude: 2, richFoodAttitude: 2 });
+    expect(blended).toBeLessThan(asSmall);
+    expect(blended).toBeGreaterThan(asRich);
+  });
+
+  it("of two Food it chases, heads for the one with the higher Attitude ÷ distance, not simply the nearer", () => {
+    // A crumb 40 units ahead and to the left, and a bush 70 units ahead and to the right.
+    const crumbTowards = -Math.PI / 6;
+    const bushTowards = Math.PI / 6;
+    const crumbAt = { x: 500 + 40 * Math.cos(crumbTowards), y: 500 + 40 * Math.sin(crumbTowards) };
+    const bushAt = { x: 500 + 70 * Math.cos(bushTowards), y: 500 + 70 * Math.sin(bushTowards) };
+    const patches: FoodPatch[] = [
+      { ...crumbAt, radius: 2, richness: crumb },
+      { ...bushAt, radius: 2, richness: bush },
+    ];
+    const headsForBush = (bands: Partial<Genome>) => {
+      const at = boidAmong({ ...farSight, ...bands }, patches, 40);
+      return (
+        Math.hypot(at.x - bushAt.x, at.y - bushAt.y) <
+        Math.hypot(at.x - crumbAt.x, at.y - crumbAt.y)
+      );
+    };
+
+    // Chasing both alike, it goes for the nearer crumb.
+    expect(headsForBush({ smallFoodAttitude: 1, richFoodAttitude: 1 })).toBe(false);
+    // Chasing the bush four times as hard, its Attitude ÷ distance beats the crumb's: it passes the
+    // nearer crumb by.
+    expect(headsForBush({ smallFoodAttitude: 0.5, richFoodAttitude: 2 })).toBe(true);
+    // Chasing the bush harder, but not by enough for the extra distance, it goes for the crumb.
+    expect(headsForBush({ smallFoodAttitude: 1.5, richFoodAttitude: 2 })).toBe(false);
+  });
+
   it("doesn't eat small Food it touches when it doesn't chase small Food", () => {
     expect(
       energyGainedFromOneFood({ smallFoodAttitude: 0, richFoodAttitude: 2 }, crumb),
@@ -406,7 +455,7 @@ describe("Food bands", () => {
     );
   }
 
-  it("a Boid that doesn't chase small Food moves and eats among rich Food exactly as one whose Food bands are equal", () => {
+  it("a Boid that ignores small Food moves and eats among rich Food exactly as one whose Food bands are equal", () => {
     // The richest Food a Patch grows is rich Food, well past the rich band's edge, to every Boid
     // here, the tiny size-1 Boid included, so the small-Food Attitude never counts.
     const sizes: Partial<Genome>[] = [
@@ -435,7 +484,7 @@ describe("Food bands", () => {
     }
   });
 
-  it("a Boid that doesn't chase rich Food moves and eats among small Food exactly as one whose Food bands are equal", () => {
+  it("a Boid that ignores rich Food moves and eats among small Food exactly as one whose Food bands are equal", () => {
     // The poorest Food a Patch grows is small Food, well short of the small band's edge, to every
     // Boid here, a size-15 Boid included, whose Mouthful is over a hundred times that Food, so the
     // rich-Food Attitude never counts.
