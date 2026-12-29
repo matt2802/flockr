@@ -127,8 +127,10 @@ describe("the default World", () => {
     expect(population(world.snapshot(), false)).toBe(0);
   });
 
-  // One carnivore alone in a herd, all of whose Boids Bite back (ADR 0006), is sometimes killed
-  // before it kills: about one Random Seed in three. So this asks for half of them, not each.
+  // One carnivore alone in a herd, all of whose Boids Bite back (ADR 0006), can be killed before it
+  // kills. With its Seed's exact Genome, hunting lost some ground in the size-balance changes (ADR
+  // 0011): it gained from a kill in 9 of these 10 Random Seeds before them and in 7 after, which is
+  // within chance. So the bar is half of the ten, not each, to leave room for seed luck.
   it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least half of ten Random Seeds", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
     // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It

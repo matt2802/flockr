@@ -148,9 +148,10 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   // ever, and a richer World splits more often. Raised to 0.19 in stage 2, where Divergence over
   // the reshaped Genome (ADR 0004) ran higher (ADR 0010). Lowered back in the size-balance retune
   // (ADR 0011): with Boids no longer drifting small, 0.19 all but stopped Speciation, so no second
-  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145 the
-  // default World founds about 20 to 50 Species in ten minutes, most of a Boid or two that soon
-  // die; at 0.125 Speciation came in bursts of hundreds at fast Food regrowth.
+  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145
+  // Classic founds a few Species in ten minutes at half the default Food regrowth, about 20 at the
+  // default and about 60 at twice it, most of a Boid or two that soon die; at 0.125 Speciation came
+  // in bursts of hundreds at fast Food regrowth.
   speciationThreshold: 0.145,
 };
 
@@ -230,10 +231,13 @@ export const CARCASS_ENERGY_PER_MASS = 40;
 export const REPRODUCTION_ENERGY_PER_MASS = 60;
 
 /**
- * The power of Mass that the Energy needed for Reproduction grows with (ADR 0011). Below 1, as living
- * costs and Digestion grow with LIVING_MASS_EXPONENT, so a small Boid no longer breeds proportionally
- * faster on the same Food, and so no longer evolves faster. At Mass 1 any value gives today's
- * REPRODUCTION_ENERGY_PER_MASS. The retune may move it between 0.75 and 1.
+ * The power of Mass that the Energy needed for Reproduction grows with (ADR 0011). Below 1, as
+ * Digestion and the Mass-scaled part of living cost grow with LIVING_MASS_EXPONENT, so a small Boid
+ * no longer breeds proportionally faster on the same Food, and so no longer evolves faster. A full
+ * store does not last the same time at every size: Power's share of living cost is the same at any
+ * Mass (POWER_MASS_EXPONENT), so it weighs more on a small Boid's store, and a big Boid's lasts
+ * longer. At Mass 1 any value gives today's REPRODUCTION_ENERGY_PER_MASS. The retune may move it
+ * between 0.75 and 1.
  */
 export const REPRODUCTION_MASS_EXPONENT = 0.75;
 
@@ -265,16 +269,22 @@ export const PLAIN_FLAT_TRAIT_COSTS = 50 * 0.0001 + ((4 * Math.PI) / 3) * 0.001 
 export const LIVING_ENERGY_PER_MASS = 0.018 + PLAIN_FLAT_TRAIT_COSTS;
 
 /**
- * The share of a Boid's living cost that grows with its Power (ADR 0010): the rest is the same at
- * any Power. A Boid's living cost is scaled by (1 − this) + this × Power / PLAIN_POWER, so a Boid of
- * Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat Sight and Bite costs'
- * share of a plain Boid's living cost, which Power's share took over.
+ * The share of a Mass 1 Boid's living cost that grows with its Power (ADR 0010): the rest is the
+ * same at any Power. A Boid of Mass m and Power P pays, each tick (ADR 0011),
+ *
+ *   LIVING_ENERGY_PER_MASS × ((1 − this) × m^LIVING_MASS_EXPONENT
+ *                            + this × m^POWER_MASS_EXPONENT × P / PLAIN_POWER),
+ *
+ * so a Mass 1 Boid of Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat
+ * Sight and Bite costs' share of a plain Boid's living cost, which Power's share took over.
  */
 export const POWER_SHARE_OF_LIVING = PLAIN_FLAT_TRAIT_COSTS / LIVING_ENERGY_PER_MASS;
 
 /**
- * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
- * Boids are cheap to keep alive and a big Boid's Energy Capacity outlasts its upkeep in a famine.
+ * The power of Mass that living costs, Power's share aside, grow with. Below 1, like real metabolic
+ * scaling, so small Boids are cheap to keep alive. While REPRODUCTION_MASS_EXPONENT equals it, a
+ * Boid's store grows with Mass as this part of living cost does, so this part gives a big Boid no
+ * edge in a famine: what edge it has comes from Power's share, the same at any Mass.
  */
 export const LIVING_MASS_EXPONENT = 0.75;
 

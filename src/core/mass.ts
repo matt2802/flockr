@@ -136,9 +136,11 @@ const GUT_CAPACITY_PER_MASS = GUT_CAPACITY_DIGESTION_TICKS * DIGESTION_ENERGY_PE
 
 /**
  * The Energy at which a Boid of `mass` reproduces. It grows with Mass to REPRODUCTION_MASS_EXPONENT,
- * as living costs and Digestion do (ADR 0011), so a small Boid needs less Energy in absolute terms
- * but takes about as long to earn it as a big one, and breeds no faster for its size. A big Boid
- * needs and stores more Energy, which lasts it about as long against a famine.
+ * as Digestion and the Mass-scaled part of living cost do (ADR 0011), so a small Boid needs less
+ * Energy in absolute terms but takes about as long to earn it as a big one, and breeds no faster
+ * for its size. A big Boid needs and stores more Energy, and its store lasts longer against a
+ * famine: Power's share of living cost is the same at any Mass, so it weighs more on a small Boid's
+ * store.
  */
 export function reproductionEnergyOf(mass: number): number {
   return REPRODUCTION_ENERGY_PER_MASS * mass ** REPRODUCTION_MASS_EXPONENT;
@@ -237,12 +239,14 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * - its healing, run every tick it is wounded (a power of Mass).
  *
  * The rest are worked out from the cached Mass where they are read. Most are one multiplication
- * (Reproduction Energy, Energy Capacity, Gut capacity, the Mouthful, maximum Health, the Energy it
- * is worth at Death), which costs about what reading a buffer does, and every cached buffer has to
- * be grown and copied as Boids are added and die. Eating Time is a power but is read once per
- * Mouthful, not every tick, and Thicket's slowing is read only for the Boids in Thicket. Either
- * way a law gives the same number cached or not, since both are worked out by the same law from
- * the same Mass.
+ * (Gut capacity, the Mouthful, maximum Health, the Energy it is worth at Death), which costs about
+ * what reading a buffer does, and every cached buffer has to be grown and copied as Boids are added
+ * and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
+ * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
+ * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
+ * shows the cost matters. Eating Time is a power but is read once per Mouthful, not every tick, and
+ * Thicket's slowing is read only for the Boids in Thicket. Either way a law gives the same number
+ * cached or not, since both are worked out by the same law from the same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;

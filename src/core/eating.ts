@@ -152,9 +152,10 @@ function askForMouthful(
 
 /**
  * Boid `i` swallows a Mouthful of `taken` Energy, keeping `share` of it by its Diet: what it keeps
- * goes into its Gut, and it is held still for its Eating Time, or for the part of it that its
- * Mouthful is of a whole one (ADR 0005). `foodRichness` is the Food Richness of the Food it is
- * eating, or 0 for a Carcass or a kill. Returns what it kept.
+ * goes into its Gut, and it is held still for the whole fixed part of its Eating Time plus the
+ * share of the rest that `taken` is of a whole Mouthful (`heldTicksOf`; ADR 0005, ADR 0011).
+ * `foodRichness` is the Food Richness of the Food it is eating, or 0 for a Carcass or a kill.
+ * Returns what it kept.
  */
 function swallow(
   eaters: MouthfulEaters,
