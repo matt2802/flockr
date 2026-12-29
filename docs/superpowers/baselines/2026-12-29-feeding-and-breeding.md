@@ -118,3 +118,33 @@ Kills per minute, the mean over 5 seeds with the range of runs beside it:
 | Canyons     | 103 (93–109)  | 214 (177–240) | 284 (94–500)  |
 | Oasis       | 62.1 (37–82)  | 133 (83–185)  | 247 (179–306) |
 | Riverlands  | 78.5 (55–112) | 163 (91–225)  | 328 (231–439) |
+
+## Gestation mechanism check
+
+The build is stage 3's core plus Gestation alone (a6490fc), with the spec's starting values: `GESTATION_PER_CAPACITY_FILL` 1 and `GESTATION_MASS_EXPONENT` 0.25. The runs are `npm run balance -- --landscape <name> --seeds 1,2,3,4,5 --rates 1`: 5 Random Seeds, 36,000 ticks, Food regrowth 1×. The stage 3 rows are the first section above, on a096955. Both were run on arm64 (`uname -m`). Outputs are kept outside the repo, in the scratchpad.
+
+**The stop rule** trips only if the median deepest fall at 1× is deeper than stage 3's by more than 10 percentage points on both Landscapes.
+
+### Classic, 1×
+
+| Run                 | Deepest fall, median / worst | Each seed's fall (1 to 5) | Mean Boids at the end | Carnivores alive (of 5) | Digestion paused at capacity | Boids waiting on Gestation |
+| ------------------- | ---------------------------- | ------------------------- | --------------------- | ----------------------- | ---------------------------- | -------------------------- |
+| Stage 3             | 47% / 60%                    | 47, 60, 52, 24, 44        | 273                   | 5                       | 0.00%                        | not reported               |
+| Stage 3 + Gestation | 35% / 52%                    | 28, 52, 37, 33, 35        | 338                   | 5                       | 0.00%                        | 8.83% of Boid-ticks        |
+
+### Archipelago, 1×
+
+| Run                 | Deepest fall, median / worst | Each seed's fall (1 to 5) | Mean Boids at the end | Carnivores alive (of 5) | Digestion paused at capacity | Boids waiting on Gestation |
+| ------------------- | ---------------------------- | ------------------------- | --------------------- | ----------------------- | ---------------------------- | -------------------------- |
+| Stage 3             | 20% / 29%                    | 29, 25, 18, 17, 20        | 475                   | 5                       | 0.00%                        | not reported               |
+| Stage 3 + Gestation | 17% / 47%                    | 4, 12, 47, 19, 17         | 555                   | 4                       | 0.00%                        | 0.83% of Boid-ticks        |
+
+"Carnivores alive" is the harness's per-checkpoint count at the last checkpoint (every Boid with Diet above 0.5). "Boids waiting on Gestation" is the harness's "Boids waiting with Energy enough to reproduce" line, which Gestation added, so stage 3 has no figure.
+
+### Verdict
+
+**The rule did not trip.** The median fall was 12 points shallower on Classic (47% to 35%) and 3 points shallower on Archipelago (20% to 17%), against a limit of 10 points deeper on both. Gestation alone does not make populations crash: mean Boids at the end rose on both Landscapes (273 to 338, 475 to 555).
+
+Two things to note, neither of which trips the rule. Archipelago's worst fall deepened from 29% to 47% (seed 3, a Violet collapse after tick 27,000). One Archipelago seed ended with no carnivore (4 of 5, against 5 of 5). Both are one seed in five.
+
+No probe was needed, and no tunable changed. The spec's starting values stay.
