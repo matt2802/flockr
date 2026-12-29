@@ -288,7 +288,7 @@ The rule: each share is the higher of 0.25 and the highest baseline share rounde
 - **Swallower share: 0.95.** The highest swallowed share was 92.8% (Archipelago, 2×, seed 4 Sand II).
 - **Drinker share: 0.25.** The highest drunk share was 1.5% (Canyons, 0.5×, seed 3 Coral III), so the spec's quarter stands.
 
-These are fixed in `NICHE_RULES` and the retune may not move them.
+These are fixed in `NICHE_RULES` against this baseline. The retune may lower them only as its last lever before reporting that it can't reach the gate, never below 0.25, and it records why.
 
 **The swallower share is a concern for the retune.** At 0.95, a swallower must keep at least 95% of its Energy from Swallowing. That makes it a meat specialist, so "swallower omnivore" can't occur. Many baseline hunters already swallow most of what they eat: at the provisional 0.25, 11 Archipelago Species at 1× read "swallower", across all 5 seeds. At 0.95, the reported aim of at least one swallower at 1× needs a near-pure swallower. The word adds no Niche the gate can count unless the retune produces one.
 

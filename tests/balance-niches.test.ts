@@ -84,9 +84,9 @@ describe("the balance harness's Niches", () => {
     const { swallowerShare, drinkerShare } = NICHE_RULES;
 
     it("a Species keeping at least the swallower share from Swallowing is a swallower", () => {
-      // Out of 100 kept: the swallower share from Swallowing, the rest from Food.
+      // Out of 100 kept: the swallower share from Swallowing, the rest from kills, so it hunts at any share.
       const swallowKept = 100 * swallowerShare;
-      const niche = nicheOf(recent({ swallowKept, foodKept: 100 - swallowKept }), {
+      const niche = nicheOf(recent({ swallowKept, killKept: 100 - swallowKept, kills: 5 }), {
         ...average,
         mass: 3,
       });
@@ -98,7 +98,7 @@ describe("the balance harness's Niches", () => {
 
     it("a Species keeping less than the swallower share from Swallowing is no swallower", () => {
       const swallowKept = 100 * swallowerShare - 5;
-      const niche = nicheOf(recent({ swallowKept, foodKept: 100 - swallowKept }), {
+      const niche = nicheOf(recent({ swallowKept, killKept: 100 - swallowKept, kills: 5 }), {
         ...average,
         mass: 3,
       });
