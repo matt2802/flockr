@@ -452,7 +452,7 @@ export const HUNGER_FADE_WIDTH = 0.2;
 export const SPRINT_PULL_LEVEL = 0.1;
 /** Ticks for a Boid's Alarm to halve with nothing to renew it: two seconds at normal speed. */
 export const ALARM_HALF_LIFE_TICKS = 120;
-/** The share of a fleeing flockmate's Alarm a Boid that sees it takes on. Below 1, so each step through the flock passes on less, and a stampede spreads and then dies out. */
+/** The share of a fleeing flockmate's Alarm a Boid that sees it takes on. Below 1, so each flockmate it passes through passes on less, and a stampede spreads and then dies out. */
 export const ALARM_PASSED_ON_SHARE = 0.6;
 /** Alarm × Alarm response at or above which a Boid sprints, if it may. */
 export const ALARM_SPRINT_LEVEL = 0.5;

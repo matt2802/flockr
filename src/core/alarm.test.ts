@@ -95,7 +95,7 @@ describe("Alarm", () => {
     expect(outOfSight?.alarm).toBe(0);
   });
 
-  it("spreads to a Boid that sees a fleeing flockmate, passing on less at each step", () => {
+  it("spreads to a Boid that sees a fleeing flockmate, passing on less at each flockmate", () => {
     // In a line heading east: A sees the victim, B sees only A ahead of it, and C only B.
     const flockmate = herbivore(2);
     const world = createWorld({
@@ -226,8 +226,20 @@ describe("Alarm", () => {
     // The hunter Bites on the first tick, then is taken away before the second.
     world.submit({ type: "removeBoids", tick: 1, x: 526, y: 490, radius: 1 });
     world.advance(2);
-    const alarmed = world.snapshot().boids.filter((boid) => boid.alarm > 0.99);
-    expect(alarmed.length).toBeGreaterThan(0);
+    // The herd, after the victim, which is left first now the hunter is gone.
+    const seenBite = world.snapshot().boids.slice(1);
+    expect(seenBite.filter((boid) => boid.alarm > 0.99).length).toBeGreaterThan(0);
+    expect(seenBite.filter((boid) => boid.alarm === 0).length).toBeGreaterThan(0);
+
+    // A tick later Alarm has spread to Boids that didn't see the Bite: a Boid that saw it still
+    // holds nearly all of it, so one holding no more than ALARM_PASSED_ON_SHARE took it from a
+    // fleeing flockmate.
+    world.advance(1);
+    const passedOn = world
+      .snapshot()
+      .boids.slice(1)
+      .filter((boid) => boid.alarm > 0 && boid.alarm <= ALARM_PASSED_ON_SHARE + 1e-9);
+    expect(passedOn.length).toBeGreaterThan(0);
 
     // Twenty Alarm half-lives (2,400 ticks at the default half-life): long enough for any Alarm
     // that only fades to fall to nothing, however many times it was passed on first.
