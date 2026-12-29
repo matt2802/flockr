@@ -129,9 +129,13 @@ describe("the default World", () => {
 
   // One carnivore alone in a herd, all of whose Boids Bite back (ADR 0006), can be killed before it
   // kills. With its Seed's exact Genome, hunting lost some ground in the size-balance changes (ADR
-  // 0011): it gained from a kill in 9 of these 10 Random Seeds before them and in 7 after, which is
-  // within chance. So the bar is half of the ten, not each, to leave room for seed luck.
-  it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least half of ten Random Seeds", () => {
+  // 0011), and more in Movement and Drives: over Random Seeds 1 to 100 it gains from a kill in
+  // about half, on arm64 and on x64 alike (49 and 50), against about 60 before. A bar of half of
+  // ten seeds sat on that rate, so one seed that differs from arm64 to x64 (#105) decided it. The
+  // bar is a third of forty seeds: as far below the rate as half of ten was below the 70% before,
+  // to leave room for seed luck, while a carnivore that kills in a quarter of seeds, about 10 of
+  // the 40, falls short of it.
+  it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least a third of forty Random Seeds", () => {
     // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
     // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
     // starts with Energy enough to hunt for the whole time, but not to reproduce. It is placed with
@@ -182,10 +186,10 @@ describe("the default World", () => {
       return false;
     }
 
-    const randomSeeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const randomSeeds = Array.from({ length: 40 }, (_, index) => index + 1);
     const gaining = randomSeeds.filter(gainsEnergyFromAKill);
     expect(gaining.length, `gained in Random Seeds ${gaining.join(", ")}`).toBeGreaterThanOrEqual(
-      randomSeeds.length / 2,
+      randomSeeds.length / 3,
     );
   });
 });
