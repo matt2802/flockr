@@ -12,8 +12,11 @@ import type { Obstacle, SpeciesDefinition } from "./world";
  */
 export const PLAIN_PHYSIQUE = {
   sprintSpeed: 1.5,
-  // Ticks of sprinting a plain Boid's full Stamina pool lasts: three seconds at normal speed.
-  staminaTicks: 180,
+  // Ticks of sprinting a plain Boid's full Stamina pool lasts: a second and a half at normal
+  // speed, a burst rather than a run. At three seconds 15 of 17 hunters shed Stamina below a
+  // plain Boid's for its Power, and carnivores died out at 2× Food regrowth in most seeds of
+  // Archipelago and Canyons (the stage 3 retune).
+  staminaTicks: 90,
   sightRange: 50,
   sightConeWidthRadians: (Math.PI * 4) / 3,
   bite: 1,
@@ -104,7 +107,7 @@ export const DEFAULT_SEED: Genome = {
   staminaRating: 10,
   // The Movement and Drives Traits start near their neutral values, not on them, so every
   // mechanism is In Play and evolution can move them. Neutral is cruise speed 1, Hunger threshold
-  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them.
+  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them but its Cruise speed.
   cruiseSpeed: 0.9,
   hungerThreshold: 0.1,
   alarmResponse: 0.2,
@@ -684,6 +687,10 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
+  // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
+  // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
+  // (the stage 3 retune), and evolution can still speed it back up.
+  cruiseSpeed: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,
