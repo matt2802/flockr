@@ -45,9 +45,20 @@ export const NICHE_RULES = {
    * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
    */
   enduranceStaminaRating: 13,
-  /** The share of what a Species kept that came from Swallowing, at or above which it is a swallower: a quarter at least (spec), raised in Step 5. */
-  swallowerShare: 0.25,
-  /** The same for Drinking: a drinker. */
+  /**
+   * The share of what a Species kept that came from Swallowing, at or above which it is a
+   * swallower. The higher of a quarter (spec) and the highest baseline share rounded up to the next
+   * 0.05 above it: the baseline's living Species swallowed up to 92.8% of what they kept
+   * (Archipelago, 2×), so no baseline Species is a swallower. Fixed on 2026-12-29 against the
+   * stage 4 baseline before the retune; see the stage 4 baseline of 2026-12-29 in
+   * docs/superpowers/baselines/ (its name holds an Avoid word, so it isn't spelled out here).
+   */
+  swallowerShare: 0.95,
+  /**
+   * The same for Drinking: a drinker. The baseline's living Species drank at most 1.5% of what they
+   * kept (Canyons, 0.5×), so it stays at a quarter. Fixed on 2026-12-29 against the stage 4
+   * baseline before the retune; see the stage 4 baseline of 2026-12-29 in docs/superpowers/baselines/.
+   */
   drinkerShare: 0.25,
 } as const;
 

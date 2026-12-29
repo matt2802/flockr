@@ -84,27 +84,27 @@ describe("the balance harness's Niches", () => {
     const { swallowerShare, drinkerShare } = NICHE_RULES;
 
     it("a Species keeping at least the swallower share from Swallowing is a swallower", () => {
-      // Out of 100 kept: half from Food, the rest from Swallowing and Carcasses.
-      const swallowKept = 100 * swallowerShare + 5;
-      const niche = nicheOf(recent({ foodKept: 50, swallowKept, carcassKept: 50 - swallowKept }), {
+      // Out of 100 kept: the swallower share from Swallowing, the rest from Food.
+      const swallowKept = 100 * swallowerShare;
+      const niche = nicheOf(recent({ swallowKept, foodKept: 100 - swallowKept }), {
         ...average,
         mass: 3,
       });
 
       expect(niche?.swallower).toBe(true);
       expect(niche?.drinker).toBe(false);
-      expect(niche?.label).toBe("large swallower omnivore");
+      expect(niche?.label).toBe("large swallower hunter");
     });
 
     it("a Species keeping less than the swallower share from Swallowing is no swallower", () => {
       const swallowKept = 100 * swallowerShare - 5;
-      const niche = nicheOf(recent({ foodKept: 80 - swallowKept, swallowKept, carcassKept: 20 }), {
+      const niche = nicheOf(recent({ swallowKept, foodKept: 100 - swallowKept }), {
         ...average,
         mass: 3,
       });
 
       expect(niche?.swallower).toBe(false);
-      expect(niche?.label).toBe("large omnivore");
+      expect(niche?.label).toBe("large hunter");
     });
 
     it("a Species keeping at least the drinker share from Drinking is a drinker, and its drinks are live meat", () => {
