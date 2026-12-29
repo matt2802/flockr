@@ -93,8 +93,8 @@ describe("Energy", () => {
 
   it("charges speed through Power alone when moving is free, however heavy the Boid", () => {
     // Speed and Bite Ratings swapped, so each pair has the same Power, and neither adds Mass.
-    const fastBuild = { speedRating: 15, biteRating: 5 };
-    const slowBuild = { speedRating: 5, biteRating: 15 };
+    const fastBuild = { sprintRating: 15, biteRating: 5 };
+    const slowBuild = { sprintRating: 5, biteRating: 15 };
     const heavy = { size: 12, toughnessRating: 20 };
     const [slow = NaN, fast = NaN, bigAndSlow = NaN, bigAndFast = NaN] = livingCostOf([
       slowBuild,
@@ -112,7 +112,7 @@ describe("Energy", () => {
   it("costs a heavier Boid more Upkeep for living, but less than in proportion to its Mass", () => {
     // Heavier by size, and heavier by Toughness at one size, its Bite Rating lowered as its
     // Toughness Rating rises so that its Power stays the same and only its Mass changes.
-    const allInToughnessAndBite = { speedRating: 0, sightRating: 0, toughnessRating: 20 };
+    const allInToughnessAndBite = { sprintRating: 0, sightRating: 0, toughnessRating: 20 };
     const { power } = physiqueOf({
       ...PLAIN_HERBIVORE_SEED,
       ...allInToughnessAndBite,
@@ -158,8 +158,8 @@ describe("Energy", () => {
     const slowAndFast = {
       ...roomy,
       boids: [
-        boidAt(300, 300, { speedRating: ratingOf("speedRating", 0.5) }),
-        boidAt(700, 700, { speedRating: ratingOf("speedRating", 3) }),
+        boidAt(300, 300, { sprintRating: ratingOf("sprintRating", 0.5) }),
+        boidAt(700, 700, { sprintRating: ratingOf("sprintRating", 3) }),
       ],
     };
     const [slowWhenMovingIsFree = NaN, fastWhenMovingIsFree = NaN] = spentOver({
@@ -177,9 +177,9 @@ describe("Energy", () => {
 
   it("costs a big, fast Boid more Upkeep for moving than a big, slow one or a small, fast one", () => {
     const [bigAndFast = NaN, bigAndSlow = NaN, smallAndFast = NaN] = movingCostOf([
-      { size: 10, speedRating: ratingOf("speedRating", 3) },
-      { size: 10, speedRating: ratingOf("speedRating", 1) },
-      { size: 3, speedRating: ratingOf("speedRating", 3) },
+      { size: 10, sprintRating: ratingOf("sprintRating", 3) },
+      { size: 10, sprintRating: ratingOf("sprintRating", 1) },
+      { size: 3, sprintRating: ratingOf("sprintRating", 3) },
     ]);
 
     expect(bigAndFast).toBeGreaterThan(bigAndSlow);

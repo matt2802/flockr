@@ -22,9 +22,9 @@ const roomy = {
 
 // Mass 0.25 and 4: a sixteenfold difference. Slow, so each turns tightly enough to keep finding
 // the Food of a small Patch.
-const SLOW_SPEED_RATING = ratingOf("speedRating", 0.5);
-const SMALL: Partial<Genome> = { size: 2, toughnessRating: 0, speedRating: SLOW_SPEED_RATING };
-const BIG: Partial<Genome> = { size: 8, toughnessRating: 0, speedRating: SLOW_SPEED_RATING };
+const SLOW_SPEED_RATING = ratingOf("sprintRating", 0.5);
+const SMALL: Partial<Genome> = { size: 2, toughnessRating: 0, sprintRating: SLOW_SPEED_RATING };
+const BIG: Partial<Genome> = { size: 8, toughnessRating: 0, sprintRating: SLOW_SPEED_RATING };
 // Sight all round: every Sight shape at its widest.
 const ALL_ROUND = 1;
 
@@ -80,7 +80,7 @@ describe("Sated", () => {
     const generalist = {
       size: 1.5,
       toughnessRating: 0,
-      speedRating: 0,
+      sprintRating: 0,
       sightShape: ALL_ROUND,
       diet: 0.3,
     };
@@ -128,7 +128,7 @@ describe("Sated", () => {
     const generalist = {
       size: 1.5,
       toughnessRating: 0,
-      speedRating: 0,
+      sprintRating: 0,
       sightShape: ALL_ROUND,
       diet: 0.45,
       smallFoodAttitude: 0,
@@ -222,7 +222,7 @@ describe("Digestion", () => {
     // no Mouthful ever finds a Food too small for it. It sees all round, so it circles back to the
     // pile once it has room again. It starts hungry, and is followed only until it reproduces, so it
     // eats alone.
-    const tiny = { size: 1.5, toughnessRating: 0, speedRating: 0, sightShape: ALL_ROUND };
+    const tiny = { size: 1.5, toughnessRating: 0, sprintRating: 0, sightShape: ALL_ROUND };
     const world = createWorld({
       ...roomy,
       foodPatches: Array.from({ length: 5 }, () => ({

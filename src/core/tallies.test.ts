@@ -35,7 +35,7 @@ const HUNTER: Partial<Genome> = {
   similarAttitude: 5,
   largerAttitude: 5,
   herding: 0,
-  speedRating: 0,
+  sprintRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),
   carcassAttitude: 1,
@@ -86,7 +86,7 @@ describe("Tallies", () => {
         // Starves on its first tick.
         placed(800, 200, {}, { energy: 0.001 }),
         // Bitten to Death on its first tick.
-        placed(500, 500, { biteRating: 0, speedRating: 0 }, { health: 0.5 }),
+        placed(500, 500, { biteRating: 0, sprintRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
       ],
       3,
@@ -119,7 +119,7 @@ describe("Tallies", () => {
             smallFoodAttitude: 0,
             richFoodAttitude: 0,
             carcassAttitude: 1,
-            speedRating: 0,
+            sprintRating: 0,
             biteRating: 0,
           },
           {
@@ -127,7 +127,7 @@ describe("Tallies", () => {
           },
         ),
         // Bitten to Death on its first tick by a hunter that eats it.
-        placed(500, 500, { biteRating: 0, speedRating: 0 }, { health: 0.5 }),
+        placed(500, 500, { biteRating: 0, sprintRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
       ],
       2,
@@ -158,7 +158,7 @@ describe("Tallies", () => {
         {
           name: "Prey",
           colour: "#7fd4ff",
-          seed: { size: 1, toughnessRating: 0, biteRating: 0, speedRating: 0 },
+          seed: { size: 1, toughnessRating: 0, biteRating: 0, sprintRating: 0 },
         },
         { name: "Hunters", colour: "#ff7f7f", seed: { ...hunter, toughnessRating: 0 } },
       ],
@@ -198,7 +198,7 @@ describe("Tallies", () => {
         placed(500, 500, {
           toughnessRating: ratingOf("toughnessRating", 2),
           biteRating: ratingOf("biteRating", 1),
-          speedRating: 0,
+          sprintRating: 0,
         }),
         placed(
           494,
@@ -221,7 +221,7 @@ describe("Tallies", () => {
     // Heavy and fast, it wants to turn round to the Food behind it but turns only a little a tick.
     const heavy: Partial<Genome> = {
       size: 12,
-      speedRating: ratingOf("speedRating", 3),
+      sprintRating: ratingOf("sprintRating", 3),
       ...sightOf(40, 2 * Math.PI),
     };
     const food = { x: 470, y: 500, radius: 0.01 };
@@ -239,7 +239,7 @@ describe("Tallies", () => {
       smallFoodAttitude: 0,
       richFoodAttitude: 0,
       playerAttitude: 0,
-      speedRating: ratingOf("speedRating", 1),
+      sprintRating: ratingOf("sprintRating", 1),
     };
     const world = createWorld({
       ...roomy,

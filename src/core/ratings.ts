@@ -12,21 +12,23 @@ import {
 // The Rating maths: how Ratings and Sight shape give a Boid's physical quantities, and its Power.
 
 export const RATING_NAMES = [
-  "speedRating",
+  "sprintRating",
   "sightRating",
   "biteRating",
   "toughnessRating",
+  "staminaRating",
 ] as const;
 export type RatingName = (typeof RATING_NAMES)[number];
 
-/** The Traits the Rating maths reads: the four Ratings and Sight shape. */
+/** The Traits the Rating maths reads: the five Ratings and Sight shape. */
 export type RatingTraits = { readonly [Name in RatingName]: number } & {
   readonly sightShape: number;
 };
 
 /** A Boid's physical quantities and Power, from its Ratings and Sight shape. */
 export interface Physique {
-  readonly speed: number; // World units per tick
+  readonly sprintSpeed: number; // World units per tick
+  readonly staminaTicks: number; // ticks of sprinting a full Stamina pool lasts
   readonly sightRange: number; // World units, before Thicket
   readonly sightConeWidthRadians: number;
   readonly bite: number; // Health per Bite before Toughness
@@ -115,11 +117,12 @@ export function sightRangeOf(sightRating: number, sightConeWidthRadians: number)
 export function physiqueOf(traits: RatingTraits): Physique {
   const cone = sightConeWidthOf(traits.sightShape);
   return {
-    speed: quantityOf("speedRating", traits.speedRating),
+    sprintSpeed: quantityOf("sprintRating", traits.sprintRating),
     sightRange: sightRangeOf(traits.sightRating, cone),
     sightConeWidthRadians: cone,
     bite: quantityOf("biteRating", traits.biteRating),
     toughness: quantityOf("toughnessRating", traits.toughnessRating),
+    staminaTicks: quantityOf("staminaRating", traits.staminaRating),
     power: powerOf(traits),
   };
 }

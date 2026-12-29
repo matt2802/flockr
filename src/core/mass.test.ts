@@ -4,7 +4,7 @@ import { createWorld, massLawsOf, PLAIN_HERBIVORE_SEED, ratingOf } from ".";
 describe("The Genome query", () => {
   it("gives what Mass sets for a Genome just as a Boid grown from it has it in a World", () => {
     const genome = {
-      speedRating: ratingOf("speedRating", 3),
+      sprintRating: ratingOf("sprintRating", 3),
       size: 6,
       toughnessRating: ratingOf("toughnessRating", 0.5),
     };

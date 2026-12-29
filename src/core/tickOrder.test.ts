@@ -62,14 +62,14 @@ const HUNTER: Partial<Genome> = {
   similarAttitude: 5,
   largerAttitude: 5,
   herding: 0,
-  speedRating: 0,
+  sprintRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
 };
 // Bites nothing back, and is slow, so a hunter behind it stays touching it.
-const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0, size: 8 };
+const DOOMED: Partial<Genome> = { biteRating: 0, sprintRating: 0, size: 8 };
 
 describe("the order a Tick runs in", () => {
   // Eating comes before spending Energy.
@@ -114,7 +114,7 @@ describe("the order a Tick runs in", () => {
     // Bigger than the grazer, so its smaller Attitude makes it chase it. It ignores Food.
     const biter: Partial<Genome> = {
       size: 6,
-      speedRating: 0,
+      sprintRating: 0,
       smallerAttitude: 5,
       smallFoodAttitude: 0,
       richFoodAttitude: 0,
@@ -189,7 +189,7 @@ describe("the order a Tick runs in", () => {
   it("Divergence is measured against the living, not the Boids that died this Tick", () => {
     // Far from the default Seed in many Traits.
     const unlike: Partial<Genome> = {
-      speedRating: 0,
+      sprintRating: 0,
       biteRating: 20,
       diet: 1,
       smallerAttitude: 5,

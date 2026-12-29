@@ -81,7 +81,7 @@ describe("the default World", () => {
         seed: {
           size: 2,
           toughnessRating: 0,
-          speedRating: ratingOf("speedRating", 1.2),
+          sprintRating: ratingOf("sprintRating", 1.2),
           biteRating: 0,
           sightShape: 1,
           dietAttitude: -4,

@@ -241,8 +241,8 @@ describe("Species averages", () => {
   });
 
   it("a Species' average Power is the average of its Boids' Powers, not the Power of their average Ratings", () => {
-    const WEAK = { speedRating: 2, sightRating: 2 };
-    const STRONG = { speedRating: 18, sightRating: 18 };
+    const WEAK = { sprintRating: 2, sightRating: 2 };
+    const STRONG = { sprintRating: 18, sightRating: 18 };
     const world = createWorld({
       ...roomy,
       species: [blue],
@@ -253,7 +253,7 @@ describe("Species averages", () => {
     });
     const snapshot = world.snapshot();
     const powers = snapshot.boids.map((boid) => boid.power);
-    const averageRatings = { ...PLAIN_HERBIVORE_SEED, speedRating: 10, sightRating: 10 };
+    const averageRatings = { ...PLAIN_HERBIVORE_SEED, sprintRating: 10, sightRating: 10 };
     const averagePower = snapshot.species[0]?.averages?.power;
 
     expect(averagePower).toBeCloseTo(((powers[0] ?? NaN) + (powers[1] ?? NaN)) / 2, 12);

@@ -334,7 +334,15 @@ function obstacleAvoidanceHeading(
  */
 export function moveBoids(world: SteeringWorld): void {
   const { boids, obstacles, bounds, random } = world;
-  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, speed: speeds, mass } = boids;
+  const {
+    x: xs,
+    y: ys,
+    heading: headings,
+    turn: turns,
+    inThicket,
+    sprintSpeed: speeds,
+    mass,
+  } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;

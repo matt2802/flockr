@@ -9,7 +9,7 @@ import {
   type Genome,
 } from ".";
 
-const speed = (quantity: number) => ratingOf("speedRating", quantity);
+const speed = (quantity: number) => ratingOf("sprintRating", quantity);
 const toughness = (quantity: number) => ratingOf("toughnessRating", quantity);
 
 const EAST = 0;
@@ -40,7 +40,7 @@ const CHASER_SPEED = 2;
 const CHASER_SIZE = 8;
 // Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
-  speedRating: speed(CHASER_SPEED),
+  sprintRating: speed(CHASER_SPEED),
   size: CHASER_SIZE,
   toughnessRating: 0,
   diet: 1,
@@ -109,9 +109,9 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
 describe("the Turning Circle", () => {
   it("lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed", () => {
     // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
-    expect(ticksCaught({ speedRating: speed(1.2), size: 2 })).toBeLessThan(100);
+    expect(ticksCaught({ sprintRating: speed(1.2), size: 2 })).toBeLessThan(100);
     // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
-    expect(ticksCaught({ speedRating: speed(CHASER_SPEED), size: CHASER_SIZE })).toBeGreaterThan(
+    expect(ticksCaught({ sprintRating: speed(CHASER_SPEED), size: CHASER_SIZE })).toBeGreaterThan(
       350,
     );
   });
@@ -126,9 +126,9 @@ describe("the Turning Circle", () => {
 
   it("is the one the core's exported Mass and Turning Circle say, for any Genome", () => {
     for (const genome of [
-      { speedRating: speed(0.5), size: 2, toughnessRating: 0 },
-      { speedRating: speed(1.5), size: 4, toughnessRating: 0 },
-      { speedRating: speed(3), size: 12, toughnessRating: toughness(5) },
+      { sprintRating: speed(0.5), size: 2, toughnessRating: 0 },
+      { sprintRating: speed(1.5), size: 4, toughnessRating: 0 },
+      { sprintRating: speed(3), size: 12, toughnessRating: toughness(5) },
     ]) {
       expect(hardestTurn(genome)).toBeCloseTo(
         massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).maxTurnRadiansPerTick,
@@ -161,8 +161,8 @@ describe("Mass", () => {
     expect(turningCircleRadiusOf({ toughnessRating: toughness(5) })).toBeGreaterThan(
       turningCircleRadiusOf({ toughnessRating: 0 }),
     );
-    expect(turningCircleRadiusOf({ speedRating: speed(3) })).toBeGreaterThan(
-      turningCircleRadiusOf({ speedRating: speed(1) }),
+    expect(turningCircleRadiusOf({ sprintRating: speed(3) })).toBeGreaterThan(
+      turningCircleRadiusOf({ sprintRating: speed(1) }),
     );
   });
 });

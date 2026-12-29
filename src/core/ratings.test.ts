@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { RATING_NAMES, physiqueOf, ratingOf, type RatingTraits } from ".";
+import { PLAIN_HERBIVORE_SEED, RATING_NAMES, physiqueOf, ratingOf, type RatingTraits } from ".";
 
 const PLAIN_SHAPE = 7 / 11;
 const plain: RatingTraits = {
-  speedRating: 10,
+  sprintRating: 10,
   sightRating: 10,
   biteRating: 10,
   toughnessRating: 10,
+  staminaRating: 10,
   sightShape: PLAIN_SHAPE,
 };
 
 describe("the Rating maths", () => {
   it("every Rating at 10 gives a plain Boid's physique and a Power of 100", () => {
     const p = physiqueOf(plain);
-    expect(p.speed).toBeCloseTo(1.5, 9);
+    expect(p.sprintSpeed).toBeCloseTo(1.5, 9);
     expect(p.sightRange).toBeCloseTo(50, 9);
     expect(p.sightConeWidthRadians).toBeCloseTo((4 * Math.PI) / 3, 9);
     expect(p.bite).toBeCloseTo(1, 9);
@@ -21,8 +22,20 @@ describe("the Rating maths", () => {
     expect(p.power).toBeCloseTo(100, 9);
   });
 
+  it("prices five Ratings, each a fifth of a plain Boid's Power of 100", () => {
+    expect(physiqueOf(PLAIN_HERBIVORE_SEED).power).toBeCloseTo(100, 9);
+    expect(physiqueOf({ ...PLAIN_HERBIVORE_SEED, staminaRating: 0 }).power).toBeCloseTo(80, 9);
+  });
+
+  it("gives a deeper Stamina pool for a higher Stamina Rating, a plain Boid's at 10", () => {
+    const poolAt = (r: number) => physiqueOf({ ...plain, staminaRating: r }).staminaTicks;
+    expect(poolAt(0)).toBeLessThan(poolAt(10));
+    expect(poolAt(10)).toBeLessThan(poolAt(20));
+    expect(ratingOf("staminaRating", poolAt(10))).toBeCloseTo(10, 9);
+  });
+
   it("each point of a Rating costs more Power than the last", () => {
-    const powerAt = (r: number) => physiqueOf({ ...plain, speedRating: r }).power;
+    const powerAt = (r: number) => physiqueOf({ ...plain, sprintRating: r }).power;
     let previous = powerAt(1) - powerAt(0);
     for (let r = 1; r < 20; r++) {
       const extra = powerAt(r + 1) - powerAt(r);
@@ -35,10 +48,11 @@ describe("the Rating maths", () => {
     const quantityAt = (name: (typeof RATING_NAMES)[number], r: number) => {
       const p = physiqueOf({ ...plain, [name]: r });
       return {
-        speedRating: p.speed,
+        sprintRating: p.sprintSpeed,
         sightRating: (p.sightRange ** 2 * p.sightConeWidthRadians) / 2,
         biteRating: p.bite,
         toughnessRating: p.toughness,
+        staminaRating: p.staminaTicks,
       }[name];
     };
     for (const name of RATING_NAMES) {
@@ -50,7 +64,7 @@ describe("the Rating maths", () => {
 
   it("ratingOf clamps a quantity beyond what Ratings 0 to 20 can give", () => {
     expect(ratingOf("biteRating", 100)).toBe(20);
-    expect(ratingOf("speedRating", 0)).toBe(0);
+    expect(ratingOf("sprintRating", 0)).toBe(0);
   });
 
   it("a wider Sight shape sees wider and nearer at the same Sight Rating", () => {

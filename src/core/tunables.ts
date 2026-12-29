@@ -11,7 +11,9 @@ import type { Obstacle, SpeciesDefinition } from "./world";
  * Toughness. The default Seed's Ratings, all at 10, give these.
  */
 export const PLAIN_PHYSIQUE = {
-  speed: 1.5,
+  sprintSpeed: 1.5,
+  // Ticks of sprinting a plain Boid's full Stamina pool lasts: three seconds at normal speed.
+  staminaTicks: 180,
   sightRange: 50,
   sightConeWidthRadians: (Math.PI * 4) / 3,
   bite: 1,
@@ -31,10 +33,16 @@ export const RATING_BOUNDS = { min: 0, max: 20 } as const;
  */
 export const RATING_SCALES = {
   // Relative to a plain Boid's speed: a fifth of it at 0, twice it at 20.
-  speedRating: {
-    atZero: 0.2 * PLAIN_PHYSIQUE.speed,
-    atTen: PLAIN_PHYSIQUE.speed,
-    atTwenty: 2 * PLAIN_PHYSIQUE.speed,
+  sprintRating: {
+    atZero: 0.2 * PLAIN_PHYSIQUE.sprintSpeed,
+    atTen: PLAIN_PHYSIQUE.sprintSpeed,
+    atTwenty: 2 * PLAIN_PHYSIQUE.sprintSpeed,
+  },
+  // Relative to a plain Boid's Stamina pool: a quarter of it at 0, three times it at 20.
+  staminaRating: {
+    atZero: 0.25 * PLAIN_PHYSIQUE.staminaTicks,
+    atTen: PLAIN_PHYSIQUE.staminaTicks,
+    atTwenty: 3 * PLAIN_PHYSIQUE.staminaTicks,
   },
   // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
   sightRating: {
@@ -83,7 +91,7 @@ export const PLAIN_SIGHT_SHAPE =
  * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
  */
 export const DEFAULT_SEED: Genome = {
-  speedRating: 10,
+  sprintRating: 10,
   size: 4,
   sightRating: 10,
   sightShape: PLAIN_SIGHT_SHAPE,
@@ -93,6 +101,14 @@ export const DEFAULT_SEED: Genome = {
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
   toughnessRating: 10,
+  staminaRating: 10,
+  // The Movement and Drives Traits start near their neutral values, not on them, so every
+  // mechanism is In Play and evolution can move them. Neutral is cruise speed 1, Hunger threshold
+  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them.
+  cruiseSpeed: 0.9,
+  hungerThreshold: 0.1,
+  alarmResponse: 0.2,
+  confidenceResponse: 0.1,
   herding: 1,
   diet: 0,
   smallerAttitude: 0,
@@ -114,14 +130,28 @@ export const DEFAULT_SEED: Genome = {
 /** The bounds of every Attitude, from chasing hard to fleeing hard. */
 const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
+/** The bounds of the Alarm response: 0 ignores Alarm, 2 doubles what it adds to a flight. */
+export const ALARM_RESPONSE_BOUNDS = { min: 0, max: 2 } as const;
+
+/**
+ * The bounds of the Confidence response. Capped at 1 so Confidence can scale an Attitude to
+ * nothing but never flip its sign.
+ */
+export const CONFIDENCE_RESPONSE_BOUNDS = { min: 0, max: 1 } as const;
+
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */
 export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
-  speedRating: RATING_BOUNDS,
+  sprintRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
   sightRating: RATING_BOUNDS,
   sightShape: SIGHT_SHAPE_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
+  staminaRating: RATING_BOUNDS,
+  cruiseSpeed: { min: 0, max: 1 },
+  hungerThreshold: { min: 0, max: 1 },
+  alarmResponse: ALARM_RESPONSE_BOUNDS,
+  confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
@@ -438,7 +468,7 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  * Boid did before Mass; a Boid with twice its speed × Mass turns a third less, and with five
  * times only a third as much.
  */
-export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.speed;
+export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.sprintSpeed;
 
 /**
  * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.

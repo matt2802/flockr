@@ -32,7 +32,7 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
 };
 // Slow, so a biter just behind its prey stays touching it for the whole run.
-const SLOW: Partial<Genome> = { speedRating: 0 };
+const SLOW: Partial<Genome> = { sprintRating: 0 };
 // Bites nothing back, so the prey's Health changes only through what is done to it.
 const HARMLESS: Partial<Genome> = { biteRating: 0 };
 

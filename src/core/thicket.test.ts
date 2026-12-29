@@ -10,7 +10,7 @@ const STILL_MINDED: Partial<Genome> = {
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   playerAttitude: 0,
-  speedRating: ratingOf("speedRating", SPEED),
+  sprintRating: ratingOf("sprintRating", SPEED),
 };
 
 const LIGHTEST: Partial<Genome> = {

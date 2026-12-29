@@ -18,7 +18,7 @@ import { DEFAULT_ENVIRONMENT, POWER_PULL_AT_DEFAULT_MUTATION } from "./tunables"
  * and a held Boid pays nothing for moving (ADR 0005).
  */
 export function spendEnergy(boids: BoidBuffers, environment: Environment): void {
-  const { energy, livingEnergyPerTick, mass, speed: speeds } = boids;
+  const { energy, livingEnergyPerTick, mass, sprintSpeed: speeds } = boids;
   const { movementCost } = environment;
   for (let i = 0; i < boids.count; i++) {
     const speed = wasHeldThisTick(boids, i) ? 0 : (speeds[i] ?? 0);

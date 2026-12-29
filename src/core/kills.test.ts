@@ -32,7 +32,7 @@ const HUNTER: Partial<Genome> = {
   similarAttitude: 5,
   largerAttitude: 5,
   herding: 0,
-  speedRating: 0,
+  sprintRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),
 };
@@ -41,7 +41,7 @@ const EATS_KILLS: Partial<Genome> = { carcassAttitude: 1 };
 // Ignores Carcasses, so it moves on from what it kills.
 const MOVES_ON: Partial<Genome> = { carcassAttitude: 0 };
 // Bites nothing back, and is one Bite from Death, so it dies on the first tick.
-const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0 };
+const DOOMED: Partial<Genome> = { biteRating: 0, sprintRating: 0 };
 const LAST_HEALTH = 0.5;
 
 function placed(
@@ -162,7 +162,7 @@ describe("Kill, then eat", () => {
       placed(KILLERS, 500, 500, {
         biteRating: ratingOf("biteRating", 2),
         diet: 0,
-        speedRating: 0,
+        sprintRating: 0,
         ...attitude,
       });
     const fleeing = after([hunter, grazer({ carcassAttitude: -1 })]);
@@ -233,7 +233,7 @@ describe("Kill, then eat", () => {
           {
             name: "Prey",
             colour: "#7fd4ff",
-            seed: { size: 1, toughnessRating: 0, biteRating: 0, speedRating: 0 },
+            seed: { size: 1, toughnessRating: 0, biteRating: 0, sprintRating: 0 },
           },
           {
             name: "Killers",

@@ -10,7 +10,7 @@ import { powerOfTraits, quantityOf, sightConeWidthOf, sightRangeOf } from "./rat
  */
 export interface PhysiqueCache {
   /** World units each Boid moves per tick, before Thicket slows it. */
-  readonly speed: Float64Array;
+  readonly sprintSpeed: Float64Array;
   /** How far each Boid sees, in World units, before Thicket cuts it. */
   readonly sightRange: Float64Array;
   /** The full width of each Boid's forward-facing Sight cone. */
@@ -35,7 +35,7 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache {
   traits: Float64Array;
   energy: Float64Array;
   // What each Boid's Ratings give, cached per Boid: `PhysiqueCache` says what each holds.
-  speed: Float64Array;
+  sprintSpeed: Float64Array;
   sightRange: Float64Array;
   sightConeWidthRadians: Float64Array;
   bite: Float64Array;
@@ -92,7 +92,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     species: new Int32Array(capacity),
     traits: new Float64Array(capacity * TRAIT_COUNT),
     energy: new Float64Array(capacity),
-    speed: new Float64Array(capacity),
+    sprintSpeed: new Float64Array(capacity),
     sightRange: new Float64Array(capacity),
     sightConeWidthRadians: new Float64Array(capacity),
     bite: new Float64Array(capacity),
@@ -153,17 +153,17 @@ export function addBoid(
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
   const { traits } = boids;
   const base = i * TRAIT_COUNT;
-  const speed = quantityOf("speedRating", traits[base + TRAIT_INDEX.speedRating] ?? 0);
+  const sprintSpeed = quantityOf("sprintRating", traits[base + TRAIT_INDEX.sprintRating] ?? 0);
   const cone = sightConeWidthOf(traits[base + TRAIT_INDEX.sightShape] ?? 0);
   const toughness = quantityOf("toughnessRating", traits[base + TRAIT_INDEX.toughnessRating] ?? 0);
   const power = powerOfTraits(traits, base);
-  boids.speed[i] = speed;
+  boids.sprintSpeed[i] = sprintSpeed;
   boids.sightConeWidthRadians[i] = cone;
   boids.sightRange[i] = sightRangeOf(traits[base + TRAIT_INDEX.sightRating] ?? 0, cone);
   boids.bite[i] = quantityOf("biteRating", traits[base + TRAIT_INDEX.biteRating] ?? 0);
   boids.toughness[i] = toughness;
   boids.power[i] = power;
-  cacheMassLaws(boids, i, traits[base + TRAIT_INDEX.size] ?? 0, toughness, speed, power);
+  cacheMassLaws(boids, i, traits[base + TRAIT_INDEX.size] ?? 0, toughness, sprintSpeed, power);
   boids.health[i] = maxHealthOf(boids.mass[i] ?? 0);
 }
 
@@ -186,7 +186,7 @@ export function appendBoid(
     boids.species = growInt32(boids.species, capacity);
     boids.traits = growFloat64(boids.traits, capacity * TRAIT_COUNT);
     boids.energy = growFloat64(boids.energy, capacity);
-    boids.speed = growFloat64(boids.speed, capacity);
+    boids.sprintSpeed = growFloat64(boids.sprintSpeed, capacity);
     boids.sightRange = growFloat64(boids.sightRange, capacity);
     boids.sightConeWidthRadians = growFloat64(boids.sightConeWidthRadians, capacity);
     boids.bite = growFloat64(boids.bite, capacity);
@@ -239,7 +239,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.species[kept] = boids.species[i] ?? 0;
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
     boids.energy[kept] = boids.energy[i] ?? 0;
-    boids.speed[kept] = boids.speed[i] ?? 0;
+    boids.sprintSpeed[kept] = boids.sprintSpeed[i] ?? 0;
     boids.sightRange[kept] = boids.sightRange[i] ?? 0;
     boids.sightConeWidthRadians[kept] = boids.sightConeWidthRadians[i] ?? 0;
     boids.bite[kept] = boids.bite[i] ?? 0;

@@ -16,8 +16,8 @@ import {
 export const TRAIT_NAMES = [
   // Physical Traits: the Ratings, from 0 to 20 and priced as Power (ADR 0010), with size and Sight
   // shape. Each Rating's physical quantity is worked out by the Rating maths (`physiqueOf`).
-  /** The speed Rating: World units a Boid moves each tick. */
-  "speedRating",
+  /** The sprint Rating: World units a Boid moves each tick. */
+  "sprintRating",
   /** The Boid's radius, in World units. Outside Power: it is paid for through Mass alone. */
   "size",
   /** The Sight Rating: the area the Boid's Sight covers. */
@@ -38,7 +38,22 @@ export const TRAIT_NAMES = [
    * diminishing returns, and never makes it immune (ADR 0006). Toughness also adds Mass.
    */
   "toughnessRating",
-  // Behavioural Traits.
+  /**
+   * The Stamina Rating: how many ticks of sprinting a Boid's full Stamina pool lasts. It is the
+   * fifth Rating, priced through Power.
+   */
+  "staminaRating",
+  // Movement and Drives: free behavioural Traits, outside Power. Each has a neutral value that
+  // leaves a Boid as it was before the Drives.
+  /** The Cruise speed: the fraction of its Sprint speed a Boid moves at when it is not sprinting. 1 is neutral. */
+  "cruiseSpeed",
+  /** The Hunger threshold: how hungry a Boid must be before it goes looking for Food, Carcasses or prey. 0 is neutral (never fades a chase). */
+  "hungerThreshold",
+  /** The Alarm response: how much Alarm strengthens its flight from Boids and makes it sprint. 0 ignores Alarm. */
+  "alarmResponse",
+  /** The Confidence response: how much its own Species around it emboldens it towards Boids its size or larger. 0 ignores Confidence. */
+  "confidenceResponse",
+  // Other behavioural Traits.
   /**
    * How the Boid steers towards its own Species in Sight: positive herds (cohesion and alignment),
    * 0 ignores them, negative avoids them (cohesion reversed, no alignment). Separation is a law,

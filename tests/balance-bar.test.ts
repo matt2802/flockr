@@ -15,7 +15,7 @@ import type { Runaway } from "../scripts/runaways";
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
 const DEFAULT_RATE = 1;
 const AVERAGES = {
-  speedRating: 10,
+  sprintRating: 10,
   mass: 1,
   diet: 0.1,
   thicketAttitude: 0,
@@ -227,7 +227,7 @@ describe("the Balance Bar's conditions", () => {
 describe("the balance harness's report of how a seed ended", () => {
   it("lists each surviving Species Family with the averages of each of its surviving Species", () => {
     const coral = {
-      speedRating: 10.5,
+      sprintRating: 10.5,
       mass: 0.9,
       diet: 0.05,
       thicketAttitude: 0.4,
@@ -235,7 +235,7 @@ describe("the balance harness's report of how a seed ended", () => {
       power: 100,
     };
     const coralII = {
-      speedRating: 14.2,
+      sprintRating: 14.2,
       mass: 0.6,
       diet: 0.1,
       thicketAttitude: 1.2,
@@ -243,7 +243,7 @@ describe("the balance harness's report of how a seed ended", () => {
       power: 100,
     };
     const blueII = {
-      speedRating: 12.8,
+      sprintRating: 12.8,
       mass: 1.6,
       diet: 0.9,
       thicketAttitude: -0.7,
@@ -452,7 +452,7 @@ describe("the success criteria", () => {
       "fail",
     );
     expect(
-      judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("speedRating")]).runaways.verdict,
+      judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("sprintRating")]).runaways.verdict,
     ).toBe("fail");
     expect(judgeSuccessCriteria(runs, DEFAULT_RATE, [runaway("biteRating")]).runaways.verdict).toBe(
       "pass",

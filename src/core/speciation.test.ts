@@ -94,7 +94,7 @@ function divergingLineage() {
 
 /** A Genome far from the default Seed in Traits a test can watch: a slow, hard-Biting chaser. */
 const DIVERGENT: Partial<Genome> = {
-  speedRating: 0,
+  sprintRating: 0,
   biteRating: 20,
   diet: 0,
   smallerAttitude: 5,

@@ -110,7 +110,7 @@ const MASS_1_UPKEEP = (() => {
   return upkeepEnergyPerTickOf(
     livingEnergyPerTickOf(mass, PLAIN_POWER),
     mass,
-    PLAIN_PHYSIQUE.speed,
+    PLAIN_PHYSIQUE.sprintSpeed,
     DEFAULT_ENVIRONMENT.movementCost,
   );
 })();
@@ -273,13 +273,13 @@ export function cacheMassLaws(
   i: number,
   size: number,
   toughness: number,
-  speed: number,
+  sprintSpeed: number,
   power: number,
 ): void {
   const mass = massOf(size, toughness);
   cache.livingEnergyPerTick[i] = livingEnergyPerTickOf(mass, power);
   cache.mass[i] = mass;
-  cache.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(speed, mass);
+  cache.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   cache.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
@@ -327,16 +327,16 @@ export interface MassLaws {
  * Ratings and Sight shape its Toughness and speed come from.
  */
 export function massLawsOf(genome: Pick<Genome, "size" | RatingName | "sightShape">): MassLaws {
-  const { speed, toughness } = physiqueOf(genome);
+  const { sprintSpeed, toughness } = physiqueOf(genome);
   const mass = massOf(genome.size, toughness);
-  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(speed, mass);
+  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
     mass,
     maxTurnRadiansPerTick,
     // Each tick the Boid turns, then moves `speed` in a straight line: a chord of the circle that
     // subtends the turn.
-    turningCircleRadius: speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
+    turningCircleRadius: sprintSpeed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
     reproductionEnergy: reproductionEnergyOf(mass),
     energyCapacity: energyCapacityOf(mass),
     gutCapacity: gutCapacityOf(mass),

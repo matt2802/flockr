@@ -35,14 +35,14 @@ const HUNTER: Partial<Genome> = {
   similarAttitude: 5,
   largerAttitude: 5,
   herding: 0,
-  speedRating: 0,
+  sprintRating: 0,
   diet: 1,
   biteRating: ratingOf("biteRating", 2),
 };
 const EATS_KILLS: Partial<Genome> = { carcassAttitude: 1 };
 const MOVES_ON: Partial<Genome> = { carcassAttitude: 0 };
 // Bites nothing back, and is one Bite from Death, so it dies on the first tick.
-const DOOMED: Partial<Genome> = { biteRating: 0, speedRating: 0 };
+const DOOMED: Partial<Genome> = { biteRating: 0, sprintRating: 0 };
 const LAST_HEALTH = 0.5;
 
 function placed(
@@ -85,7 +85,7 @@ const doomedPrey = () => placed(PREY, 500, 500, { ...DOOMED, size: 8 }, { health
 
 describe("Food Web tallies", () => {
   it("a Species' Food Web tallies count the Energy its Boids keep from Food", () => {
-    const tallies = webAfter([placed(PREY, 500, 500, { diet: 0, speedRating: 0 })], 200, [
+    const tallies = webAfter([placed(PREY, 500, 500, { diet: 0, sprintRating: 0 })], 200, [
       { x: 500, y: 500, radius: 20 },
     ]);
     const { foodWeb } = tallies;
@@ -147,8 +147,8 @@ describe("Food Web tallies", () => {
   it("Carcass Mouthfuls are tallied against the Species whose Carcass it was", () => {
     const { foodWeb } = webAfter(
       [
-        placed(PREY, 500, 500, { speedRating: 0 }, { energy: 0 }),
-        placed(KILLERS, 506, 500, { diet: 1, carcassAttitude: 1, speedRating: 0 }),
+        placed(PREY, 500, 500, { sprintRating: 0 }, { energy: 0 }),
+        placed(KILLERS, 506, 500, { diet: 1, carcassAttitude: 1, sprintRating: 0 }),
       ],
       100,
     );
@@ -181,7 +181,7 @@ describe("Food Web tallies", () => {
           diet: 1,
           carcassAttitude: 1,
           biteRating: 0,
-          speedRating: 0,
+          sprintRating: 0,
         }),
       ],
       100,

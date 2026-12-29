@@ -73,7 +73,7 @@ describe("World", () => {
     const GRAZERS = 0;
     const HUNTERS = 1;
     const divergentGrazer = {
-      speedRating: 20,
+      sprintRating: 20,
       size: 4,
       toughnessRating: ratingOf("toughnessRating", 1),
       herding: 5,

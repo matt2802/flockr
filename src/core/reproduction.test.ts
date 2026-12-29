@@ -230,7 +230,7 @@ function childrenOfParents(
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const everyRating = (rating: number): Partial<Genome> => ({
-  speedRating: rating,
+  sprintRating: rating,
   sightRating: rating,
   biteRating: rating,
   toughnessRating: rating,
@@ -246,14 +246,14 @@ describe("The pull to the middle", () => {
 
   it("the pull keeps the shape of a Boid's Ratings", () => {
     const { children } = childrenOfParents({
-      speedRating: 18,
+      sprintRating: 18,
       sightRating: 10,
       biteRating: 4,
       toughnessRating: 4,
     });
 
     const ratio =
-      mean(children.map((c) => c.speedRating)) / mean(children.map((c) => c.sightRating));
+      mean(children.map((c) => c.sprintRating)) / mean(children.map((c) => c.sightRating));
     expect(Math.abs(ratio / 1.8 - 1)).toBeLessThan(0.05);
   });
 
