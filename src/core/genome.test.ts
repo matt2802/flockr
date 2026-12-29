@@ -288,7 +288,7 @@ describe("Species statistics", () => {
 });
 
 describe("the Movement and Drives Traits", () => {
-  it("starts a Plain Seed near the neutral value of each new Trait, never on it", () => {
+  it("starts a Plain Seed near the neutral value of each new Trait, never on it, the carnivore's Cruise speed slowed but not an ambusher's", () => {
     for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
       expect(seed.cruiseSpeed).toBeGreaterThan(0);
       expect(seed.cruiseSpeed).toBeLessThan(1);

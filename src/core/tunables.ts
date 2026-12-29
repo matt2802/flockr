@@ -689,7 +689,8 @@ export const PLAIN_CARNIVORE_SEED: Genome = {
   diet: 1,
   // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
   // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
-  // (the stage 3 retune), and evolution can still speed it back up.
+  // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
+  // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
   cruiseSpeed: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,

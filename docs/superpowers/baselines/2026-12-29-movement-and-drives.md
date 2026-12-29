@@ -333,7 +333,7 @@ Landscapes in the Boid rows are Classic, Archipelago, Canyons, Oasis and Riverla
 
 - **Species founded as groups:** met. 74% alive 2 minutes later, against the aim of half, and none founded under 10 Boids.
 - **Splits along size on more than one Landscape:** met. 12 of 25 seeds, on 3 Landscapes, against the aim of 3 on 2.
-- **New ways of moving:** met, barely. One ambusher in the 25 seeds, and only with the plain carnivore started at a Cruise speed of 0.6. No endurance hunter appeared under any candidate.
+- **New ways of moving:** met, barely. One ambusher in the 25 seeds, and only with the plain carnivore started at a Cruise speed of 0.6. This bends the spec's "(Claude's call)" that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1): the plain carnivore starts at 0.6, and only the plain herbivore stays near neutral, at 0.9. No endurance hunter appeared under any candidate.
 - **Hunters stop dying of the chase:** met. Carnivores alive in 25 of 25 seeds, against stage 2b's 24.
 - **Churn:** met. 8.6 Speciations a run on Classic against stage 2b's 18.8.
 - **The existing criteria:** Runaway Traits are 28, above stage 2b's 19 though down from 41. The Power criterion fails on Archipelago, Canyons and Oasis. Medium endings stay few (4 against 16): herbivores now split or end apart rather than medium. Archipelago still ends small in every seed, with no split and no medium ending.
