@@ -28,14 +28,20 @@ export const NICHE_RULES = {
   herdingCloseness: 1.4,
   /**
    * A hunter or pack hunter averaging a Cruise speed below this (a share of its Sprint speed), and a
-   * Stamina Rating below a plain Boid's, is an ambusher. Provisional until the stage 3 baseline.
+   * Stamina Rating below a plain Boid's, is an ambusher. The lower of 0.5 and the slowest baseline
+   * hunter's cruise less 0.1, rounded down to 0.05: the 17 hunters ran from 0.81 to 0.98, so no
+   * baseline hunter is an ambusher. Fixed on 2026-12-29 against the stage 3 baseline; see
+   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
    */
   ambusherCruiseSpeed: 0.5,
-  /** A plain Boid's Stamina Rating, the default Seed's: an ambusher's average is below it. */
+  /** A plain Boid's Stamina Rating, the default Seed's: an ambusher's average is below it (fixed by the spec). */
   ambusherStaminaRating: 10,
   /**
    * A hunter or pack hunter averaging a Stamina Rating above this (a plain Boid's is 10) is an
-   * endurance hunter. Provisional until the stage 3 baseline.
+   * endurance hunter. The higher of 13 and the deepest baseline hunter's Stamina Rating plus 1,
+   * rounded up to 0.5: the 17 hunters ran from 4.5 to 11.0, so no baseline hunter is an endurance
+   * hunter. Fixed on 2026-12-29 against the stage 3 baseline; see
+   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
    */
   enduranceStaminaRating: 13,
 } as const;
