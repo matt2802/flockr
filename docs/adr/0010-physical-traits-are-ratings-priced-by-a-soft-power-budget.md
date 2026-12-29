@@ -37,3 +37,5 @@ What stage 2's retune found ([the stage-2 baseline](../superpowers/baselines/202
 _Amended in ADR 0011: Power's share of living cost is priced in absolute Energy (Mass^0, tunable), not Mass^0.75, because the Mass^0.75 price let small Boids buy Ratings cheaply and drove herbivores small._
 
 _Amended in ADR 0011: the Speciation threshold is lowered back from 0.19 to 0.145, reversing the Consequence above. With Boids no longer drifting small, 0.19 all but stopped Speciation, so no second herbivore Species could form; at 0.145 Classic founds about 19 Species a run at 1×, not hundreds._
+
+_Amended in ADR 0012: the Speciation threshold now measures how far apart a Species' two most distinct groups are, with size, Diet, sprint speed and cruise speed weighted more, not how far one Boid is from the average. On that scale it is 0.08, and the stage 3 retune kept it there: Classic founds 8.6 Species a run at 1×._

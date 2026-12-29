@@ -169,3 +169,171 @@ Cruise speed runs from 0.81 to 0.98. The Stamina Rating runs from 4.5 to 11.0, a
 - **`ambusherStaminaRating` stays 10,** as the spec fixes it.
 
 No baseline hunter is an ambusher or an endurance hunter. Hunters have already shed Stamina, most of them below a plain Boid's, but they still cruise near their sprint. So an ambusher needs the slow cruise to evolve, not the Stamina.
+
+## After the retune
+
+Two numbers moved (15f3c5b):
+
+- **`PLAIN_PHYSIQUE.staminaTicks` 180 → 90:** a plain Boid's pool lasts a second and a half of sprinting, not three. `RATING_SCALES.staminaRating` is relative to it, so every Stamina Rating's pool halves with it.
+- **`PLAIN_CARNIVORE_SEED.cruiseSpeed` 0.9 → 0.6:** the plain carnivore cruises at three fifths of its sprint. It no longer inherits the herbivore's 0.9. The plain herbivore is unchanged.
+
+Every other number is as it was, the Speciation threshold (0.08) included.
+
+The runs are as before: `npm run balance -- --landscape <name> --seeds 1,2,3,4,5 --rates 0.5,1,2`, on 15f3c5b, on arm64. The final runs give exactly the outputs of the candidate run of the same two changes (c4 below), as the core is deterministic. Checks on Random Seeds 6–10 ran at 1× only, on e3094a6 with the same two changes applied.
+
+### The retune log
+
+Each change, its reason and its effect. Counts are of 25 seeds at 1× unless it says otherwise.
+
+0. **Diagnostic, not a candidate: Alarm passed on at 0** (`ALARM_PASSED_ON_SHARE` 0.6 → 0, Classic and Oasis at 1× and 2×). _Why:_ to see whether the high mean Alarm comes from Bites or from Alarm feeding itself. _Effect:_ mean Alarm fell from 0.21 to 0.17 and from 0.34 to 0.23 on Classic, and from 0.30 to 0.20 and from 0.42 to 0.33 on Oasis. Passing Alarm on adds a fifth to a third; the rest is Bites seen directly, which rise with the population. A chain of passing on falls by 0.6 at each step and fades with the half-life, so it cannot sustain itself, as Review Focus 5's test also shows.
+1. **`ALARM_SPRINT_LEVEL` 0.5 → 0.15.** _Why:_ a plain Seed's Alarm response of 0.2 never reaches 0.5, so Alarm never made a plain Boid sprint. At 0.15 a plain herbivore sprints for about 50 ticks after seeing a Bite. _Effect:_ carnivores alive fell to 23 of 25 (Archipelago and Riverlands 4 of 5), splits fell to 8, no new label. Rejected.
+2. **`staminaTicks` 180 → 90.** _Why:_ 15 of 17 baseline hunters shed Stamina below a plain Boid's, so the pool seldom bound. _Effect:_ one endurance hunter (Classic seed 1 Blue, Stamina Rating 13.4), carnivores alive at 2× in 21 of 25 seeds (18 before), 12 splits on 4 Landscapes, Runaway Traits 38. On seeds 6–10, no label.
+3. **The plain carnivore's Cruise speed 0.9 → 0.6.** _Why:_ from 0.9, no hunter cruised below 0.81 in ten minutes, so an ambusher (below 0.5) was out of reach. _Effect:_ one ambusher (Archipelago seed 2 Teal II, Cruise speed 0.37), Runaway Traits 24, 11 splits on 4 Landscapes, carnivores alive at 2× unchanged at 18. On seeds 6–10, 3 ambushers in 2 seeds (Canyons and Riverlands seed 10).
+4. **Both, 2 and 3 (chosen).** _Effect:_ one ambusher in seeds 1–5 (Archipelago seed 5 Coral II) and 4 in seeds 6–10 (Archipelago seeds 7, 9 and 10). Carnivores alive at 1× in 25 of 25, and at 2× in 21. 12 splits on 3 Landscapes. Runaway Traits 28. Gate PASS on all five.
+5. **`staminaTicks` 60, with 3.** _Effect:_ no label, 7 splits, Runaway Traits 32, carnivores alive at 2× in 19. Rejected.
+6. **`STAMINA_REFILL_MULTIPLE` 3 → 5, with 4.** _Why:_ a slower refill makes a deeper pool worth more, aimed at endurance hunters. _Effect:_ no endurance hunter (deepest hunter 11.7). Ambushers 1, and 3 in seeds 6–10. 9 splits on 5 Landscapes, carnivores alive at 2× in 20. No better than 4. Rejected.
+7. **The Stamina Rating's pool at 20 three → four times a plain Boid's, with 4.** _Why:_ the same aim, by making high Ratings give more. _Effect:_ no endurance hunter (deepest 12.3), carnivores alive at 1× in 24, ambushers 0, and 2 in seeds 6–10. Rejected.
+
+For comparison, the pre-retune build on seeds 6–10 at 1× had no label and carnivores alive in 24 of 25.
+
+### The gate
+
+The gate passed on all five Landscapes.
+
+| Landscape   | Gate | 2 Species alive, 1× | No collapse, 1× | Food regrowth dial: mean Boids at the end, 0.5× / 1× / 2× | Crowding: under 2,000 at every rate |
+| ----------- | ---- | ------------------- | --------------- | --------------------------------------------------------- | ----------------------------------- |
+| Classic     | PASS | 5 of 5 seeds        | PASS            | 179 / 273 / 605                                           | PASS                                |
+| Archipelago | PASS | 5 of 5              | PASS            | 286 / 475 / 1,061                                         | PASS                                |
+| Canyons     | PASS | 5 of 5              | PASS            | 172 / 316 / 705                                           | PASS                                |
+| Oasis       | PASS | 5 of 5              | PASS            | 151 / 293 / 589                                           | PASS                                |
+| Riverlands  | PASS | 5 of 5              | PASS            | 173 / 315 / 681                                           | PASS                                |
+
+Carnivores alive at the end, of 5 seeds, at 0.5× / 1× / 2×:
+
+- Classic: 4 / 5 / 4;
+- Archipelago: 5 / 5 / 3 (before: 5 / 5 / 1);
+- Canyons: 5 / 5 / 4 (before: 5 / 5 / 2);
+- Oasis: 5 / 5 / 5;
+- Riverlands: 5 / 5 / 5.
+
+### Speciation and foundings
+
+| Landscape   | Speciations a run, 0.5× / 1× / 2× | Foundings line, 1×                                                                    |
+| ----------- | --------------------------------- | ------------------------------------------------------------------------------------- |
+| Classic     | 7.0 / 8.6 / 7.4                   | 8.6 Speciations a run; founding groups median 26, smallest 10; 24 of 32 alive (75%)   |
+| Archipelago | 3.4 / 3.2 / 2.2                   | 3.2 Speciations a run; founding groups median 45.5, smallest 10; 7 of 11 alive (64%)  |
+| Canyons     | 8.4 / 9.2 / 3.8                   | 9.2 Speciations a run; founding groups median 21, smallest 10; 25 of 36 alive (69%)   |
+| Oasis       | 6.0 / 7.0 / 5.6                   | 7.0 Speciations a run; founding groups median 19, smallest 10; 21 of 26 alive (81%)   |
+| Riverlands  | 9.0 / 9.6 / 9.8                   | 9.6 Speciations a run; founding groups median 25.5, smallest 10; 23 of 31 alive (74%) |
+
+Over the 25 seeds at 1×, 100 of 136 judged foundings were alive 2 minutes later (74%). The founding groups' median is 23.5 Boids, and none was under 10.
+
+### Size endings
+
+Established herbivore Masses per seed at 1×: `S` split, `m` medium, `o` other.
+
+| Landscape   | Seed 1                   | Seed 2                   | Seed 3                         | Seed 4                   | Seed 5             | Splits | Median herbivore Mass |
+| ----------- | ------------------------ | ------------------------ | ------------------------------ | ------------------------ | ------------------ | ------ | --------------------- |
+| Classic     | 0.67, 1.89, 0.49, 2.18 S | 0.70, 1.66, 2.21 S       | 0.42, 2.01 S                   | 1.69, 1.60 m             | 0.53, 2.40, 1.94 S | 4      | 1.67                  |
+| Archipelago | 0.38, 0.39 o             | 0.36, 0.40, 0.37 o       | 0.32 o                         | 0.29 o                   | 0.34 o             | 0      | 0.37                  |
+| Canyons     | 1.72, 1.65, 1.45 m       | 1.49, 1.09, 1.31, 1.13 m | 0.72, 1.15, 1.56 o             | 0.64, 1.49 o             | 0.85, 1.23, 0.66 o | 0      | 1.23                  |
+| Oasis       | 1.41, 0.41 S             | 1.45, 0.56, 0.39 S       | 0.90, 0.32, 1.61, 1.54, 1.35 S | 3.66, 0.38 S             | 0.51, 1.52 S       | 5      | 1.13                  |
+| Riverlands  | 2.61, 3.19, 2.18 o       | 1.69, 1.63, 1.72 m       | 0.40, 1.69 S                   | 1.58, 1.38, 2.02, 0.35 S | 2.02, 0.58, 0.38 S | 3      | 1.69                  |
+
+- **Seeds split by size:** 12 of 25, on 3 Landscapes (Classic, Oasis and Riverlands). Canyons lost its 3 splits: its seeds 3 to 5 end with Masses 1.9× to 2.3× apart, under the split rule's 2.5×.
+- **Medium endings:** 4 of 25.
+- **Landscape medians:** span 4.6×, from Archipelago's 0.37 to Riverlands' 1.69.
+
+### Carnivores, Niches and the other criteria at 1×
+
+| Landscape   | Carnivores alive | Seeds with 3 Niches | Distinct sets of Niches (of 5) | Power criterion                                                                                 | Runaway size or sprint speed Traits |
+| ----------- | ---------------- | ------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Classic     | 5 of 5           | 5                   | 5                              | PASS                                                                                            | 8                                   |
+| Archipelago | 5 of 5           | 3                   | 4                              | FAIL: seed 2 Teal; seed 3 Coral; seed 4 Sand; seed 5 Coral                                      | 6                                   |
+| Canyons     | 5 of 5           | 3                   | 4                              | FAIL: seed 1 Lime II, Lime IV, Lime V; seed 2 Teal IV; seed 3 Coral III; seed 5 Coral, Coral IV | 3                                   |
+| Oasis       | 5 of 5           | 5                   | 5                              | FAIL: 8 Species in seeds 1, 3, 4 and 5                                                          | 4                                   |
+| Riverlands  | 5 of 5           | 5                   | 5                              | PASS                                                                                            | 7                                   |
+
+The Niche sets per seed at 1×:
+
+- **Classic:**
+  - grazer + large grazer + large scavenger + scavenger + small grazer;
+  - grazer + large grazer + large herding hunter;
+  - grazer + hunter + large grazer + scavenger + small grazer;
+  - grazer + herding grazer + large scavenger + scavenger;
+  - grazer + large grazer + large scavenger.
+- **Archipelago:**
+  - hunter + small grazer + small herding grazer (2 seeds);
+  - hunter + small herding grazer;
+  - large hunter + small herding grazer;
+  - ambusher hunter + hunter + large hunter + small herding grazer.
+- **Canyons:**
+  - grazer + large hunter;
+  - grazer + hunter + large scavenger (2 seeds);
+  - grazer + scavenger;
+  - grazer + hunter + scavenger.
+- **Oasis:**
+  - grazer + scavenger + small grazer;
+  - herding grazer + large scavenger + scavenger + small herding grazer;
+  - grazer + large scavenger + small grazer + small herding grazer;
+  - grazer + large grazer + large hunter + large scavenger + small grazer;
+  - grazer + herding grazer + large scavenger + scavenger.
+- **Riverlands:**
+  - large grazer + large scavenger + scavenger;
+  - grazer + large scavenger + scavenger;
+  - grazer + large hunter + scavenger + small grazer + small herding grazer;
+  - grazer + hunter + large grazer + scavenger + small grazer;
+  - grazer + large grazer + large scavenger + small herding grazer.
+
+### The new labels
+
+One ambusher in the 25 seeds: **Archipelago seed 5, Coral II, "ambusher hunter"**: Mass 1.50, Diet 0.98, Cruise speed 0.45, Stamina Rating 6.7. So the label code has met a real one, and the harness printed it in the Niche line and in the criterion.
+
+The 18 hunters alive at the end at 1× cruise at 0.45 to 0.97, 0.68 on average, against the seed's 0.6. Their Stamina Ratings run from 6.3 to 12.1. No endurance hunter appeared: the deepest pool is Archipelago seed 3 Coral's, 12.1, under the cut-off of 13.
+
+On Random Seeds 6–10 at 1×, 4 ambusher Species appeared in 3 seeds, all on Archipelago (Cruise speeds 0.26 to 0.49). Of the 36 hunters over seeds 1–10, 13 cruise below the seed's 0.6 and the rest above. So most hunters speed up from 0.6, and a slow cruise is held mostly on Archipelago.
+
+### Activity at 1×
+
+| Landscape   | Boids sprinting (% Boid-samples) | Mean Alarm | Herbivore chasers fed past threshold | Carnivore chasers fed past threshold | Turns cut short (% Boid-ticks) |
+| ----------- | -------------------------------- | ---------- | ------------------------------------ | ------------------------------------ | ------------------------------ |
+| Classic     | 15.7                             | 0.23       | 17.6%                                | 21.0%                                | 46.7                           |
+| Archipelago | 15.5                             | 0.33       | 13.6%                                | 14.1%                                | 53.7                           |
+| Canyons     | 18.9                             | 0.28       | 18.8%                                | 23.2%                                | 46.5                           |
+| Oasis       | 17.5                             | 0.32       | 19.1%                                | 24.5%                                | 56.2                           |
+| Riverlands  | 15.4                             | 0.24       | 18.9%                                | 23.2%                                | 50.0                           |
+
+Sprinting fell by 0.4 to 4.5 points with the shorter pool. Mean Alarm is about where it was: it follows the Bites (retune log, item 0). The Alarm response ran away towards 0 in 43 Species in the baseline and never towards its top, so evolution treats Alarm as a cost.
+
+The flags for mechanisms not in play are the same as before the retune, all older than this stage.
+
+### Before and after
+
+| Measure (at 1×)                          | Stage 2b, after its retune             | Stage 3, before the retune (e3094a6) | Stage 3, after the retune (15f3c5b)          |
+| ---------------------------------------- | -------------------------------------- | ------------------------------------ | -------------------------------------------- |
+| Gate (with crowding)                     | passes on all five                     | passes on all five                   | passes on all five                           |
+| Speciations a run                        | 18.8 on Classic; 13.4 to 35.0          | 7.4 on Classic; 3.4 to 8.0           | **8.6 on Classic; 3.2 to 9.6**               |
+| Founding group median                    | a Boid or two                          | 23 Boids, smallest 10                | **23.5 Boids, smallest 10**                  |
+| Founded Species alive 2 minutes later    | not measured; most died within seconds | 95 of 130 (73%)                      | **100 of 136 (74%)**                         |
+| Seeds split by size                      | 3, on 1 Landscape                      | 11, on 4 Landscapes                  | **12, on 3 Landscapes**                      |
+| Ambushers and endurance hunters          | no labels                              | 0                                    | **1 ambusher** (4 more on seeds 6–10)        |
+| Carnivores alive                         | 24 of 25                               | 25 of 25                             | **25 of 25**                                 |
+| Carnivores alive at 2×                   | not reported                           | 18 of 25                             | **21 of 25**                                 |
+| Distinct sets of Niches                  | 21                                     | 21                                   | **23**                                       |
+| Seeds with 3 Species in different Niches | 11                                     | 22                                   | **21**                                       |
+| Runaway size or sprint speed Traits      | 19                                     | 41                                   | **28**                                       |
+| Power criterion                          | fails on all five                      | fails on 3                           | **fails on 3** (Archipelago, Canyons, Oasis) |
+| Medium endings                           | 16                                     | 5                                    | **4**                                        |
+| Mean Boids at the end, 1×                | 339, 566, 328, 379, 363                | 334, 466, 302, 323, 299              | **273, 475, 316, 293, 315**                  |
+| Mean Boids at the end, 2×                | 847, 1,567, 993, 603, 717              | 509, 1,380, 820, 574, 485            | **605, 1,061, 705, 589, 681**                |
+
+Landscapes in the Boid rows are Classic, Archipelago, Canyons, Oasis and Riverlands.
+
+**Against the spec's aims:**
+
+- **Species founded as groups:** met. 74% alive 2 minutes later, against the aim of half, and none founded under 10 Boids.
+- **Splits along size on more than one Landscape:** met. 12 of 25 seeds, on 3 Landscapes, against the aim of 3 on 2.
+- **New ways of moving:** met, barely. One ambusher in the 25 seeds, and only with the plain carnivore started at a Cruise speed of 0.6. No endurance hunter appeared under any candidate.
+- **Hunters stop dying of the chase:** met. Carnivores alive in 25 of 25 seeds, against stage 2b's 24.
+- **Churn:** met. 8.6 Speciations a run on Classic against stage 2b's 18.8.
+- **The existing criteria:** Runaway Traits are 28, above stage 2b's 19 though down from 41. The Power criterion fails on Archipelago, Canyons and Oasis. Medium endings stay few (4 against 16): herbivores now split or end apart rather than medium. Archipelago still ends small in every seed, with no split and no medium ending.

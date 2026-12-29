@@ -28,4 +28,12 @@ ADR 0004 founded a Species at birth: a Child, and its parent, past the Speciatio
 
 ## Consequences
 
-To be filled in by the retune (Task 9).
+Measured over 5 Landscapes × 5 Random Seeds at 1×, after the stage 3 retune ([the stage 3 baseline](../superpowers/baselines/2026-12-29-movement-and-drives.md)):
+
+- **Species are founded as groups.** The founding groups' median is 23.5 Boids and none is under the founding minimum. 74% of founded Species are alive 2 minutes later, against stage 2b's stream of one- and two-Boid Species that died within seconds. The user's complaint is answered.
+- **Churn fell.** Classic founds 8.6 Species a run at 1×, against stage 2b's 18.8. Across the Landscapes it is 3.2 to 9.6, against 13.4 to 35.0.
+- **Splits along size became common.** 12 of 25 seeds end with herbivores split by size, on Classic, Oasis and Riverlands, against stage 2b's 3, all on Riverlands. Weighing size, Diet, sprint speed and cruise speed did what equal weights couldn't. Medium endings fell from 16 to 4 in turn: herbivores now end apart more than they end alike.
+- **Archipelago still never splits.** Its herbivores all end small (Mass 0.29 to 0.40), and it founds the fewest Species (3.2 a run). The Species it founds part along other Traits, not size.
+- **The Speciation threshold is 0.08**, and the retune left it there. With 22 Traits two-means finds false gaps in small single-peaked Species, so the threshold, not the gap test, protects them: plain Species of 30 Boids split falsely in 2 of 10 seeds at 0.02, and in none of 10 at 0.08, at every size from 20 to 200 Boids. The founding minimum and the gap multiple also stayed at 10 Boids or 5% and 4.
+- **The Power criterion still fails** on Archipelago, Canyons and Oasis, now on established Species rather than short-lived ones.
+- **Boids change Species mid-life** only at a split, as decided. The visible check (a split recolouring a group in the running app) wasn't made in the retune, as it had no screen to look at.
