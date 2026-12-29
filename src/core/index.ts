@@ -18,6 +18,8 @@ export { DEFAULT_FOOD_RICHNESS, FOOD_RICHNESS_BOUNDS } from "./food";
 export { discsOf } from "./geometry";
 export type { Disc, KeptBlob } from "./geometry";
 export {
+  ALARM_HALF_LIFE_TICKS,
+  ALARM_PASSED_ON_SHARE,
   CARNIVORE_DIET_THRESHOLD,
   ENVIRONMENT_BOUNDS,
   FOOD_BANDS,

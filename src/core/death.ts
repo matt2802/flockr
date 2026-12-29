@@ -1,4 +1,4 @@
-import type { BiteLedger } from "./bites";
+import { recordBittenToDeath, type BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, NO_KILLERS, type CarcassSupply } from "./carcasses";
 import { eatKill } from "./eating";
@@ -20,7 +20,9 @@ const LEFTOVER_ROUNDING = 1e-9;
 /**
  * Settles every Death by wounds this tick: each Boid whose Health Bites have brought to 0. Its
  * killers, found by this tick's `bites`, eat it at once as a Carcass (`eatKill`), sharing it by
- * their Bites if it can't feed them all, and it leaves the rest.
+ * their Bites if it can't feed them all, and it leaves the rest. Each one Bitten this tick, as
+ * all but a Boid placed already dead are, is written down in `bites` as Bitten to Death, so its
+ * flockmates that saw it are still alarmed once it is gone (`recordBittenToDeath`).
  */
 export function settleDeathsByWounds(
   boids: BoidBuffers,
@@ -104,6 +106,9 @@ function settleDeaths(
     if ((store[i] ?? 0) > 0) continue;
     deaths++;
     species.died(boids.species[i] ?? 0);
+    if (bites && boids.bitten[i] === 1) {
+      recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, boids.species[i] ?? 0);
+    }
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
     const killedBy = bites ? tallyKillsOf(i, bites, boids.species, tallies.foodWeb) : NO_KILLERS;
     const left = bites

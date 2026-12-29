@@ -305,10 +305,12 @@ export interface BoidSnapshot {
    */
   readonly lineageDepth: number;
   /**
-   * True if the Boid sprinted this tick, at its Sprint speed, because another Boid's pull made it;
-   * false if it cruised.
+   * True if the Boid sprinted this tick, at its Sprint speed, because another Boid's pull or its
+   * Alarm made it; false if it cruised.
    */
   readonly sprinting: boolean;
+  /** The Boid's Alarm, from 0 (calm) to 1 (it has just seen a flockmate Bitten). */
+  readonly alarm: number;
   /** The Boid's Hunger, from 0 (fed to the Energy Reproduction needs) to 1; the Gut counts. */
   readonly hunger: number;
   /** How full the Boid's Stamina pool is, from 0 (run dry) to 1 (full). */
@@ -778,6 +780,7 @@ export function createWorld(conditions: InitialConditions): World {
         eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
         sprinting: boids.sprinting[i] === 1,
+        alarm: boids.alarm[i] ?? 0,
         hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),
         stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
       };

@@ -1,5 +1,8 @@
 import { reproductionEnergyOf } from "./mass";
-import { HUNGER_FADE_WIDTH } from "./tunables";
+import { ALARM_HALF_LIFE_TICKS, HUNGER_FADE_WIDTH } from "./tunables";
+
+// What is left of a Boid's Alarm after one tick's fade.
+const ALARM_KEPT_PER_TICK = 0.5 ** (1 / ALARM_HALF_LIFE_TICKS);
 
 // Drives: values a Boid feels from its own condition or its surroundings, which scale how hard
 // other pulls steer it. Each is a scalar law; steering applies them.
@@ -23,4 +26,9 @@ export function chaseShareOf(hunger: number, hungerThreshold: number): number {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
   return t * t * (3 - 2 * t);
+}
+
+/** Alarm after one tick's fade, by ALARM_HALF_LIFE_TICKS. */
+export function fadedAlarmOf(alarm: number): number {
+  return alarm * ALARM_KEPT_PER_TICK;
 }

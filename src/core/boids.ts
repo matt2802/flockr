@@ -57,6 +57,20 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   stamina: Float64Array;
   tired: Uint8Array;
   sprinting: Uint8Array;
+  /** Each Boid's Alarm, from 0 to 1: 0 at birth, renewed by what it sees and fading by a half-life. */
+  alarm: Float64Array;
+  /** 1 for each Boid that fled last tick: sprinted for a flight from other Boids, or for its Alarm. */
+  fleeing: Uint8Array;
+  /** 1 for each Boid Bitten last tick, so the flockmates that see it are alarmed. */
+  bitten: Uint8Array;
+  /**
+   * Scratch for steering: each Boid's Alarm and fleeing worked out this tick, committed to `alarm`
+   * and `fleeing` once every Boid has steered, so each reads the others' as they stood at the start
+   * of the tick. Grown with the rest but not copied by `keepBoids`: steering writes them afresh for
+   * every Boid before reading them.
+   */
+  nextAlarm: Float64Array;
+  nextFleeing: Uint8Array;
   healthHealedPerTick: Float64Array;
   /**
    * The Energy each Boid has eaten and not yet digested, already scaled by its Diet (ADR 0005). It
@@ -118,6 +132,11 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     stamina: new Float64Array(capacity),
     tired: new Uint8Array(capacity),
     sprinting: new Uint8Array(capacity),
+    alarm: new Float64Array(capacity),
+    fleeing: new Uint8Array(capacity),
+    bitten: new Uint8Array(capacity),
+    nextAlarm: new Float64Array(capacity),
+    nextFleeing: new Uint8Array(capacity),
     gut: new Float64Array(capacity),
     digestionEnergyPerTick: new Float64Array(capacity),
     health: new Float64Array(capacity),
@@ -232,6 +251,11 @@ export function appendBoid(
     boids.stamina = growFloat64(boids.stamina, capacity);
     boids.tired = growUint8(boids.tired, capacity);
     boids.sprinting = growUint8(boids.sprinting, capacity);
+    boids.alarm = growFloat64(boids.alarm, capacity);
+    boids.fleeing = growUint8(boids.fleeing, capacity);
+    boids.bitten = growUint8(boids.bitten, capacity);
+    boids.nextAlarm = growFloat64(boids.nextAlarm, capacity);
+    boids.nextFleeing = growUint8(boids.nextFleeing, capacity);
     boids.gut = growFloat64(boids.gut, capacity);
     boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
     boids.health = growFloat64(boids.health, capacity);
@@ -260,6 +284,9 @@ export function appendBoid(
   // Its Stamina pool is filled by `deriveFromGenome`, once its Genome says how deep it is.
   boids.tired[i] = 0;
   boids.sprinting[i] = 0;
+  boids.alarm[i] = 0;
+  boids.fleeing[i] = 0;
+  boids.bitten[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   boids.foundedSpeciesId[i] = -1;
   boids.x[i] = x;
@@ -294,6 +321,9 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.stamina[kept] = boids.stamina[i] ?? 0;
     boids.tired[kept] = boids.tired[i] ?? 0;
     boids.sprinting[kept] = boids.sprinting[i] ?? 0;
+    boids.alarm[kept] = boids.alarm[i] ?? 0;
+    boids.fleeing[kept] = boids.fleeing[i] ?? 0;
+    boids.bitten[kept] = boids.bitten[i] ?? 0;
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.health[kept] = boids.health[i] ?? 0;

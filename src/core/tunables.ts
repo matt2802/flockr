@@ -450,6 +450,12 @@ export const STAMINA_RECOVERED_SHARE = 0.5;
 export const HUNGER_FADE_WIDTH = 0.2;
 /** The pull from other Boids' Attitudes, chase or flee, that makes a Boid sprint: a third of the plain carnivore's chase, so its chase does and a faint mutated Attitude doesn't. */
 export const SPRINT_PULL_LEVEL = 0.1;
+/** Ticks for a Boid's Alarm to halve with nothing to renew it: two seconds at normal speed. */
+export const ALARM_HALF_LIFE_TICKS = 120;
+/** The share of a fleeing flockmate's Alarm a Boid that sees it takes on. Below 1, so each step through the flock passes on less, and a stampede spreads and then dies out. */
+export const ALARM_PASSED_ON_SHARE = 0.6;
+/** Alarm × Alarm response at or above which a Boid sprints, if it may. */
+export const ALARM_SPRINT_LEVEL = 0.5;
 
 /**
  * Mass per square unit of size: a Boid is a disc of radius size, so its Mass grows with the
