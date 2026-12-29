@@ -68,8 +68,8 @@ export function createCarcassSupply(width: number, height: number): CarcassSuppl
 
 /**
  * Leaves the Carcass of a Boid of `speciesId` and `size` that died at (x, y), holding `energy`:
- * all it was worth (`worthAtDeathOf`), less whatever its killers ate of it. `killedBy` is the
- * Species that killed it, or `NO_KILLERS`.
+ * all it was worth (`worthAtDeathOf`), whatever killed it, so a kill's killers eat it from the next
+ * Tick like any Carcass. `killedBy` is the Species that killed it, or `NO_KILLERS`.
  */
 export function leaveCarcass(
   supply: CarcassSupply,

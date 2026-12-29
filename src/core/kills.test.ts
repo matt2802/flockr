@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARCASS_ENERGY_PER_MASS,
   createWorld,
+  EATING_TIME_FIXED_SHARE,
   massLawsOf,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
@@ -25,8 +27,8 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid and keeps all the Energy of
-// the Boids it eats. Slow, so it stays touching its prey.
+// Chases any Boid and keeps all the Energy of the Carcasses it eats. Slow, so it stays touching its
+// prey.
 const HUNTER: Partial<Genome> = {
   smallerAttitude: 5,
   similarAttitude: 5,
@@ -76,86 +78,145 @@ function inCarcasses(snapshot: WorldSnapshot): number {
   return snapshot.carcasses.reduce((total, carcass) => total + carcass.energy, 0);
 }
 
-/**
- * A kill on the first tick by killers of `killers` Traits, placed just behind the prey at the
- * points given: what the Carcass holds, and what each killer gained, counting its Gut, against
- * the same kill by killers that ignore Carcasses and take nothing.
- */
-function killBy(
-  prey: BoidPlacement,
-  killers: readonly { readonly genome: Partial<Genome>; readonly x: number; readonly y: number }[],
-) {
-  const run = (attitude: Partial<Genome>) =>
-    after([
-      prey,
-      ...killers.map(({ genome, x, y }) => placed(KILLERS, x, y, { ...genome, ...attitude })),
-    ]);
-  const eating = run(EATS_KILLS);
-  const movingOn = run(MOVES_ON);
-  return {
-    eating,
-    movingOn,
-    /** What the dead Boid was worth: all of it is left in the Carcass when no killer eats. */
-    worth: inCarcasses(movingOn),
-    gains: eating.boids.map(
-      (boid, k) =>
-        boid.energy +
-        boid.gut -
-        (movingOn.boids[k]?.energy ?? NaN) -
-        (movingOn.boids[k]?.gut ?? NaN),
-    ),
-  };
-}
-
-describe("Kill, then eat", () => {
-  it("a killer that chases Carcasses takes a Mouthful of its kill at once, gaining Energy through its Gut, and is held by its Eating Time", () => {
-    // A big Boid, worth more than one Mouthful.
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
-    const { eating, movingOn, gains } = killBy(prey, [{ genome: HUNTER, x: 490, y: 500 }]);
-
-    expect(eating.boids.map((boid) => boid.speciesId)).toEqual([KILLERS]);
-    const [killer] = eating.boids;
-    const [movedOn] = movingOn.boids;
-    expect(gains[0]).toBeGreaterThan(0);
-    // Digestion has already turned some of it into Energy on the tick of the kill.
-    expect((killer?.energy ?? NaN) - (movedOn?.energy ?? NaN)).toBeGreaterThan(0);
-    expect(killer?.eating).toBe(true);
-    expect(movedOn?.eating).toBe(false);
-    // The rest of the dead Boid is left as the Carcass.
-    expect(inCarcasses(eating)).toBeGreaterThan(0);
-
-    // Held still beside its kill on the next tick, while the one that moved on keeps going.
+describe("A kill leaves a Carcass", () => {
+  it("a kill leaves a whole Carcass, worth all its Boid was, which its killer starts eating the next Tick", () => {
+    // A big Boid, worth many Mouthfuls.
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, 30, LAST_HEALTH);
     const world = createWorld({
       ...roomy,
       boids: [prey, placed(KILLERS, 490, 500, { ...HUNTER, ...EATS_KILLS })],
     });
+    const before = world.snapshot();
+    const [victim, killerBefore] = before.boids;
+
+    // The killing Tick. No Food is in the World, so the dead Boid's Energy and Gut are as they
+    // were before Bites.
     world.advance(1);
-    const heldAt = world.snapshot().boids[0]?.x;
+    const killed = world.snapshot();
+    expect(killed.boids.map((boid) => boid.speciesId)).toEqual([KILLERS]);
+    expect(killed.carcasses).toHaveLength(1);
+    const { mass } = massLawsOf(victim?.genome ?? PLAIN_HERBIVORE_SEED);
+    expect(killed.carcasses[0]?.energy).toBeCloseTo(
+      mass * CARCASS_ENERGY_PER_MASS + (victim?.energy ?? NaN) + (victim?.gut ?? NaN),
+      9,
+    );
+    expect(killed.boids[0]?.gut).toBe(killerBefore?.gut);
+    expect(killed.boids[0]?.eating).toBe(false);
+
+    // The next Tick, it eats from the Carcass, as its kill.
     world.advance(1);
-    expect(world.snapshot().boids[0]?.x).toBe(heldAt);
+    const eating = world.snapshot();
+    const killer = eating.boids[0];
+    expect(killer?.eatingWhat).toEqual({ type: "carcass" });
+    expect(killer?.gut).toBeGreaterThan(killed.boids[0]?.gut ?? NaN);
+    const eaten = eating.tallies.foodWeb[KILLERS]?.meat.find((meat) => meat.speciesId === PREY);
+    expect(eaten?.killKept).toBeGreaterThan(0);
+    expect(eaten?.carcassKept).toBe(0);
   });
 
-  it("a killer eating its kill reports a Carcass, and one that moves on reports nothing", () => {
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
-    const { eating, movingOn } = killBy(prey, [{ genome: HUNTER, x: 490, y: 500 }]);
+  it("a killer's Mouthful of its kill keeps the whole fixed part of Eating Time", () => {
+    // A tiny Boid, worth less than one Mouthful of its big killer, so the killer's one Mouthful of
+    // it is cut short by what is left.
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 1 }, 0.001, LAST_HEALTH);
+    const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
+    const world = createWorld({ ...roomy, boids: [prey, placed(KILLERS, 494, 500, killerGenome)] });
+    world.advance(1);
+    const killer = () => world.snapshot().boids[0];
+    expect(world.snapshot().carcasses).toHaveLength(1);
+    const { eatingTicks, mouthful } = massLawsOf(killer()?.genome ?? PLAIN_HERBIVORE_SEED);
+    expect(world.snapshot().carcasses[0]?.energy).toBeLessThan(mouthful);
 
-    expect(eating.boids[0]?.eatingWhat).toEqual({ type: "carcass" });
-    expect(movingOn.boids[0]?.eatingWhat).toBeNull();
+    world.advance(1);
+    expect(killer()?.eatingWhat).toEqual({ type: "carcass" });
+    expect(world.snapshot().carcasses).toHaveLength(0);
+    let heldTicks = 0;
+    while (killer()?.eating === true && heldTicks <= eatingTicks + 1) {
+      heldTicks++;
+      world.advance(1);
+    }
+    // Part of a tick left holds it for the whole tick.
+    const fixedTicks =
+      EATING_TIME_FIXED_SHARE *
+      massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 }).eatingTicks;
+    expect(heldTicks).toBeLessThanOrEqual(Math.ceil(eatingTicks));
+    expect(heldTicks).toBeGreaterThan(fixedTicks);
   });
 
-  it("a killer's Mouthful of its kill is in proportion to its Mass", () => {
+  it("a killer and a scavenger touching a kill's Carcass share it by their Mouthfuls, the killer's Mouthfuls counting as its kill", () => {
+    // The scavenger, of a third Species, has twice the killer's Mass, so twice its Mouthful; it
+    // Bites nothing. The dead Boid is worth more than either Mouthful, but less than both.
+    const CARRION = 2;
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 3.3 }, 1, LAST_HEALTH);
+    const scavenger: Partial<Genome> = {
+      smallerAttitude: 0,
+      similarAttitude: 0,
+      largerAttitude: 0,
+      herding: 0,
+      sprintRating: 0,
+      biteRating: 0,
+      diet: 1,
+      carcassAttitude: 1,
+      size: 4 * Math.SQRT2,
+    };
+    const run = (boids: readonly BoidPlacement[]) => {
+      const world = createWorld({
+        ...roomy,
+        species: [...roomy.species, { name: "Carrion", colour: "#ffd27f" }],
+        boids,
+      });
+      world.advance(1);
+      const worth = inCarcasses(world.snapshot());
+      world.advance(1);
+      const { carcasses, tallies } = world.snapshot();
+      const meatOf = (speciesId: number) =>
+        tallies.foodWeb[speciesId]?.meat.find((meat) => meat.speciesId === PREY);
+      return { worth, carcasses, killer: meatOf(KILLERS), carrion: meatOf(CARRION) };
+    };
+    const killer = placed(KILLERS, 496, 500, { ...HUNTER, ...EATS_KILLS, size: 4 });
+    const carrion = placed(CARRION, 506, 500, scavenger);
+    const shared = run([prey, killer, carrion]);
+
+    const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
+    expect(shared.worth).toBeGreaterThan(2 * mouthful);
+    expect(shared.worth).toBeLessThan(3 * mouthful);
+    // Eaten to nothing, all of it into their Guts by their Diets, with nothing created or lost.
+    expect(shared.carcasses).toHaveLength(0);
+    expect(shared.killer?.carcassKept).toBe(0);
+    expect(shared.carrion?.killKept).toBe(0);
+    expect(shared.carrion?.kills).toBe(0);
+    const killerKept = shared.killer?.killKept ?? NaN;
+    const carrionKept = shared.carrion?.carcassKept ?? NaN;
+    expect(killerKept + carrionKept).toBeCloseTo(shared.worth, 9);
+    expect(carrionKept).toBeCloseTo(2 * killerKept, 9);
+
+    // The order they are visited in never changes who gets what.
+    const swapped = run([prey, carrion, killer]);
+    expect(swapped.killer?.killKept).toBeCloseTo(killerKept, 9);
+    expect(swapped.carrion?.carcassKept).toBeCloseTo(carrionKept, 9);
+  });
+
+  it("a killer's Mouthful of its kill's Carcass is in proportion to its Mass", () => {
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, undefined, LAST_HEALTH);
+    const keptOfItsKill = (genome: Partial<Genome>, x: number) => {
+      const world = createWorld({
+        ...roomy,
+        boids: [prey, placed(KILLERS, x, 500, { ...HUNTER, ...EATS_KILLS, ...genome })],
+      });
+      world.advance(2);
+      return (
+        world.snapshot().tallies.foodWeb[KILLERS]?.meat.find((meat) => meat.speciesId === PREY)
+          ?.killKept ?? NaN
+      );
+    };
     // Mass 1 and Mass 2.
-    const [plain] = killBy(prey, [{ genome: { ...HUNTER, size: 4 }, x: 490, y: 500 }]).gains;
-    const [heavy] = killBy(prey, [
-      { genome: { ...HUNTER, size: 4 * Math.SQRT2 }, x: 489, y: 500 },
-    ]).gains;
+    const plain = keptOfItsKill({ size: 4 }, 490);
+    const heavy = keptOfItsKill({ size: 4 * Math.SQRT2 }, 489);
 
     expect(plain).toBeGreaterThan(0);
-    expect(heavy).toBeCloseTo(2 * (plain ?? NaN), 9);
+    expect(heavy).toBeCloseTo(2 * plain, 9);
   });
 
-  it("a killer that doesn't chase Carcasses moves on, leaving its share in the Carcass", () => {
+  it("a killer that doesn't chase Carcasses moves on, leaving all its kill was worth in the Carcass", () => {
     // A herbivore that kills the hunter Biting it, in self-defence.
     const hunter = placed(PREY, 494, 500, { ...HUNTER, biteRating: 0 }, undefined, LAST_HEALTH);
     const grazer = (attitude: Partial<Genome>) =>
@@ -165,8 +226,10 @@ describe("Kill, then eat", () => {
         sprintRating: 0,
         ...attitude,
       });
-    const fleeing = after([hunter, grazer({ carcassAttitude: -1 })]);
-    const ignoring = after([hunter, grazer(MOVES_ON)]);
+    const ticks = 5;
+    const fleeing = after([hunter, grazer({ carcassAttitude: -1 })], ticks);
+    const ignoring = after([hunter, grazer(MOVES_ON)], ticks);
+    const chasing = after([hunter, grazer(EATS_KILLS)], ticks);
 
     for (const snapshot of [fleeing, ignoring]) {
       expect(snapshot.boids.map((boid) => boid.speciesId)).toEqual([KILLERS]);
@@ -175,117 +238,12 @@ describe("Kill, then eat", () => {
       expect(snapshot.carcasses).toHaveLength(1);
     }
     expect(inCarcasses(fleeing)).toBe(inCarcasses(ignoring));
+    // One that chases Carcasses eats from it.
+    expect(chasing.boids[0]?.eating).toBe(true);
+    expect(inCarcasses(chasing)).toBeLessThan(inCarcasses(ignoring));
   });
 
-  it("two killers share a dead Boid too small for both their Mouthfuls in proportion to their Bites, leaving nothing", () => {
-    // A tiny Boid, worth less than one Mouthful of either big killer.
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 1 }, 0.001, LAST_HEALTH);
-    const weak = { ...HUNTER, size: 8, biteRating: ratingOf("biteRating", 1) };
-    const strong = { ...HUNTER, size: 8, biteRating: ratingOf("biteRating", 3) };
-    const { eating, worth, gains } = killBy(prey, [
-      { genome: weak, x: 494, y: 500 },
-      { genome: strong, x: 494, y: 505 },
-    ]);
-    const [weakGain, strongGain] = gains;
-
-    expect(eating.carcasses).toHaveLength(0);
-    expect((weakGain ?? NaN) + (strongGain ?? NaN)).toBeCloseTo(worth, 9);
-    expect(strongGain).toBeCloseTo(3 * (weakGain ?? NaN), 9);
-
-    // The order the killers are visited in never changes who gets what.
-    const swapped = killBy(prey, [
-      { genome: strong, x: 494, y: 505 },
-      { genome: weak, x: 494, y: 500 },
-    ]).gains;
-    expect(swapped[0]).toBeCloseTo(strongGain ?? NaN, 9);
-    expect(swapped[1]).toBeCloseTo(weakGain ?? NaN, 9);
-  });
-
-  it("what the killers don't take becomes the Carcass, and nothing is created or lost", () => {
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 8 }, 80, LAST_HEALTH);
-    const { eating, worth, gains } = killBy(prey, [
-      { genome: HUNTER, x: 490, y: 500 },
-      { genome: HUNTER, x: 490, y: 505 },
-    ]);
-    const taken = (gains[0] ?? NaN) + (gains[1] ?? NaN);
-
-    expect(gains[0]).toBeGreaterThan(0);
-    expect(gains[1]).toBeGreaterThan(0);
-    expect(eating.carcasses).toHaveLength(1);
-    expect(taken + inCarcasses(eating)).toBeCloseTo(worth, 9);
-  });
-
-  it("a killer whose Gut has no room for a whole Mouthful takes nothing, leaving its share in the Carcass", () => {
-    // Prey Spawn small, slow and harmless; one Bite of a killer kills one. Killers chase what is
-    // smaller than themselves.
-    const CARRION = 2;
-    const killer: Partial<Genome> = {
-      ...HUNTER,
-      smallerAttitude: 4,
-      similarAttitude: 0,
-      largerAttitude: 0,
-      biteRating: ratingOf("biteRating", 3),
-    };
-    const world = (attitude: Partial<Genome>, boids: readonly BoidPlacement[]) =>
-      createWorld({
-        ...roomy,
-        species: [
-          {
-            name: "Prey",
-            colour: "#7fd4ff",
-            seed: { size: 1, toughnessRating: 0, biteRating: 0, sprintRating: 0 },
-          },
-          {
-            name: "Killers",
-            colour: "#ff7f7f",
-            seed: { ...killer, toughnessRating: 0, ...attitude },
-          },
-          { name: "Carrion", colour: "#ffd27f" },
-        ],
-        boids,
-      });
-    const preyCarcass = (snapshot: WorldSnapshot) =>
-      snapshot.carcasses.find((carcass) => carcass.speciesId === PREY);
-
-    // A killer that moves on leaves all the Prey Boid was worth in its Carcass.
-    const movingOn = world(MOVES_ON, [placed(KILLERS, 490, 500, {})]);
-    movingOn.submit({ type: "spawn", tick: 0, speciesId: PREY, x: 486, y: 500 });
-    movingOn.advance(1);
-    const worth = preyCarcass(movingOn.snapshot())?.energy ?? NaN;
-    expect(worth).toBeGreaterThan(0);
-
-    // A killer that eats a big Carcass until its Gut has no room for a whole Mouthful.
-    const sated = world(EATS_KILLS, [
-      placed(CARRION, 500, 500, { size: 8 }, 0.001),
-      placed(KILLERS, 490, 500, {}),
-    ]);
-    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
-    const killerNow = () => sated.snapshot().boids.find((boid) => boid.speciesId === KILLERS);
-    const isSated = () => {
-      const boid = killerNow();
-      return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
-    };
-    for (let tick = 0; tick < 200 && !isSated(); tick++) sated.advance(1);
-    expect(isSated()).toBe(true);
-    const before = killerNow();
-    sated.submit({
-      type: "spawn",
-      tick: sated.snapshot().tick,
-      speciesId: PREY,
-      x: (before?.x ?? NaN) - 4,
-      y: before?.y ?? NaN,
-    });
-    sated.advance(1);
-
-    const after = sated.snapshot();
-    expect(after.tallies.kills).toBe(1);
-    expect(killerNow()?.eating).toBe(false);
-    // Its Gut only emptied by Digestion.
-    expect(killerNow()?.gut).toBeLessThan(before?.gut ?? NaN);
-    expect(preyCarcass(after)?.energy).toBeCloseTo(worth, 9);
-  });
-
-  it("two Boids that kill each other take nothing, and each leaves all it was worth", () => {
+  it("two Boids that kill each other each leave all they were worth", () => {
     const fighter = (speciesId: number, x: number, attitude: Partial<Genome>) =>
       placed(speciesId, x, 500, { ...HUNTER, ...attitude }, undefined, LAST_HEALTH);
     const carcassesOf = (attitude: Partial<Genome>) =>

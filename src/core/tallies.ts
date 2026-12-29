@@ -39,8 +39,8 @@ export interface FoodWebRow {
   /** Energy kept into Guts from Food. */
   foodKept: number;
   /**
-   * Energy kept from its kills, by the Species killed: its killers' first Mouthfuls, and its Boids'
-   * Mouthfuls of the Carcasses its kills left.
+   * Energy kept from its kills, by the Species killed: its Boids' Mouthfuls of the Carcasses its
+   * kills left.
    */
   killKept: Float64Array;
   /**
@@ -78,8 +78,6 @@ export interface RunningTallies {
   readonly deaths: Record<DeathCause, number>;
   readonly food: MouthfulTally;
   readonly carcasses: MouthfulTally;
-  /** Mouthfuls killers take of their kills. */
-  readonly killed: MouthfulTally;
   readonly bites: BiteTally;
   readonly fertileGround: FertileGroundTally;
   readonly foodWeb: FoodWebTally;
@@ -97,7 +95,7 @@ export interface SpeciesFoodWebTally {
 export interface MeatTally {
   /** The Species eaten or killed. */
   readonly speciesId: number;
-  /** Energy kept from its kills of this Species, the Carcasses they left included. */
+  /** Energy kept from its kills of this Species: its Mouthfuls of the Carcasses they left. */
   readonly killKept: number;
   /** Energy kept from Carcasses of this Species that other Species' kills or starvation left. */
   readonly carcassKept: number;
@@ -135,14 +133,10 @@ export interface Tallies {
   readonly foodMouthfuls: number;
   readonly foodTaken: number;
   readonly foodKept: number;
-  /** Mouthfuls of Carcasses, as for Food. */
+  /** Mouthfuls of Carcasses, a kill's Carcass included, as for Food. */
   readonly carcassMouthfuls: number;
   readonly carcassTaken: number;
   readonly carcassKept: number;
-  /** Mouthfuls killers took of their kills, as for Food. */
-  readonly killMouthfuls: number;
-  readonly killTaken: number;
-  readonly killKept: number;
   /** Bites between Boids, as `BiteTally` counts them. */
   readonly bites: number;
   readonly biteStrength: number;
@@ -168,7 +162,6 @@ export function createTallies(): RunningTallies {
     deaths: { wounds: 0, starvation: 0 },
     food: createMouthfulTally(),
     carcasses: createMouthfulTally(),
-    killed: createMouthfulTally(),
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
     fertileGround: { count: 0, energy: 0 },
     foodWeb: { rows: [], biters: new Int32Array(0), woundsBy: new Float64Array(0) },
@@ -218,8 +211,8 @@ export function tallyFoodKept(web: FoodWebTally, eater: number, kept: number): v
 }
 
 /**
- * Writes down Energy kept by a Boid of Species `eater` from a Carcass, or from its own kill, of
- * Species `eaten`.
+ * Writes down Energy kept by a Boid of Species `eater` from a Carcass of Species `eaten`: as from
+ * its kill if its own Species killed it.
  */
 export function tallyMeatKept(
   web: FoodWebTally,
@@ -250,7 +243,7 @@ function foodWebSnapshotOf(web: FoodWebTally): readonly SpeciesFoodWebTally[] {
 }
 
 export function tallySnapshotOf(tallies: RunningTallies): Tallies {
-  const { deaths, food, carcasses, killed, bites, fertileGround, foodWeb } = tallies;
+  const { deaths, food, carcasses, bites, fertileGround, foodWeb } = tallies;
   return {
     boidTicks: tallies.boidTicks,
     turnsCutShort: tallies.turnsCutShort,
@@ -266,9 +259,6 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     carcassMouthfuls: carcasses.mouthfuls,
     carcassTaken: carcasses.taken,
     carcassKept: carcasses.kept,
-    killMouthfuls: killed.mouthfuls,
-    killTaken: killed.taken,
-    killKept: killed.kept,
     bites: bites.bites,
     biteStrength: bites.strength,
     wounds: bites.wounds,

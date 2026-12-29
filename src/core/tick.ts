@@ -101,7 +101,8 @@ function eating(world: TickWorld): void {
  * Biting comes after moving and eating: it judges contact by where Boids have got to, and a Bite
  * ends the Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick.
  * Deaths by wounds are settled at once, while this Tick's Bites are still written down to find the
- * killers by, so that the killers eat their kills now.
+ * killers by, so that each Carcass remembers its killers. It comes after eating, and Carcasses are
+ * indexed at the start of a Tick, so the killers eat their kill from the next Tick.
  */
 function bitesAndKills(world: TickWorld): void {
   const { boids, bites, carcasses, tallies } = world;

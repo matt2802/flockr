@@ -1,8 +1,12 @@
-import { energyCapacityOf, gutCapacityOf } from "./mass";
+import { energyCapacityOf, gutCapacityOf, mouthfulOf } from "./mass";
 import type { RunningTallies } from "./tallies";
 
 // Everything a Boid eats goes into its Gut, and Digestion turns it into Energy, both at rates set
 // by laws through Mass (ADR 0005).
+
+// Digestion can leave a Gut's room a hair short of what it is asked to take through rounding; that
+// much short still counts as room for it.
+const ROOM_ROUNDING = 1e-9;
 
 /** What eating and Digestion read and change of the Boids: the core's per-Boid buffers. */
 export interface GutStores {
@@ -14,6 +18,24 @@ export interface GutStores {
 /** How much more Energy Boid `i`'s Gut can take: 0 when it is full. */
 export function roomInGut(boids: GutStores, i: number): number {
   return Math.max(0, gutCapacityOf(boids.mass[i] ?? 0) - (boids.gut[i] ?? 0));
+}
+
+/**
+ * The one rule for what fits (ADR 0005, amended): whether Boid i's Gut has room for all of
+ * `taken`, as taken, before its Diet scales it, allowing for rounding. A Mouthful asks it of a
+ * whole Mouthful, a Swallow of the swallowed Boid's whole worth, a drink of the drink.
+ */
+export function hasRoomFor(boids: GutStores, i: number, taken: number): boolean {
+  return taken <= roomInGut(boids, i) * (1 + ROOM_ROUNDING);
+}
+
+/**
+ * Sated: no room for a whole Mouthful, `hasRoomFor(boids, i, mouthfulOf(mass))` false, whatever
+ * the Boid eats. The same test a Mouthful asks, so a Boid either takes Mouthfuls or is Sated.
+ * Read for snapshots.
+ */
+export function isSated(boids: GutStores, i: number): boolean {
+  return !hasRoomFor(boids, i, mouthfulOf(boids.mass[i] ?? 0));
 }
 
 /**
@@ -37,7 +59,7 @@ export interface DigestingBoids extends GutStores {
 /**
  * Moves Energy from every Boid's Gut into its Energy, at no more than its Digestion rate and never
  * past its Energy Capacity. So Digestion pauses while a Boid is at its capacity, and its Gut stays
- * full and wastes nothing; in play a Boid reproduces before it gets there, so this rarely happens.
+ * full and wastes nothing; Gestation holding a well-fed Boid back from reproducing gets it there.
  * Counts in `tally` the Boids it paused for. Called in the hot path; allocates nothing.
  */
 export function digest(

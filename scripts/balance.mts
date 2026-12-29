@@ -116,7 +116,7 @@ interface ActivitySums {
   readonly massSquared: Pair;
   /** The share of its Gut capacity each Boid had filled. */
   readonly gutFill: Pair;
-  /** Boids that were Sated: no room in the Gut for what they keep of a Mouthful. */
+  /** Boids that were Sated: no room in the Gut for a whole Mouthful. */
   readonly sated: Pair;
   /** Boids held by their Eating Time. */
   readonly eating: Pair;
@@ -716,8 +716,8 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   );
   add("Diet curve", "Energy eaten lost to Diet", "% of taken", (r) => {
     const t = r.tallies;
-    const taken = t.foodTaken + t.carcassTaken + t.killTaken;
-    return 100 - percent(t.foodKept + t.carcassKept + t.killKept, taken);
+    const taken = t.foodTaken + t.carcassTaken;
+    return 100 - percent(t.foodKept + t.carcassKept, taken);
   });
   measures.push({
     mechanism: "Diet curve",
@@ -765,10 +765,18 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Toughness", "herbivore Toughness", "mean", (r) =>
     ratio(r.samples.toughness[0], r.samples.boids[0]),
   );
-  add("Kill, then eat", "kill Mouthfuls", "per minute", (r) => r.tallies.killMouthfuls / minutes);
-  add("Kill, then eat", "carnivore Energy from kills", "% of meat kept", (r) =>
-    percent(r.tallies.killKept, r.tallies.killKept + r.tallies.carcassKept),
-  );
+  add("A kill leaves a Carcass", "carnivore Energy from kills", "% of meat kept", (r) => {
+    // A kill is eaten as a Carcass, so only the end Food Web tells a kill's Mouthfuls apart.
+    let killKept = 0;
+    let carcassKept = 0;
+    for (const row of r.tallies.foodWeb) {
+      for (const meat of row.meat) {
+        killKept += meat.killKept;
+        carcassKept += meat.carcassKept;
+      }
+    }
+    return percent(killKept, killKept + carcassKept);
+  });
   add(
     "Fertile Ground",
     "Fertile Ground left",

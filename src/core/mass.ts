@@ -356,7 +356,7 @@ export interface MassLaws {
   readonly digestionEnergyPerTick: number;
   /**
    * The Energy of Food or Carcass it takes in a whole Mouthful. It starts one only when its Gut has
-   * room for what it keeps of it.
+   * room for all of it, before its Diet scales it.
    */
   readonly mouthful: number;
   /** The ticks a whole Mouthful holds it still. */

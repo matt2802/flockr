@@ -3,13 +3,12 @@ import { createTallies, growFoodWeb, tallySnapshotOf, type Tallies } from "./tal
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
 import { createWorldBounds } from "./bounds";
-import { CARCASS_SOURCE, createCarcassSupply } from "./carcasses";
+import { createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
 import {
   createFoodSupply,
   eraseFoodPatches,
   fillFoodPatch,
-  FOOD_SOURCE,
   isFertileGround,
   paintFoodPatch,
   type FoodGround,
@@ -18,7 +17,8 @@ import {
 import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
 import { clamp, hasPositiveDiscs, TWO_PI, type Disc, type KeptBlob } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
-import { isHeld, isSated } from "./eating";
+import { isHeld } from "./eating";
+import { isSated } from "./gut";
 import { createNeighbourGrid } from "./neighbourGrid";
 import {
   isFree,
@@ -279,9 +279,9 @@ export interface BoidSnapshot {
   /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
   readonly gutFill: number;
   /**
-   * True while the Boid is Sated: of every kind of thing its Attitudes let it eat, Food or
-   * Carcasses, its Gut has no room for what it would keep, by its Diet, of a whole Mouthful, so it
-   * takes no Mouthful until Digestion has made room. Never true of a Boid that eats neither.
+   * True while the Boid is Sated: its Gut has no room for a whole Mouthful, whatever it eats, so it
+   * takes no Mouthful until Digestion has made room. The same test a Mouthful asks, with no kinds of
+   * target or shares by Diet.
    */
   readonly sated: boolean;
   /**
@@ -324,14 +324,11 @@ export interface BoidSnapshot {
 }
 
 /**
- * What an eating Boid is eating: Food, with the Food Richness that Food grew with, or a Carcass,
- * which a killer's Mouthful of its kill counts as.
+ * What an eating Boid is eating: Food, with the Food Richness that Food grew with, or a Carcass, a
+ * kill's included.
  */
 export type EatingWhatSnapshot =
   { readonly type: "food"; readonly richness: number } | { readonly type: "carcass" };
-
-// Every kind of target a Boid eats, for whether it is Sated.
-const EATEN_SOURCES = [FOOD_SOURCE, CARCASS_SOURCE];
 
 // Every Boid eating a Carcass says the same, so they share one.
 const EATING_CARCASS: EatingWhatSnapshot = Object.freeze({ type: "carcass" });
@@ -781,7 +778,7 @@ export function createWorld(conditions: InitialConditions): World {
         energy: boids.energy[i] ?? 0,
         gut,
         gutFill,
-        sated: isSated(boids, i, EATEN_SOURCES),
+        sated: isSated(boids, i),
         health,
         healthFraction,
         eating,

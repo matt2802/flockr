@@ -1,7 +1,6 @@
 import { recordBittenToDeath, type BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, NO_KILLERS, type CarcassSupply } from "./carcasses";
-import { eatKill } from "./eating";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { worthAtDeathOf } from "./mass";
 import { tallyKill, type RunningTallies } from "./tallies";
@@ -13,14 +12,10 @@ import type { TickSpecies } from "./tick";
  */
 export type DeathCause = "wounds" | "starvation";
 
-// Sharing a dead Boid out can leave a hair of it behind through rounding; anything below this
-// share of what it was worth counts as eaten.
-const LEFTOVER_ROUNDING = 1e-9;
-
 /**
- * Settles every Death by wounds this tick: each Boid whose Health Bites have brought to 0. Its
- * killers, found by this tick's `bites`, eat it at once as a Carcass (`eatKill`), sharing it by
- * their Bites if it can't feed them all, and it leaves the rest. Each one Bitten this tick, as
+ * Settles every Death by wounds this tick: each Boid whose Health Bites have brought to 0. It
+ * leaves its whole worth as a Carcass, remembering the killers this tick's `bites` find, and they
+ * eat it from the next Tick like any Carcass (ADR 0006, amended). Each one Bitten this tick, as
  * all but a Boid placed already dead are, is written down in `bites` as Bitten to Death, so its
  * flockmates that saw it are still alarmed once it is gone (`recordBittenToDeath`).
  */
@@ -28,7 +23,7 @@ export function settleDeathsByWounds(
   boids: BoidBuffers,
   bites: BiteLedger,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies, species);
@@ -78,7 +73,7 @@ function tallyKillsOf(
 export function settleStarvations(
   boids: BoidBuffers,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies, species);
@@ -86,11 +81,11 @@ export function settleStarvations(
 
 /**
  * Settles every Death of `cause` this tick, by one rule whatever the cause (ADR 0006). Each Boid
- * whose `store` for that cause has run out is worth its meat, Energy left and Gut
- * (`worthAtDeathOf`). Its killers eat it first if Bites killed it, which only Deaths by wounds pass
- * `bites` to find. Whatever is left becomes its Carcass, which remembers the Species that killed
- * it, if any (`tallyKillsOf`). The dead Boid is removed, `species` is
- * told of it, and each Death is tallied by its cause. Killers' Mouthfuls are written down in `tallies.killed`.
+ * whose `store` for that cause has run out leaves all it was worth, its meat, Energy left and Gut
+ * (`worthAtDeathOf`), as its Carcass. The Carcass remembers the Species that killed it, if any
+ * (`tallyKillsOf`), which only Deaths by wounds pass `bites` to find. Carcasses are indexed at the
+ * start of each Tick, so its killers eat it from the next. The dead Boid is removed, `species` is
+ * told of it, and each Death is tallied by its cause.
  */
 function settleDeaths(
   boids: BoidBuffers,
@@ -98,7 +93,7 @@ function settleDeaths(
   store: Float64Array,
   bites: BiteLedger | null,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "killed" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
   let deaths = 0;
@@ -114,17 +109,13 @@ function settleDeaths(
     }
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
     const killedBy = bites ? tallyKillsOf(i, bites, boids.species, tallies.foodWeb) : NO_KILLERS;
-    const left = bites
-      ? eatKill(carcasses, i, worth, bites, boids, tallies.killed, tallies.foodWeb)
-      : worth;
-    if (left <= worth * LEFTOVER_ROUNDING) continue;
     leaveCarcass(
       carcasses,
       boids.x[i] ?? 0,
       boids.y[i] ?? 0,
       boids.species[i] ?? 0,
       boids.traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0,
-      left,
+      worth,
       killedBy,
     );
   }
