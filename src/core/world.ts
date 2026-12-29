@@ -1,3 +1,4 @@
+import { hungerOf } from "./drives";
 import { createTallies, growFoodWeb, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
@@ -303,6 +304,17 @@ export interface BoidSnapshot {
    * placed Boid, its parent's plus one for a Child.
    */
   readonly lineageDepth: number;
+  /**
+   * True if the Boid sprinted this tick, at its Sprint speed, because another Boid's pull or its
+   * Alarm made it; false if it cruised.
+   */
+  readonly sprinting: boolean;
+  /** The Boid's Alarm, from 0 (calm) to 1 (it has just seen a flockmate Bitten). */
+  readonly alarm: number;
+  /** The Boid's Hunger, from 0 (fed to the Energy Reproduction needs) to 1; the Gut counts. */
+  readonly hunger: number;
+  /** How full the Boid's Stamina pool is, from 0 (run dry) to 1 (full). */
+  readonly stamina: number;
 }
 
 /**
@@ -323,14 +335,16 @@ export interface SpeciesSnapshot {
   readonly name: string;
   readonly colour: string;
   /**
-   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, its
-   * founder's Genome.
+   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, the
+   * Genome of its group's Boid nearest the group's average at the split.
    */
   readonly seed: Genome;
   /** The Species it split from by Speciation, or null if it was created. */
   readonly parentSpeciesId: number | null;
   /** The tick it was created on, or founded on by Speciation. */
   readonly foundedTick: number;
+  /** How many Boids it was founded with by a split; null for a created Species. */
+  readonly foundingPopulation: number | null;
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
@@ -767,6 +781,10 @@ export function createWorld(conditions: InitialConditions): World {
         eating,
         eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
+        sprinting: boids.sprinting[i] === 1,
+        alarm: boids.alarm[i] ?? 0,
+        hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),
+        stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
       };
     }
     const snapshotSpecies = registry.species.map((entry, id): SpeciesSnapshot => {
@@ -777,6 +795,7 @@ export function createWorld(conditions: InitialConditions): World {
         seed: entry.seed,
         parentSpeciesId: entry.parentSpeciesId,
         foundedTick: entry.foundedTick,
+        foundingPopulation: entry.foundingPopulation,
         population: registry.populationOf(id),
         averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
         traitSpread: traitSpreadOf(snapshotTraitStatistics, id),

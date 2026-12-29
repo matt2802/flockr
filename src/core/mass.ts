@@ -58,8 +58,9 @@ export function maxTurnRadiansPerTickOf(speed: number, mass: number): number {
 
 /**
  * The fraction of its speed a Boid of `mass` keeps while it is in Thicket: Thicket takes more of it
- * the more Mass the Boid has, rising towards THICKET_MOST_SLOWING. Only how far it moves changes:
- * its Upkeep and its Turning Circle stay those of its full speed.
+ * the more Mass the Boid has, rising towards THICKET_MOST_SLOWING. It slows whichever speed the
+ * Boid moves at, sprint or cruise. Only how far it moves changes: its Upkeep and its Turning Circle
+ * stay those of the speed it chose.
  */
 export function thicketSpeedFractionOf(mass: number): number {
   return 1 - (THICKET_MOST_SLOWING * mass) / (mass + THICKET_HALF_SLOWING_MASS);
@@ -84,9 +85,10 @@ function livingEnergyPerTickOf(mass: number, power: number): number {
 /**
  * Upkeep: the Energy a Boid spends in one tick living and moving, before healing. `living` is its
  * living cost, as `MassLawCache` holds it. Moving costs Mass × speed² at the Environment's
- * `movementCost` (ADR 0003), for the `speed` it moved at this tick: its full speed, or none if its
- * Eating Time held it still (ADR 0005). Speed costs Energy only here, so a movement cost of 0
- * makes it free. The foraging rates are scaled from this same law, through `MASS_1_UPKEEP`.
+ * `movementCost` (ADR 0003), for the `speed` it moved at this tick: its sprint or cruise speed, or
+ * none if its Eating Time held it still (ADR 0005). Speed costs Energy only here, so a movement
+ * cost of 0 makes it free. The foraging rates are scaled from this same law, through
+ * `MASS_1_UPKEEP`.
  */
 export function upkeepEnergyPerTickOf(
   living: number,
@@ -99,9 +101,11 @@ export function upkeepEnergyPerTickOf(
 
 /**
  * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness Mass, at a plain Boid's
- * Power and speed, moving at the default movement cost. The foraging rates below are scaled from it
- * (ADR 0005), so Digestion, Mouthfuls, the Gut and Food richness follow Upkeep however living and
- * moving costs are tuned, and stay put when Power's share of living is. It is worked out by the
+ * Power and Sprint speed, moving at the default movement cost. It is worked out at the Sprint speed,
+ * though a plain Boid cruises a little slower, so the foraging rates stay anchored where they were
+ * before Boids cruised. The foraging rates below are scaled from it (ADR 0005), so Digestion,
+ * Mouthfuls, the Gut and Food richness follow Upkeep however living and moving costs are tuned, and
+ * stay put when Power's share of living is. It is worked out by the
  * same Upkeep law the World charges, so it can't differ from what such a Boid pays. A default
  * Seed's own Boid, with its Toughness, is a little heavier.
  */
@@ -110,7 +114,7 @@ const MASS_1_UPKEEP = (() => {
   return upkeepEnergyPerTickOf(
     livingEnergyPerTickOf(mass, PLAIN_POWER),
     mass,
-    PLAIN_PHYSIQUE.speed,
+    PLAIN_PHYSIQUE.sprintSpeed,
     DEFAULT_ENVIRONMENT.movementCost,
   );
 })();
@@ -232,7 +236,7 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * more than one multiplication of Mass:
  *
  * - Mass itself, which nearly every law and mechanic reads;
- * - its Turning Circle, which steering reads every tick (a division);
+ * - its Turning Circle at each of its two speeds, which steering reads every tick (a division);
  * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass,
  *   scaled by its Power);
  * - its Digestion, run every tick it has anything in its Gut (a power of Mass);
@@ -250,8 +254,10 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  */
 export interface MassLawCache {
   readonly mass: Float64Array;
-  /** The most each Boid can turn in one tick, which sets its Turning Circle. */
-  readonly maxTurnRadiansPerTick: Float64Array;
+  /** The most each Boid can turn in one tick while it sprints, which sets its widest Turning Circle. */
+  readonly sprintMaxTurnRadiansPerTick: Float64Array;
+  /** The most each Boid can turn in one tick while it cruises, which sets its tightest Turning Circle. */
+  readonly cruiseMaxTurnRadiansPerTick: Float64Array;
   /**
    * The Energy each Boid spends per tick on living, with Power's share: the first term of its
    * Upkeep. `upkeepEnergyPerTickOf` adds moving each tick, because the Environment's movement cost
@@ -265,21 +271,24 @@ export interface MassLawCache {
 }
 
 /**
- * Works out and caches the laws `MassLawCache` holds for Boid `i`, from its size and the Toughness,
- * speed and Power its Ratings give (as `PhysiqueCache` holds them).
+ * Works out and caches the laws `MassLawCache` holds for Boid `i`, from its size, the Toughness,
+ * Sprint speed and Power its Ratings give (as `PhysiqueCache` holds them), and the speed it cruises
+ * at.
  */
 export function cacheMassLaws(
   cache: MassLawCache,
   i: number,
   size: number,
   toughness: number,
-  speed: number,
+  sprintSpeed: number,
+  cruisingSpeed: number,
   power: number,
 ): void {
   const mass = massOf(size, toughness);
   cache.livingEnergyPerTick[i] = livingEnergyPerTickOf(mass, power);
   cache.mass[i] = mass;
-  cache.maxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(speed, mass);
+  cache.sprintMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(sprintSpeed, mass);
+  cache.cruiseMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(cruisingSpeed, mass);
   cache.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
@@ -291,11 +300,17 @@ export function cacheMassLaws(
 /** Everything Mass sets for a Genome, by the laws above. */
 export interface MassLaws {
   readonly mass: number;
-  /** The most the Boid can turn in one tick, in radians. */
-  readonly maxTurnRadiansPerTick: number;
   /**
-   * The radius, in World units, of the tightest circle the Boid can fly: turning as hard as it can
-   * each tick at its speed. Wander can tighten or widen it a little from tick to tick.
+   * The most the Boid can turn in one tick while it sprints, in radians: the least it can turn at
+   * either of its speeds.
+   */
+  readonly maxTurnRadiansPerTick: number;
+  /** The most the Boid can turn in one tick while it cruises, in radians: more, as it moves slower. */
+  readonly cruiseMaxTurnRadiansPerTick: number;
+  /**
+   * The radius, in World units, of the tightest circle the Boid can fly while it sprints: turning as
+   * hard as it can each tick at its Sprint speed. It is its widest Turning Circle; cruising, it turns
+   * tighter. Wander can tighten or widen it a little from tick to tick.
    */
   readonly turningCircleRadius: number;
   /** The Energy at which it reproduces. */
@@ -323,20 +338,23 @@ export interface MassLaws {
 
 /**
  * Everything Mass sets for a Boid with `genome`, worked out by the same laws the core runs, so it
- * can't disagree with a Boid in a World. It needs only the Traits those laws read: size, and the
- * Ratings and Sight shape its Toughness and speed come from.
+ * can't disagree with a Boid in a World. It needs only the Traits those laws read: size, the
+ * Ratings and Sight shape its Toughness and Sprint speed come from, and its Cruise speed.
  */
-export function massLawsOf(genome: Pick<Genome, "size" | RatingName | "sightShape">): MassLaws {
-  const { speed, toughness } = physiqueOf(genome);
+export function massLawsOf(
+  genome: Pick<Genome, "size" | RatingName | "sightShape" | "cruiseSpeed">,
+): MassLaws {
+  const { sprintSpeed, toughness } = physiqueOf(genome);
   const mass = massOf(genome.size, toughness);
-  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(speed, mass);
+  const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
     mass,
     maxTurnRadiansPerTick,
-    // Each tick the Boid turns, then moves `speed` in a straight line: a chord of the circle that
-    // subtends the turn.
-    turningCircleRadius: speed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
+    cruiseMaxTurnRadiansPerTick: maxTurnRadiansPerTickOf(genome.cruiseSpeed * sprintSpeed, mass),
+    // Each tick the Boid turns, then moves its Sprint speed in a straight line: a chord of the
+    // circle that subtends the turn.
+    turningCircleRadius: sprintSpeed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
     reproductionEnergy: reproductionEnergyOf(mass),
     energyCapacity: energyCapacityOf(mass),
     gutCapacity: gutCapacityOf(mass),

@@ -11,7 +11,12 @@ import type { Obstacle, SpeciesDefinition } from "./world";
  * Toughness. The default Seed's Ratings, all at 10, give these.
  */
 export const PLAIN_PHYSIQUE = {
-  speed: 1.5,
+  sprintSpeed: 1.5,
+  // Ticks of sprinting a plain Boid's full Stamina pool lasts: a second and a half at normal
+  // speed, a burst rather than a run. At three seconds 15 of 17 hunters shed Stamina below a
+  // plain Boid's for its Power, and carnivores died out at 2× Food regrowth in most seeds of
+  // Archipelago and Canyons (the stage 3 retune).
+  staminaTicks: 90,
   sightRange: 50,
   sightConeWidthRadians: (Math.PI * 4) / 3,
   bite: 1,
@@ -31,10 +36,16 @@ export const RATING_BOUNDS = { min: 0, max: 20 } as const;
  */
 export const RATING_SCALES = {
   // Relative to a plain Boid's speed: a fifth of it at 0, twice it at 20.
-  speedRating: {
-    atZero: 0.2 * PLAIN_PHYSIQUE.speed,
-    atTen: PLAIN_PHYSIQUE.speed,
-    atTwenty: 2 * PLAIN_PHYSIQUE.speed,
+  sprintRating: {
+    atZero: 0.2 * PLAIN_PHYSIQUE.sprintSpeed,
+    atTen: PLAIN_PHYSIQUE.sprintSpeed,
+    atTwenty: 2 * PLAIN_PHYSIQUE.sprintSpeed,
+  },
+  // Relative to a plain Boid's Stamina pool: a quarter of it at 0, three times it at 20.
+  staminaRating: {
+    atZero: 0.25 * PLAIN_PHYSIQUE.staminaTicks,
+    atTen: PLAIN_PHYSIQUE.staminaTicks,
+    atTwenty: 3 * PLAIN_PHYSIQUE.staminaTicks,
   },
   // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
   sightRating: {
@@ -83,7 +94,7 @@ export const PLAIN_SIGHT_SHAPE =
  * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
  */
 export const DEFAULT_SEED: Genome = {
-  speedRating: 10,
+  sprintRating: 10,
   size: 4,
   sightRating: 10,
   sightShape: PLAIN_SIGHT_SHAPE,
@@ -93,6 +104,14 @@ export const DEFAULT_SEED: Genome = {
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
   toughnessRating: 10,
+  staminaRating: 10,
+  // The Movement and Drives Traits start near their neutral values, not on them, so every
+  // mechanism is In Play and evolution can move them. Neutral is cruise speed 1, Hunger threshold
+  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them but its Cruise speed.
+  cruiseSpeed: 0.9,
+  hungerThreshold: 0.1,
+  alarmResponse: 0.2,
+  confidenceResponse: 0.1,
   herding: 1,
   diet: 0,
   smallerAttitude: 0,
@@ -114,14 +133,28 @@ export const DEFAULT_SEED: Genome = {
 /** The bounds of every Attitude, from chasing hard to fleeing hard. */
 const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
+/** The bounds of the Alarm response: 0 ignores Alarm, 2 doubles what it adds to a flight. */
+export const ALARM_RESPONSE_BOUNDS = { min: 0, max: 2 } as const;
+
+/**
+ * The bounds of the Confidence response. Capped at 1 so Confidence can scale an Attitude to
+ * nothing but never flip its sign.
+ */
+export const CONFIDENCE_RESPONSE_BOUNDS = { min: 0, max: 1 } as const;
+
 /** The lowest and highest value each Trait can take, whatever a Seed asks for. */
 export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: number } } = {
-  speedRating: RATING_BOUNDS,
+  sprintRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
   sightRating: RATING_BOUNDS,
   sightShape: SIGHT_SHAPE_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
+  staminaRating: RATING_BOUNDS,
+  cruiseSpeed: { min: 0, max: 1 },
+  hungerThreshold: { min: 0, max: 1 },
+  alarmResponse: ALARM_RESPONSE_BOUNDS,
+  confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
@@ -144,23 +177,18 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // Steep: a slightly lower threshold splits several times as often, a slightly higher one hardly
-  // ever, and a richer World splits more often. Raised to 0.19 in stage 2, where Divergence over
-  // the reshaped Genome (ADR 0004) ran higher (ADR 0010). Lowered back in the size-balance retune
-  // (ADR 0011): with Boids no longer drifting small, 0.19 all but stopped Speciation, so no second
-  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145
-  // Classic founds a few Species in ten minutes at half the default Food regrowth, about 20 at the
-  // default and about 60 at twice it, most of a Boid or two that soon die; at 0.125 Speciation came
-  // in bursts of hundreds at fast Food regrowth.
-  speciationThreshold: 0.145,
+  // Near the Divergence of two groups a quarter of size's range apart and alike in every other
+  // Trait (ADR 0012); the stage 3 retune kept it. With many Traits, two-means finds false gaps in
+  // small single-peaked Species, and this, not the gap test, keeps them from splitting.
+  speciationThreshold: 0.08,
 };
 
 /**
  * How far each Trait of a Spawned Boid may start from its Species' Seed, in Mutations at the
  * Environment's rate: its jitter, the most a Trait may move either way as a share of the Trait's
  * range, is this many times the Mutation rate. That jitter is what gives a Species its starting
- * Spread. A couple of Mutations gives selection variation to work on from the first tick, yet stays
- * far short of the Speciation threshold, so no Boid starts out Divergent enough to found a Species.
+ * Spread. A couple of Mutations gives selection variation to work on from the first tick, as a
+ * single peak, which the Speciation threshold keeps from splitting (see SPECIATION_GAP_MULTIPLE).
  * With no Mutation, Spawned Boids start as exact copies of the Seed.
  */
 export const STARTING_JITTER_IN_MUTATIONS = 2;
@@ -297,7 +325,7 @@ export const POWER_MASS_EXPONENT = 0;
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
- * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear. A
+ * 1 (ADR 0003). Speed has no other Energy cost, so sprint speed is dear and big and fast very dear. A
  * Mass 1 Boid at the default Seed's speed spends under a third of its Upkeep on moving. At 0.0025
  * moving was so cheap that herbivores shrank and then sped up; dearer, and speed falls towards its
  * minimum.
@@ -412,6 +440,23 @@ export const HEALING_ENERGY_PER_HEALTH = 1;
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 
+/** How many times longer a Stamina pool takes to refill, cruising, than it lasts sprinting: so a deeper pool is slower to fill but never worse. */
+export const STAMINA_REFILL_MULTIPLE = 3;
+/** The share of a full pool a Boid whose Stamina ran dry must refill before it sprints again, so it doesn't flicker between the two, and a tired hunter gives up the chase. */
+export const STAMINA_RECOVERED_SHARE = 0.5;
+/** How far below its Hunger threshold a Boid's chase Attitudes start to fade in (smoothstep from threshold − this to threshold), so their pull never jumps, and a threshold of 0 never fades a chase. */
+export const HUNGER_FADE_WIDTH = 0.2;
+/** The pull from other Boids' Attitudes, chase or flee, that makes a Boid sprint: a third of the plain carnivore's chase, so its chase does and a faint mutated Attitude doesn't. */
+export const SPRINT_PULL_LEVEL = 0.1;
+/** Ticks for a Boid's Alarm to halve with nothing to renew it: two seconds at normal speed. */
+export const ALARM_HALF_LIFE_TICKS = 120;
+/** The share of a fleeing flockmate's Alarm a Boid that sees it takes on. Below 1, so each flockmate it passes through passes on less, and a stampede spreads and then dies out. */
+export const ALARM_PASSED_ON_SHARE = 0.6;
+/** Alarm × Alarm response at or above which a Boid sprints, if it may. */
+export const ALARM_SPRINT_LEVEL = 0.5;
+/** The own-Species Boids in Sight at which Confidence is a half: it is 0 alone and nears 1 in a crowd. At a half, Confidence leaves Attitudes as they are. */
+export const CONFIDENCE_HALF_COUNT = 4;
+
 /**
  * Mass per square unit of size: a Boid is a disc of radius size, so its Mass grows with the
  * disc's area. Set so that a Boid of the default Seed's size with no Toughness has a Mass of 1
@@ -438,7 +483,7 @@ export const LIGHTEST_TURN_RADIANS_PER_TICK = 0.2;
  * Boid did before Mass; a Boid with twice its speed × Mass turns a third less, and with five
  * times only a third as much.
  */
-export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.speed;
+export const SPEED_MASS_HALVING_TURN = PLAIN_PHYSIQUE.sprintSpeed;
 
 /**
  * The most of its speed Thicket can take from a Boid, approached as its Mass grows without limit.
@@ -511,6 +556,47 @@ export const MAX_LIVING_SPECIES = 8;
  * far enough to tell the two apart, near enough to see they're related.
  */
 export const SPECIATION_HUE_SHIFT_DEGREES = { min: 40, max: 100 } as const;
+
+/**
+ * Ticks between split checks: five seconds at normal speed. The check runs in the last Tick of
+ * every this many.
+ */
+export const SPECIATION_CHECK_TICKS = 300;
+
+/** Passes of two-means grouping per check. Grouping stops early when no Boid changes group. */
+export const SPECIATION_GROUPING_PASSES = 8;
+
+/**
+ * How many times the spread within the groups, along the line joining their averages, the gap
+ * between them must be. Above the ratio a flat single-peaked spread gives when cut in two
+ * (√12 ≈ 3.5), so in one Trait a single peak of any width never passes. Across many Traits a small
+ * single-peaked Species can show a false gap, and the Speciation threshold is what protects it
+ * (ADR 0012's Consequences).
+ */
+export const SPECIATION_GAP_MULTIPLE = 4;
+
+/**
+ * The fewest Boids a split founds a Species with (the Founding minimum): this many, or this share
+ * of the Species, whichever is more.
+ */
+export const FOUNDING_MINIMUM = { boids: 10, share: 0.05 } as const;
+
+/**
+ * Ticks after a split before the new Species or its parent is checked again (the Speciation pause):
+ * a minute at normal speed.
+ */
+export const SPECIATION_PAUSE_TICKS = 3600;
+
+/**
+ * How many times each Trait counts in Divergence, against 1 for any Trait left out. The Traits
+ * that set how a Boid lives count most.
+ */
+export const DIVERGENCE_WEIGHTS: Partial<Record<TraitName, number>> = {
+  size: 4,
+  diet: 4,
+  sprintRating: 4,
+  cruiseSpeed: 4,
+};
 
 /** The Species a World starts with when it is given none. */
 export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;
@@ -604,6 +690,11 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
+  // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
+  // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
+  // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
+  // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
+  cruiseSpeed: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,

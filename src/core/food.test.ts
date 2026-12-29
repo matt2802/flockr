@@ -174,13 +174,13 @@ describe("eating Food", () => {
       x: 497,
       y: 500,
       headingRadians: EAST,
-      genome: { speedRating: 0, diet: 0, size: 4 },
+      genome: { sprintRating: 0, diet: 0, size: 4 },
     };
     const east: BoidPlacement = {
       x: 503,
       y: 500,
       headingRadians: Math.PI,
-      genome: { speedRating: 0, diet: 0, size: 8 },
+      genome: { sprintRating: 0, diet: 0, size: 8 },
     };
     /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
@@ -292,7 +292,7 @@ describe("Food bands", () => {
       x: 500,
       y: 500,
       headingRadians: EAST,
-      genome: { speedRating: 0, diet: 0, ...genome },
+      genome: { sprintRating: 0, diet: 0, ...genome },
     };
     const conditions = {
       ...empty,
@@ -329,15 +329,16 @@ describe("Food bands", () => {
     const distanceTo = (at: { x: number; y: number }, to: { x: number; y: number }) =>
       Math.hypot(at.x - to.x, at.y - to.y);
 
+    // Both cruise at their full Sprint speed, as every Boid moved before cruising.
     const banded = boidAmong(
-      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 2 },
+      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 2 },
       patches,
       40,
     );
     expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(banded, crumbAt));
     // Fleeing the crumb alone doesn't take it there: the bush draws it.
     const fleeingOnly = boidAmong(
-      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 0 },
+      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 0 },
       patches,
       40,
     );
@@ -598,7 +599,7 @@ describe("Food regrowth and richness", () => {
     expect(grown.foodPatches[0]?.foodCap).toBe(2);
     expect(grown.food).toHaveLength(2);
 
-    const smallEater: Partial<Genome> = { size: 3, toughnessRating: 0, speedRating: 0 };
+    const smallEater: Partial<Genome> = { size: 3, toughnessRating: 0, sprintRating: 0 };
     const world = createWorld({
       ...conditions,
       foodPatches: [patch],

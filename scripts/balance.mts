@@ -2,19 +2,22 @@
 // each Random Seed through the core's public interface for a number of ticks, across several Random
 // Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of its chosen Traits
 // (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
-// its bound, how many Speciations happened, and one activity measure per mechanism (from the
+// its bound, how many Speciations happened (each founded Species with the Boids it was founded
+// with and its population two minutes later), and one activity measure per mechanism (from the
 // World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
 // flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
 // in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, printing
 // PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
-// and the average speed Rating, Mass, Diet and Thicket Attitude each of their surviving Species
-// ended with. It exits non-zero when the bar fails.
+// and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
+// their surviving Species ended with. Beside the bar it reports the success criteria, among them the
+// foundings, the seeds split by size, and the ambusher and endurance hunter Species. It exits
+// non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
 //   npm run balance -- --landscape classic
 //   npm run balance -- --seeds 1,2,3 --rates 0.5,1,2 --ticks 36000 --every 3000
-//   npm run balance -- --mutation 0.05 --threshold 0.1 --traits speedRating,biteRating,toughnessRating
+//   npm run balance -- --mutation 0.05 --threshold 0.1 --traits sprintRating,biteRating,toughnessRating
 //
 // --landscape names a registered Landscape, Classic by default; --rates are Food regrowth rates; --mutation and --threshold replace the default Mutation rate
 // and Speciation threshold; --traits picks the Traits whose trajectories are printed (every Trait
@@ -47,8 +50,11 @@ import {
   judgeBalanceBar,
   judgeSuccessCriteria,
   nichesAtEnd,
+  populationAfter,
+  SUCCESS_CRITERIA,
   type BarRun,
   type Condition,
+  type FoundingRecord,
 } from "./balanceBar";
 import { NICHE_RULES, closenessOf, recentFoodWebOf } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
@@ -123,16 +129,23 @@ interface ActivitySums {
   readonly eatingPoor: number;
   readonly sizeEatingRich: number;
   readonly sizeEatingPoor: number;
+  /** Boids sprinting this tick, at their Sprint speed. */
+  readonly sprinting: Pair;
+  /** The sum of the Boids' Alarm. */
+  readonly alarm: Pair;
+  /** Boids with any chase Attitude (towards Boids, Food or Carcasses), whose Hunger fades those chases. */
+  readonly chasers: Pair;
+  /** Of those, the Boids whose Hunger is under their Hunger threshold: fed enough to ease off. */
+  readonly fedPastThreshold: Pair;
 }
 
 /** [herbivores, carnivores]. */
 type Pair = [number, number];
 
 /** A Species founded during a run, and how it fared. */
-interface Founding {
+interface Founding extends FoundingRecord {
   readonly name: string;
   readonly parent: string;
-  readonly tick: number;
   /** Its largest population at any population sample, and at the end of the run. */
   readonly peak: number;
   readonly end: number;
@@ -158,7 +171,9 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
     "richFoodAttitude",
     "biteRating",
     "toughnessRating",
-    "speedRating",
+    "sprintRating",
+    "cruiseSpeed",
+    "staminaRating",
     "size",
     "thicketAttitude",
   ],
@@ -290,12 +305,14 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
           averageTraits === null || averages === null
             ? null
             : {
-                speedRating: averageTraits.speedRating,
+                sprintRating: averageTraits.sprintRating,
                 mass: averages.mass,
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
                 closeness: closenessAverage(closenessSums.get(id)),
                 power: averages.power,
+                cruiseSpeed: averageTraits.cruiseSpeed,
+                staminaRating: averageTraits.staminaRating,
               },
         recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
       }),
@@ -310,7 +327,15 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     foundings: founded.map((species) => ({
       name: species.name,
       parent: end.species[species.parentSpeciesId ?? 0]?.name ?? "?",
-      tick: species.foundedTick,
+      foundedTick: species.foundedTick,
+      foundingPopulation: species.foundingPopulation ?? 0,
+      populationLater: populationAfter(
+        species.populationHistory,
+        species.foundedTick,
+        end.populationSampleIntervalTicks,
+        end.tick,
+        SUCCESS_CRITERIA.foundings.laterTicks,
+      ),
       peak: Math.max(species.population, ...species.populationHistory),
       end: species.population,
       diet: species.averageTraits?.diet ?? null,
@@ -342,7 +367,24 @@ function emptySums(): ActivitySums {
     eatingPoor: 0,
     sizeEatingRich: 0,
     sizeEatingPoor: 0,
+    sprinting: [0, 0],
+    alarm: [0, 0],
+    chasers: [0, 0],
+    fedPastThreshold: [0, 0],
   };
+}
+
+/** Whether a Genome has any chase Attitude: towards Boids, Food or Carcasses, the pulls Hunger fades. */
+function hasChaseAttitude(genome: WorldSnapshot["boids"][number]["genome"]): boolean {
+  return (
+    genome.smallerAttitude > 0 ||
+    genome.similarAttitude > 0 ||
+    genome.largerAttitude > 0 ||
+    genome.dietAttitude > 0 ||
+    genome.smallFoodAttitude > 0 ||
+    genome.richFoodAttitude > 0 ||
+    genome.carcassAttitude > 0
+  );
 }
 
 /** Adds one snapshot's Boids to a run's activity sums. */
@@ -364,6 +406,12 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     if (boid.eating) sums.eating[c]++;
     if (boid.healthFraction < 1 - 1e-9) sums.wounded[c]++;
     sums.toughness[c] += physiqueOf(genome).toughness;
+    if (boid.sprinting) sums.sprinting[c]++;
+    sums.alarm[c] += boid.alarm;
+    if (hasChaseAttitude(genome)) {
+      sums.chasers[c]++;
+      if (boid.hunger < genome.hungerThreshold) sums.fedPastThreshold[c]++;
+    }
     if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
       mutable.generalists++;
     }
@@ -457,8 +505,11 @@ function printReport(results: readonly RunResult[], options: Options): void {
       );
       for (const founding of run.foundings) {
         const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
+        const later =
+          founding.populationLater === null ? "run ended first" : founding.populationLater;
         console.log(
-          `  ${founding.name} from ${founding.parent} at tick ${founding.tick}: ` +
+          `  ${founding.name} from ${founding.parent} at tick ${founding.foundedTick}: ` +
+            `founded with ${founding.foundingPopulation}, ${FOUNDING_LATER_MINUTES} minutes later ${later}, ` +
             `peak ${founding.peak}, end ${founding.end}, ${diet}`,
         );
       }
@@ -563,18 +614,22 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.power);
   line(success.runaways);
   line(success.sizeEndings);
+  line(success.sizeSplits);
+  line(success.foundings);
+  line(success.movement);
   return bar.overall === "fail";
 }
 
 /**
  * How each seed ended at the default Food regrowth rate: which Species Families survived, each
- * surviving Species' average speed Rating, Mass, Diet and Thicket Attitude, and each living
+ * surviving Species' average sprint Rating, Mass, Diet and Thicket Attitude, and each living
  * Species' Niche.
  * Reported, not judged: seeds and Landscapes may end differently.
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
-    `How each seed ended at Food regrowth ${rate}×, average speed Rating / Mass / Diet / Thicket Attitude / Power`,
+    `How each seed ended at Food regrowth ${rate}×, average sprint Rating / Mass / Diet / Thicket Attitude / Power` +
+      " / Cruise speed / Stamina Rating",
   );
   for (const run of runs) {
     const endings = familyEndings(run.species);
@@ -584,11 +639,13 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { speedRating, mass, diet, thicketAttitude, power } = averages;
+        const { sprintRating, mass, diet, thicketAttitude, power, cruiseSpeed, staminaRating } =
+          averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
-            `${formatValue(speedRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
-            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}`,
+            `${formatValue(sprintRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
+            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}` +
+            ` / ${formatValue(cruiseSpeed)} / ${formatValue(staminaRating)}`,
         );
       }
     }
@@ -605,6 +662,9 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
 
 /** Ticks in a minute at normal speed. */
 const TICKS_PER_MINUTE = 3600;
+
+/** How long after founding a founded Species' population is read, in minutes. */
+const FOUNDING_LATER_MINUTES = SUCCESS_CRITERIA.foundings.laterTicks / TICKS_PER_MINUTE;
 
 /**
  * One activity measure per mechanism, as each run read it, so that "every mechanism is in play" is
@@ -710,6 +770,16 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   );
   add("Thicket", "Boid-ticks in Thicket", "% Boid-ticks", (r) =>
     percent(r.tallies.boidTicksInThicket, r.tallies.boidTicks),
+  );
+  add("Cruise and sprint", "Boids sprinting", "% Boid-samples", (r) =>
+    sampled(r, both, "sprinting"),
+  );
+  add("Alarm", "Alarm", "mean", (r) => ratio(both(r.samples.alarm), both(r.samples.boids)));
+  add("Hunger", "herbivore chasers fed past threshold", "% chasers", (r) =>
+    percent(herbivores(r.samples.fedPastThreshold), herbivores(r.samples.chasers)),
+  );
+  add("Hunger", "carnivore chasers fed past threshold", "% chasers", (r) =>
+    percent(carnivores(r.samples.fedPastThreshold), carnivores(r.samples.chasers)),
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;

@@ -6,12 +6,12 @@ const FLIES = 0;
 const GRAZERS = 1;
 // Mass 0.56 at three times the speed, against Mass 2.25.
 const FLY: Partial<Genome> = {
-  speedRating: ratingOf("speedRating", 3),
+  sprintRating: ratingOf("sprintRating", 3),
   size: 3,
   toughnessRating: 0,
 };
 const GRAZER: Partial<Genome> = {
-  speedRating: ratingOf("speedRating", 1),
+  sprintRating: ratingOf("sprintRating", 1),
   size: 6,
   toughnessRating: 0,
 };

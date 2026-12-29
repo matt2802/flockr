@@ -47,7 +47,7 @@ describe("Power", () => {
   it("a Boid's Power is in its snapshot", () => {
     const fifteens: Genome = {
       ...PLAIN_HERBIVORE_SEED,
-      speedRating: 15,
+      sprintRating: 15,
       sightRating: 15,
       biteRating: 15,
       toughnessRating: 15,
@@ -98,7 +98,14 @@ describe("Power", () => {
   });
 
   it("keeps a Boid of Power 0 at the smallest size paying a positive, finite living cost", () => {
-    const zeros = { size: 1, speedRating: 0, sightRating: 0, biteRating: 0, toughnessRating: 0 };
+    const zeros = {
+      size: 1,
+      sprintRating: 0,
+      sightRating: 0,
+      biteRating: 0,
+      toughnessRating: 0,
+      staminaRating: 0,
+    };
     const [tiny] = livingOver([zeros], 50);
     expect(tiny?.power).toBe(0);
     expect(Number.isFinite(tiny?.lost)).toBe(true);

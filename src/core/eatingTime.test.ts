@@ -208,7 +208,7 @@ describe("Eating Time", () => {
       return before - held();
     }
     // Fast and big, so moving would cost it plenty.
-    const heavy = { size: 8, speedRating: ratingOf("speedRating", 3) };
+    const heavy = { size: 8, sprintRating: ratingOf("sprintRating", 3) };
     expect(spentWhileEating(heavy, 5)).toBeCloseTo(spentWhileEating(heavy, 0), 9);
   });
 });
@@ -255,7 +255,7 @@ describe("a Bite on an eating Boid", () => {
   // the grazer it starts just behind. It ignores Food.
   const BITER: Partial<Genome> = {
     size: 6,
-    speedRating: 0,
+    sprintRating: 0,
     smallerAttitude: 5,
     smallFoodAttitude: 0,
     richFoodAttitude: 0,
@@ -330,7 +330,7 @@ describe("Eating Time and hunting", () => {
             speciesId: HUNTERS,
             // Chases what is smaller than itself, seeing far ahead, and ignores Food.
             genome: {
-              speedRating: ratingOf("speedRating", 1),
+              sprintRating: ratingOf("sprintRating", 1),
               size: 5,
               diet: 1,
               smallerAttitude: 5,

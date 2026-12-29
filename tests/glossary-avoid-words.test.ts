@@ -117,6 +117,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   { text: /\bSpawning\b/g, reason: "the Spawn term, capitalised; avoided only for Reproduction" },
   { text: /\bin step\b/gi, reason: "the idiom 'in step with'; avoided only for a Tick" },
+  { text: /\bhalf-li(?:fe|ves)\b/gi, reason: "how fast Alarm fades; avoided only for Health" },
   { text: /\bscenario tests?\b/gi, reason: "a kind of test; avoided only for the Sandbox" },
   { text: /\bself-defence\b/gi, reason: "Biting back (ADR 0006); avoided only for Toughness" },
   { text: /\bFlocking Rule weight\b/gi, reason: "the Glossary's own name, in Trait" },

@@ -12,7 +12,9 @@ function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
   return { foodKept: 0, killKept: 0, carcassKept: 0, kills: 0, packKills: 0, ...given };
 }
 
-const average = { mass: 1, closeness: 0 };
+// A plain Boid's cruise speed and Stamina Rating, which give no movement word.
+const PLAIN_MOVEMENT = { cruiseSpeed: 0.9, staminaRating: 10 };
+const average = { mass: 1, closeness: 0, ...PLAIN_MOVEMENT };
 
 describe("the balance harness's Niches", () => {
   it("a Species that kept nothing over the closing stretch has no Niche", () => {
@@ -41,9 +43,13 @@ describe("the balance harness's Niches", () => {
   it("size and herding prefix the label", () => {
     const food = recent({ foodKept: 100 });
     const herding = NICHE_RULES.herdingCloseness;
-    expect(nicheOf(food, { mass: 2.5, closeness: herding })?.label).toBe("large herding grazer");
-    expect(nicheOf(food, { mass: 0.4, closeness: herding - 0.01 })?.label).toBe("small grazer");
-    expect(nicheOf(food, { mass: 1, closeness: 0 })?.label).toBe("grazer");
+    expect(nicheOf(food, { ...average, mass: 2.5, closeness: herding })?.label).toBe(
+      "large herding grazer",
+    );
+    expect(nicheOf(food, { ...average, mass: 0.4, closeness: herding - 0.01 })?.label).toBe(
+      "small grazer",
+    );
+    expect(nicheOf(food, average)?.label).toBe("grazer");
   });
 
   it("a Species keeping exactly three quarters from Food is a grazer", () => {
@@ -52,8 +58,8 @@ describe("the balance harness's Niches", () => {
 
   it("an average Mass of exactly 0.5 or exactly 2 gives no size", () => {
     const food = recent({ foodKept: 100 });
-    expect(nicheOf(food, { mass: 0.5, closeness: 0 })?.size).toBeNull();
-    expect(nicheOf(food, { mass: 2, closeness: 0 })?.size).toBeNull();
+    expect(nicheOf(food, { ...average, mass: 0.5 })?.size).toBeNull();
+    expect(nicheOf(food, { ...average, mass: 2 })?.size).toBeNull();
   });
 
   it("a Species keeping as much from its kills as from Carcasses is a hunter", () => {
@@ -63,6 +69,75 @@ describe("the balance harness's Niches", () => {
 
   it("a meat specialist eating its kills with no kills tallied is a hunter, not a pack hunter", () => {
     expect(nicheOf(recent({ killKept: 100 }), average)?.role).toBe("hunter");
+  });
+
+  describe("movement words", () => {
+    const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
+    const lone = recent({ killKept: 100, kills: 10 });
+    const pack = recent({ killKept: 100, kills: 10, packKills: 8 });
+    const slow = ambusherCruiseSpeed * 0.6;
+
+    it("a hunter that cruises slowly and tires quickly is an ambusher hunter", () => {
+      const niche = nicheOf(lone, {
+        ...average,
+        mass: 2.5,
+        cruiseSpeed: slow,
+        staminaRating: ambusherStaminaRating - 2,
+      });
+
+      expect(niche?.movement).toBe("ambusher");
+      expect(niche?.label).toBe("large ambusher hunter");
+    });
+
+    it("a hunter that cruises slowly with a Stamina Rating above a plain Boid's is no ambusher", () => {
+      const niche = nicheOf(lone, {
+        ...average,
+        cruiseSpeed: slow,
+        staminaRating: ambusherStaminaRating + 1,
+      });
+
+      expect(niche?.movement).toBeNull();
+      expect(niche?.label).toBe("hunter");
+    });
+
+    it("a hunter cruising at exactly the ambusher cut-off is no ambusher", () => {
+      const niche = nicheOf(lone, {
+        ...average,
+        cruiseSpeed: ambusherCruiseSpeed,
+        staminaRating: ambusherStaminaRating - 2,
+      });
+
+      expect(niche?.movement).toBeNull();
+    });
+
+    it("a pack hunter with a deep Stamina pool is an endurance pack hunter", () => {
+      const niche = nicheOf(pack, {
+        ...average,
+        closeness: NICHE_RULES.herdingCloseness,
+        staminaRating: enduranceStaminaRating + 2,
+      });
+
+      expect(niche?.movement).toBe("endurance");
+      expect(niche?.label).toBe("herding endurance pack hunter");
+    });
+
+    it("a hunter with a Stamina Rating of exactly the endurance cut-off is no endurance hunter", () => {
+      const niche = nicheOf(lone, { ...average, staminaRating: enduranceStaminaRating });
+
+      expect(niche?.movement).toBeNull();
+    });
+
+    it("a grazer with a deep Stamina pool, or a slow one, has no movement word", () => {
+      const food = recent({ foodKept: 100 });
+
+      expect(nicheOf(food, { ...average, staminaRating: enduranceStaminaRating + 2 })?.label).toBe(
+        "grazer",
+      );
+      expect(
+        nicheOf(food, { ...average, cruiseSpeed: slow, staminaRating: ambusherStaminaRating - 2 })
+          ?.movement,
+      ).toBeNull();
+    });
   });
 
   it("the recent Food Web is the end Tallies less the start's, and a Species founded in the closing stretch counts from 0", () => {

@@ -1,4 +1,5 @@
 import {
+  createWorld,
   landscapeNamed,
   physiqueOf,
   PLAIN_HERBIVORE_SEED,
@@ -23,6 +24,19 @@ export function landscape(name: string): Landscape {
 /** How many Species have a living Boid. */
 export function livingSpecies({ species }: WorldSnapshot): number {
   return species.filter((entry) => entry.population > 0).length;
+}
+
+/**
+ * `run`, remembered for each Random Seed, so that a test of each Random Seed and a test across
+ * them all run each slow World only once. Each per-seed test then stays within the timeout, and
+ * the test across them all only reads what those tests ran.
+ */
+export function oncePerRandomSeed<T>(run: (randomSeed: number) => T): (randomSeed: number) => T {
+  const results = new Map<number, T>();
+  return (randomSeed) => {
+    if (!results.has(randomSeed)) results.set(randomSeed, run(randomSeed));
+    return results.get(randomSeed) as T;
+  };
 }
 
 /**
@@ -59,4 +73,26 @@ export function ratingForPower(genome: Partial<Genome>, name: RatingName, power:
     else high = middle;
   }
   return (low + high) / 2;
+}
+
+/**
+ * How far a lone Boid grown from `genome` turns in `ticks` ticks while fleeing hard from a Player
+ * just ahead of it, so that it wants to turn right round and turns as sharply as it can: its
+ * heading with the Player there minus its heading without one. It draws the same wander either
+ * way, so the difference is the steering alone. The Player never makes a Boid sprint, so it turns
+ * at its Cruise speed.
+ */
+export function hardestTurn(genome: Partial<Genome>, ticks = 1): number {
+  const heading = (withPlayer: boolean) => {
+    const world = createWorld({
+      randomSeed: 1,
+      width: 400,
+      height: 400,
+      boids: [{ x: 200, y: 200, headingRadians: 0, genome: { ...genome, playerAttitude: -5 } }],
+    });
+    if (withPlayer) world.submit({ type: "movePlayer", tick: 0, x: 220, y: 199 });
+    world.advance(ticks);
+    return world.snapshot().boids[0]?.headingRadians ?? NaN;
+  };
+  return Math.abs(heading(true) - heading(false));
 }

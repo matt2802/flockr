@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
   ratingOf,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
@@ -50,7 +52,7 @@ describe("Genome", () => {
       ...unvaried,
       species: [
         { name: "Blue", colour: "#7fd4ff" },
-        { name: "Coral", colour: "#ff8a7a", seed: { speedRating: 16, herding: 0.3 } },
+        { name: "Coral", colour: "#ff8a7a", seed: { sprintRating: 16, herding: 0.3 } },
       ],
     });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 100, y: 100 });
@@ -60,7 +62,7 @@ describe("Genome", () => {
 
     const snapshot = world.snapshot();
     const [blueSeed, coralSeed] = snapshot.species.map((species) => species.seed);
-    expect(coralSeed?.speedRating).toBe(16);
+    expect(coralSeed?.sprintRating).toBe(16);
     expect(coralSeed?.herding).toBe(0.3);
     // Traits a Seed leaves out come from the default Seed, which every new Species starts from.
     expect(coralSeed?.sightRating).toBe(blueSeed?.sightRating);
@@ -72,8 +74,8 @@ describe("Genome", () => {
 
   it("lets a faster Boid travel further", () => {
     // 60 ticks keeps even the fast Boid clear of the far Wall, so both fly nearly straight.
-    const slow = distanceCovered({ speedRating: ratingOf("speedRating", 1) }, 60);
-    const fast = distanceCovered({ speedRating: ratingOf("speedRating", 3) }, 60);
+    const slow = distanceCovered({ sprintRating: ratingOf("sprintRating", 1) }, 60);
+    const fast = distanceCovered({ sprintRating: ratingOf("sprintRating", 3) }, 60);
 
     expect(slow).toBeGreaterThan(50);
     expect(fast).toBeGreaterThan(slow * 2.5);
@@ -176,12 +178,12 @@ describe("Genome", () => {
         {
           name: "Blue",
           colour: "#7fd4ff",
-          seed: { speedRating: -2, size: 0, sightShape: 20, herding: NaN },
+          seed: { sprintRating: -2, size: 0, sightShape: 20, herding: NaN },
         },
       ],
     }).snapshot().species[0]?.seed;
 
-    expect(seed?.speedRating).toBeGreaterThanOrEqual(0);
+    expect(seed?.sprintRating).toBeGreaterThanOrEqual(0);
     expect(seed?.size).toBeGreaterThan(0);
     expect(seed?.sightShape).toBeLessThanOrEqual(1);
     expect(Number.isFinite(seed?.herding)).toBe(true);
@@ -193,19 +195,19 @@ describe("Species statistics", () => {
     const world = createWorld({
       ...unvaried,
       species: [
-        { name: "Blue", colour: "#7fd4ff", seed: { speedRating: 5, size: 4 } },
+        { name: "Blue", colour: "#7fd4ff", seed: { sprintRating: 5, size: 4 } },
         { name: "Coral", colour: "#ff8a7a" },
       ],
       boids: [
         { x: 100, y: 100, headingRadians: 0 },
-        { x: 300, y: 300, headingRadians: 0, genome: { speedRating: 15, size: 6 } },
-        { x: 100, y: 300, headingRadians: 0, genome: { speedRating: 10 } },
+        { x: 300, y: 300, headingRadians: 0, genome: { sprintRating: 15, size: 6 } },
+        { x: 100, y: 300, headingRadians: 0, genome: { sprintRating: 10 } },
       ],
     });
 
     const [blue, coral] = world.snapshot().species;
     expect(blue?.population).toBe(3);
-    expect(blue?.averageTraits?.speedRating).toBeCloseTo(10);
+    expect(blue?.averageTraits?.sprintRating).toBeCloseTo(10);
     // The third Boid's size comes from its Species' Seed.
     expect(blue?.averageTraits?.size).toBeCloseTo(14 / 3);
     expect(coral?.population).toBe(0);
@@ -214,7 +216,7 @@ describe("Species statistics", () => {
 
   it("give every Trait a Spread of 0 for a Species whose Boids all share one Genome", () => {
     // Values that don't divide back exactly after summing, so only a careful Spread is exactly 0.
-    const shared = { speedRating: 0.1, size: 3.3, diet: 0.7, herding: 1.1 };
+    const shared = { sprintRating: 0.1, size: 3.3, diet: 0.7, herding: 1.1 };
     const world = createWorld({
       ...unvaried,
       species: [
@@ -236,16 +238,16 @@ describe("Species statistics", () => {
   it("measure each Trait's Spread across the Species' living Boids", () => {
     const world = createWorld({
       ...roomy,
-      species: [{ name: "Blue", colour: "#7fd4ff", seed: { speedRating: 10, size: 4 } }],
+      species: [{ name: "Blue", colour: "#7fd4ff", seed: { sprintRating: 10, size: 4 } }],
       boids: [
-        { x: 100, y: 100, headingRadians: 0, genome: { speedRating: 5 } },
-        { x: 300, y: 300, headingRadians: 0, genome: { speedRating: 15 } },
+        { x: 100, y: 100, headingRadians: 0, genome: { sprintRating: 5 } },
+        { x: 300, y: 300, headingRadians: 0, genome: { sprintRating: 15 } },
       ],
     });
 
     const blue = world.snapshot().species[0];
     // Speed Ratings 5 and 15 lie 5 either side of their average of 10.
-    expect(blue?.traitSpread?.speedRating).toBeCloseTo(5);
+    expect(blue?.traitSpread?.sprintRating).toBeCloseTo(5);
     expect(blue?.traitSpread?.size).toBe(0);
   });
 
@@ -255,28 +257,28 @@ describe("Species statistics", () => {
       environment: { mutationRate: 0.1 },
       boids: [{ x: 200, y: 200, headingRadians: 0, energy: 5000 }],
     });
-    expect(world.snapshot().species[0]?.traitSpread?.speedRating).toBe(0);
+    expect(world.snapshot().species[0]?.traitSpread?.sprintRating).toBe(0);
 
     world.advance(3);
 
     const species = world.snapshot().species[0];
     expect(species?.population).toBeGreaterThan(1);
-    expect(species?.traitSpread?.speedRating).toBeGreaterThan(0);
+    expect(species?.traitSpread?.sprintRating).toBeGreaterThan(0);
     expect(species?.traitSpread?.size).toBeGreaterThan(0);
   });
 
   it("follow the population live as Boids are Spawned and removed", () => {
     const world = createWorld({
       ...roomy,
-      species: [{ name: "Blue", colour: "#7fd4ff", seed: { speedRating: 14 } }],
+      species: [{ name: "Blue", colour: "#7fd4ff", seed: { sprintRating: 14 } }],
     });
     world.submit({ type: "spawn", tick: 0, speciesId: 0, x: 100, y: 100, count: 5, radius: 20 });
     world.submit({ type: "removeBoids", tick: 10, x: 0, y: 0, radius: 1000 });
 
     world.advance(1);
     expect(world.snapshot().species[0]?.population).toBe(5);
-    // Near the Seed's speed Rating, within the Boids' starting jitter of 2 Rating points.
-    const average = world.snapshot().species[0]?.averageTraits?.speedRating ?? NaN;
+    // Near the Seed's sprint Rating, within the Boids' starting jitter of 2 Rating points.
+    const average = world.snapshot().species[0]?.averageTraits?.sprintRating ?? NaN;
     expect(Math.abs(average - 14)).toBeLessThan(2);
 
     world.advance(10);
@@ -285,16 +287,42 @@ describe("Species statistics", () => {
   });
 });
 
+describe("the Movement and Drives Traits", () => {
+  it("starts a Plain Seed near the neutral value of each new Trait, never on it, the carnivore's Cruise speed slowed but not an ambusher's", () => {
+    for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
+      expect(seed.cruiseSpeed).toBeGreaterThan(0);
+      expect(seed.cruiseSpeed).toBeLessThan(1);
+      expect(seed.hungerThreshold).toBeGreaterThan(0);
+      expect(seed.hungerThreshold).toBeLessThan(0.25);
+      expect(seed.alarmResponse).toBeGreaterThan(0);
+      expect(seed.alarmResponse).toBeLessThan(0.5);
+      expect(seed.confidenceResponse).toBeGreaterThan(0);
+      expect(seed.confidenceResponse).toBeLessThan(0.25);
+    }
+    // The herbivore cruises near its sprint. The stage 3 retune slowed the plain carnivore's cruise,
+    // so that a slow-cruising hunter is in reach of selection, but not below the harness's ambusher
+    // cut-off of 0.5: no Species starts out an ambusher.
+    expect(PLAIN_HERBIVORE_SEED.cruiseSpeed).toBeGreaterThan(0.75);
+    expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeLessThan(PLAIN_HERBIVORE_SEED.cruiseSpeed);
+    expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
 describe("Starting Spread", () => {
   // Every Trait well inside its bounds, so that no constraint pulls the Spawned Boids' average off
   // the Seed.
   const seed: Genome = {
-    speedRating: 12,
+    sprintRating: 12,
     size: 6,
     sightRating: 8,
     sightShape: 0.5,
     biteRating: 12,
     toughnessRating: 8,
+    staminaRating: 8,
+    cruiseSpeed: 0.5,
+    hungerThreshold: 0.5,
+    alarmResponse: 1,
+    confidenceResponse: 0.5,
     herding: 2,
     diet: 0.5,
     smallerAttitude: 0,
@@ -385,7 +413,7 @@ describe("Starting Spread", () => {
         ...crowded,
         environment: { mutationRate },
         species: [{ name: "Blue", colour: "#7fd4ff", seed, boidCount: many }],
-      }).snapshot().species[0]?.traitSpread?.speedRating ?? NaN;
+      }).snapshot().species[0]?.traitSpread?.sprintRating ?? NaN;
 
     expect(speedSpreadAt(0.1)).toBeGreaterThan(speedSpreadAt(0.05) * 1.5);
   });
@@ -429,13 +457,13 @@ describe("Starting Spread", () => {
       ...roomy,
       species: [{ name: "Blue", colour: "#7fd4ff", seed }],
       boids: [
-        { x: 100, y: 100, headingRadians: 0, genome: { speedRating: 15, diet: 0.2 } },
+        { x: 100, y: 100, headingRadians: 0, genome: { sprintRating: 15, diet: 0.2 } },
         { x: 300, y: 300, headingRadians: 0, genome: seed },
       ],
     });
 
     const [given, asSeed] = world.snapshot().boids;
-    expect(given?.genome).toEqual({ ...seed, speedRating: 15, diet: 0.2 });
+    expect(given?.genome).toEqual({ ...seed, sprintRating: 15, diet: 0.2 });
     expect(asSeed?.genome).toEqual(seed);
   });
 });

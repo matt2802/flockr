@@ -125,7 +125,7 @@ describe("Newcomers", () => {
 
       expect(seeds).toHaveLength(50);
       for (const seed of seeds) expect(Math.abs(physiqueOf(seed).power - 100)).toBeLessThan(0.5);
-      expect(new Set(seeds.map((seed) => seed.speedRating)).size).toBeGreaterThan(1);
+      expect(new Set(seeds.map((seed) => seed.sprintRating)).size).toBeGreaterThan(1);
     }
   });
 });

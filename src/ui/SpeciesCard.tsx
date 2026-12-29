@@ -33,6 +33,11 @@ function formatAttitudeSpread(value: number): string {
   return value.toFixed(2);
 }
 
+/** A fraction from 0 to 1 as a percentage: "90%". */
+function formatPercent(value: number): string {
+  return `${(value * 100).toFixed(0)}%`;
+}
+
 /** A Rating on its 0–20 scale: "10.0 / 20". */
 function formatRating(value: number): string {
   return `${value.toFixed(1)} / 20`;
@@ -48,7 +53,7 @@ function formatSpeed(speed: number): string {
   return `${(speed * TICKS_PER_SECOND).toFixed(0)} u/s`;
 }
 
-type Section = "Physical" | "Flocking" | "Diet and Attitudes";
+type Section = "Physical" | "Movement and Drives" | "Flocking" | "Diet and Attitudes";
 
 /**
  * How the Species Card names and shows each Trait, converting the core's World units, ticks and
@@ -67,12 +72,13 @@ const TRAIT_DISPLAY: {
     describe?: (genome: Genome) => string;
   };
 } = {
-  speedRating: {
+  sprintRating: {
     section: "Physical",
-    label: "Speed",
+    label: "Sprint",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) => `Speed Rating: ${formatSpeed(physiqueOf(genome).speed)}`,
+    describe: (genome) =>
+      `Sprint Rating: ${formatSpeed(physiqueOf(genome).sprintSpeed)} when it sprints`,
   },
   size: { section: "Physical", label: "Size", format: (value) => `${value.toFixed(1)} u` },
   sightRating: {
@@ -112,6 +118,44 @@ const TRAIT_DISPLAY: {
     describe: (genome) =>
       `Toughness Rating: Toughness ${physiqueOf(genome).toughness.toFixed(2)}, which cuts ` +
       "every Bite and adds Mass",
+  },
+  staminaRating: {
+    section: "Physical",
+    label: "Stamina",
+    format: formatRating,
+    formatSpread: formatRatingSpread,
+    describe: (genome) =>
+      `Stamina Rating: a full pool lasts ${(physiqueOf(genome).staminaTicks / TICKS_PER_SECOND).toFixed(1)} s of sprinting`,
+  },
+  cruiseSpeed: {
+    section: "Movement and Drives",
+    label: "Cruise speed",
+    format: formatPercent,
+    formatSpread: formatPercent,
+    describe: (genome) =>
+      `Cruise speed: ${formatSpeed(physiqueOf(genome).sprintSpeed * genome.cruiseSpeed)} when it is not sprinting, as a share of its sprint speed`,
+  },
+  hungerThreshold: {
+    section: "Movement and Drives",
+    label: "Hunger threshold",
+    format: formatPercent,
+    formatSpread: formatPercent,
+    describe: () =>
+      "How hungry it must be before it goes looking for Food, Carcasses or prey; at 0 it never stops looking",
+  },
+  alarmResponse: {
+    section: "Movement and Drives",
+    label: "Alarm response",
+    format: (value) => value.toFixed(2),
+    describe: () =>
+      "How much Alarm strengthens its flight from Boids and makes it sprint; 0 ignores Alarm",
+  },
+  confidenceResponse: {
+    section: "Movement and Drives",
+    label: "Confidence response",
+    format: (value) => value.toFixed(2),
+    describe: () =>
+      "How much its own Species around it emboldens it towards Boids its size or larger; 0 ignores it",
   },
   herding: { section: "Flocking", label: "Herding", format: (value) => value.toFixed(2) },
   diet: {

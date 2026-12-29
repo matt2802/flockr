@@ -114,7 +114,7 @@ describe("a Landscape's line-up", () => {
           {
             name: "Grazer",
             colour: "#88cc88",
-            seed: { speedRating: ratingOf("speedRating", 1 + random()) },
+            seed: { sprintRating: ratingOf("sprintRating", 1 + random()) },
           },
         ];
       },
@@ -158,7 +158,7 @@ describe("every Landscape but Classic", () => {
         expect(carnivore?.seed?.richFoodAttitude).toBe(0);
         // The same build but for Bite traded for Sight: the carnivore differs from the herbivore in
         // what it eats, how it fights and how far it sees, not how it moves or what it can take.
-        for (const trait of ["size", "speedRating", "toughnessRating", "sightShape"] as const) {
+        for (const trait of ["size", "sprintRating", "toughnessRating", "sightShape"] as const) {
           expect(carnivore?.seed?.[trait], trait).toBe(herbivore?.seed?.[trait]);
         }
         expect(new Set(lineUp.map(({ name }) => name)).size).toBe(lineUp.length);

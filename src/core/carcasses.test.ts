@@ -38,7 +38,7 @@ function placed(
 
 // Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run. Of
 // Mass 1, like a default Seed's Boid.
-const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, speedRating: 0, size: 4 };
+const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, sprintRating: 0, size: 4 };
 
 interface Feast {
   /**

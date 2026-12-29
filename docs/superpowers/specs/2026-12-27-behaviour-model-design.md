@@ -139,7 +139,7 @@ Each stage is its own spec (`docs/superpowers/specs/`), branch (`feat/<topic>`) 
 1. **The measuring stick.** Food Web data in the core; Niche reading and the new criteria in the harness; plain starting Seeds on every Landscape; soft random Newcomers; Templates and Acclimatisation removed (new ADR superseding 0008). Run first against today's model, unchanged, to give a baseline.
 2. **Ratings and Power.** The Genome reshaped: ratings 0–20 with the soft Power budget and the pull to the middle (new ADR reopening 0003); size bands; herding scale and fixed separation; approach and group-size Cues dropped. Movement is still a single speed here (the cruise and sprint ratings arrive in stage 3).
    - **2b. Size balance.** Ratings priced in absolute Energy, a smaller edge in Reproduction, a fixed part of Eating Time, Food bands and Landscapes that lean a size, so small, medium and big Boids are all viable (`docs/superpowers/specs/2026-12-28-size-balance-design.md`, ADR 0011).
-3. **Movement and Drives.** Cruise, sprint and Stamina; Hunger, Alarm and Confidence.
+3. **Movement and Drives.** Cruise, sprint and Stamina; Hunger, Alarm and Confidence; and Species that split along what you can see (`docs/superpowers/specs/2026-12-29-movement-and-drives-design.md`).
 4. **Feeding and breeding.** Gestation; swallowing; feeding style from drink to kill (new ADR reopening 0006); small meals on the move and the feeding trim. The new criteria become the gate.
 
 ## ADRs touched

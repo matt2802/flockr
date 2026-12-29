@@ -1,54 +1,112 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  DIVERGENCE_WEIGHTS,
+  FOUNDING_MINIMUM,
+  massLawsOf,
   MAX_LIVING_SPECIES,
+  PLAIN_HERBIVORE_SEED,
+  SPECIATION_CHECK_TICKS,
+  SPECIATION_GAP_MULTIPLE,
+  SPECIATION_PAUSE_TICKS,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
+  type FoodPatch,
   type Genome,
   type InitialConditions,
   type SpeciesDefinition,
+  type TraitName,
   type WorldSnapshot,
 } from ".";
 
 const EAST = 0;
-const THRESHOLD = 0.1;
 
-// A roomy walled World, so the Boids under test meet no Wall for a while.
+// A roomy walled World, so the Boids under test meet no Wall.
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
 const coral: SpeciesDefinition = { name: "Coral", colour: "#ff8a7a" };
 
-/**
- * Boids of the Species' Seed, in a row well away from the middle of the World, that set its
- * average Traits. Too short of Energy to reproduce while a test runs.
- */
-function crowd(count = 20, speciesId = 0): BoidPlacement[] {
-  return Array.from({ length: count }, (_, i) => ({
-    x: 50 + 40 * i,
-    y: 100,
-    headingRadians: EAST,
-    speciesId,
-    energy: 45,
-  }));
+// Every Boid here stands still unless it chases or flees, so where a test puts it, it stays.
+const STILL: Partial<Genome> = { cruiseSpeed: 0 };
+
+/** Boids of one exact Genome: one peak of a Species' Traits. */
+interface Peak {
+  readonly count: number;
+  readonly genome: Partial<Genome>;
 }
 
-/** A Boid in the middle of the World, with Energy enough to reproduce more than once. */
-function parent(placement: Partial<BoidPlacement> = {}): BoidPlacement {
-  return { x: 500, y: 500, headingRadians: EAST, energy: 300, ...placement };
+/** The whole Genome a Boid of `genome` has in a Species of the default Seed. */
+function wholeGenome(genome: Partial<Genome>): Genome {
+  return { ...PLAIN_HERBIVORE_SEED, ...STILL, ...genome };
 }
 
 /**
- * A Genome's Divergence from `average`: the root mean square, over every Trait, of its difference
- * from the average as a share of the Trait's bounds. Worked out here from the snapshot, to check
- * that a test's Boids are past the threshold it sets.
+ * Species `speciesId`'s Boids, peak after peak, each Boid of its peak's exact Genome, in rows from
+ * `top` down. Each has Energy short of Reproduction, so none reproduces while a short test runs.
  */
-function divergence(genome: Genome, average: Genome): number {
-  let total = 0;
-  for (const name of TRAIT_NAMES) {
-    const { min, max } = TRAIT_BOUNDS[name];
-    total += ((genome[name] - average[name]) / (max - min)) ** 2;
+function speciesOf(peaks: readonly Peak[], speciesId = 0, top = 50): BoidPlacement[] {
+  const placements: BoidPlacement[] = [];
+  for (const { count, genome } of peaks) {
+    const energy = 0.9 * massLawsOf(wholeGenome(genome)).reproductionEnergy;
+    for (let k = 0; k < count; k++) {
+      const n = placements.length;
+      placements.push({
+        x: 50 + 25 * (n % 36),
+        y: top + 25 * Math.floor(n / 36),
+        headingRadians: EAST,
+        speciesId,
+        genome: { ...STILL, ...genome },
+        energy,
+      });
+    }
   }
-  return Math.sqrt(total / TRAIT_NAMES.length);
+  return placements;
+}
+
+/** A World of one Species, Coral, with no Mutation, at Speciation threshold `threshold`. */
+function worldOf(
+  boids: readonly BoidPlacement[],
+  threshold: number,
+  conditions: Partial<InitialConditions> = {},
+) {
+  return createWorld({
+    ...roomy,
+    species: [coral],
+    environment: { mutationRate: 0, speciationThreshold: threshold },
+    boids,
+    ...conditions,
+  });
+}
+
+// A Food Patch over the whole World, for a test that runs long enough to need feeding.
+const feast: FoodPatch = { x: 500, y: 500, radius: 700 };
+
+const SMALL = { size: 3 } as const;
+const BIG = { size: 11 } as const;
+// Far apart in size, and alike in everything else.
+const TWO_PEAKS: readonly Peak[] = [
+  { count: 30, genome: SMALL },
+  { count: 20, genome: BIG },
+];
+
+/**
+ * The Divergence between two Genomes: the root mean square, over every Trait, of their difference
+ * as a share of the Trait's bounds, each Trait counted `weights[name]` times (1 if left out).
+ */
+function divergence(
+  a: Genome,
+  b: Genome,
+  weights: Partial<Record<TraitName, number>> = DIVERGENCE_WEIGHTS,
+): number {
+  let total = 0;
+  let counted = 0;
+  for (const name of TRAIT_NAMES) {
+    const times = weights[name] ?? 1;
+    const { min, max } = TRAIT_BOUNDS[name];
+    total += times * ((a[name] - b[name]) / (max - min)) ** 2;
+    counted += times;
+  }
+  return Math.sqrt(total / counted);
 }
 
 /** The hue, in degrees round the colour wheel, of a "#rrggbb" colour. */
@@ -74,95 +132,291 @@ function boidsOf(snapshot: WorldSnapshot, speciesId: number) {
   return snapshot.boids.filter((boid) => boid.speciesId === speciesId);
 }
 
-/**
- * A World where a lineage's first Child is pushed past the Speciation threshold by a wild
- * Mutation, and every Child after that is an exact copy of its parent. The World starts with no
- * Mutation, so its Boids all start as exact copies of the Seed, and the wild Mutation comes in on
- * the first tick.
- */
-function divergingLineage() {
-  const world = createWorld({
-    ...roomy,
-    species: [coral],
-    environment: { mutationRate: 0, speciationThreshold: THRESHOLD },
-    boids: [parent(), ...crowd()],
-  });
-  world.submit({ type: "setEnvironment", tick: 0, environment: { mutationRate: 0.5 } });
-  world.submit({ type: "setEnvironment", tick: 1, environment: { mutationRate: 0 } });
-  return world;
-}
-
-/** A Genome far from the default Seed in Traits a test can watch: a slow, hard-Biting chaser. */
-const DIVERGENT: Partial<Genome> = {
-  speedRating: 0,
-  biteRating: 20,
-  diet: 0,
-  smallerAttitude: 5,
-  similarAttitude: 5,
-};
-
-/**
- * A World whose Species has a Boid of the DIVERGENT Genome among a crowd of its Seed, already past
- * the threshold, so its first Child founds a new Species on tick 0.
- */
-function splitting(conditions: Partial<InitialConditions> = {}) {
-  return createWorld({
-    ...roomy,
-    species: [coral],
-    environment: { mutationRate: 0, speciationThreshold: THRESHOLD },
-    boids: [parent({ genome: DIVERGENT }), ...crowd()],
-    ...conditions,
-  });
+function livingSpeciesOf(snapshot: WorldSnapshot) {
+  return snapshot.species.filter((entry) => entry.population > 0);
 }
 
 describe("Speciation", () => {
-  it("does not found a Species from one Child past the threshold whose parent isn't", () => {
-    const world = divergingLineage();
+  it("never splits a single wide Species, however low the threshold", () => {
+    // A flat spread, cut in two, has a gap √12 times the spread within its halves.
+    expect(Math.sqrt(12)).toBeLessThan(SPECIATION_GAP_MULTIPLE);
+    const { min, max } = TRAIT_BOUNDS.size;
+    const count = 100;
+    const wide = Array.from({ length: count }, (_, k) => ({
+      count: 1,
+      genome: { size: min + ((max - min) * k) / (count - 1) },
+    }));
+    const world = worldOf(speciesOf(wide), 0.02);
 
-    world.advance(1);
+    world.advance(SPECIATION_CHECK_TICKS);
 
-    const { boids, species } = world.snapshot();
-    const seed = species[0]?.seed;
-    const child = boids.at(-1);
-    if (!seed || !child) throw new Error("expected the parent to reproduce");
-    expect(divergence(child.genome, seed)).toBeGreaterThan(1.5 * THRESHOLD);
-    expect(child.speciesId).toBe(0);
-    expect(species).toHaveLength(1);
+    expect(world.snapshot().species).toHaveLength(1);
+    expect(world.snapshot().species[0]?.population).toBe(count);
   });
 
-  it("founds a new Species from a lineage pushed past the Speciation threshold over two Reproductions", () => {
-    const world = divergingLineage();
-    world.advance(1);
-    const child = world.snapshot().boids.at(-1);
+  it("splits a Species with two peaks along the gap between them, and the smaller group becomes the new Species", () => {
+    const world = worldOf(
+      speciesOf([
+        { count: 60, genome: SMALL },
+        { count: 40, genome: BIG },
+      ]),
+      0.05,
+    );
+    const before = world.snapshot().species[0];
 
-    // That Child reproduces in turn: it and its own Child are both past the threshold.
-    world.advance(1);
+    world.advance(SPECIATION_CHECK_TICKS);
 
     const snapshot = world.snapshot();
-    const { species } = snapshot;
-    expect(species).toHaveLength(2);
-    const [founder, ...others] = boidsOf(snapshot, 1);
-    expect(others).toHaveLength(0);
-    expect(founder?.genome).toEqual(child?.genome);
-    expect(species[1]).toMatchObject({
+    const [parent, founded] = snapshot.species;
+    expect(snapshot.species).toHaveLength(2);
+    expect(founded).toMatchObject({
       name: "Coral II",
       parentSpeciesId: 0,
-      foundedTick: 1,
-      seed: founder?.genome,
-      population: 1,
-      extinct: false,
+      foundedTick: SPECIATION_CHECK_TICKS - 1,
+      foundingPopulation: 40,
+      population: 40,
     });
-    expect(species[1]?.colour).toMatch(/^#[0-9a-f]{6}$/);
-    expect(species[1]?.colour).not.toBe(coral.colour);
-    expect(species[0]).toMatchObject({ parentSpeciesId: null, foundedTick: 0 });
+    expect(boidsOf(snapshot, 1).every((boid) => boid.genome.size === BIG.size)).toBe(true);
+    expect(founded?.seed).toEqual(wholeGenome(BIG));
+    expect(founded?.colour).not.toBe(coral.colour);
+    expect(parent).toMatchObject({
+      name: before?.name,
+      colour: before?.colour,
+      seed: before?.seed,
+      population: 60,
+      foundingPopulation: null,
+    });
+    expect(boidsOf(snapshot, 0).every((boid) => boid.genome.size === SMALL.size)).toBe(true);
+  });
+
+  it("weighs the Traits that set how a Boid lives more than the rest", () => {
+    const bySize = { a: wholeGenome(SMALL), b: wholeGenome(BIG) };
+    const byPlayer = {
+      a: wholeGenome({ playerAttitude: -4 }),
+      b: wholeGenome({ playerAttitude: 4 }),
+    };
+    const sizeDivergence = divergence(bySize.a, bySize.b);
+    const playerDivergence = divergence(byPlayer.a, byPlayer.b);
+    // With every Trait counted the same, the Player split would be the wider one.
+    expect(divergence(byPlayer.a, byPlayer.b, {})).toBeGreaterThan(
+      divergence(bySize.a, bySize.b, {}),
+    );
+    expect(sizeDivergence).toBeGreaterThan(playerDivergence);
+    const threshold = (sizeDivergence + playerDivergence) / 2;
+    const speciesAfterACheck = (a: Partial<Genome>, b: Partial<Genome>) => {
+      const world = worldOf(
+        speciesOf([
+          { count: 50, genome: a },
+          { count: 50, genome: b },
+        ]),
+        threshold,
+      );
+      world.advance(SPECIATION_CHECK_TICKS);
+      return world.snapshot().species.length;
+    };
+
+    expect(speciesAfterACheck(SMALL, BIG)).toBe(2);
+    expect(speciesAfterACheck({ playerAttitude: -4 }, { playerAttitude: 4 })).toBe(1);
+  });
+
+  it("founds a Species from a group at exactly the founding minimum, and not one Boid smaller", () => {
+    const speciesAfterACheck = (total: number, smaller: number) => {
+      const world = worldOf(
+        speciesOf([
+          { count: total - smaller, genome: SMALL },
+          { count: smaller, genome: BIG },
+        ]),
+        0.05,
+      );
+      world.advance(SPECIATION_CHECK_TICKS);
+      return world.snapshot().species.length;
+    };
+    const minimumOf = (total: number) =>
+      Math.max(FOUNDING_MINIMUM.boids, Math.ceil(FOUNDING_MINIMUM.share * total));
+
+    // 100 Boids: the count of Boids is the larger term.
+    const fewer = 100;
+    expect(FOUNDING_MINIMUM.share * fewer).toBeLessThan(FOUNDING_MINIMUM.boids);
+    expect(speciesAfterACheck(fewer, minimumOf(fewer))).toBe(2);
+    expect(speciesAfterACheck(fewer, minimumOf(fewer) - 1)).toBe(1);
+
+    // 300 Boids: the share of the Species is the larger term.
+    const more = 300;
+    expect(FOUNDING_MINIMUM.share * more).toBeGreaterThan(FOUNDING_MINIMUM.boids);
+    expect(speciesAfterACheck(more, minimumOf(more))).toBe(2);
+    expect(speciesAfterACheck(more, minimumOf(more) - 1)).toBe(1);
+  });
+
+  it("pauses Speciation in both Species after a split, then resumes", () => {
+    // These Boids cruise, to find the Food that keeps them alive this long. Lean regrowth keeps
+    // their numbers, and the test, small.
+    const { cruiseSpeed } = PLAIN_HERBIVORE_SEED;
+    const world = worldOf(
+      speciesOf([
+        { count: 40, genome: { size: 2, cruiseSpeed } },
+        { count: 40, genome: { size: 4, cruiseSpeed } },
+        { count: 40, genome: { size: 13, cruiseSpeed } },
+      ]),
+      0.03,
+      {
+        environment: { mutationRate: 0, speciationThreshold: 0.03, foodRegrowthRate: 0.2 },
+        foodPatches: [feast],
+      },
+    );
+
+    // The size-13 group splits off at the first check, the furthest from the rest.
+    world.advance(SPECIATION_CHECK_TICKS);
+    expect(world.snapshot().species).toHaveLength(2);
+    expect(boidsOf(world.snapshot(), 1).every((boid) => boid.genome.size === 13)).toBe(true);
+
+    // The Speciation pause: a minute at normal speed, past which the next check falls.
+    world.advance(SPECIATION_PAUSE_TICKS - SPECIATION_CHECK_TICKS);
+    expect(world.snapshot().species).toHaveLength(2);
+
+    world.advance(2 * SPECIATION_CHECK_TICKS);
+    const snapshot = world.snapshot();
+    expect(snapshot.species).toHaveLength(3);
+    expect(snapshot.species[2]?.parentSpeciesId).toBe(0);
+    const sizesOf = (speciesId: number) =>
+      new Set(boidsOf(snapshot, speciesId).map((boid) => boid.genome.size));
+    expect(sizesOf(0).size).toBe(1);
+    expect(sizesOf(2).size).toBe(1);
+    expect(new Set([...sizesOf(0), ...sizesOf(2)])).toEqual(new Set([2, 4]));
+  });
+
+  describe("after a split, as both Species live on", () => {
+    // These Boids cruise, to find the Food that lets them reproduce; lean regrowth keeps their
+    // numbers, and the test, small, and starves some. Their peaks differ only in Player Attitude,
+    // which nothing steers by while the Player is away, so every peak lives alike.
+    const { cruiseSpeed } = PLAIN_HERBIVORE_SEED;
+    const peakAt = (count: number, playerAttitude: number): Peak => ({
+      count,
+      genome: { playerAttitude, cruiseSpeed },
+    });
+    const livingOn = (peaks: readonly Peak[], threshold: number, energyShare = 1) =>
+      worldOf(
+        speciesOf(peaks).map((boid) => ({ ...boid, energy: energyShare * (boid.energy ?? 0) })),
+        threshold,
+        {
+          environment: { mutationRate: 0, speciationThreshold: threshold, foodRegrowthRate: 0.2 },
+          foodPatches: [feast],
+        },
+      );
+    const isChild = (boid: WorldSnapshot["boids"][number]) => boid.lineageDepth > 0;
+
+    it("a Child belongs to its parent's new Species, and each Species' population is its Boids", () => {
+      const placed = 100;
+      const split = peakAt(2 * FOUNDING_MINIMUM.boids, 4);
+      // Half the usual Energy, so no Boid reproduces before the split.
+      const world = livingOn([peakAt(placed - split.count, -4), split], 0.05, 0.5);
+
+      world.advance(SPECIATION_CHECK_TICKS);
+      const atSplit = world.snapshot();
+      expect(atSplit.species).toHaveLength(2);
+      expect(atSplit.boids.some(isChild)).toBe(false);
+
+      // Every check up to the end of the Speciation pause, so neither Species splits again.
+      const checks = SPECIATION_PAUSE_TICKS / SPECIATION_CHECK_TICKS - 1;
+      for (let k = 0; k < checks; k++) {
+        world.advance(SPECIATION_CHECK_TICKS);
+        const snapshot = world.snapshot();
+        expect(snapshot.species).toHaveLength(2);
+        for (const entry of snapshot.species) {
+          expect(entry.population).toBe(boidsOf(snapshot, entry.id).length);
+        }
+        // No Mutation, so a Child has its parent's Genome: the peak it was born to tells its Species.
+        for (const boid of snapshot.boids) {
+          expect(boid.speciesId).toBe(
+            boid.genome.playerAttitude === split.genome.playerAttitude ? 1 : 0,
+          );
+        }
+      }
+
+      const end = world.snapshot();
+      expect(boidsOf(end, 1).some(isChild)).toBe(true);
+      expect(boidsOf(end, 0).some(isChild)).toBe(true);
+      // Some of the placed Boids have died.
+      expect(end.boids.filter((boid) => !isChild(boid)).length).toBeLessThan(placed);
+    });
+
+    it("a new Species with two peaks of its own waits out its Speciation pause before it splits", () => {
+      // Each of its peaks is twice the founding minimum, so either could found a Species.
+      const near = peakAt(2 * FOUNDING_MINIMUM.boids, 3);
+      const far = peakAt(2 * FOUNDING_MINIMUM.boids, 5);
+      // Far enough apart to split, once checked.
+      const threshold = divergence(wholeGenome(near.genome), wholeGenome(far.genome)) / 2;
+      const world = livingOn([peakAt(8 * FOUNDING_MINIMUM.boids, -4), near, far], threshold);
+
+      // Both of its peaks split off together at the first check, far from the parent's.
+      world.advance(SPECIATION_CHECK_TICKS);
+      const atSplit = world.snapshot();
+      expect(atSplit.species).toHaveLength(2);
+      expect(new Set(boidsOf(atSplit, 1).map((boid) => boid.genome.playerAttitude))).toEqual(
+        new Set([near.genome.playerAttitude, far.genome.playerAttitude]),
+      );
+
+      // Not checked again within its Speciation pause…
+      world.advance(SPECIATION_PAUSE_TICKS - SPECIATION_CHECK_TICKS);
+      expect(world.snapshot().species).toHaveLength(2);
+
+      // …and split at a check past it.
+      world.advance(2 * SPECIATION_CHECK_TICKS);
+      const snapshot = world.snapshot();
+      expect(snapshot.species).toHaveLength(3);
+      expect(snapshot.species[2]?.parentSpeciesId).toBe(1);
+    });
+  });
+
+  it("never founds a Species past the most living Species, even when two could split at once", () => {
+    // Species 1 and 3 each have two peaks; every other Species has a single Boid.
+    const worldWith = (speciesCount: number) => {
+      const species = Array.from({ length: speciesCount }, (_, id) => ({
+        name: `Species ${id}`,
+        colour: "#ff8a7a",
+      }));
+      const boids = species.flatMap((_, id) =>
+        speciesOf(id === 1 || id === 3 ? TWO_PEAKS : [{ count: 1, genome: {} }], id, 50 + 100 * id),
+      );
+      const world = worldOf(boids, 0.05, { species });
+      world.advance(SPECIATION_CHECK_TICKS);
+      return world.snapshot();
+    };
+
+    const belowTheMost = worldWith(MAX_LIVING_SPECIES - 1);
+    expect(livingSpeciesOf(belowTheMost)).toHaveLength(MAX_LIVING_SPECIES);
+    expect(belowTheMost.species.at(-1)?.parentSpeciesId).toBe(1);
+    expect(belowTheMost.species[3]?.population).toBe(50);
+
+    const atTheMost = worldWith(MAX_LIVING_SPECIES);
+    expect(atTheMost.species).toHaveLength(MAX_LIVING_SPECIES);
+  });
+
+  it("replays a split exactly from the same Random Seed", () => {
+    const run = () => {
+      const world = worldOf(speciesOf(TWO_PEAKS), 0.05, {
+        environment: { mutationRate: 0.05, speciationThreshold: 0.05 },
+        foodPatches: [feast],
+      });
+      world.advance(4 * SPECIATION_CHECK_TICKS);
+      const { species, boids } = world.snapshot();
+      return {
+        species: species.map(({ name, colour, population }) => ({ name, colour, population })),
+        speciesIds: boids.map((boid) => boid.speciesId),
+      };
+    };
+
+    const first = run();
+
+    expect(first.species.length).toBeGreaterThan(1);
+    expect(run()).toEqual(first);
   });
 
   it("gives a founded Species a colour clearly different from its parent Species', but related", () => {
     // Hex rounding can move a hue by a degree or so.
     const ROUNDING_DEGREES = 2;
     for (let randomSeed = 1; randomSeed <= 12; randomSeed++) {
-      const world = splitting({ randomSeed });
-      world.advance(1);
+      const world = worldOf(speciesOf(TWO_PEAKS), 0.05, { randomSeed });
+      world.advance(SPECIATION_CHECK_TICKS);
       const founded = world.snapshot().species[1]?.colour ?? "";
       const turn = hueDistanceDegrees(founded, coral.colour);
 
@@ -172,90 +426,57 @@ describe("Speciation", () => {
     }
   });
 
-  it("puts a divergent parent's later Children in the Species its first divergent Child founded", () => {
-    const world = splitting();
+  it("starts a new Species' population history at the first sample after its founding, with its group's size", () => {
+    const world = worldOf(speciesOf(TWO_PEAKS), 0.05);
+    const interval = world.snapshot().populationSampleIntervalTicks;
+    const end = SPECIATION_CHECK_TICKS + 2 * interval;
 
-    // The parent founds a Species on tick 0, and has Energy enough to reproduce again on tick 1.
-    world.advance(2);
+    world.advance(end);
+
+    const [parent, founded] = world.snapshot().species;
+    const foundedTick = founded?.foundedTick ?? NaN;
+    expect(foundedTick).toBe(SPECIATION_CHECK_TICKS - 1);
+    // Samples fall at ticks 0, I, 2I…; the founded Species has only those after its founding.
+    const samplesIn = (from: number) =>
+      Array.from({ length: end / interval + 1 }, (_, k) => k * interval).filter((t) => t >= from)
+        .length;
+    expect(parent?.populationHistory).toHaveLength(samplesIn(0));
+    expect(founded?.populationHistory).toHaveLength(samplesIn(foundedTick + 1));
+    expect(founded?.populationHistory[0]).toBe(founded?.foundingPopulation);
+  });
+
+  it("goes on counting Lineage Depth in the new Species", () => {
+    const boids = speciesOf(TWO_PEAKS);
+    const last = boids.length - 1;
+    const reproducer = boids[last];
+    if (!reproducer) throw new Error("expected Boids");
+    // One Boid of the smaller peak reproduces at once, before the split.
+    boids[last] = {
+      ...reproducer,
+      energy: 2 * massLawsOf(wholeGenome(BIG)).reproductionEnergy,
+    };
+    const world = worldOf(boids, 0.05);
+
+    world.advance(SPECIATION_CHECK_TICKS);
 
     const snapshot = world.snapshot();
-    expect(snapshot.species).toHaveLength(2);
-    const parentBoid = snapshot.boids[0];
-    const founded = boidsOf(snapshot, 1);
-    expect(parentBoid?.speciesId).toBe(0);
-    // The founder, its own Child, and its parent's next Child.
-    expect(founded).toHaveLength(3);
-    expect(founded.filter((boid) => boid.lineageDepth === 1)).toHaveLength(2);
-  });
-
-  it("starts a new Species' population history at the first sample after its founding", () => {
-    const world = splitting();
-    world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
-    const interval = world.snapshot().populationSampleIntervalTicks;
-
-    world.advance(2 * interval);
-
-    // Founded on tick 0, after that tick's sample: it has only the samples at I and 2I.
-    const [parentSpecies, founded] = world.snapshot().species;
-    expect(parentSpecies?.populationHistory).toHaveLength(3);
-    expect(founded?.foundedTick).toBe(0);
-    expect(founded?.populationHistory).toHaveLength(2);
-  });
-
-  it("never splits a Species whose Boids all change together", () => {
-    const together = Array.from({ length: 8 }, (_, i) =>
-      parent({ x: 100 + 100 * i, genome: DIVERGENT }),
-    );
-    const world = createWorld({
-      ...roomy,
-      species: [coral],
-      environment: { mutationRate: 0, speciationThreshold: THRESHOLD },
-      boids: together,
-    });
-    const { seed } = world.snapshot().species[0] ?? {};
-    const genome = world.snapshot().boids[0]?.genome;
-    if (!seed || !genome) throw new Error("expected a Species with Boids");
-    expect(divergence(genome, seed)).toBeGreaterThan(2 * THRESHOLD);
-
-    world.advance(3);
-
-    expect(world.snapshot().boids.length).toBeGreaterThan(together.length);
-    expect(world.snapshot().species).toHaveLength(1);
-  });
-
-  it("keeps a parent where it was, and goes on counting Lineage Depth in the new Species", () => {
-    const world = splitting();
-    world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
-
-    world.advance(1);
-    const founder = boidsOf(world.snapshot(), 1)[0];
-    expect(boidsOf(world.snapshot(), 0)[0]).toMatchObject({ lineageDepth: 0 });
-    expect(founder?.lineageDepth).toBe(1);
-
-    // The founder reproduces in turn, into its own Species.
-    world.advance(1);
-    const { species } = world.snapshot();
-    expect(boidsOf(world.snapshot(), 1).map((boid) => boid.lineageDepth)).toEqual([1, 2]);
-    expect(species[1]?.deepestLineageDepth).toBe(2);
+    const depths = boidsOf(snapshot, 1).map((boid) => boid.lineageDepth);
+    expect(depths.filter((depth) => depth === 1)).toHaveLength(1);
+    expect(snapshot.species[1]?.deepestLineageDepth).toBe(1);
+    expect(snapshot.species[0]?.deepestLineageDepth).toBe(0);
   });
 
   it("follows a Speciation threshold change from the tick it is stamped with", () => {
-    const world = splitting({ environment: { mutationRate: 0, speciationThreshold: 1 } });
-    world.submit({
-      type: "setEnvironment",
-      tick: 1,
-      environment: { speciationThreshold: THRESHOLD },
-    });
+    const speciesWhenStamped = (tick: number) => {
+      const world = worldOf(speciesOf(TWO_PEAKS), 1);
+      world.submit({ type: "setEnvironment", tick, environment: { speciationThreshold: 0.05 } });
+      world.advance(SPECIATION_CHECK_TICKS);
+      return world.snapshot().species.length;
+    };
 
-    // The divergent Boid reproduces on tick 0, before the change: its Child stays in its Species.
-    world.advance(1);
-    expect(world.snapshot().species).toHaveLength(1);
-
-    // Both divergent Boids reproduce on tick 1, after the change: each new Child founds a Species.
-    world.advance(1);
-    const { environment, species } = world.snapshot();
-    expect(environment.speciationThreshold).toBe(THRESHOLD);
-    expect(species.map((entry) => entry.foundedTick)).toEqual([0, 1, 1]);
+    // Stamped with the check's own tick, the check reads it; a tick later, it doesn't.
+    expect(speciesWhenStamped(SPECIATION_CHECK_TICKS - 1)).toBe(2);
+    expect(speciesWhenStamped(SPECIATION_CHECK_TICKS)).toBe(1);
   });
 
   it("keeps the Speciation threshold inside its bounds", () => {
@@ -267,67 +488,68 @@ describe("Speciation", () => {
     expect(world.snapshot().environment.speciationThreshold).toBe(1);
   });
 
-  it("founds no Species while the World has its most living Species", () => {
-    // Every Species but the first has one Boid of its own, out of the way.
-    const worldWith = (speciesCount: number) => {
-      const species = Array.from({ length: speciesCount }, (_, id) => ({
-        name: `Species ${id}`,
-        colour: "#ff8a7a",
-      }));
-      const others = species.slice(1).map((_, i) => ({
-        x: 100 + 100 * i,
-        y: 900,
-        headingRadians: EAST,
-        speciesId: i + 1,
-        energy: 45,
-      }));
-      const world = splitting({
-        species,
-        boids: [parent({ genome: DIVERGENT }), ...crowd(), ...others],
-      });
-      world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
-      world.advance(2);
-      return world.snapshot().species.length;
+  describe("a new Species and its parent Species", () => {
+    // Chases and Bites Boids its size and smaller, standing still so it stays touching.
+    const CHASER: Partial<Genome> = {
+      sprintRating: 0,
+      biteRating: 20,
+      smallerAttitude: 5,
+      similarAttitude: 5,
+    };
+    // A Boid of the parent Species' Seed, alone in a corner of the World, heading east.
+    const watcher: BoidPlacement = {
+      x: 200,
+      y: 800,
+      headingRadians: EAST,
+      genome: STILL,
+      energy: 0.9 * massLawsOf(wholeGenome({})).reproductionEnergy,
     };
 
-    expect(worldWith(MAX_LIVING_SPECIES - 1)).toBe(MAX_LIVING_SPECIES);
-    expect(worldWith(MAX_LIVING_SPECIES)).toBe(MAX_LIVING_SPECIES);
-  });
-
-  describe("a new Species and its parent Species", () => {
-    // A Boid of the parent Species' Seed, alone in a corner of the World and heading east.
-    const watcher = { x: 200, y: 800, headingRadians: EAST, energy: 45 };
-    const WATCHER = 1 + crowd().length;
-
     /**
-     * The watcher one tick after the new Species was founded, the tick a Boid of Species
-     * `speciesId` was Spawned at `x` alongside it. Every run Spawns one Boid, so all draw the same
-     * random numbers.
+     * The watcher one tick after the chasers split off as a new Species, the tick a Boid of Species
+     * `speciesId` was Spawned `ahead` units in front of it. Every run Spawns one Boid, so all draw
+     * the same random numbers.
      */
-    function watcherBeside(speciesId: number, x: number) {
-      const world = splitting({ boids: [parent({ genome: DIVERGENT }), ...crowd(), watcher] });
-      world.submit({ type: "setEnvironment", tick: 1, environment: { speciationThreshold: 1 } });
-      world.submit({ type: "spawn", tick: 1, speciesId, x, y: watcher.y });
-      world.advance(2);
-      const snapshot = world.snapshot();
-      expect(snapshot.species[1]?.parentSpeciesId).toBe(0);
-      const boid = snapshot.boids[WATCHER];
+    function watcherBeside(speciesId: number, ahead: number) {
+      const world = worldOf(
+        [
+          watcher,
+          ...speciesOf([
+            { count: 30, genome: {} },
+            { count: 20, genome: CHASER },
+          ]),
+        ],
+        0.05,
+      );
+      world.advance(SPECIATION_CHECK_TICKS);
+      const before = world.snapshot();
+      expect(before.species[1]?.parentSpeciesId).toBe(0);
+      const { x, y, headingRadians } = before.boids[0] ?? watcher;
+      world.submit({
+        type: "spawn",
+        tick: SPECIATION_CHECK_TICKS,
+        speciesId,
+        x: x + ahead * Math.cos(headingRadians),
+        y: y + ahead * Math.sin(headingRadians),
+      });
+      world.advance(1);
+      const boid = world.snapshot().boids[0];
       if (!boid) throw new Error("expected the watcher to live");
       return boid;
     }
 
     it("do not flock together", () => {
-      const alone = watcherBeside(1, 800).headingRadians;
+      const alone = watcherBeside(1, 600).headingRadians;
 
       // Just ahead of the watcher, in its Sight: only its own Species turns it.
-      expect(watcherBeside(1, watcher.x + 15).headingRadians).toBe(alone);
-      expect(watcherBeside(0, watcher.x + 15).headingRadians).not.toBe(alone);
+      expect(watcherBeside(1, 15).headingRadians).toBe(alone);
+      expect(watcherBeside(0, 15).headingRadians).not.toBe(alone);
     });
 
     it("can Bite one another", () => {
-      // Touching the watcher from behind, as it pulls away: the DIVERGENT Seed chases and Bites.
-      const bitten = watcherBeside(1, watcher.x - 3).health;
-      const untouched = watcherBeside(0, watcher.x - 3).health;
+      // Touching the watcher from behind: a chaser of the new Species Bites it.
+      const bitten = watcherBeside(1, -3).health;
+      const untouched = watcherBeside(0, -3).health;
 
       expect(bitten).toBeLessThan(untouched);
     });

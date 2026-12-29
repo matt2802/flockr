@@ -1,12 +1,15 @@
-import { attitudeTowardsBoid } from "./attitudes";
+import { attitudeTowardsBoid, similarOrLargerShareOf } from "./attitudes";
+import type { BiteLedger } from "./bites";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import type { CarcassSupply } from "./carcasses";
+import { chaseShareOf, confidenceOf, fadedAlarmOf, hungerOf } from "./drives";
 import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
 import { mouthfulOf, thicketSpeedFractionOf } from "./mass";
+import { maxTurnOf, maySprint, speedMovedOf } from "./movement";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { isFree, OBSTACLE_EDGE_GAP, obstacleContaining, type Obstacle } from "./obstacles";
 import type { Random } from "./random";
@@ -17,10 +20,13 @@ import {
   findNearestInSight,
   seesPoint,
   type Sighting,
+  type Viewer,
 } from "./sight";
 import type { RunningTallies } from "./tallies";
 import { findThicketEdgeInSight, isInThicket, sightRangeWhere, type Thickets } from "./thicket";
 import {
+  ALARM_PASSED_ON_SHARE,
+  ALARM_SPRINT_LEVEL,
   AVOIDANCE_LOOKAHEAD,
   BOID_WANDER_RADIANS_PER_TICK,
   ALIGNMENT_PER_HERDING,
@@ -28,8 +34,13 @@ import {
   OBSTACLE_CLEARANCE,
   SEPARATION_RANGE,
   SEPARATION_WEIGHT,
+  SPRINT_PULL_LEVEL,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
+
+// A pull from other Boids at least SPRINT_PULL_LEVEL long makes a Boid sprint; squared, to compare
+// with a squared length.
+const SPRINT_PULL_LEVEL_SQUARED = SPRINT_PULL_LEVEL * SPRINT_PULL_LEVEL;
 
 /** Where the Player is, kept as plain fields the hot path can read without allocating. */
 export interface PlayerState {
@@ -47,6 +58,11 @@ export interface SteeringWorld {
   readonly thickets: Thickets;
   readonly food: FoodSupply;
   readonly carcasses: CarcassSupply;
+  /** Last tick's Bites, for the Boids Bitten to Death and removed, which still alarm whoever saw them. */
+  readonly bites: Pick<
+    BiteLedger,
+    "bittenToDeathCount" | "bittenToDeathX" | "bittenToDeathY" | "bittenToDeathSpecies"
+  >;
   readonly player: Readonly<PlayerState>;
   readonly bounds: WorldBounds;
   readonly random: Random;
@@ -71,13 +87,50 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
 }
 
 /**
+ * Whether the viewer sees, where it was removed, a Boid of its own Species Bitten to Death last tick
+ * (`recordBittenToDeath`).
+ */
+function seesBittenToDeath(
+  bites: SteeringWorld["bites"],
+  viewer: Viewer,
+  bounds: WorldBounds,
+  sighting: Sighting,
+): boolean {
+  for (let d = 0; d < bites.bittenToDeathCount; d++) {
+    if (bites.bittenToDeathSpecies[d] !== viewer.species) continue;
+    const x = bites.bittenToDeathX[d] ?? 0;
+    const y = bites.bittenToDeathY[d] ?? 0;
+    if (seesPoint(viewer, x, y, bounds, sighting)) return true;
+  }
+  return false;
+}
+
+/** The share of its chase pulls Boid i feels at its Hunger (`chaseShareOf`). */
+function chaseShareOfBoid(boids: BoidBuffers, i: number): number {
+  const hunger = hungerOf(boids.energy[i] ?? 0, boids.gut[i] ?? 0, boids.mass[i] ?? 0);
+  return chaseShareOf(hunger, boids.traits[i * TRAIT_COUNT + TRAIT_INDEX.hungerThreshold] ?? 0);
+}
+
+/**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass, the Player and the Thicket it sees, pushed away from nearby
  * Walls, and overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at
- * the start of the tick, so the order Boids are visited in never changes the outcome. Notes which
- * Boids start the tick in Thicket, for moveBoids, and counts them in the Tallies, with the Boids
- * that wanted to turn further than their Turning Circle let them.
+ * the start of the tick, so the order Boids are visited in never changes the outcome. Chooses
+ * whether each Boid sprints this tick: when it may (`maySprint`), isn't held by its Eating Time,
+ * and its Attitudes towards other Boids pull it, chasing or fleeing, at least SPRINT_PULL_LEVEL, or
+ * its Alarm makes it.
+ * Food, Carcasses, Thicket and the Player never make it sprint. Hunger fades a Boid's chase
+ * (`chaseShareOf`): the pull of the Boids it chases, of Food and of Carcasses it is drawn to, but
+ * not a flight, the Thicket or the Player. Alarm (`fadedAlarmOf`) rises to full in a Boid that
+ * sees a flockmate Bitten last tick, or Bitten to Death, and to ALARM_PASSED_ON_SHARE of a fleeing
+ * flockmate's; it strengthens the Boid's flight by its Alarm response, and above ALARM_SPRINT_LEVEL
+ * makes it sprint. Confidence (`confidenceOf`), from the flockmates in its Sight, moves its pull
+ * towards and away from Boids about its size or larger by its Confidence response, before Hunger and
+ * Alarm scale it. Each Boid's new Alarm and fleeing are committed once every Boid has steered, so
+ * each reads the others' as they stood at the start of the tick. It turns no more than the speed it
+ * chose allows. Notes which Boids start the tick in Thicket, for moveBoids, and counts them in the
+ * Tallies, with the Boids that wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(world: SteeringWorld): void {
   const { boids, sightGrid: grid, obstacles, thickets, food, carcasses, player, bounds } = world;
@@ -96,7 +149,12 @@ export function steerBoids(world: SteeringWorld): void {
     traits,
     sightRange: sightRanges,
     sightConeWidthRadians: sightConeWidths,
-    maxTurnRadiansPerTick,
+    sprinting,
+    alarm: alarms,
+    fleeing,
+    bitten,
+    nextAlarm,
+    nextFleeing,
     mass: masses,
   } = boids;
   const { width, height, wraparound } = bounds;
@@ -145,9 +203,22 @@ export function steerBoids(world: SteeringWorld): void {
     let offsetSumX = 0;
     let offsetSumY = 0;
 
-    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it.
-    let attitudeX = 0;
-    let attitudeY = 0;
+    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it: the
+    // Boids it chases pull it towards them, and the Boids it flees push it away.
+    let chaseX = 0;
+    let chaseY = 0;
+    let fleeX = 0;
+    let fleeY = 0;
+    // The same pulls, each scaled by how far the other Boid falls in the similar and larger Size
+    // bands: the part of them Confidence acts on. Kept only for a Boid that responds to Confidence.
+    const confidenceResponse = traits[traitBase + TRAIT_INDEX.confidenceResponse] ?? 0;
+    let chaseBySizeX = 0;
+    let chaseBySizeY = 0;
+    let fleeBySizeX = 0;
+    let fleeBySizeY = 0;
+    // The most Alarm the Boid takes on from the flockmates it sees: all of it from one Bitten, a
+    // share of a fleeing one's own.
+    let alarmTakenIn = 0;
 
     const candidates = grid.collectNear(x, y, sightRange, wraparound);
     for (let c = 0; c < candidates; c++) {
@@ -164,9 +235,28 @@ export function steerBoids(world: SteeringWorld): void {
       if (!ownSpecies) {
         // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
         const attitude = attitudeTowardsBoid(boids, i, j);
-        attitudeX += (attitude * dx) / distance;
-        attitudeY += (attitude * dy) / distance;
+        if (attitude === 0) continue;
+        const bySize =
+          confidenceResponse !== 0 ? attitude * similarOrLargerShareOf(traits, i, j) : 0;
+        if (attitude > 0) {
+          chaseX += (attitude * dx) / distance;
+          chaseY += (attitude * dy) / distance;
+          chaseBySizeX += (bySize * dx) / distance;
+          chaseBySizeY += (bySize * dy) / distance;
+        } else {
+          fleeX += (attitude * dx) / distance;
+          fleeY += (attitude * dy) / distance;
+          fleeBySizeX += (bySize * dx) / distance;
+          fleeBySizeY += (bySize * dy) / distance;
+        }
         continue;
+      }
+
+      if (bitten[j] === 1) {
+        alarmTakenIn = 1;
+      } else if (fleeing[j] === 1) {
+        const passedOn = ALARM_PASSED_ON_SHARE * (alarms[j] ?? 0);
+        if (passedOn > alarmTakenIn) alarmTakenIn = passedOn;
       }
 
       // Flocking Rules apply only towards a Boid's own Species.
@@ -182,6 +272,56 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumX += dx;
       offsetSumY += dy;
     }
+
+    // Confidence moves the whole Attitude, Size bands and Diet together, towards Boids about the
+    // Boid's size or larger: alone it chases them less and flees them more, in a crowd the reverse.
+    // Its bound keeps the Confidence response at most 1, so each pull is scaled by 0 to 2 and never
+    // changes sign. At a response of 0, or a half Confidence, the pulls are left exactly as they are.
+    if (confidenceResponse !== 0) {
+      const emboldening = confidenceResponse * (2 * confidenceOf(seen) - 1);
+      chaseX += emboldening * chaseBySizeX;
+      chaseY += emboldening * chaseBySizeY;
+      fleeX -= emboldening * fleeBySizeX;
+      fleeY -= emboldening * fleeBySizeY;
+    }
+
+    // Hunger fades a chase: the share of its chase pulls a Boid feels, worked out at most once, and
+    // only for a Boid that has some chase pull this tick. Hunger never scales a flight.
+    let chaseShare = -1;
+    if (chaseX !== 0 || chaseY !== 0) {
+      chaseShare = chaseShareOfBoid(boids, i);
+      chaseX *= chaseShare;
+      chaseY *= chaseShare;
+    }
+
+    // A Boid Bitten to Death last tick is gone from the grid, so it is looked for where it died.
+    if (alarmTakenIn < 1 && world.bites.bittenToDeathCount > 0) {
+      if (seesBittenToDeath(world.bites, viewer, bounds, sighting)) alarmTakenIn = 1;
+    }
+    const fadedAlarm = fadedAlarmOf(alarms[i] ?? 0);
+    const alarm = alarmTakenIn > fadedAlarm ? alarmTakenIn : fadedAlarm;
+    // Alarm strengthens a flight by the Alarm response; at a response of 0 the flight is unchanged.
+    const alarmDrive = (traits[traitBase + TRAIT_INDEX.alarmResponse] ?? 0) * alarm;
+    if (alarmDrive > 0) {
+      fleeX *= 1 + alarmDrive;
+      fleeY *= 1 + alarmDrive;
+    }
+
+    // Only the pull of other Boids, chasing or fleeing, or Alarm makes a Boid sprint, and only while
+    // it has the Stamina for it and isn't eating.
+    const fleePulls = fleeX * fleeX + fleeY * fleeY >= SPRINT_PULL_LEVEL_SQUARED;
+    const alarmSprints = alarmDrive >= ALARM_SPRINT_LEVEL;
+    const sprints =
+      maySprint(boids, i) &&
+      !isHeld(boids, i) &&
+      (chaseX * chaseX + chaseY * chaseY >= SPRINT_PULL_LEVEL_SQUARED || fleePulls || alarmSprints);
+    sprinting[i] = sprints ? 1 : 0;
+    // Committed after the loop, so every Boid reads the others' Alarm and fleeing from the start of
+    // the tick.
+    nextAlarm[i] = alarm;
+    nextFleeing[i] = sprints && (fleePulls || alarmSprints) ? 1 : 0;
+    const attitudeX = chaseX + fleeX;
+    const attitudeY = chaseY + fleeY;
 
     const avoidHeading = obstacleAvoidanceHeading(obstacles, x, y, forwardX, forwardY);
     let desiredHeading: number;
@@ -228,12 +368,23 @@ export function steerBoids(world: SteeringWorld): void {
           mouthfulOf(masses[i] ?? 0),
           sighting,
         );
-        // A Food it ignores doesn't steer it at all, as no Food in Sight doesn't.
-        if (attitudeTowardsFood !== 0) pull(desire, attitudeTowardsFood, sighting);
+        // A Food it ignores doesn't steer it at all, as no Food in Sight doesn't. A fed Boid's
+        // pull towards Food fades like any chase; a push away from it doesn't.
+        if (attitudeTowardsFood > 0) {
+          if (chaseShare < 0) chaseShare = chaseShareOfBoid(boids, i);
+          if (chaseShare > 0) pull(desire, attitudeTowardsFood * chaseShare, sighting);
+        } else if (attitudeTowardsFood < 0) {
+          pull(desire, attitudeTowardsFood, sighting);
+        }
       }
       const carcassAttitude = traits[traitBase + TRAIT_INDEX.carcassAttitude] ?? 0;
       if (carcassAttitude !== 0 && findNearestInSight(carcasses, viewer, bounds, sighting)) {
-        pull(desire, carcassAttitude, sighting);
+        if (carcassAttitude > 0) {
+          if (chaseShare < 0) chaseShare = chaseShareOfBoid(boids, i);
+          if (chaseShare > 0) pull(desire, carcassAttitude * chaseShare, sighting);
+        } else {
+          pull(desire, carcassAttitude, sighting);
+        }
       }
       const playerAttitude = traits[traitBase + TRAIT_INDEX.playerAttitude] ?? 0;
       if (
@@ -273,12 +424,16 @@ export function steerBoids(world: SteeringWorld): void {
     // However it wants to turn, a Boid turns no more than its Turning Circle allows, even to avoid
     // a Wall or an Obstacle: moveBoids keeps it out of those when it can't turn in time.
     const turn = wrapAngle(desiredHeading - heading);
-    const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
+    const maxTurn = maxTurnOf(boids, i);
     turns[i] = clamp(turn, -maxTurn, maxTurn);
     // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
     if ((turn > maxTurn || turn < -maxTurn) && !isHeld(boids, i)) cutShort++;
   }
 
+  for (let i = 0; i < boids.count; i++) {
+    alarms[i] = nextAlarm[i] ?? 0;
+    fleeing[i] = nextFleeing[i] ?? 0;
+  }
   world.tallies.turnsCutShort += cutShort;
   world.tallies.boidTicksInThicket += inThicketCount;
 }
@@ -326,15 +481,15 @@ function obstacleAvoidanceHeading(
 }
 
 /**
- * Moves every Boid along its heading after this tick's turn and a random wander: at its full
- * speed, or, if steerBoids found it starting the tick in Thicket, at the part of it its Mass keeps
- * there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
+ * Moves every Boid along its heading after this tick's turn and a random wander: at the speed
+ * steerBoids chose for it, sprint or cruise (`speedMovedOf`), or, if steerBoids found it starting
+ * the tick in Thicket, at the part of it its Mass keeps there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
  * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
  * turning, and has a tick less of it to wait (ADR 0005).
  */
 export function moveBoids(world: SteeringWorld): void {
   const { boids, obstacles, bounds, random } = world;
-  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, speed: speeds, mass } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
@@ -342,7 +497,7 @@ export function moveBoids(world: SteeringWorld): void {
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const startX = xs[i] ?? 0;
     const startY = ys[i] ?? 0;
-    let speed = speeds[i] ?? 0;
+    let speed = speedMovedOf(boids, i);
     if (inThicket[i] === 1) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
     let x = startX + Math.cos(heading) * speed;
     let y = startY + Math.sin(heading) * speed;

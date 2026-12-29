@@ -5,12 +5,14 @@ const EAST = 0;
 
 // World units each of these Boids moves per tick on open ground.
 const SPEED = 2;
-// Nothing steers these Boids towards or away from anything, so only Thicket changes how far they move.
+// Nothing steers these Boids towards or away from anything, so only Thicket changes how far they
+// move. They cruise at their full Sprint speed, as every Boid moved before cruising.
 const STILL_MINDED: Partial<Genome> = {
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   playerAttitude: 0,
-  speedRating: ratingOf("speedRating", SPEED),
+  sprintRating: ratingOf("sprintRating", SPEED),
+  cruiseSpeed: 1,
 };
 
 const LIGHTEST: Partial<Genome> = {

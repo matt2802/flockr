@@ -69,7 +69,7 @@ A single autonomous creature in the **World**. It belongs to exactly one **Speci
 _Avoid_: Agent, bird, particle, entity
 
 **Species**:
-A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such, not even one they split from: how Species treat each other emerges from **Cues**. A Species is either **Spawned** from a **Seed** or founded by **Speciation**, and a Boid's Species is fixed at birth.
+A named, coloured group of **Boids** that recognise one another as their own kind. They recognise no other Species as such, not even one they split from: how Species treat each other emerges from **Cues**. A Species is either **Spawned** from a **Seed** or founded by **Speciation**. A Boid's Species is its parent's, and changes only at a split.
 _Avoid_: Type, team, faction, class
 
 **Herbivore** / **Carnivore**:
@@ -175,15 +175,27 @@ The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (speed, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers, not how strong it is. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while speed also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
+One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Stamina**, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers or how fast it cruises, not how strong it is. They are **Herding**, **Sight shape**, the **Attitudes**, **Diet**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
 _Avoid_: Stat, attribute, parameter
 
 **Rating**:
-A physical **Trait** that is strictly better when free, from 0 to 20, each mapped to a physical quantity: speed, **Sight**, **Bite** and **Toughness**. A Rating of 10 is a plain **Boid's**, the default **Seed's** value of its quantity. The Genome stores it as a continuous number, and **Mutation**, **Spread** and **Divergence** treat it like any Trait. A Rating is paid for through **Power**.
+A physical **Trait** that is strictly better when free, from 0 to 20, each mapped to a physical quantity: sprint speed, **Stamina**, **Sight**, **Bite** and **Toughness**. They are five, and a plain Boid's Power is a fifth in each. A Rating of 10 is a plain **Boid's**, the default **Seed's** value of its quantity. The Genome stores it as a continuous number, and **Mutation**, **Spread** and **Divergence** treat it like any Trait. A Rating is paid for through **Power**.
 _Avoid_: Stat, level
 
+**Sprint speed**:
+The speed a **Boid** moves at when it sprints, which the sprint **Rating** buys. It is the fastest a Boid goes, and it costs **Energy** through moving as the square of the speed.
+_Avoid_: Top speed, max speed
+
+**Cruise speed**:
+A behavioural **Trait**, outside **Power**, from 0 to 1: the share of its **Sprint speed** a **Boid** moves at when it is not sprinting. Near 0 a Boid can stand almost still, and so lie in wait. It is free, but cruising slower is not strictly better: it saves **Energy** and finds less.
+_Avoid_: Walking speed
+
+**Stamina**:
+A **Rating**, and a pool each **Boid** carries. Sprinting drains the pool and cruising refills it. A Boid whose pool runs dry cruises, a tired Boid, until the pool is back to a share of full, so it does not flicker between the two. The Rating sets the pool's size, and a deeper pool is slower to fill but never worse. It is paid for through **Power**.
+_Avoid_: Fatigue
+
 **Power**:
-The sum of a **Boid's** **Ratings'** prices, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape** and the **Attitudes** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
+The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Sight shape**:
@@ -214,7 +226,7 @@ A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is 
 _Avoid_: Breeding, spawning
 
 **Child**:
-A **Boid** produced by **Reproduction**. It belongs to its parent's **Species**, unless it founds a new one through **Speciation**.
+A **Boid** produced by **Reproduction**. It always belongs to its parent's **Species**; a **Speciation** split moves Boids that already live, not a newborn.
 _Avoid_: Offspring
 
 **Diet**:
@@ -230,37 +242,47 @@ A **Rating** that reduces the **Health** each **Bite** on a **Boid** takes, ever
 _Avoid_: Armour, defence
 
 **Mass**:
-How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle**, what living and moving cost in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle** (with the speed it moves at), what moving costs through the square of that speed, what living costs in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
 _Avoid_: Weight, bulk
 
 **Turning Circle**:
-How widely a **Boid** has to turn, widening as its speed and **Mass** grow. It is derived, not a **Trait**, so a slow, light Boid can escape a faster, heavier one by turning away.
+How widely a **Boid** has to turn, widening as the speed it is actually moving at and its **Mass** grow, so a cruising Boid turns tighter than a sprinting one. It is derived, not a **Trait**, so a slow, light Boid can escape a faster, heavier one by turning away.
 _Avoid_: Agility, turn rate, turning radius
 
 **Drive**:
-A transient internal state that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**.
+A transient value that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**, all built. Each changes steering and sprinting only: what a Boid **Bites** or eats when it touches something still follows the sign of its Attitude. How much each Drive acts on a Boid is a behavioural **Trait**: the **Hunger threshold**, the **Alarm response** and the **Confidence response**.
 _Avoid_: Mood, state, emotion
 
 **Hunger**:
-The **Drive** that rises as **Energy** falls, making a **Boid** bolder towards **Food** and prey.
+The **Drive** that rises as a **Boid's** **Energy** plus the Energy in its **Gut** falls below what **Reproduction** needs: 0 at that, 1 with none. The **Hunger threshold** sets how hungry a Boid must be before its chase **Attitudes**, towards **Food**, **Carcasses** and other Boids, steer it, fading in smoothly around it. Flee Attitudes are never scaled by Hunger. A Boid that has just filled its Gut is fed, and stops looking for what it has no room to eat.
 
 **Alarm**:
-The **Drive** that spikes when a **Boid** sees a flockmate **Bitten**, and that spreads through the flock.
+The **Drive** from 0 to 1 that fades by a half-life. It rises to full when a **Boid** sees a Boid of its own **Species** **Bitten**, and to a share of a fleeing flockmate's Alarm, so a stampede spreads through a flock and then dies out instead of feeding itself. A Boid counts as fleeing while a flee **Attitude** towards another Boid makes it sprint, or its Alarm does. The **Alarm response** sets how strongly Alarm acts on it.
 _Avoid_: Panic, fear
 
 **Confidence**:
-The **Drive** that rises with the size of a **Boid's** own group and falls with the size of the group it faces.
+The **Drive** that rises with the number of Boids of its own **Species** in a **Boid's** **Sight**: 0 alone, approaching 1 in a crowd. It no longer falls with the size of the group the Boid faces; that comes through the size bands and **Alarm**. The **Confidence response** sets how it moves a Boid's whole **Attitude** towards Boids about its size or larger, so a lone Boid chases them less and flees them more, and one in a crowd the reverse.
 _Avoid_: Courage, morale
 
+**Hunger threshold**:
+A behavioural **Trait**, outside **Power**, from 0 to 1, saying how hungry a **Boid** must be before its chase **Attitudes** steer it. At 0 it never fades a chase.
+_Avoid_: Appetite
+
+**Alarm response**:
+A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Alarm** strengthens a **Boid's** flee **Attitudes** towards other Boids, and whether Alarm above a threshold makes it sprint. At 0 it ignores Alarm.
+
+**Confidence response**:
+A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Confidence** moves a **Boid's** **Attitude** towards Boids about its size or larger. At 0 it ignores Confidence.
+
 **Lineage Depth**:
-The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**, counted across **Speciation**: a new **Species'** founder carries on its parent's count. It is a per-Boid count, not a global generation clock.
+The number of **Reproductions** separating a **Boid** from the **Boid** originally **Spawned**, counted across **Speciation**: Boids keep their count when a split moves them into a new **Species**. It is a per-Boid count, not a global generation clock.
 _Avoid_: Generation
 
 **Mutation**:
 A small random change to a **Trait** during **Reproduction**. It comes with a pull: after the changes, a **Child's** **Ratings** are scaled together so that its **Power** moves a share of the way back towards 100, keeping what the Boid specialises in and changing only its total. The pull scales with the **Environment's** mutation rate, so at a rate of 0 a Child is an exact copy of its parent. It applies to Children only.
 
 **Divergence**:
-How far a **Boid's** **Genome** lies from its **Species'** current average **Traits**, with each Trait measured against its full range so all count equally. It is measured against the average, not the **Seed**, so a Species whose Boids change together stays one Species.
+The distance between the average **Traits** of a **Species'** two groups, each Trait's difference measured against its full range, weighted towards the Traits that set a way of life: size, **Diet**, **Sprint speed** and **Cruise speed**. It runs from 0 to 1. Because it measures the gap between two groups, not a Boid's distance from an average, a Species whose Boids change together stays one Species.
 _Avoid_: Drift, genetic distance
 
 **Spread**:
@@ -268,8 +290,15 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Child** founding a new **Species** because both it and its parent have a **Divergence** past the **Environment's** Speciation threshold. The new Species takes the Child's **Genome** as its **Seed**, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. A divergent parent founds only one Species: while that Species lives, its later divergent Children join it.
+A **Species** splitting in two. Every few seconds each Species with enough **Boids** is divided into its two most distinct groups by **Trait**. The smaller group becomes a new Species there and then, its Boids changing Species and colour so the split is seen, when three tests pass: the **Divergence** between the groups is past the **Environment's** Speciation threshold; the gap test, that along the line joining the groups' averages the gap is a multiple of the **Spread** within the groups, so a single wide peak never splits; and the **Founding minimum**. The larger group stays the Species it was. The new Species takes as its **Seed** the **Genome** of its Boid nearest its group's average, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. Speciation is skipped while the **World** has its most living Species, and the **Speciation pause** follows a split.
 _Avoid_: Fork, branching, subspecies
+
+**Founding minimum**:
+The fewest **Boids** a smaller group may hold to found a **Species** at a split: 10 Boids or 5% of the **Species**, whichever is more.
+
+**Speciation pause**:
+The while after a split in which neither the new **Species** nor its parent is checked for **Speciation** again, so one split is not followed at once by another while the two groups are still moving apart.
+_Avoid_: Cooldown
 
 **Species Family**:
 A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
@@ -328,7 +357,7 @@ The measured picture of where each **Species'** **Energy** has recently come fro
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Niche**:
-A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**), its size, and whether it herds. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
+A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**), its size, whether it herds, and how it moves: an ambusher, which cruises slowly and tires quickly, or an endurance hunter, with a deep **Stamina** pool. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
 _Avoid_: archetype
 
 **Species Card**:
@@ -348,7 +377,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway Trait** in size or speed), which it judges but doesn't require until they become part of the bar.
+What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average sprint speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway Trait** in size or speed), which it judges but doesn't require until they become part of the bar.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.
