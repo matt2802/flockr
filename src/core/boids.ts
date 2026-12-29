@@ -89,11 +89,6 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   /** The Food Richness of the Food each Boid is eating, or 0 for a Carcass (`MouthfulEaters`). */
   eatingFoodRichness: Float64Array;
   lineageDepth: Int32Array;
-  /**
-   * The Species each Boid's Child founded by Speciation, or -1 if none has. A divergent parent's
-   * later Children join that Species rather than each founding another (ADR 0004).
-   */
-  foundedSpeciesId: Int32Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -145,7 +140,6 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     eatingFoodRichness: new Float64Array(capacity),
     stoodStill: new Uint8Array(capacity),
     lineageDepth: new Int32Array(capacity),
-    foundedSpeciesId: new Int32Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -264,7 +258,6 @@ export function appendBoid(
     boids.eatingFoodRichness = growFloat64(boids.eatingFoodRichness, capacity);
     boids.stoodStill = growUint8(boids.stoodStill, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
-    boids.foundedSpeciesId = growInt32(boids.foundedSpeciesId, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
     boids.heading = growFloat64(boids.heading, capacity);
@@ -288,7 +281,6 @@ export function appendBoid(
   boids.fleeing[i] = 0;
   boids.bitten[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
-  boids.foundedSpeciesId[i] = -1;
   boids.x[i] = x;
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
@@ -332,7 +324,6 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.eatingFoodRichness[kept] = boids.eatingFoodRichness[i] ?? 0;
     boids.stoodStill[kept] = boids.stoodStill[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
-    boids.foundedSpeciesId[kept] = boids.foundedSpeciesId[i] ?? -1;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;

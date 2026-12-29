@@ -37,15 +37,15 @@ export function spendEnergy(boids: BoidBuffers, environment: Environment): void 
  * the Energy evenly so none is made or lost. The Child's Genome is its parent's with Mutations at the
  * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
  * Children made this tick wait until the next to reproduce in turn. Called in the hot path, so a
- * Child's Genome is written straight into its buffers, with nothing allocated. `speciate` is shown
- * every Child once it is complete, and may move it into a new Species it founds. Each Child is
+ * Child's Genome is written straight into its buffers, with nothing allocated. `born` is told of
+ * every Child once it is complete; a Child always belongs to its parent's Species. Each Child is
  * counted in `tally`.
  */
 export function reproduceBoids(
   boids: BoidBuffers,
   environment: Environment,
   random: Random,
-  speciate: (parent: number, child: number) => void,
+  born: (child: number) => void,
   tally: Pick<RunningTallies, "reproductions">,
 ): void {
   const parents = boids.count;
@@ -78,7 +78,7 @@ export function reproduceBoids(
     }
     deriveFromGenome(boids, child);
     boids.heading[child] = random() * TWO_PI;
-    speciate(i, child);
+    born(child);
     tally.reproductions++;
   }
 }

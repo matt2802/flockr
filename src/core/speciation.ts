@@ -1,87 +1,234 @@
 import type { BoidBuffers } from "./boids";
-import { growFloat64, growInt32 } from "./buffers";
+import { growUint8 } from "./buffers";
 import { TRAIT_COUNT, TRAIT_NAMES } from "./genome";
 import { clamp } from "./geometry";
 import type { Random } from "./random";
-import { DEFAULT_SPECIES, SPECIATION_HUE_SHIFT_DEGREES, TRAIT_BOUNDS } from "./tunables";
+import {
+  DEFAULT_SPECIES,
+  DIVERGENCE_WEIGHTS,
+  SPECIATION_GAP_MULTIPLE,
+  SPECIATION_GROUPING_PASSES,
+  SPECIATION_HUE_SHIFT_DEGREES,
+  TRAIT_BOUNDS,
+} from "./tunables";
 
 /**
- * Each Species' average Traits over its living Boids, worked out once per tick for Divergence
- * (ADR 0004). Kept in buffers reused across ticks, so the hot path allocates nothing; they grow
- * only when a Species is added.
+ * The split check's buffers, kept between checks so a check allocates nothing; the per-Boid ones
+ * grow only when Boids outgrow them. A check divides one Species into its two most distinct
+ * groups, A and B, by two-means grouping (ADR 0012), and leaves its results here for the registry.
  */
-export interface SpeciesAverages {
-  /** TRAIT_COUNT averages per Species, in TRAIT_NAMES order, by Species id. */
-  traits: Float64Array;
-  /** How many living Boids each Species has, by Species id, to average over. */
-  populations: Int32Array;
+export interface SplitCheck {
+  /** 0 for a Boid of the checked Species in group A, 1 in group B, by Boid index. */
+  group: Uint8Array;
+  /** Group A's and group B's averages in weighted Trait coordinates (`scales`). */
+  readonly averageA: Float64Array;
+  readonly averageB: Float64Array;
+  /**
+   * What each Trait is multiplied by to give its coordinate: its share of the Divergence weights'
+   * total, square-rooted, over its width. Two Boids' distance in these coordinates is then their
+   * weighted root mean square difference, from 0 to 1.
+   */
+  readonly scales: Float64Array;
+  /** Results of the last findSplit, read by the registry. */
+  divergence: number;
+  /** Whether the gap between the groups is SPECIATION_GAP_MULTIPLE times the spread within them. */
+  distinct: boolean;
+  smallerCount: number;
+  /** The smaller group's Boid nearest its average, which gives a new Species its Seed. */
+  seedBoid: number;
+  /** 1 for a Boid of the checked Species in the smaller group, by Boid index. */
+  inSmaller: Uint8Array;
 }
 
-// One over each Trait's width, in TRAIT_NAMES order, so every Trait counts equally in Divergence.
-const INVERSE_TRAIT_WIDTH = Float64Array.from(
-  TRAIT_NAMES,
-  (name) => 1 / (TRAIT_BOUNDS[name].max - TRAIT_BOUNDS[name].min),
-);
-
-export function createSpeciesAverages(speciesCapacity: number): SpeciesAverages {
+export function createSplitCheck(): SplitCheck {
+  let total = 0;
+  for (const name of TRAIT_NAMES) total += DIVERGENCE_WEIGHTS[name] ?? 1;
   return {
-    traits: new Float64Array(speciesCapacity * TRAIT_COUNT),
-    populations: new Int32Array(speciesCapacity),
+    group: new Uint8Array(0),
+    averageA: new Float64Array(TRAIT_COUNT),
+    averageB: new Float64Array(TRAIT_COUNT),
+    scales: Float64Array.from(TRAIT_NAMES, (name) => {
+      const { min, max } = TRAIT_BOUNDS[name];
+      return Math.sqrt((DIVERGENCE_WEIGHTS[name] ?? 1) / total) / (max - min);
+    }),
+    divergence: 0,
+    distinct: false,
+    smallerCount: 0,
+    seedBoid: -1,
+    inSmaller: new Uint8Array(0),
   };
 }
 
-/** Works out the average Traits of each of the first `speciesCount` Species from its living Boids. */
-export function averageSpeciesTraits(
-  averages: SpeciesAverages,
+// The group a Boid of the checked Species is in before the first pass places it.
+const UNGROUPED = 2;
+
+/**
+ * Groups Species `speciesId`'s Boids into its two most distinct groups and fills in the results.
+ * False when it has fewer than two Boids or a group ends empty. Draws nothing from the World's
+ * random generator: the starting points are the Boid furthest from the Species' average, then the
+ * Boid furthest from that one, ties to the lowest index (ADR 0012).
+ */
+export function findSplit(check: SplitCheck, boids: BoidBuffers, speciesId: number): boolean {
+  const { count, species, traits } = boids;
+  if (check.group.length < count) {
+    const capacity = Math.max(count, check.group.length * 2);
+    check.group = growUint8(check.group, capacity);
+    check.inSmaller = growUint8(check.inSmaller, capacity);
+  }
+  const { group, averageA, averageB, scales, inSmaller } = check;
+  inSmaller.fill(0, 0, count);
+  check.divergence = 0;
+  check.distinct = false;
+  check.smallerCount = 0;
+  check.seedBoid = -1;
+
+  // The Species' average, worked out in averageA for now.
+  averageA.fill(0);
+  let members = 0;
+  for (let i = 0; i < count; i++) {
+    if (species[i] !== speciesId) continue;
+    members++;
+    group[i] = UNGROUPED;
+    const base = i * TRAIT_COUNT;
+    for (let t = 0; t < TRAIT_COUNT; t++) {
+      averageA[t] = (averageA[t] ?? 0) + (traits[base + t] ?? 0) * (scales[t] ?? 0);
+    }
+  }
+  if (members < 2) return false;
+  for (let t = 0; t < TRAIT_COUNT; t++) averageA[t] = (averageA[t] ?? 0) / members;
+
+  const startA = furthestFrom(check, boids, speciesId, averageA);
+  copyCoordinates(averageA, traits, startA, scales);
+  const startB = furthestFrom(check, boids, speciesId, averageA);
+  copyCoordinates(averageB, traits, startB, scales);
+
+  let countA = 0;
+  let countB = 0;
+  for (let pass = 0; pass < SPECIATION_GROUPING_PASSES; pass++) {
+    let moved = false;
+    for (let i = 0; i < count; i++) {
+      if (species[i] !== speciesId) continue;
+      const nearer =
+        squaredDistanceTo(averageB, traits, i, scales) <
+        squaredDistanceTo(averageA, traits, i, scales)
+          ? 1
+          : 0;
+      if (group[i] !== nearer) moved = true;
+      group[i] = nearer;
+    }
+    if (!moved) break;
+    // Each group's average, from the Boids now in it.
+    averageA.fill(0);
+    averageB.fill(0);
+    countA = 0;
+    countB = 0;
+    for (let i = 0; i < count; i++) {
+      if (species[i] !== speciesId) continue;
+      const average = group[i] === 1 ? averageB : averageA;
+      if (group[i] === 1) countB++;
+      else countA++;
+      const base = i * TRAIT_COUNT;
+      for (let t = 0; t < TRAIT_COUNT; t++) {
+        average[t] = (average[t] ?? 0) + (traits[base + t] ?? 0) * (scales[t] ?? 0);
+      }
+    }
+    if (countA === 0 || countB === 0) return false;
+    for (let t = 0; t < TRAIT_COUNT; t++) {
+      averageA[t] = (averageA[t] ?? 0) / countA;
+      averageB[t] = (averageB[t] ?? 0) / countB;
+    }
+  }
+
+  // Divergence: the distance between the averages. The gap test measures the spread within the
+  // groups along the line joining them, each Boid against its own group's average there.
+  let squaredDivergence = 0;
+  for (let t = 0; t < TRAIT_COUNT; t++) {
+    const apart = (averageB[t] ?? 0) - (averageA[t] ?? 0);
+    squaredDivergence += apart * apart;
+  }
+  const divergence = Math.sqrt(squaredDivergence);
+  check.divergence = divergence;
+  if (divergence === 0) return true;
+  let squaredSpread = 0;
+  for (let i = 0; i < count; i++) {
+    if (species[i] !== speciesId) continue;
+    const base = i * TRAIT_COUNT;
+    let along = 0;
+    for (let t = 0; t < TRAIT_COUNT; t++) {
+      const fromA = (traits[base + t] ?? 0) * (scales[t] ?? 0) - (averageA[t] ?? 0);
+      along += fromA * ((averageB[t] ?? 0) - (averageA[t] ?? 0));
+    }
+    along /= divergence;
+    const fromOwn = group[i] === 1 ? along - divergence : along;
+    squaredSpread += fromOwn * fromOwn;
+  }
+  check.distinct = divergence >= SPECIATION_GAP_MULTIPLE * Math.sqrt(squaredSpread / members);
+
+  // The smaller group, ties to B, and its Boid nearest its average.
+  const smaller = countA < countB ? 0 : 1;
+  const smallerAverage = smaller === 1 ? averageB : averageA;
+  check.smallerCount = smaller === 1 ? countB : countA;
+  let nearest = Infinity;
+  for (let i = 0; i < count; i++) {
+    if (species[i] !== speciesId || group[i] !== smaller) continue;
+    inSmaller[i] = 1;
+    const distance = squaredDistanceTo(smallerAverage, traits, i, scales);
+    if (distance < nearest) {
+      nearest = distance;
+      check.seedBoid = i;
+    }
+  }
+  return true;
+}
+
+/** The Boid of Species `speciesId` furthest from `point`, ties to the lowest index. */
+function furthestFrom(
+  check: SplitCheck,
   boids: BoidBuffers,
-  speciesCount: number,
-): void {
-  if (averages.populations.length < speciesCount) {
-    const capacity = Math.max(speciesCount, averages.populations.length * 2);
-    averages.populations = growInt32(averages.populations, capacity);
-    averages.traits = growFloat64(averages.traits, capacity * TRAIT_COUNT);
-  }
-  const { traits, populations } = averages;
-  traits.fill(0, 0, speciesCount * TRAIT_COUNT);
-  populations.fill(0, 0, speciesCount);
+  speciesId: number,
+  point: Float64Array,
+): number {
+  let furthest = -1;
+  let furthestIndex = -1;
   for (let i = 0; i < boids.count; i++) {
-    const speciesId = boids.species[i] ?? 0;
-    populations[speciesId] = (populations[speciesId] ?? 0) + 1;
-    const base = speciesId * TRAIT_COUNT;
-    const boidBase = i * TRAIT_COUNT;
-    for (let t = 0; t < TRAIT_COUNT; t++) {
-      traits[base + t] = (traits[base + t] ?? 0) + (boids.traits[boidBase + t] ?? 0);
+    if (boids.species[i] !== speciesId) continue;
+    const distance = squaredDistanceTo(point, boids.traits, i, check.scales);
+    if (distance > furthest) {
+      furthest = distance;
+      furthestIndex = i;
     }
   }
-  for (let s = 0; s < speciesCount; s++) {
-    const population = populations[s] ?? 0;
-    if (population === 0) continue;
-    for (let t = 0; t < TRAIT_COUNT; t++) {
-      traits[s * TRAIT_COUNT + t] = (traits[s * TRAIT_COUNT + t] ?? 0) / population;
-    }
-  }
+  return furthestIndex;
 }
 
 /**
- * The Divergence of the Traits at `base` from Species `speciesId`'s average: the root mean square,
- * over every Trait, of the difference as a share of the Trait's bounds. It runs from 0 to 1, and
- * the mean keeps it on that scale however many Traits a Genome has (ADR 0004).
+ * The squared distance from `point` to Boid i, in weighted Trait coordinates. A Trait's lowest
+ * bound would cancel out of every difference, so coordinates leave it out.
  */
-export function divergenceOf(
+function squaredDistanceTo(
+  point: Float64Array,
   traits: Float64Array,
-  base: number,
-  averages: SpeciesAverages,
-  speciesId: number,
+  i: number,
+  scales: Float64Array,
 ): number {
-  const averageBase = speciesId * TRAIT_COUNT;
+  const base = i * TRAIT_COUNT;
   let total = 0;
   for (let t = 0; t < TRAIT_COUNT; t++) {
-    const difference =
-      ((traits[base + t] ?? 0) - (averages.traits[averageBase + t] ?? 0)) *
-      (INVERSE_TRAIT_WIDTH[t] ?? 0);
-    total += difference * difference;
+    const apart = (traits[base + t] ?? 0) * (scales[t] ?? 0) - (point[t] ?? 0);
+    total += apart * apart;
   }
-  return Math.sqrt(total / TRAIT_COUNT);
+  return total;
+}
+
+/** Writes Boid i's weighted Trait coordinates into `point`. */
+function copyCoordinates(
+  point: Float64Array,
+  traits: Float64Array,
+  i: number,
+  scales: Float64Array,
+): void {
+  const base = i * TRAIT_COUNT;
+  for (let t = 0; t < TRAIT_COUNT; t++) point[t] = (traits[base + t] ?? 0) * (scales[t] ?? 0);
 }
 
 /**

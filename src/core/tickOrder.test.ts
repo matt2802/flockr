@@ -184,35 +184,4 @@ describe("the order a Tick runs in", () => {
     expect(killerSurvives(0)).toBe(false);
     expect(killerSurvives(1)).toBe(true);
   });
-
-  // Species averages are taken after this Tick's Deaths.
-  it("Divergence is measured against the living, not the Boids that died this Tick", () => {
-    // Far from the default Seed in many Traits.
-    const unlike: Partial<Genome> = {
-      sprintRating: 0,
-      biteRating: 20,
-      diet: 1,
-      smallerAttitude: 5,
-      similarAttitude: 5,
-    };
-    const world = createWorld({
-      ...roomy,
-      environment: { ...roomy.environment, speciationThreshold: 0.1 },
-      boids: [
-        // Of the Seed, with Energy to reproduce at once.
-        { x: 500, y: 500, headingRadians: EAST, speciesId: GRAZERS, energy: 300 },
-        // Many unlike Boids of the same Species, all starving on this Tick.
-        ...Array.from({ length: 20 }, (_, i) =>
-          placed(GRAZERS, 50 + 40 * i, 100, unlike, LAST_GASP),
-        ),
-      ],
-    });
-
-    world.advance(1);
-
-    const { boids, species } = world.snapshot();
-    // The parent and its Child, still of their Species: against the dead, both would be divergent.
-    expect(boids.map((boid) => boid.speciesId)).toEqual([GRAZERS, GRAZERS]);
-    expect(species).toHaveLength(roomy.species.length);
-  });
 });

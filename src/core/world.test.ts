@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  FOUNDING_MINIMUM,
   massLawsOf,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
+  SPECIATION_CHECK_TICKS,
   type World,
   type WorldSnapshot,
 } from ".";
@@ -63,9 +65,10 @@ describe("World", () => {
     // Reproduction, Mutation and Speciation, and every kind of action stamped part-way through.
     // Each mechanic the test asserts on is set off by a Boid placed for it on the first tick, not
     // left to the World's balance, so retuning Bites, Mass or thresholds can't break the test:
-    // - a Grazer whose Genome is far from its Species' Seed, with Energy to reproduce at once. Its
-    //   Divergence is many times the low Speciation threshold, and Mutation at this rate can't bring
-    //   its Child back under it, so the Child founds a Species on tick 0.
+    // - a group of Grazers whose Genome is far from their Species' Seed, in size and sprint speed
+    //   most of all, with Energy to reproduce at once. Their Divergence from the rest is many times
+    //   the low Speciation threshold, with a gap far wider than the starting Spread, so they split
+    //   off as a new Species at the first split check.
     // - a Grazer with almost no Energy, which starves on tick 0 and leaves a Carcass.
     // - a Hunter touching a smaller Grazer: its size Attitude makes it chase, so it Bites on tick 0.
     // The low threshold also lets lineages split later, which the replay covers but the test doesn't
@@ -74,7 +77,7 @@ describe("World", () => {
     const HUNTERS = 1;
     const divergentGrazer = {
       sprintRating: 20,
-      size: 4,
+      size: 12,
       toughnessRating: ratingOf("toughnessRating", 1),
       herding: 5,
       playerAttitude: 5,
@@ -115,14 +118,14 @@ describe("World", () => {
           },
         ],
         boids: [
-          {
-            x: 300,
-            y: 60,
+          ...Array.from({ length: 2 * FOUNDING_MINIMUM.boids }, (_, k) => ({
+            x: 300 + 10 * (k % 10),
+            y: 60 + 10 * Math.floor(k / 10),
             headingRadians: 0,
             speciesId: GRAZERS,
             genome: divergentGrazer,
             energy: 2 * reproductionEnergy,
-          },
+          })),
           { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
           // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
@@ -144,7 +147,6 @@ describe("World", () => {
         ],
         environment: { mutationRate: 0.1, speciationThreshold: 0.04 },
       });
-      const placedGenome = world.snapshot().boids[0]?.genome;
       world.submit({
         type: "setEnvironment",
         tick: 50,
@@ -200,7 +202,7 @@ describe("World", () => {
       advance(9);
       while (world.snapshot().tick < 1500) advance(50);
 
-      return { snapshot: world.snapshot(), placedGenome, firstTick, mostLatecomers };
+      return { snapshot: world.snapshot(), firstTick, mostLatecomers };
     }
 
     const first = run(5);
@@ -208,9 +210,9 @@ describe("World", () => {
     const otherSeed = run(6);
 
     // On the first tick the starved Grazer left a Carcass, the placed Hunter Bit the Grazer it was
-    // touching and there was Food; the divergent Grazer reproduced, and its Child, a Mutation away
-    // from it, founded a Species.
-    const { boids, carcasses, food, tallies, species } = first.firstTick;
+    // touching, there was Food and the divergent Grazers reproduced. At the first split check they
+    // and their Children split off as a new Species.
+    const { boids, carcasses, food, tallies } = first.firstTick;
     expect(carcasses.length).toBeGreaterThan(0);
     const bitten = boids.find(
       ({ speciesId, x, y }) => speciesId === GRAZERS && Math.hypot(x - 200, y - 360) < 10,
@@ -219,9 +221,11 @@ describe("World", () => {
     expect(bitten?.health).toBeLessThan(wholeHealth);
     expect(food.length).toBeGreaterThan(0);
     expect(tallies.reproductions).toBeGreaterThan(0);
-    const founded = species.find(({ parentSpeciesId }) => parentSpeciesId !== null);
+    const founded = first.snapshot.species.find(
+      ({ foundedTick }) => foundedTick === SPECIATION_CHECK_TICKS - 1,
+    );
     expect(founded?.parentSpeciesId).toBe(GRAZERS);
-    expect(founded?.seed).not.toEqual(first.placedGenome);
+    expect(founded?.seed.size).toBeGreaterThan(PLAIN_HERBIVORE_SEED.size);
     // The Species created part-way through lived once Spawned.
     expect(first.mostLatecomers).toBeGreaterThan(0);
     // The starting Obstacle was removed and the placed one stayed.

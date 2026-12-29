@@ -174,23 +174,17 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // Steep: a slightly lower threshold splits several times as often, a slightly higher one hardly
-  // ever, and a richer World splits more often. Raised to 0.19 in stage 2, where Divergence over
-  // the reshaped Genome (ADR 0004) ran higher (ADR 0010). Lowered back in the size-balance retune
-  // (ADR 0011): with Boids no longer drifting small, 0.19 all but stopped Speciation, so no second
-  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145
-  // Classic founds a few Species in ten minutes at half the default Food regrowth, about 20 at the
-  // default and about 60 at twice it, most of a Boid or two that soon die; at 0.125 Speciation came
-  // in bursts of hundreds at fast Food regrowth.
-  speciationThreshold: 0.145,
+  // About the Divergence of two groups a quarter of size's range apart and alike in every other
+  // Trait (ADR 0012). The retune sets it.
+  speciationThreshold: 0.08,
 };
 
 /**
  * How far each Trait of a Spawned Boid may start from its Species' Seed, in Mutations at the
  * Environment's rate: its jitter, the most a Trait may move either way as a share of the Trait's
  * range, is this many times the Mutation rate. That jitter is what gives a Species its starting
- * Spread. A couple of Mutations gives selection variation to work on from the first tick, yet stays
- * far short of the Speciation threshold, so no Boid starts out Divergent enough to found a Species.
+ * Spread. A couple of Mutations gives selection variation to work on from the first tick, as a
+ * single peak, which never splits by Speciation.
  * With no Mutation, Spawned Boids start as exact copies of the Seed.
  */
 export const STARTING_JITTER_IN_MUTATIONS = 2;
@@ -558,6 +552,45 @@ export const MAX_LIVING_SPECIES = 8;
  * far enough to tell the two apart, near enough to see they're related.
  */
 export const SPECIATION_HUE_SHIFT_DEGREES = { min: 40, max: 100 } as const;
+
+/**
+ * Ticks between split checks: five seconds at normal speed. The check runs in the last Tick of
+ * every this many.
+ */
+export const SPECIATION_CHECK_TICKS = 300;
+
+/** Passes of two-means grouping per check. Grouping stops early when no Boid changes group. */
+export const SPECIATION_GROUPING_PASSES = 8;
+
+/**
+ * How many times the spread within the groups, along the line joining their averages, the gap
+ * between them must be. Above the ratio a flat single-peaked spread gives when cut in two
+ * (√12 ≈ 3.5), so no single-peaked Species of any width passes.
+ */
+export const SPECIATION_GAP_MULTIPLE = 4;
+
+/**
+ * The fewest Boids a split founds a Species with (the Founding minimum): this many, or this share
+ * of the Species, whichever is more.
+ */
+export const FOUNDING_MINIMUM = { boids: 10, share: 0.05 } as const;
+
+/**
+ * Ticks after a split before the new Species or its parent is checked again (the Speciation pause):
+ * a minute at normal speed.
+ */
+export const SPECIATION_PAUSE_TICKS = 3600;
+
+/**
+ * How many times each Trait counts in Divergence, against 1 for any Trait left out. The Traits
+ * that set how a Boid lives count most.
+ */
+export const DIVERGENCE_WEIGHTS: Partial<Record<TraitName, number>> = {
+  size: 4,
+  diet: 4,
+  sprintRating: 4,
+  cruiseSpeed: 4,
+};
 
 /** The Species a World starts with when it is given none. */
 export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;

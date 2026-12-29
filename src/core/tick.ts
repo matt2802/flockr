@@ -20,14 +20,17 @@ import type { Thickets } from "./thicket";
 // states once why that order is the one it needs, and writes its own Tallies into `tallies` as it
 // goes. A new mechanic joins the Phase whose order it must keep.
 
-/** What a Tick asks of the World's Species, around Reproduction (ADR 0004). */
+/** What a Tick asks of the World's Species, around Reproduction and Death (ADR 0012). */
 export interface TickSpecies {
-  /** Takes every Species' average Traits from its living Boids, to measure Divergence against. */
-  readonly averageTraits: () => void;
-  /** Shown every Child once it is complete; may move it into a new Species it founds. */
-  readonly speciate: (parent: number, child: number) => void;
+  /** Told of every Child once it is complete, to count it into its parent's Species. */
+  readonly born: (child: number) => void;
   /** Told of every Death, by the dead Boid's Species. */
   readonly died: (speciesId: number) => void;
+  /**
+   * Runs the split check if one falls due this Tick (ADR 0012). Called last in the Reproduction
+   * Phase, after Reproduction.
+   */
+  readonly checkForSplits: () => void;
 }
 
 /**
@@ -121,13 +124,13 @@ function digestionSpendingAndStarving(world: TickWorld): void {
 }
 
 /**
- * Boids with Energy enough reproduce, perhaps founding Species, and Food regrows. Species' average
- * Traits are taken first, after this Tick's Deaths, so that Divergence is measured against the
- * living.
+ * Boids with Energy enough reproduce, Food regrows, and Species split if a split check falls due.
+ * The check comes last, after this Tick's Deaths and Children, so that it groups the Boids the
+ * Tick leaves living, and its new Species' populations count every one of them.
  */
 function reproductionAndRegrowth(world: TickWorld): void {
   const { boids, environment, random, species } = world;
-  species.averageTraits();
-  reproduceBoids(boids, environment, random, species.speciate, world.tallies);
+  reproduceBoids(boids, environment, random, species.born, world.tallies);
   regrowFood(world.food, environment.foodRegrowthRate, world.foodGround, random);
+  species.checkForSplits();
 }

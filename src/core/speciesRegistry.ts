@@ -1,15 +1,15 @@
 import { genomeOf, type BoidBuffers } from "./boids";
-import { constrainGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, type Genome } from "./genome";
 import type { Random } from "./random";
-import {
-  averageSpeciesTraits,
-  createSpeciesAverages,
-  divergenceOf,
-  foundingColour,
-  foundingName,
-} from "./speciation";
+import { createSplitCheck, findSplit, foundingColour, foundingName } from "./speciation";
 import type { TickSpecies } from "./tick";
-import { DEFAULT_SEED, MAX_LIVING_SPECIES } from "./tunables";
+import {
+  DEFAULT_SEED,
+  FOUNDING_MINIMUM,
+  MAX_LIVING_SPECIES,
+  SPECIATION_CHECK_TICKS,
+  SPECIATION_PAUSE_TICKS,
+} from "./tunables";
 
 /** A Species as the World knows it, by its id in the registry. */
 export interface SpeciesRecord {
@@ -26,6 +26,8 @@ export interface SpeciesRecord {
    * named after it.
    */
   readonly rootSpeciesId: number;
+  /** How many Boids it was founded with by a split; null for a created Species. */
+  readonly foundingPopulation: number | null;
 }
 
 /** What the user chooses for a new Species. */
@@ -47,9 +49,9 @@ export interface SpeciesRegistryWorld {
 
 /**
  * The World's Species: the list of them, by id, with their Species Families, populations,
- * Extinction and population history, and founding by Speciation with its rules (ADR 0004). It keeps
+ * Extinction and population history, and founding by Speciation with its rules (ADR 0012). It keeps
  * each Species' population itself: the World tells it of every Boid it adds or removes, and a Tick
- * shows it every Reproduction and every Death.
+ * tells it of every Child and every Death.
  */
 export interface SpeciesRegistry extends TickSpecies {
   /** Every Species the World has had, by id, Extinct ones included. */
@@ -99,6 +101,8 @@ interface Entry extends SpeciesRecord {
   readonly populationHistory: number[];
   /** A frozen copy of `populationHistory` for snapshots, made when one asks after a new sample. */
   populationHistoryView: readonly number[] | undefined;
+  /** The tick it last split on, as parent or new Species, for the Speciation pause. */
+  lastSplitTick: number;
 }
 
 /** A registry of the Species `creations`, given ids 0, 1, 2… in order, as of the current tick. */
@@ -110,7 +114,7 @@ export function createSpeciesRegistry(
   const entries: Entry[] = creations.map((creation, id) =>
     createdEntry(creation, id, world.tick()),
   );
-  const averages = createSpeciesAverages(entries.length);
+  const splitCheck = createSplitCheck();
   // How many Species have living Boids, kept as their populations rise from and fall to 0.
   let livingSpecies = 0;
   let populationSampleIntervalTicks = INITIAL_POPULATION_SAMPLE_INTERVAL_TICKS;
@@ -133,50 +137,63 @@ export function createSpeciesRegistry(
     if (entry.population === 0) livingSpecies--;
   }
 
-  /** Shown every Child: it may found or join a Species by Speciation, then is counted into its own. */
-  function speciate(parent: number, child: number): void {
-    foundOrJoin(parent, child);
-    countIn(boids.species[child] ?? 0);
+  /**
+   * The split check (ADR 0012), when one falls due this Tick: each Species with Boids enough and
+   * past its Speciation pause, in id order, is divided into its two most distinct groups, and the
+   * smaller becomes a new Species if they are far enough apart, distinct, and it holds the founding
+   * minimum. Skipped while the World has its most living Species, checked before each split, so
+   * the lower id splits first.
+   */
+  function checkForSplits(): void {
+    const tick = world.tick();
+    if ((tick + 1) % SPECIATION_CHECK_TICKS !== 0) return;
+    // Species founded during this check aren't checked until the next.
+    const speciesCount = entries.length;
+    for (let id = 0; id < speciesCount; id++) {
+      const entry = entries[id];
+      if (!entry) continue;
+      if (entry.population < 2 * FOUNDING_MINIMUM.boids) continue;
+      if (tick - entry.lastSplitTick < SPECIATION_PAUSE_TICKS) continue;
+      if (livingSpecies >= MAX_LIVING_SPECIES) return;
+      if (!findSplit(splitCheck, boids, id)) continue;
+      if (splitCheck.divergence <= world.speciationThreshold() || !splitCheck.distinct) continue;
+      const minimum = Math.max(
+        FOUNDING_MINIMUM.boids,
+        Math.ceil(FOUNDING_MINIMUM.share * entry.population),
+      );
+      if (splitCheck.smallerCount < minimum) continue;
+      split(id, entry, tick);
+    }
   }
 
-  /**
-   * Speciation (ADR 0004): the Child founds a new Species if both it and its parent have diverged
-   * past the threshold from their Species' average Traits this tick, unless the World already has
-   * its most living Species. If an earlier Child of the same parent founded a Species that still
-   * lives, the Child joins it instead, so a divergent parent founds one Species, not one per Child.
-   * The parent's own record of the Species its Child founded lives with the Boids, since only they
-   * keep track of a Boid as the buffers are compacted.
-   */
-  function foundOrJoin(parent: number, child: number): void {
-    const threshold = world.speciationThreshold();
-    const speciesId = boids.species[parent] ?? 0;
-    const { traits } = boids;
-    if (divergenceOf(traits, child * TRAIT_COUNT, averages, speciesId) <= threshold) return;
-    if (divergenceOf(traits, parent * TRAIT_COUNT, averages, speciesId) <= threshold) return;
-    const sibling = boids.foundedSpeciesId[parent] ?? -1;
-    if (sibling >= 0 && (entries[sibling]?.population ?? 0) > 0) {
-      boids.species[child] = sibling;
-      return;
-    }
-    if (livingSpecies >= MAX_LIVING_SPECIES) return;
-    const parentEntry = entries[speciesId];
-    if (!parentEntry) return;
-    const rootName = entries[parentEntry.rootSpeciesId]?.name ?? parentEntry.name;
+  /** Founds a new Species from the smaller group the split check found in Species `parentId`. */
+  function split(parentId: number, parent: Entry, tick: number): void {
+    const rootName = entries[parent.rootSpeciesId]?.name ?? parent.name;
     const id = entries.length;
+    const { inSmaller } = splitCheck;
+    let moved = 0;
+    for (let i = 0; i < boids.count; i++) {
+      if (inSmaller[i] !== 1) continue;
+      boids.species[i] = id;
+      moved++;
+    }
     entries.push({
       name: foundingName(rootName, (name) => entries.some((entry) => entry.name === name)),
-      colour: foundingColour(parentEntry.colour, random),
-      seed: genomeOf(boids, child),
-      parentSpeciesId: speciesId,
-      foundedTick: world.tick(),
-      rootSpeciesId: parentEntry.rootSpeciesId,
+      colour: foundingColour(parent.colour, random),
+      seed: genomeOf(boids, splitCheck.seedBoid),
+      parentSpeciesId: parentId,
+      foundedTick: tick,
+      rootSpeciesId: parent.rootSpeciesId,
+      foundingPopulation: moved,
       hasLived: true,
-      population: 0,
+      population: moved,
       populationHistory: [],
       populationHistoryView: undefined,
+      lastSplitTick: tick,
     });
-    boids.species[child] = id;
-    boids.foundedSpeciesId[parent] = id;
+    parent.population -= moved;
+    parent.lastSplitTick = tick;
+    livingSpecies++;
   }
 
   function has(speciesId: number): boolean {
@@ -211,8 +228,8 @@ export function createSpeciesRegistry(
     get populationSampleIntervalTicks() {
       return populationSampleIntervalTicks;
     },
-    averageTraits: () => averageSpeciesTraits(averages, boids, entries.length),
-    speciate,
+    born: (child) => countIn(boids.species[child] ?? 0),
+    checkForSplits,
     died: countOut,
     has,
     seedOf: (speciesId) => entries[speciesId]?.seed ?? DEFAULT_SEED,
@@ -249,9 +266,11 @@ function createdEntry({ name, colour, seed }: SpeciesCreation, id: number, tick:
     parentSpeciesId: null,
     foundedTick: tick,
     rootSpeciesId: id,
+    foundingPopulation: null,
     hasLived: false,
     population: 0,
     populationHistory: [],
     populationHistoryView: undefined,
+    lastSplitTick: Number.NEGATIVE_INFINITY,
   };
 }

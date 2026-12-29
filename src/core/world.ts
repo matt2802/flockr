@@ -335,14 +335,16 @@ export interface SpeciesSnapshot {
   readonly name: string;
   readonly colour: string;
   /**
-   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, its
-   * founder's Genome.
+   * The Genome the Species' Spawned Boids start from. For a Species founded by Speciation, the
+   * Genome of its group's Boid nearest the group's average at the split.
    */
   readonly seed: Genome;
   /** The Species it split from by Speciation, or null if it was created. */
   readonly parentSpeciesId: number | null;
   /** The tick it was created on, or founded on by Speciation. */
   readonly foundedTick: number;
+  /** How many Boids it was founded with by a split; null for a created Species. */
+  readonly foundingPopulation: number | null;
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
@@ -793,6 +795,7 @@ export function createWorld(conditions: InitialConditions): World {
         seed: entry.seed,
         parentSpeciesId: entry.parentSpeciesId,
         foundedTick: entry.foundedTick,
+        foundingPopulation: entry.foundingPopulation,
         population: registry.populationOf(id),
         averageTraits: averageTraitsOf(snapshotTraitStatistics, id),
         traitSpread: traitSpreadOf(snapshotTraitStatistics, id),

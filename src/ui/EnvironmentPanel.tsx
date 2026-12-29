@@ -43,7 +43,7 @@ const ENVIRONMENT_DISPLAY: {
   },
   speciationThreshold: {
     label: "Speciation threshold",
-    hint: "How far a lineage must diverge from its Species' average Traits, as a share of each Trait's range, before a Child founds a new Species. Lower splits Species more often; 100% never does.",
+    hint: "How far apart a Species' two most distinct groups must be, as a share of each Trait's range, with size, Diet, sprint and cruise speed counting most, before the smaller becomes a new Species. Lower splits Species more often; 100% never does.",
     step: 0.01,
     format: (value) => (value >= 1 ? "never" : `${(value * 100).toFixed(0)}%`),
   },

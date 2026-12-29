@@ -29,9 +29,9 @@ export interface Environment {
    */
   readonly carcassFadeTicks: number;
   /**
-   * How far a Child and its parent must both have diverged from their Species' average Traits for
-   * the Child to found a new Species (Speciation). Divergence runs from 0 (the average itself) to
-   * 1, so lower values split Species more often, and 1 never does.
+   * How far apart a Species' two most distinct groups must be, as their Divergence, for the smaller
+   * to become a new Species (Speciation, ADR 0012). Divergence runs from 0 (alike) to 1, so lower
+   * values split Species more often, and 1 never does.
    */
   readonly speciationThreshold: number;
 }
