@@ -42,12 +42,9 @@ export function speciesStartingWith(count: (carnivore: boolean) => number) {
   }));
 }
 
-/**
- * Energy a Species kept from Boids it Bit, drank from or swallowed: for now its `killKept` and
- * `swallowKept`, which Drinking joins with its own.
- */
+/** Energy a Species kept from Boids it Bit, drank from or swallowed. */
 export function keptFromLiveBoids(meat: MeatTally): number {
-  return meat.killKept + meat.swallowKept;
+  return meat.killKept + meat.swallowKept + meat.drinkKept;
 }
 
 /**

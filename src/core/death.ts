@@ -24,17 +24,18 @@ export function settleDeathsByWounds(
   boids: BoidBuffers,
   bites: BiteLedger,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb" | "drunkDry">,
   species: Pick<TickSpecies, "died">,
 ): void {
   settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies, species);
 }
 
 /**
- * Tallies the kill of Boid `victim` against each Species with a Boid that Bit it this tick, as a
- * pack kill if two or more of them did. Returns the Species that killed it, whose Mouthfuls of its
- * Carcass count as eating its kill: the one whose Bites took the most Health from it this tick, the
- * lower id if two took as much, or `NO_KILLERS` if none Bit it. Counts in the Food Web's scratch
+ * Tallies the kill of Boid `victim` against each Species with a Boid that wounded it this tick, as
+ * a pack kill if two or more of them did. A Bite that only drank took no Health, so it takes no
+ * part in a kill by wounds. Returns the Species that killed it, whose Mouthfuls of its Carcass
+ * count as eating its kill: the one whose Bites took the most Health from it this tick, the lower
+ * id if two took as much, or `NO_KILLERS` if none wounded it. Counts in the Food Web's scratch
  * buffers, which it leaves all 0, so it allocates nothing.
  */
 function tallyKillsOf(
@@ -46,7 +47,7 @@ function tallyKillsOf(
   const { biter, target, wound } = bites;
   const { biters, woundsBy } = web;
   for (let b = 0; b < bites.count; b++) {
-    if (target[b] !== victim) continue;
+    if (target[b] !== victim || !((wound[b] ?? 0) > 0)) continue;
     const s = species[biter[b] ?? 0] ?? 0;
     biters[s] = (biters[s] ?? 0) + 1;
     woundsBy[s] = (woundsBy[s] ?? 0) + (wound[b] ?? 0);
@@ -54,7 +55,7 @@ function tallyKillsOf(
   let killedBy = NO_KILLERS;
   let mostWounds = 0;
   for (let b = 0; b < bites.count; b++) {
-    if (target[b] !== victim) continue;
+    if (target[b] !== victim || !((wound[b] ?? 0) > 0)) continue;
     const s = species[biter[b] ?? 0] ?? 0;
     const count = biters[s] ?? 0;
     if (count === 0) continue;
@@ -70,31 +71,58 @@ function tallyKillsOf(
   return killedBy;
 }
 
-/** Settles every Death by starvation this tick: each Boid whose Energy has run out. */
+/**
+ * Settles every Death by starvation this tick: each Boid whose Energy has run out. A Boid drunk
+ * from this tick is drunk dry: it counts as killed by the Species of the drinker that took the most
+ * (`drunkBy`), its Carcass remembers that Species, and it is written down in `bites` as Bitten to
+ * Death. It reads only the per-Boid record, never the Bite ledger's indices, which Deaths by wounds
+ * and Swallows have made stale by removing Boids; those that died of their wounds are gone already.
+ */
 export function settleStarvations(
   boids: BoidBuffers,
+  bites: BiteLedger,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb" | "drunkDry">,
   species: Pick<TickSpecies, "died">,
 ): void {
-  settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies, species);
+  settleDeaths(boids, "starvation", boids.energy, bites, carcasses, tallies, species);
+}
+
+/**
+ * Tallies the Death by starvation of Boid `i` as a kill if it was drunk dry, and returns its
+ * killer's Species, or `NO_KILLERS` if nothing drank from it this tick.
+ */
+function tallyDrunkDry(
+  boids: BoidBuffers,
+  i: number,
+  bites: BiteLedger,
+  tallies: Pick<RunningTallies, "foodWeb" | "drunkDry">,
+): number {
+  const killedBy = boids.drunkBy[i] ?? NO_KILLERS;
+  if (killedBy === NO_KILLERS) return NO_KILLERS;
+  const victimSpecies = boids.species[i] ?? 0;
+  tallyKill(tallies.foodWeb, killedBy, victimSpecies, boids.drunkByDrinkers[i] ?? 0);
+  tallies.drunkDry++;
+  recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, victimSpecies);
+  return killedBy;
 }
 
 /**
  * Settles every Death of `cause` this tick, by one rule whatever the cause (ADR 0006). Each Boid
  * whose `store` for that cause has run out leaves all it was worth, its meat, Energy left and Gut
- * (`worthAtDeathOf`), as its Carcass. The Carcass remembers the Species that killed it, if any
- * (`tallyKillsOf`), which only Deaths by wounds pass `bites` to find. Carcasses are indexed at the
- * start of each Tick, so its killers eat it from the next. The dead Boid is removed, `species` is
- * told of it, and each Death is tallied by its cause.
+ * (`worthAtDeathOf`), as its Carcass. The Carcass remembers the Species that killed it, if any:
+ * those whose Bites wounded it to Death (`tallyKillsOf`), or the drinker that drank it dry
+ * (`tallyDrunkDry`). Carcasses are indexed at the start of each Tick, so its killers eat it from
+ * the next. The dead Boid is removed, `species` is told of it, and each Death is tallied by its
+ * cause.
  */
 function settleDeaths(
   boids: BoidBuffers,
   cause: DeathCause,
   store: Float64Array,
-  bites: BiteLedger | null,
+  bites: BiteLedger,
   carcasses: CarcassSupply,
-  tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
+  tallies: Pick<RunningTallies, "deaths" | "foodWeb" | "drunkDry">,
   species: Pick<TickSpecies, "died">,
 ): void {
   let deaths = 0;
@@ -102,14 +130,17 @@ function settleDeaths(
     if ((store[i] ?? 0) > 0) continue;
     deaths++;
     species.died(boids.species[i] ?? 0);
-    if (bites && boids.bitten[i] === 1) {
+    if (cause === "wounds" && boids.bitten[i] === 1) {
       // The record keeps the Species the Boid died in. If a split later this Tick moves its
       // flockmates into the new Species, they miss this one Alarm: accepted, as a split falls on
       // one Tick in SPECIATION_CHECK_TICKS.
       recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, boids.species[i] ?? 0);
     }
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
-    const killedBy = bites ? tallyKillsOf(i, bites, boids.species, tallies.foodWeb) : NO_KILLERS;
+    const killedBy =
+      cause === "wounds"
+        ? tallyKillsOf(i, bites, boids.species, tallies.foodWeb)
+        : tallyDrunkDry(boids, i, bites, tallies);
     leaveCarcass(
       carcasses,
       boids.x[i] ?? 0,

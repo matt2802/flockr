@@ -53,7 +53,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId: PREY,
-    genome: { toughnessRating: 0, ...genome },
+    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
+    genome: { toughnessRating: 0, feedingStyle: 1, ...genome },
     ...extra,
   };
 }

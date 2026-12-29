@@ -147,7 +147,15 @@ describe("the balance harness's Niches", () => {
         speciesId: 0,
         foodKept: 10,
         meat: [
-          { speciesId: 1, killKept: 5, carcassKept: 1, swallowKept: 0, kills: 2, packKills: 1 },
+          {
+            speciesId: 1,
+            killKept: 5,
+            carcassKept: 1,
+            swallowKept: 0,
+            drinkKept: 0,
+            kills: 2,
+            packKills: 1,
+          },
         ],
       },
     ]);
@@ -156,8 +164,24 @@ describe("the balance harness's Niches", () => {
         speciesId: 0,
         foodKept: 25,
         meat: [
-          { speciesId: 1, killKept: 9, carcassKept: 4, swallowKept: 0, kills: 5, packKills: 2 },
-          { speciesId: 2, killKept: 3, carcassKept: 0, swallowKept: 0, kills: 1, packKills: 0 },
+          {
+            speciesId: 1,
+            killKept: 9,
+            carcassKept: 4,
+            swallowKept: 0,
+            drinkKept: 0,
+            kills: 5,
+            packKills: 2,
+          },
+          {
+            speciesId: 2,
+            killKept: 3,
+            carcassKept: 0,
+            swallowKept: 0,
+            drinkKept: 0,
+            kills: 1,
+            packKills: 0,
+          },
         ],
       },
       { speciesId: 1, foodKept: 7, meat: [] },

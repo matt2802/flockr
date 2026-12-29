@@ -258,6 +258,16 @@ export const CARCASS_ENERGY_PER_MASS = 40;
 export const SWALLOW_MASS_RATIO = 0.2;
 
 /**
+ * How Feeding style's curve bends, as Diet's does: a Bite's kill part is style^this and its drink
+ * part (1 − style)^this. So a mixed style is weaker at each job than a specialist, its parts add to
+ * less than one Bite (0.71 at the middle), and neither part is flat anywhere, so selection has a
+ * slope from kill towards drink. At the Plain Seeds' 0.95 a Bite keeps 93% of its wound.
+ */
+export const FEEDING_STYLE_CURVE_EXPONENT = 1.5;
+/** What a drink-end Bite of Bite Rating 10 drinks per tick from a Boid of no Toughness, in a Mass-1 Boid's Digestion per tick: small, so drinking is a trickle. */
+export const DRINK_PER_DIGESTION = 1;
+
+/**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
  * other Boids need this times Mass to REPRODUCTION_MASS_EXPONENT (ADR 0011). A Spawned
  * Boid starts with half of what it needs, as a Child does. With DIGESTION_PER_UPKEEP it sets how fast
