@@ -141,7 +141,7 @@ const TRAIT_DISPLAY: {
     format: formatPercent,
     formatSpread: formatPercent,
     describe: () =>
-      "How hungry it must be before it goes looking for Food, Carcasses or prey; 0 never stops",
+      "How hungry it must be before it goes looking for Food, Carcasses or prey; at 0 it never stops looking",
   },
   alarmResponse: {
     section: "Movement and Drives",
