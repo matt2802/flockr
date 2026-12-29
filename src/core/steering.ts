@@ -1,9 +1,9 @@
-import { attitudeTowardsBoid } from "./attitudes";
+import { attitudeTowardsBoid, similarOrLargerShareOf } from "./attitudes";
 import type { BiteLedger } from "./bites";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import type { CarcassSupply } from "./carcasses";
-import { chaseShareOf, fadedAlarmOf, hungerOf } from "./drives";
+import { chaseShareOf, confidenceOf, fadedAlarmOf, hungerOf } from "./drives";
 import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
@@ -125,7 +125,9 @@ function chaseShareOfBoid(boids: BoidBuffers, i: number): number {
  * not a flight, the Thicket or the Player. Alarm (`fadedAlarmOf`) rises to full in a Boid that
  * sees a flockmate Bitten last tick, or Bitten to Death, and to ALARM_PASSED_ON_SHARE of a fleeing
  * flockmate's; it strengthens the Boid's flight by its Alarm response, and above ALARM_SPRINT_LEVEL
- * makes it sprint. Each Boid's new Alarm and fleeing are committed once every Boid has steered, so
+ * makes it sprint. Confidence (`confidenceOf`), from the flockmates in its Sight, moves its pull
+ * towards and away from Boids about its size or larger by its Confidence response, before Hunger and
+ * Alarm scale it. Each Boid's new Alarm and fleeing are committed once every Boid has steered, so
  * each reads the others' as they stood at the start of the tick. It turns no more than the speed it
  * chose allows. Notes which Boids start the tick in Thicket, for moveBoids, and counts them in the
  * Tallies, with the Boids that wanted to turn further than their Turning Circle let them.
@@ -207,6 +209,13 @@ export function steerBoids(world: SteeringWorld): void {
     let chaseY = 0;
     let fleeX = 0;
     let fleeY = 0;
+    // The same pulls, each scaled by how far the other Boid falls in the similar and larger Size
+    // bands: the part of them Confidence acts on. Kept only for a Boid that responds to Confidence.
+    const confidenceResponse = traits[traitBase + TRAIT_INDEX.confidenceResponse] ?? 0;
+    let chaseBySizeX = 0;
+    let chaseBySizeY = 0;
+    let fleeBySizeX = 0;
+    let fleeBySizeY = 0;
     // The most Alarm the Boid takes on from the flockmates it sees: all of it from one Bitten, a
     // share of a fleeing one's own.
     let alarmTakenIn = 0;
@@ -226,12 +235,19 @@ export function steerBoids(world: SteeringWorld): void {
       if (!ownSpecies) {
         // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
         const attitude = attitudeTowardsBoid(boids, i, j);
+        if (attitude === 0) continue;
+        const bySize =
+          confidenceResponse !== 0 ? attitude * similarOrLargerShareOf(traits, i, j) : 0;
         if (attitude > 0) {
           chaseX += (attitude * dx) / distance;
           chaseY += (attitude * dy) / distance;
-        } else if (attitude < 0) {
+          chaseBySizeX += (bySize * dx) / distance;
+          chaseBySizeY += (bySize * dy) / distance;
+        } else {
           fleeX += (attitude * dx) / distance;
           fleeY += (attitude * dy) / distance;
+          fleeBySizeX += (bySize * dx) / distance;
+          fleeBySizeY += (bySize * dy) / distance;
         }
         continue;
       }
@@ -257,8 +273,20 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumY += dy;
     }
 
+    // Confidence moves the whole Attitude, Size bands and Diet together, towards Boids about the
+    // Boid's size or larger: alone it chases them less and flees them more, in a crowd the reverse.
+    // Its bound keeps the Confidence response at most 1, so each pull is scaled by 0 to 2 and never
+    // changes sign. At a response of 0, or a half Confidence, the pulls are left exactly as they are.
+    if (confidenceResponse !== 0) {
+      const emboldening = confidenceResponse * (2 * confidenceOf(seen) - 1);
+      chaseX += emboldening * chaseBySizeX;
+      chaseY += emboldening * chaseBySizeY;
+      fleeX -= emboldening * fleeBySizeX;
+      fleeY -= emboldening * fleeBySizeY;
+    }
+
     // Hunger fades a chase: the share of its chase pulls a Boid feels, worked out at most once, and
-    // only for a Boid that has some chase pull this tick. Flights are never scaled.
+    // only for a Boid that has some chase pull this tick. Hunger never scales a flight.
     let chaseShare = -1;
     if (chaseX !== 0 || chaseY !== 0) {
       chaseShare = chaseShareOfBoid(boids, i);

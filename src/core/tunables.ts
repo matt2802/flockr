@@ -456,6 +456,8 @@ export const ALARM_HALF_LIFE_TICKS = 120;
 export const ALARM_PASSED_ON_SHARE = 0.6;
 /** Alarm × Alarm response at or above which a Boid sprints, if it may. */
 export const ALARM_SPRINT_LEVEL = 0.5;
+/** The own-Species Boids in Sight at which Confidence is a half: it is 0 alone and nears 1 in a crowd. At a half, Confidence leaves Attitudes as they are. */
+export const CONFIDENCE_HALF_COUNT = 4;
 
 /**
  * Mass per square unit of size: a Boid is a disc of radius size, so its Mass grows with the

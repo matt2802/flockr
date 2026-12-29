@@ -19,15 +19,8 @@ export function attitudeTowardsBoid(boids: CueSource, observer: number, other: n
   const { traits } = boids;
   const observerBase = observer * TRAIT_COUNT;
   const otherBase = other * TRAIT_COUNT;
-  const observerSize = traits[observerBase + TRAIT_INDEX.size] ?? 0;
-  const otherSize = traits[otherBase + TRAIT_INDEX.size] ?? 0;
-  // Relative size ρ, from -1 (the other is tiny beside the observer) to 1 (the observer is tiny).
-  const relativeSize = (otherSize - observerSize) / (otherSize + observerSize);
-  const distinct = smoothstep(
-    SIZE_BANDS.similarWithin,
-    SIZE_BANDS.distinctFrom,
-    Math.abs(relativeSize),
-  );
+  const relativeSize = relativeSizeOf(traits, observerBase, otherBase);
+  const distinct = distinctnessOf(relativeSize);
   const larger = relativeSize > 0 ? distinct : 0;
   const smaller = relativeSize < 0 ? distinct : 0;
   return (
@@ -39,6 +32,38 @@ export function attitudeTowardsBoid(boids: CueSource, observer: number, other: n
     (traits[observerBase + TRAIT_INDEX.dietAttitude] ?? 0) *
       (traits[otherBase + TRAIT_INDEX.diet] ?? 0)
   );
+}
+
+/**
+ * How far Boid `other` falls in `observer`'s similar and larger Size bands, 0 to 1: the blend weights
+ * attitudeTowardsBoid gives those two bands. Confidence scales an Attitude by it, so it acts on a
+ * Boid's Attitude towards Boids about its size or larger and leaves the smaller ones alone. Called
+ * in the hot path, so it reads the buffers directly and allocates nothing.
+ */
+export function similarOrLargerShareOf(
+  traits: Float64Array,
+  observer: number,
+  other: number,
+): number {
+  const relativeSize = relativeSizeOf(traits, observer * TRAIT_COUNT, other * TRAIT_COUNT);
+  // A larger Boid's similar and larger weights sum to 1 (1 − distinct + distinct), kept exact here.
+  return relativeSize > 0 ? 1 : 1 - distinctnessOf(relativeSize);
+}
+
+/**
+ * The relative size ρ of the Boid whose Traits start at `otherBase` beside the one whose Traits
+ * start at `observerBase`, from -1 (the other is tiny beside the observer) to 1 (the observer is
+ * tiny).
+ */
+function relativeSizeOf(traits: Float64Array, observerBase: number, otherBase: number): number {
+  const observerSize = traits[observerBase + TRAIT_INDEX.size] ?? 0;
+  const otherSize = traits[otherBase + TRAIT_INDEX.size] ?? 0;
+  return (otherSize - observerSize) / (otherSize + observerSize);
+}
+
+/** How far a relative size ρ falls outside the similar Size band: 0 within it, 1 in a distinct band. */
+function distinctnessOf(relativeSize: number): number {
+  return smoothstep(SIZE_BANDS.similarWithin, SIZE_BANDS.distinctFrom, Math.abs(relativeSize));
 }
 
 /**

@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+import {
+  CONFIDENCE_HALF_COUNT,
+  createWorld,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
+  TRAIT_BOUNDS,
+  type BoidPlacement,
+  type Genome,
+  type InitialConditions,
+} from ".";
+
+const EAST = 0;
+const HERD = 0;
+const OTHERS = 1;
+
+// A roomy walled World where Food never regrows: the Boid and its flockmates as one Species, the
+// Boid it chases or flees as another.
+const roomy = {
+  randomSeed: 1,
+  width: 1000,
+  height: 1000,
+  environment: { foodRegrowthRate: 0, mutationRate: 0 },
+  species: [
+    { name: "Herd", colour: "#7fd4ff" },
+    { name: "Others", colour: "#ff7f7f" },
+  ],
+} as const;
+
+/** Where the Boid starts, heading east. */
+const START = { x: 300, y: 500 };
+
+/**
+ * Ten flockmates beside and behind the Boid, all in its all-round Sight, beyond SEPARATION_RANGE
+ * of it and of each other, so none pushes it.
+ */
+const FLOCKMATE_OFFSETS: readonly (readonly [number, number])[] = [
+  [-5, 30],
+  [-25, 17],
+  [-25, -17],
+  [-5, -30],
+  [0, 50],
+  [-26, 42],
+  [-45, 22],
+  [-45, -22],
+  [-26, -42],
+  [0, -50],
+];
+
+/**
+ * A herbivore that keeps to its own line rather than flocking, with the neutral Hunger threshold
+ * and Alarm response, so only Confidence moves it.
+ */
+function herbivore(extra: Partial<Genome>): Genome {
+  return {
+    ...PLAIN_HERBIVORE_SEED,
+    cruiseSpeed: 1,
+    hungerThreshold: 0,
+    alarmResponse: 0,
+    confidenceResponse: 0,
+    herding: 0,
+    ...extra,
+  };
+}
+
+/** The Boid whose Confidence a test watches: it sees all round, as far as it can. */
+function watched(extra: Partial<Genome>): Genome {
+  return herbivore({
+    sightRating: TRAIT_BOUNDS.sightRating.max,
+    sightShape: TRAIT_BOUNDS.sightShape.max,
+    ...extra,
+  });
+}
+
+/** A flockmate that cruises east at the Boid's own Sprint speed and steers by nothing. */
+const FLOCKMATE: Genome = herbivore({});
+
+/** Prey the Boid's size that cruises east at half its Sprint speed and steers by nothing. */
+const SIMILAR_PREY: Genome = herbivore({ cruiseSpeed: 0.5 });
+
+/** A carnivore twice the Boid's size that stands still and chases nothing. */
+const LARGER_CARNIVORE: Genome = {
+  ...PLAIN_CARNIVORE_SEED,
+  size: 2 * PLAIN_HERBIVORE_SEED.size,
+  cruiseSpeed: 0,
+  sprintRating: 0,
+  smallerAttitude: 0,
+  similarAttitude: 0,
+  largerAttitude: 0,
+  herding: 0,
+};
+
+/**
+ * The Boid with `genome` at START, the other Boid at `otherOffset` from it, and `flockmateCount`
+ * flockmates around it. When it is alone, its flockmates are still there but far out of its Sight,
+ * so the World draws the same wander for the Boid either way.
+ */
+function placements(
+  genome: Genome,
+  other: Genome,
+  otherOffset: readonly [number, number],
+  crowd: boolean,
+  flockmateCount = FLOCKMATE_OFFSETS.length,
+): BoidPlacement[] {
+  const boids: BoidPlacement[] = [
+    { ...START, headingRadians: EAST, speciesId: HERD, genome },
+    {
+      x: START.x + otherOffset[0],
+      y: START.y + otherOffset[1],
+      headingRadians: EAST,
+      speciesId: OTHERS,
+      genome: other,
+    },
+  ];
+  for (let k = 0; k < flockmateCount; k++) {
+    const [dx, dy] = FLOCKMATE_OFFSETS[k] ?? [0, 0];
+    boids.push({
+      x: START.x + dx,
+      y: START.y + dy + (crowd ? 0 : 400),
+      headingRadians: EAST,
+      speciesId: HERD,
+      genome: FLOCKMATE,
+    });
+  }
+  return boids;
+}
+
+/** Runs the Boids for `ticks` ticks: the Boid's distance from the other at the start and the end, and where it ends. */
+function run(boids: BoidPlacement[], ticks: number, extra: Partial<InitialConditions> = {}) {
+  const world = createWorld({ ...roomy, ...extra, boids });
+  const distance = () => {
+    const [self, other] = world.snapshot().boids;
+    return Math.hypot((self?.x ?? NaN) - (other?.x ?? NaN), (self?.y ?? NaN) - (other?.y ?? NaN));
+  };
+  const before = distance();
+  world.advance(ticks);
+  const [self] = world.snapshot().boids;
+  return {
+    closed: before - distance(),
+    distance: distance(),
+    x: self?.x ?? NaN,
+    y: self?.y ?? NaN,
+    genome: self?.genome,
+  };
+}
+
+/** A chaser of Boids its size with the Confidence response given, a slow cruiser that sprints to chase. */
+function similarChaser(confidenceResponse: number): Genome {
+  return watched({ similarAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+}
+
+/** The distance a chaser closes on Prey its size 40 ahead in 30 ticks, alone or in a crowd. */
+function closedOnSimilarPrey(chaser: Genome, crowd: boolean, flockmateCount?: number): number {
+  return run(placements(chaser, SIMILAR_PREY, [40, 0], crowd, flockmateCount), 30).closed;
+}
+
+/** A herbivore that flees carnivores, with the Confidence response given. */
+function carnivoreFleer(confidenceResponse: number, dietAttitude = -2): Genome {
+  return watched({ dietAttitude, confidenceResponse });
+}
+
+/** A larger carnivore ahead and to the north of the Boid, in its Sight. */
+const CARNIVORE_OFFSET = [20, -35] as const;
+
+/** The Boid's distance from the larger carnivore after 20 ticks, alone or in a crowd. */
+function distanceFromCarnivore(fleer: Genome, crowd: boolean): number {
+  return run(placements(fleer, LARGER_CARNIVORE, CARNIVORE_OFFSET, crowd), 20).distance;
+}
+
+/**
+ * The Boid's distance after 20 ticks from a larger carnivore straight ahead, beyond a Food it is
+ * drawn to as hard as it flees the carnivore without Confidence, alone or in a crowd.
+ */
+function distanceFromCarnivoreBeyondFood(fleer: Genome, crowd: boolean): number {
+  const world = { foodPatches: [{ x: START.x + 30, y: START.y, radius: 0.01 }] };
+  const boids = placements(fleer, LARGER_CARNIVORE, [45, 0], crowd);
+  return run(boids, 20, world).distance;
+}
+
+describe("Confidence", () => {
+  it("the crowd of these tests is past the half count, so it emboldens a Boid", () => {
+    expect(FLOCKMATE_OFFSETS.length).toBeGreaterThan(CONFIDENCE_HALF_COUNT);
+  });
+
+  it("a lone Boid with a high Confidence response chases a Boid its size less than one in a crowd does", () => {
+    const chaser = similarChaser(1);
+    const alone = closedOnSimilarPrey(chaser, false);
+    const inCrowd = closedOnSimilarPrey(chaser, true);
+
+    expect(inCrowd).toBeGreaterThan(0);
+    expect(alone).toBeLessThan(inCrowd);
+  });
+
+  it("leaves its chase of a smaller Boid alone, whatever its Confidence", () => {
+    const smallPrey = herbivore({ size: 1, cruiseSpeed: 0.5 });
+    const chaserOf = (confidenceResponse: number) =>
+      watched({ smallerAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+    const confident = run(placements(chaserOf(1), smallPrey, [40, 0], false), 30);
+    const unmoved = run(placements(chaserOf(0), smallPrey, [40, 0], false), 30);
+
+    expect(confident.closed).toBeGreaterThan(0);
+    expect(confident.x).toBeCloseTo(unmoved.x, 9);
+    expect(confident.y).toBeCloseTo(unmoved.y, 9);
+  });
+
+  it("lets a herd stand its ground: a herbivore that flees carnivores flees a larger one less in a crowd than alone", () => {
+    // Without Confidence the Food's pull and the flight cancel. Alone, Confidence strengthens the
+    // flight past the Food's pull, and in a crowd weakens it below.
+    const fleer = watched({
+      dietAttitude: -2,
+      confidenceResponse: 1,
+      smallFoodAttitude: 2,
+      richFoodAttitude: 2,
+    });
+    const alone = distanceFromCarnivoreBeyondFood(fleer, false);
+    const inCrowd = distanceFromCarnivoreBeyondFood(fleer, true);
+
+    expect(inCrowd).toBeLessThan(alone);
+  });
+
+  it("ignores Confidence at a response of 0", () => {
+    const chaser = similarChaser(0);
+    const alone = closedOnSimilarPrey(chaser, false);
+    const inCrowd = closedOnSimilarPrey(chaser, true);
+
+    expect(inCrowd).toBeGreaterThan(0);
+    expect(alone).toBeCloseTo(inCrowd, 9);
+  });
+
+  it("leaves Attitudes as they are with exactly the half count of flockmates in Sight", () => {
+    expect(Number.isInteger(CONFIDENCE_HALF_COUNT)).toBe(true);
+    expect(CONFIDENCE_HALF_COUNT).toBeLessThanOrEqual(FLOCKMATE_OFFSETS.length);
+    const confident = closedOnSimilarPrey(similarChaser(1), true, CONFIDENCE_HALF_COUNT);
+    const unmoved = closedOnSimilarPrey(similarChaser(0), true, CONFIDENCE_HALF_COUNT);
+
+    expect(confident).toBeGreaterThan(0);
+    expect(confident).toBeCloseTo(unmoved, 9);
+  });
+
+  describe("never flips the sign of an Attitude", () => {
+    // Its bound keeps the Confidence response at most 1, so Confidence can scale an Attitude
+    // anywhere from nothing to double, never past nothing into its opposite.
+    it("bounds the Confidence response at 1", () => {
+      expect(TRAIT_BOUNDS.confidenceResponse.max).toBe(1);
+      const asked = run(placements(similarChaser(5), SIMILAR_PREY, [40, 0], false), 1);
+
+      expect(asked.genome?.confidenceResponse).toBe(TRAIT_BOUNDS.confidenceResponse.max);
+    });
+
+    it("at most cancels a lone Boid's chase of a Boid its size, never turning it to flight", () => {
+      // A chaser asking for more than the bound, alone: it goes exactly where one that ignores the
+      // Prey goes.
+      const strongest = run(placements(similarChaser(5), SIMILAR_PREY, [40, 0], false), 30);
+      const ignoring = run(
+        placements(watched({ cruiseSpeed: 0.5 }), SIMILAR_PREY, [40, 0], false),
+        30,
+      );
+
+      expect(strongest.x).toBeCloseTo(ignoring.x, 9);
+      expect(strongest.y).toBeCloseTo(ignoring.y, 9);
+    });
+
+    it("never turns a crowded Boid's flight from a larger one into a chase", () => {
+      // A herbivore asking for more than the bound, in a crowd: it still ends further from the
+      // carnivore than one that ignores carnivores.
+      const strongest = distanceFromCarnivore(carnivoreFleer(5), true);
+      const ignoring = distanceFromCarnivore(carnivoreFleer(5, 0), true);
+
+      expect(strongest).toBeGreaterThan(ignoring);
+    });
+  });
+});

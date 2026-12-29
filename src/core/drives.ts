@@ -1,5 +1,5 @@
 import { reproductionEnergyOf } from "./mass";
-import { ALARM_HALF_LIFE_TICKS, HUNGER_FADE_WIDTH } from "./tunables";
+import { ALARM_HALF_LIFE_TICKS, CONFIDENCE_HALF_COUNT, HUNGER_FADE_WIDTH } from "./tunables";
 
 // What is left of a Boid's Alarm after one tick's fade.
 const ALARM_KEPT_PER_TICK = 0.5 ** (1 / ALARM_HALF_LIFE_TICKS);
@@ -31,4 +31,12 @@ export function chaseShareOf(hunger: number, hungerThreshold: number): number {
 /** Alarm after one tick's fade, by ALARM_HALF_LIFE_TICKS. */
 export function fadedAlarmOf(alarm: number): number {
   return alarm * ALARM_KEPT_PER_TICK;
+}
+
+/**
+ * Confidence: flockmatesInSight / (flockmatesInSight + CONFIDENCE_HALF_COUNT). 0 alone, a half at
+ * CONFIDENCE_HALF_COUNT flockmates, nearing 1 in a crowd.
+ */
+export function confidenceOf(flockmatesInSight: number): number {
+  return flockmatesInSight / (flockmatesInSight + CONFIDENCE_HALF_COUNT);
 }
