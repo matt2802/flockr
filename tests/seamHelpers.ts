@@ -27,6 +27,19 @@ export function livingSpecies({ species }: WorldSnapshot): number {
 }
 
 /**
+ * `run`, remembered for each Random Seed, so that a test of each Random Seed and a test across
+ * them all run each slow World only once. Each per-seed test then stays within the timeout, and
+ * the test across them all only reads what those tests ran.
+ */
+export function oncePerRandomSeed<T>(run: (randomSeed: number) => T): (randomSeed: number) => T {
+  const results = new Map<number, T>();
+  return (randomSeed) => {
+    if (!results.has(randomSeed)) results.set(randomSeed, run(randomSeed));
+    return results.get(randomSeed) as T;
+  };
+}
+
+/**
  * The Sight Rating and Sight shape that give Sight reaching `range` World units across a cone
  * `coneWidthRadians` wide, as near as their bounds allow: Sight Rating sets the area it covers,
  * range² × cone width / 2, and Sight shape the cone.
