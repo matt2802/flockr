@@ -67,8 +67,8 @@ Measured in the balance harness on all 5 Landscapes × 5 seeds at 1× (numbers a
 ### 3. Alarm
 
 - **Alarm** is a per-Boid value from 0 to 1 that fades by a half-life (a design ratio).
-- It rises when a Boid sees a Boid of its own Species Bitten (to full), or sees one that is fleeing (to a share of that Boid's own Alarm, Claude's call). A Boid counts as fleeing while a flee Attitude towards another Boid makes it sprint, or while its Alarm makes it sprint. Each step through the flock passes on less, so a stampede spreads and then dies out instead of feeding itself.
-- A behavioural Trait, the **Alarm response** (0 and up, bounds a design ratio), sets how much Alarm strengthens the Boid's flee Attitudes towards other Boids, and whether Alarm above a level makes it sprint. With a response of 0 it ignores Alarm, as today.
+- It rises when a Boid sees a Boid of its own Species Bitten (to full), or sees one that is fleeing (to a share of that Boid's own Alarm, Claude's call). A Boid counts as fleeing while a flee Attitude towards another Boid makes it sprint, or while its Alarm makes it sprint. Each flockmate it passes through passes on less, so a stampede spreads and then dies out instead of feeding itself.
+- A behavioural Trait, the **Alarm response** (0 and up, bounds a design ratio), sets how much Alarm strengthens the Boid's flee Attitudes towards other Boids, and whether Alarm above a threshold makes it sprint. With a response of 0 it ignores Alarm, as today.
 
 ### 4. Confidence
 
@@ -85,7 +85,7 @@ Measured in the balance harness on all 5 Landscapes × 5 seeds at 1× (numbers a
 - **The new Species:** takes as its Seed the Genome of its Boid nearest its group's average (Claude's call: a real Genome, not an average no Boid has); gets a colour and a name from its parent Species and Family as today; records its parent Species and the tick it was founded. Lineage Depth carries on.
 - **A pause after a split** (Claude's call): neither the new Species nor its parent is checked again for a while (a design ratio; Claude's call one minute at normal speed), so one split isn't followed by another five seconds later while the groups are still moving apart.
 - **Unchanged:** Speciation is skipped while the World has its most living Species; the Speciation threshold stays an Environment control, stamped by tick, but now means how far apart two groups must be. Flocking, Herding, Alarm, Confidence and the rule that a Boid never Bites its own Species follow a Boid's current Species.
-- **Removed:** the two-step birth test, and the rule that a divergent parent's later Children join its first founded Species (`foundedSpeciesId`).
+- **Removed:** the two-part birth test, and the rule that a divergent parent's later Children join its first founded Species (`foundedSpeciesId`).
 - **Food Web and history:** what a Species ate stays with that Species; a new Species' Tallies and population history start at its founding, with its group's size.
 
 **Why ADR 0004's objections no longer hold:** clustering was "costly on the hot path" (it runs every few seconds over at most about 2,000 Boids, allocating nothing); "hard to make deterministic" (no random draws); "it would change Boids' Species mid-life" (it does, but only at a split, which is a visible event: the two groups already move apart, and the colour change shows it). Reassigning to the nearest Species at any time stays rejected: Boids would change Species for no visible reason.

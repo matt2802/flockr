@@ -107,6 +107,9 @@ function settleDeaths(
     deaths++;
     species.died(boids.species[i] ?? 0);
     if (bites && boids.bitten[i] === 1) {
+      // The record keeps the Species the Boid died in. If a split later this Tick moves its
+      // flockmates into the new Species, they miss this one Alarm: accepted, as a split falls on
+      // one Tick in SPECIATION_CHECK_TICKS.
       recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, boids.species[i] ?? 0);
     }
     const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);

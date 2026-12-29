@@ -195,7 +195,7 @@ A **Rating**, and a pool each **Boid** carries. Sprinting drains the pool and cr
 _Avoid_: Fatigue
 
 **Power**:
-The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape** and the **Attitudes** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
+The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Sight shape**:
@@ -269,7 +269,7 @@ A behavioural **Trait**, outside **Power**, from 0 to 1, saying how hungry a **B
 _Avoid_: Appetite
 
 **Alarm response**:
-A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Alarm** strengthens a **Boid's** flee **Attitudes** towards other Boids, and whether Alarm above a level makes it sprint. At 0 it ignores Alarm.
+A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Alarm** strengthens a **Boid's** flee **Attitudes** towards other Boids, and whether Alarm above a threshold makes it sprint. At 0 it ignores Alarm.
 
 **Confidence response**:
 A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Confidence** moves a **Boid's** **Attitude** towards Boids about its size or larger. At 0 it ignores Confidence.

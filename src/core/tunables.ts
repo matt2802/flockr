@@ -177,8 +177,9 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About the Divergence of two groups a quarter of size's range apart and alike in every other
-  // Trait (ADR 0012). The retune sets it.
+  // Near the Divergence of two groups a quarter of size's range apart and alike in every other
+  // Trait (ADR 0012); the stage 3 retune kept it. With many Traits, two-means finds false gaps in
+  // small single-peaked Species, and this, not the gap test, keeps them from splitting.
   speciationThreshold: 0.08,
 };
 
@@ -187,7 +188,7 @@ export const DEFAULT_ENVIRONMENT: Environment = {
  * Environment's rate: its jitter, the most a Trait may move either way as a share of the Trait's
  * range, is this many times the Mutation rate. That jitter is what gives a Species its starting
  * Spread. A couple of Mutations gives selection variation to work on from the first tick, as a
- * single peak, which never splits by Speciation.
+ * single peak, which the Speciation threshold keeps from splitting (see SPECIATION_GAP_MULTIPLE).
  * With no Mutation, Spawned Boids start as exact copies of the Seed.
  */
 export const STARTING_JITTER_IN_MUTATIONS = 2;
@@ -568,7 +569,9 @@ export const SPECIATION_GROUPING_PASSES = 8;
 /**
  * How many times the spread within the groups, along the line joining their averages, the gap
  * between them must be. Above the ratio a flat single-peaked spread gives when cut in two
- * (√12 ≈ 3.5), so no single-peaked Species of any width passes.
+ * (√12 ≈ 3.5), so in one Trait a single peak of any width never passes. Across many Traits a small
+ * single-peaked Species can show a false gap, and the Speciation threshold is what protects it
+ * (ADR 0012's Consequences).
  */
 export const SPECIATION_GAP_MULTIPLE = 4;
 
