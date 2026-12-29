@@ -753,13 +753,13 @@ drinkerShare: 0.25,
     - anything else needed.
   - **May strip the Gut's rules further** if the harness shows the Gut is the problem: for instance Sated's reading, or the whole-Mouthful check for Carcasses. Say what was stripped and why, and amend ADR 0005 and the Glossary to match.
   - **May not move:**
-    - `NICHE_RULES`. The new swallower and drinker shares are the one exception: the last lever before reporting BLOCKED, never below 0.25, with the reason recorded;
+    - `NICHE_RULES`, including the swallower and drinker shares Task 9 set from the baseline (lowering a label floor would ease the gate);
     - the Mass-1 anchors: `DIGESTION_PER_UPKEEP`, `INTAKE_PER_DIGESTION`, `GUT_CAPACITY_DIGESTION_TICKS`, `EATING_TIME_TICKS_PER_MASS`, `REPRODUCTION_ENERGY_PER_MASS`, `LIVING_ENERGY_PER_MASS`, `MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED`;
     - `EATING_TIME_FIXED_SHARE`.
   - **Rules of the run:**
     - Keep a log of each change, its reason and its effect.
     - Confirm every candidate on all five Landscapes before committing it.
-    - If the gate can't pass, after the stage's own tunables, the Plain Seeds' new Traits and the label shares have all moved, report **BLOCKED** with the evidence. Don't ease the gate.
+    - If the gate can't pass, after the stage's own tunables and the Plain Seeds' new Traits have all moved, report **BLOCKED** with the evidence. Don't ease the gate.
 - [ ] **Step 2: Restore every `// Task 10:` skip.** Each is fixed by the retune, or its coarse expectation is changed where the model honestly changed what's reasonable, with the reason in the commit and the report.
 - [ ] **Step 3: Carnivore survival returns.** In `defaultWorld.test.ts`, replace the comment that defers it to stage 4 with a test: "keeps carnivores alive in at least 4 of 5 Random Seeds".
   - Each seed runs the default World for 20,000 ticks in its own test, through `oncePerRandomSeed`.
