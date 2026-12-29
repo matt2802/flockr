@@ -13,7 +13,8 @@ const watcher = { x: 200, y: 200, headingRadians: EAST };
 // It sees all round but behind it, and nothing but the Player steers it.
 const WATCHER_GENOME: Partial<Genome> = {
   ...sightOf(SIGHT_RANGE, (Math.PI * 4) / 3),
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
 };
 
 /** Thicket over the watcher and all around it. */

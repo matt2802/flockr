@@ -145,9 +145,15 @@ const TRAIT_DISPLAY: {
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
-  foodAttitude: {
+  smallFoodAttitude: {
     section: "Diet and Attitudes",
-    label: "Food",
+    label: "Small Food",
+    format: formatAttitude,
+    formatSpread: formatAttitudeSpread,
+  },
+  richFoodAttitude: {
+    section: "Diet and Attitudes",
+    label: "Rich Food",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
@@ -324,7 +330,7 @@ export function SpeciesCard({ species, parentSpecies, onClose }: SpeciesCardProp
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
-        title="The most Energy the Species' Boids can hold on average, in proportion to their Mass. Digestion pauses at it, keeping what they have eaten in their Gut, but a Boid reproduces as soon as it has enough Energy, so it rarely gets there."
+        title="The most Energy the Species' Boids can hold on average, growing with their Mass. Digestion pauses at it, keeping what they have eaten in their Gut, but a Boid reproduces as soon as it has enough Energy, so it rarely gets there."
       >
         <span>Average Energy Capacity</span>
         <span>{averages ? averages.energyCapacity.toFixed(0) : "–"}</span>

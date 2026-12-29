@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  DEFAULT_FOOD_RICHNESS,
   discsOf,
   foodBudgetShareOf,
   LANDSCAPES,
@@ -140,6 +141,17 @@ describe("Canyons", () => {
 
       expect(share, `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(0.9);
       expect(share, `Random Seed ${randomSeed}`).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it("grows medium Food in every Valley", () => {
+    for (const randomSeed of [1, 2, 3]) {
+      const { foodPatches = [] } = landscapeConditions(canyons, randomSeed);
+
+      expect(foodPatches.length).toBeGreaterThan(0);
+      for (const patch of foodPatches) {
+        expect(patch.richness, `Random Seed ${randomSeed}`).toBe(DEFAULT_FOOD_RICHNESS);
+      }
     }
   });
 

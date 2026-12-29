@@ -20,6 +20,8 @@ export const BALANCE_BAR = {
   seedsWithSpecies: 4,
   /** The Food regrowth dial's rates, as multiples of the default rate: each must hold more Boids. */
   dial: [0.5, 1, 2],
+  /** The most Boids a seed may average at the end, at every rate of the dial: the hot path's budget (coding standards). */
+  mostMeanBoids: 2000,
 } as const;
 
 /** What the success criteria ask: reported in stages 1–3, the gate from stage 4 (spec, Success). */
@@ -35,9 +37,21 @@ export const SUCCESS_CRITERIA = {
   powerBand: { min: 90, max: 110 },
   /** ...and this share of a seed's living Species must be in balance. */
   powerShare: 0.75,
+  sizeEndings: {
+    /** A herbivore Species counts once it holds at least this many Boids at the end... */
+    establishedBoids: 10,
+    /** ...and at least this share of the seed's herbivores, whichever is larger. */
+    establishedShare: 0.05,
+    /** Two established herbivore Species whose average Masses differ by at least this much make a split. */
+    splitRatio: 2.5,
+    /** A seed ends medium when its established herbivores are all within this ratio of each other... */
+    mediumRatio: 1.5,
+    /** ...and all within these Masses (the Niche rules' small and large lines). */
+    mediumMass: { min: 0.5, max: 2 },
+  },
 } as const;
 
-const { randomSeeds, speciesNeeded, seedsWithSpecies, dial } = BALANCE_BAR;
+const { randomSeeds, speciesNeeded, seedsWithSpecies, dial, mostMeanBoids } = BALANCE_BAR;
 /** The share of seeds that must keep enough Species alive, however many were run. */
 const SEEDS_WITH_SPECIES_SHARE = seedsWithSpecies / randomSeeds.length;
 const {
@@ -47,6 +61,7 @@ const {
   mostSeedsSharingNiches,
   powerBand,
   powerShare,
+  sizeEndings,
 } = SUCCESS_CRITERIA;
 
 /** What the bar reports of a Species at the end of a run: averages over its living Boids. */
@@ -86,7 +101,7 @@ export interface BarRun {
   readonly species: readonly SpeciesEnding[];
 }
 
-export type Verdict = "pass" | "fail" | "not checked";
+export type Verdict = "pass" | "fail" | "not checked" | "reported";
 
 /** The verdict on one condition of the bar, with what it asks and a line saying what it found. */
 export interface Condition {
@@ -102,6 +117,8 @@ export interface BarJudgement {
   readonly collapse: Condition;
   /** The mean Boids at the end rise with the Food regrowth rate, across the dial's rates. */
   readonly dial: Condition;
+  /** No rate of the dial averages as many Boids at the end as the hot path's budget. */
+  readonly crowding: Condition;
   /** Pass when every condition passes, fail when any fails, and otherwise not checked. */
   readonly overall: Verdict;
 }
@@ -132,6 +149,7 @@ export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): B
         ? notCheckedAtDefault(collapseLabel)
         : judgeCollapse(collapseLabel, atDefault),
     dial: judgeDial(runs, defaultRate),
+    crowding: judgeCrowding(runs, defaultRate),
   };
   const verdicts = Object.values(conditions).map((condition) => condition.verdict);
   const overall = verdicts.includes("fail")
@@ -140,6 +158,25 @@ export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): B
       ? "not checked"
       : "pass";
   return { ...conditions, overall };
+}
+
+function judgeCrowding(runs: readonly BarRun[], defaultRate: number): Condition {
+  const label = `mean Boids at the end under ${mostMeanBoids}, at every rate`;
+  const rates = [...new Set(runs.map((run) => run.rate))].sort((a, b) => a - b);
+  const crowded = rates
+    .map((rate) => ({ rate, mean: meanBoidsAtEnd(runs.filter((run) => run.rate === rate)) }))
+    .filter(({ mean }) => mean >= mostMeanBoids);
+  if (rates.length === 0) return { label, verdict: "not checked", finding: "no runs" };
+  return {
+    label,
+    verdict: crowded.length === 0 ? "pass" : "fail",
+    finding:
+      crowded.length === 0
+        ? "no rate crowded"
+        : crowded
+            .map(({ rate, mean }) => `${rate / defaultRate}× averaged ${Math.round(mean)}`)
+            .join(", "),
+  };
 }
 
 function judgeDial(runs: readonly BarRun[], defaultRate: number): Condition {
@@ -199,6 +236,8 @@ export interface SuccessReport {
   readonly power: Condition;
   /** Pass when no run at the default rate flags size or the speed Rating as a Runaway Trait. */
   readonly runaways: Condition;
+  /** Reported only: which seeds ended with a small and a big herbivore Species, and which with a medium one. */
+  readonly sizeEndings: Condition;
 }
 
 /**
@@ -315,7 +354,28 @@ export function judgeSuccessCriteria(
                   .map(({ seed, species, trait }) => `seed ${seed} ${species} ${trait}`)
                   .join(", "),
         };
-  return { carnivores, niches, differentEndings, power, runaways: runawayCondition };
+  const endings = sizeEndingsOf(runs, defaultRate);
+  const seedsEnding = (kind: SizeEnding["ending"]): number[] =>
+    endings.filter(({ ending }) => ending === kind).map(({ seed }) => seed);
+  const splitSeeds = seedsEnding("split");
+  const mediumSeeds = seedsEnding("medium");
+  const medianMass = median(endings.flatMap(({ herbivoreMasses }) => herbivoreMasses));
+  const sizeEndingsCondition: Condition = {
+    label: `size endings, at ${defaultRate}×`,
+    verdict: "reported",
+    finding:
+      `${splitSeeds.length === 0 ? "no splits" : `splits in seeds ${splitSeeds.join(", ")}`}; ` +
+      `${mediumSeeds.length === 0 ? "no medium endings" : `medium in ${mediumSeeds.join(", ")}`}; ` +
+      `median herbivore Mass ${medianMass === null ? "none" : medianMass.toFixed(2)}`,
+  };
+  return {
+    carnivores,
+    niches,
+    differentEndings,
+    power,
+    runaways: runawayCondition,
+    sizeEndings: sizeEndingsCondition,
+  };
 }
 
 /** The distinct Niche labels, sorted. */
@@ -383,4 +443,59 @@ function rootOf(species: readonly SpeciesEnding[]): (entry: SpeciesEnding) => Sp
     }
     return root;
   };
+}
+
+/** How one seed ended in size, from its established herbivore Species. */
+export interface SizeEnding {
+  readonly seed: number;
+  /** The average Masses of its established herbivore Species (Diet at or below the carnivore threshold). */
+  readonly herbivoreMasses: readonly number[];
+  readonly ending: "split" | "medium" | "other";
+}
+
+/**
+ * How each seed at `defaultRate` ended in size: a split when two established herbivore Species
+ * differ in Mass by the split ratio, medium when they are all alike and middling, otherwise other.
+ */
+export function sizeEndingsOf(runs: readonly BarRun[], defaultRate: number): readonly SizeEnding[] {
+  const { establishedBoids, establishedShare, splitRatio, mediumRatio, mediumMass } = sizeEndings;
+  return runs
+    .filter((run) => run.rate === defaultRate)
+    .map((run) => {
+      const herbivores = run.species.flatMap((entry) =>
+        entry.population > 0 &&
+        entry.averages !== null &&
+        entry.averages.diet <= CARNIVORE_DIET_THRESHOLD
+          ? [{ population: entry.population, mass: entry.averages.mass }]
+          : [],
+      );
+      const total = herbivores.reduce((sum, entry) => sum + entry.population, 0);
+      const needed = Math.max(establishedBoids, establishedShare * total);
+      const herbivoreMasses = herbivores
+        .filter((entry) => entry.population >= needed)
+        .map((entry) => entry.mass);
+      const lightest = Math.min(...herbivoreMasses);
+      const heaviest = Math.max(...herbivoreMasses);
+      const ending =
+        herbivoreMasses.length === 0
+          ? "other"
+          : heaviest / lightest >= splitRatio
+            ? "split"
+            : heaviest / lightest <= mediumRatio &&
+                lightest >= mediumMass.min &&
+                heaviest <= mediumMass.max
+              ? "medium"
+              : "other";
+      return { seed: run.seed, herbivoreMasses, ending };
+    });
+}
+
+/** The median of `values`, or null with none. */
+function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[middle] ?? 0)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }

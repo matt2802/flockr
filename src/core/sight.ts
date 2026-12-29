@@ -1,3 +1,4 @@
+import { foodBandAttitudeOf } from "./attitudes";
 import type { WorldBounds } from "./bounds";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { PLAIN_PHYSIQUE } from "./tunables";
@@ -97,6 +98,103 @@ export function findNearestInSight(
     seen = true;
   }
   return seen;
+}
+
+/** Food as Sight finds it: where each is, and the Food Richness it grew with. */
+export interface FoodTargets extends SightTargets {
+  readonly energyWhenGrown: Float64Array;
+}
+
+/**
+ * Finds the Food in `viewer`'s Sight that pulls it, by its Food bands (`smallFoodAttitude`,
+ * `richFoodAttitude`) and its whole Mouthful of `mouthful`, writes where it is to `sighting`, and
+ * returns the Boid's blended Attitude towards it. Of the Food it chases (blend above 0) it picks the
+ * one with the highest Attitude ÷ distance, so it heads for one Food at a time, the one it is drawn
+ * to most. If it chases none it sees, the nearest Food pulls it by its blend: away if it flees it,
+ * not at all if it ignores it. Returns 0, leaving `sighting` alone, when it sees no Food.
+ *
+ * Among Food of equal Attitude this is exactly `findNearestInSight`'s choice, the same tie included
+ * (the last of equally near Food found wins): equal Attitudes compare by squared distance as it
+ * does, so a Boid whose Food bands are equal steers as one Food Attitude did. Called in the hot
+ * path: a few sums per candidate, and nothing allocated.
+ */
+export function findFoodInSight(
+  food: FoodTargets,
+  viewer: Viewer,
+  bounds: WorldBounds,
+  smallFoodAttitude: number,
+  richFoodAttitude: number,
+  mouthful: number,
+  sighting: Sighting,
+): number {
+  if (food.count === 0) return 0;
+  const { x: foodXs, y: foodYs, grid, energyWhenGrown } = food;
+  const { x, y, sightRange } = viewer;
+  const sightRangeSquared = sightRange * sightRange;
+  // The nearest Food seen, whatever its Attitude, for when the Boid chases none it sees.
+  let nearestSquared = sightRangeSquared;
+  let nearestDx = 0;
+  let nearestDy = 0;
+  let nearestDistance = 0;
+  let nearestAttitude = 0;
+  let seen = false;
+  // The chased Food it is drawn to most.
+  let chosenAttitude = 0;
+  let chosenSquared = 0;
+  let chosenDistance = 0;
+  let chosenDx = 0;
+  let chosenDy = 0;
+  const candidates = grid.collectNear(x, y, sightRange, bounds.wraparound);
+  const found = grid.found;
+  for (let c = 0; c < candidates; c++) {
+    const k = found[c] ?? 0;
+    const dx = bounds.offsetX((foodXs[k] ?? 0) - x);
+    const dy = bounds.offsetY((foodYs[k] ?? 0) - y);
+    const distanceSquared = dx * dx + dy * dy;
+    if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
+    const distance = Math.sqrt(distanceSquared);
+    if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < viewer.sightConeMinCosine) {
+      continue;
+    }
+    const attitude = foodBandAttitudeOf(
+      smallFoodAttitude,
+      richFoodAttitude,
+      energyWhenGrown[k] ?? 0,
+      mouthful,
+    );
+    if (distanceSquared <= nearestSquared) {
+      nearestSquared = distanceSquared;
+      nearestDx = dx;
+      nearestDy = dy;
+      nearestDistance = distance;
+      nearestAttitude = attitude;
+      seen = true;
+    }
+    if (!(attitude > 0)) continue;
+    // Attitude ÷ distance at least the chosen one's, multiplied out; equal Attitudes compare by
+    // squared distance, exactly as the nearest Food is found.
+    const drawn =
+      attitude === chosenAttitude
+        ? distanceSquared <= chosenSquared
+        : attitude * chosenDistance >= chosenAttitude * distance;
+    if (chosenAttitude > 0 && !drawn) continue;
+    chosenAttitude = attitude;
+    chosenSquared = distanceSquared;
+    chosenDistance = distance;
+    chosenDx = dx;
+    chosenDy = dy;
+  }
+  if (chosenAttitude > 0) {
+    sighting.dx = chosenDx;
+    sighting.dy = chosenDy;
+    sighting.distance = chosenDistance;
+    return chosenAttitude;
+  }
+  if (!seen) return 0;
+  sighting.dx = nearestDx;
+  sighting.dy = nearestDy;
+  sighting.distance = nearestDistance;
+  return nearestAttitude;
 }
 
 /**

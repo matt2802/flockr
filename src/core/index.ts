@@ -20,6 +20,7 @@ export type { Disc, KeptBlob } from "./geometry";
 export {
   CARNIVORE_DIET_THRESHOLD,
   ENVIRONMENT_BOUNDS,
+  FOOD_BANDS,
   FOOD_PATCH_BRUSH_RADIUS,
   MAX_LIVING_SPECIES,
   NEWCOMER_JITTER,

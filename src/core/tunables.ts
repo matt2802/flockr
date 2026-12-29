@@ -99,8 +99,11 @@ export const DEFAULT_SEED: Genome = {
   similarAttitude: 0,
   largerAttitude: 0,
   dietAttitude: 0,
-  // A default Boid is a herbivore, so it heads for Food it sees and leaves Carcasses alone.
-  foodAttitude: 1,
+  // A default Boid is a herbivore, so it heads for Food it sees, small or rich alike, and leaves
+  // Carcasses alone. Its two Food bands start equal, so it treats all Food as one Food Attitude did,
+  // and Mutation gives each a gradient to evolve along.
+  smallFoodAttitude: 1,
+  richFoodAttitude: 1,
   carcassAttitude: 0,
   // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
   playerAttitude: -2,
@@ -125,7 +128,8 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
   dietAttitude: ATTITUDE_BOUNDS,
-  foodAttitude: ATTITUDE_BOUNDS,
+  smallFoodAttitude: ATTITUDE_BOUNDS,
+  richFoodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
   playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
@@ -140,11 +144,15 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // About one to three Speciations in ten minutes of the default World. Steep: a slightly lower
-  // threshold splits several times as often, a slightly higher one hardly ever, and a richer World
-  // splits more often. Raised in stage 2: Divergence over the reshaped Genome (ADR 0004) runs
-  // higher, and at the old threshold the default World split far too often (ADR 0010).
-  speciationThreshold: 0.19,
+  // Steep: a slightly lower threshold splits several times as often, a slightly higher one hardly
+  // ever, and a richer World splits more often. Raised to 0.19 in stage 2, where Divergence over
+  // the reshaped Genome (ADR 0004) ran higher (ADR 0010). Lowered back in the size-balance retune
+  // (ADR 0011): with Boids no longer drifting small, 0.19 all but stopped Speciation, so no second
+  // herbivore Species could form to take the crumbs while another took the bushes. At 0.145
+  // Classic founds a few Species in ten minutes at half the default Food regrowth, about 20 at the
+  // default and about 60 at twice it, most of a Boid or two that soon die; at 0.125 Speciation came
+  // in bursts of hundreds at fast Food regrowth.
+  speciationThreshold: 0.145,
 };
 
 /**
@@ -213,14 +221,25 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 export const CARCASS_ENERGY_PER_MASS = 40;
 
 /**
- * The Energy at which a Boid splits off a Child (Reproduction), sharing its Energy with it, per unit
- * of its Mass (ADR 0003), so small Boids breed fast on little Energy and big ones slowly. A Spawned
+ * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
+ * other Boids need this times Mass to REPRODUCTION_MASS_EXPONENT (ADR 0011). A Spawned
  * Boid starts with half of what it needs, as a Child does. With DIGESTION_PER_UPKEEP it sets how fast
  * Boids breed: a well-fed Mass 1 Boid makes up that half from what it nets each tick of Digestion,
  * DIGESTION_PER_UPKEEP − 1 times its Upkeep. Low enough that a default World's Boid reproduces many
  * times in ten minutes.
  */
 export const REPRODUCTION_ENERGY_PER_MASS = 60;
+
+/**
+ * The power of Mass that the Energy needed for Reproduction grows with (ADR 0011). Below 1, as
+ * Digestion and the Mass-scaled part of living cost grow with LIVING_MASS_EXPONENT, so a small Boid
+ * no longer breeds proportionally faster on the same Food, and so no longer evolves faster. A full
+ * store does not last the same time at every size: Power's share of living cost is the same at any
+ * Mass (POWER_MASS_EXPONENT), so it weighs more on a small Boid's store, and a big Boid's lasts
+ * longer. At Mass 1 any value gives today's REPRODUCTION_ENERGY_PER_MASS. The retune may move it
+ * between 0.75 and 1.
+ */
+export const REPRODUCTION_MASS_EXPONENT = 0.75;
 
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
@@ -250,18 +269,31 @@ export const PLAIN_FLAT_TRAIT_COSTS = 50 * 0.0001 + ((4 * Math.PI) / 3) * 0.001 
 export const LIVING_ENERGY_PER_MASS = 0.018 + PLAIN_FLAT_TRAIT_COSTS;
 
 /**
- * The share of a Boid's living cost that grows with its Power (ADR 0010): the rest is the same at
- * any Power. A Boid's living cost is scaled by (1 − this) + this × Power / PLAIN_POWER, so a Boid of
- * Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat Sight and Bite costs'
- * share of a plain Boid's living cost, which Power's share took over.
+ * The share of a Mass 1 Boid's living cost that grows with its Power (ADR 0010): the rest is the
+ * same at any Power. A Boid of Mass m and Power P pays, each tick (ADR 0011),
+ *
+ *   LIVING_ENERGY_PER_MASS × ((1 − this) × m^LIVING_MASS_EXPONENT
+ *                            + this × m^POWER_MASS_EXPONENT × P / PLAIN_POWER),
+ *
+ * so a Mass 1 Boid of Power 100 pays LIVING_ENERGY_PER_MASS's whole rate. It starts as the flat
+ * Sight and Bite costs' share of a plain Boid's living cost, which Power's share took over.
  */
 export const POWER_SHARE_OF_LIVING = PLAIN_FLAT_TRAIT_COSTS / LIVING_ENERGY_PER_MASS;
 
 /**
- * The power of Mass that living costs grow with. Below 1, like real metabolic scaling, so small
- * Boids are cheap to keep alive and a big Boid's Energy Capacity outlasts its upkeep in a famine.
+ * The power of Mass that living costs, Power's share aside, grow with. Below 1, like real metabolic
+ * scaling, so small Boids are cheap to keep alive. While REPRODUCTION_MASS_EXPONENT equals it, a
+ * Boid's store grows with Mass as this part of living cost does, so this part gives a big Boid no
+ * edge in a famine: what edge it has comes from Power's share, the same at any Mass.
  */
 export const LIVING_MASS_EXPONENT = 0.75;
+
+/**
+ * The power of Mass that Power's share of living cost grows with (ADR 0011). 0: a Rating costs the
+ * same Energy at any size, as the absolute speed, Sight and Bite it gives are the same at any size.
+ * At Mass 1 any value gives today's cost. The retune may raise it towards LIVING_MASS_EXPONENT.
+ */
+export const POWER_MASS_EXPONENT = 0;
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
@@ -299,9 +331,19 @@ export const GUT_CAPACITY_DIGESTION_TICKS = 400;
  * The ticks a whole Mouthful holds a Boid still, per unit of Mass raised to
  * EATING_TIME_MASS_EXPONENT (ADR 0005), so a Mass 1 Boid eats a default Food in
  * DEFAULT_FOOD_RICHNESS_MOUTHFULS of these. A part Mouthful, cut short by its Gut or by what is
- * left, holds it for that part of the time.
+ * left, holds it for the whole fixed part (EATING_TIME_FIXED_SHARE) and that part of the rest.
  */
 export const EATING_TIME_TICKS_PER_MASS = 10;
+
+/**
+ * The share of a Mass-1 Boid's whole Eating Time that is fixed, the same at any Mass, and paid in
+ * full by every Mouthful, even one cut short (ADR 0011). A small Boid at a bush pays it on each of
+ * its many tiny Mouthfuls; a big Boid on crumbs pays it for each scrap. So crumbs favour small Boids,
+ * bushes big ones, and Food of a few Mouthfuls a medium one. At a bush, the Energy taken in per
+ * tick of eating, against Upkeep, peaks at Mass (share / (1 − share))²: Mass 1 at a half, 2.25 at
+ * 0.6, where the size-balance retune set it, so bushes lean to Boids bigger than plain.
+ */
+export const EATING_TIME_FIXED_SHARE = 0.6;
 
 /**
  * The power of Mass that Eating Time grows with. Below 1, the power Mouthfuls grow with, so a big
@@ -441,6 +483,14 @@ export const ALIGNMENT_PER_HERDING = 0.8;
  */
 export const SIZE_BANDS = { similarWithin: 0.05, distinctFrom: 0.2 };
 
+/**
+ * Where the Food bands meet, in the eater's own Mouthfuls of a Food's Food Richness (ADR 0011): below
+ * smallBelowMouthfuls a Food is small Food, above richAboveMouthfuls rich Food, blending smoothly
+ * between (smoothstep, as SIZE_BANDS do). In its own Mouthfuls, the same crumb is a meal to a small
+ * Boid and a scrap to a big one.
+ */
+export const FOOD_BANDS = { smallBelowMouthfuls: 1, richAboveMouthfuls: 4 } as const;
+
 /** How far ahead, in World units, a Boid watches for Obstacles and Walls to steer around. */
 export const AVOIDANCE_LOOKAHEAD = 50;
 
@@ -468,8 +518,13 @@ export const DEFAULT_SPECIES = { name: "Flock", colour: "#7fd4ff" } as const;
 /** A rich "bush" Patch's Food, in a Mass 1 Boid's Mouthfuls: a meal a big Boid stands at. */
 const BUSH_RICHNESS_MOUTHFULS = 10;
 
-/** A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a Mouthful for a small Boid. */
-const CRUMB_RICHNESS_MOUTHFULS = 0.5;
+/**
+ * A poor Patch's Food, in a Mass 1 Boid's Mouthfuls: a crumb, a whole Mouthful only for a Boid of a
+ * quarter of that Mass. Lowered from half a Mouthful in the size-balance retune: with the fixed part
+ * of Eating Time paid on every scrap, smaller crumbs leave a medium Boid less on them for its time,
+ * so mixed Food can hold a small Species beside a big one.
+ */
+const CRUMB_RICHNESS_MOUTHFULS = 0.25;
 
 /**
  * Fertile Ground's Food, in a Mass 1 Boid's Mouthfuls: crumbs, as a poor Patch grows, so that the
@@ -549,7 +604,8 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: 1,
-  foodAttitude: 0,
+  smallFoodAttitude: 0,
+  richFoodAttitude: 0,
   carcassAttitude: 1,
   // A light chase, under a third of its pull towards Carcasses: it closes on prey it meets without
   // diving into a herd, every Boid of which Bites back (ADR 0006). Chasing as hard as it heads for
@@ -677,12 +733,11 @@ export const CANYONS_LAYOUT = {
    */
   foodClearance: OBSTACLE_CLEARANCE + TRAIT_BOUNDS.size.max,
   /**
-   * How many Valleys grow crumbs: the rest grow bushes. Like Classic, most of the Food's Energy is
-   * in rich bushes for big Boids that stand and eat, and some is in crumbs for fast searchers.
+   * The Mouthfuls of every Valley's Food: medium Food, the painting default, so that a medium
+   * Species can take all of it. Crumbs lean to small Boids and bushes to big ones; Canyons leans to
+   * neither.
    */
-  poorValleys: 1,
-  richFoodMouthfuls: BUSH_RICHNESS_MOUTHFULS,
-  poorFoodMouthfuls: CRUMB_RICHNESS_MOUTHFULS,
+  foodMouthfuls: DEFAULT_FOOD_RICHNESS_MOUTHFULS,
 } as const;
 
 /**

@@ -6,13 +6,14 @@ import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
-import { thicketSpeedFractionOf } from "./mass";
+import { mouthfulOf, thicketSpeedFractionOf } from "./mass";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { isFree, OBSTACLE_EDGE_GAP, obstacleContaining, type Obstacle } from "./obstacles";
 import type { Random } from "./random";
 import {
   createSighting,
   createViewer,
+  findFoodInSight,
   findNearestInSight,
   seesPoint,
   type Sighting,
@@ -96,6 +97,7 @@ export function steerBoids(world: SteeringWorld): void {
     sightRange: sightRanges,
     sightConeWidthRadians: sightConeWidths,
     maxTurnRadiansPerTick,
+    mass: masses,
   } = boids;
   const { width, height, wraparound } = bounds;
   let cutShort = 0;
@@ -210,12 +212,24 @@ export function steerBoids(world: SteeringWorld): void {
         desire.y += attitudeY;
         desire.steered = true;
       }
-      // Of Food and Carcasses, only the nearest in Sight pulls, so a Boid heads for one at a time
-      // rather than for the middle of a Patch, and a full Patch pulls no harder than a single Food.
-      // A Boid skips the Carcasses of its own Species, since it never eats them.
-      const foodAttitude = traits[traitBase + TRAIT_INDEX.foodAttitude] ?? 0;
-      if (foodAttitude !== 0 && findNearestInSight(food, viewer, bounds, sighting)) {
-        pull(desire, foodAttitude, sighting);
+      // Of Food and Carcasses, only one in Sight pulls, so a Boid heads for one at a time rather
+      // than for the middle of a Patch, and a full Patch pulls no harder than a single Food. Of the
+      // Food, it is the one its Food bands draw it to most (`findFoodInSight`); of the Carcasses,
+      // the nearest. A Boid skips the Carcasses of its own Species, since it never eats them.
+      const smallFoodAttitude = traits[traitBase + TRAIT_INDEX.smallFoodAttitude] ?? 0;
+      const richFoodAttitude = traits[traitBase + TRAIT_INDEX.richFoodAttitude] ?? 0;
+      if (smallFoodAttitude !== 0 || richFoodAttitude !== 0) {
+        const attitudeTowardsFood = findFoodInSight(
+          food,
+          viewer,
+          bounds,
+          smallFoodAttitude,
+          richFoodAttitude,
+          mouthfulOf(masses[i] ?? 0),
+          sighting,
+        );
+        // A Food it ignores doesn't steer it at all, as no Food in Sight doesn't.
+        if (attitudeTowardsFood !== 0) pull(desire, attitudeTowardsFood, sighting);
       }
       const carcassAttitude = traits[traitBase + TRAIT_INDEX.carcassAttitude] ?? 0;
       if (carcassAttitude !== 0 && findNearestInSight(carcasses, viewer, bounds, sighting)) {

@@ -146,7 +146,7 @@ describe("Eating Time", () => {
     expect(big.taken / big.heldTicks).toBeGreaterThan(small.taken / small.heldTicks);
   });
 
-  it("holds a Boid for only the part of its Eating Time that a part Mouthful is of a whole one", () => {
+  it("holds a Boid for the whole fixed part of its Eating Time and its share of the rest, for a part Mouthful", () => {
     const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     // A Food of two Mouthfuls, and one of half a Mouthful, which it eats in one go.
     const whole = firstMouthful({}, 2 * mouthful);
@@ -154,8 +154,34 @@ describe("Eating Time", () => {
 
     expect(whole.taken).toBeCloseTo(mouthful, 9);
     expect(half.taken).toBeCloseTo(mouthful / 2, 9);
-    expect(whole.heldTicks).toBeGreaterThan(4);
-    expect(Math.abs(half.heldTicks - whole.heldTicks / 2)).toBeLessThanOrEqual(1);
+    // A Mass-1 Boid's whole Eating Time stays 10 ticks: 5 fixed and 5 that scale.
+    expect(Math.abs(whole.heldTicks - 10)).toBeLessThanOrEqual(1);
+    expect(Math.abs(half.heldTicks - (5 + 5 / 2))).toBeLessThanOrEqual(1);
+  });
+
+  it("holds even the smallest Boid for the whole fixed part on a sliver of Food, and never for a negative time", () => {
+    // The poorest Food is 0.1 of a Mass-1 Mouthful, a sliver of a big Boid's, held for the fixed part and a little more.
+    const sliver = firstMouthful(BIG, 1e-6);
+    expect(sliver.taken).toBeLessThan(
+      0.05 * massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...BIG }).mouthful,
+    );
+    expect(sliver.heldTicks).toBeGreaterThanOrEqual(4);
+    expect(sliver.heldTicks).toBeLessThanOrEqual(7);
+    // The smallest Boid takes the poorest Food whole: a finite hold of at least the fixed part, within its whole Eating Time.
+    const tiny = firstMouthful({ size: 1, toughnessRating: 0 }, 1e-6);
+    expect(tiny.heldTicks).toBeGreaterThanOrEqual(4);
+    expect(tiny.heldTicks).toBeLessThanOrEqual(8);
+  });
+
+  it("makes a small Boid take in less per tick held at a bush, for its Digestion, than a plain Boid", () => {
+    // A rich Food the small Boid takes many Mouthfuls of: the fixed part weighs on each.
+    const small = firstMouthful({ size: 2, toughnessRating: 0 }, 1000);
+    const plain = firstMouthful({ toughnessRating: 0 }, 1000);
+    const smallLaws = massLawsOf({ ...PLAIN_HERBIVORE_SEED, size: 2, toughnessRating: 0 });
+    const plainLaws = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
+    expect(small.taken / small.heldTicks / smallLaws.digestionEnergyPerTick).toBeLessThan(
+      plain.taken / plain.heldTicks / plainLaws.digestionEnergyPerTick,
+    );
   });
 
   it("charges a held Boid nothing for moving", () => {
@@ -227,7 +253,13 @@ describe("a Bite on an eating Boid", () => {
   } as const;
   // Bigger than the grazer, so its smaller Attitude makes it chase it, and slow, so it stays touching
   // the grazer it starts just behind. It ignores Food.
-  const BITER: Partial<Genome> = { size: 6, speedRating: 0, smallerAttitude: 5, foodAttitude: 0 };
+  const BITER: Partial<Genome> = {
+    size: 6,
+    speedRating: 0,
+    smallerAttitude: 5,
+    smallFoodAttitude: 0,
+    richFoodAttitude: 0,
+  };
 
   /**
    * A grazer of `genome` placed on a lone Food, with or without a biter of `biterGenome` touching it
@@ -302,7 +334,8 @@ describe("Eating Time and hunting", () => {
               size: 5,
               diet: 1,
               smallerAttitude: 5,
-              foodAttitude: 0,
+              smallFoodAttitude: 0,
+              richFoodAttitude: 0,
               ...sightOf(100, Math.PI / 2),
             },
           },

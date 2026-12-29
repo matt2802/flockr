@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type FoodPatch, type Genome, type InitialConditions } from ".";
+import {
+  createWorld,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  type FoodPatch,
+  type Genome,
+  type InitialConditions,
+} from ".";
 
 const EAST = 0;
 
@@ -32,15 +39,18 @@ function ticksToFirstChild(world: ReturnType<typeof createWorld>, limit = 5000):
 }
 
 describe("Reproduction threshold", () => {
-  it("lets a smaller Boid reproduce sooner than a bigger one on the same Food", () => {
+  it("lets a smaller Boid reproduce no more than a few times sooner than a bigger one on the same Food", () => {
     const small = ticksToFirstChild(lone(SMALL, feast));
     const big = ticksToFirstChild(lone(BIG, feast));
 
     expect(small).toBeLessThan(Infinity);
-    expect(small).toBeLessThan(big);
+    expect(big).toBeLessThan(Infinity);
+    // 16 times the Mass, yet the wait differs far less than the Mass does.
+    expect(big / small).toBeLessThan(4);
+    expect(small / big).toBeLessThan(4);
   });
 
-  it("starts a Child with Energy in proportion to its parent's Mass", () => {
+  it("starts a Child with Energy growing with its parent's Mass to the power 0.75", () => {
     /** The Energy the first Child of a lone Boid of `genome`, fed on a feast, is born with. */
     const firstChildEnergy = (genome: Partial<Genome>) => {
       const world = lone(genome, feast);
@@ -52,7 +62,7 @@ describe("Reproduction threshold", () => {
     const big = firstChildEnergy(BIG);
 
     expect(small).toBeGreaterThan(0);
-    expect(big / small).toBeCloseTo(16, 0);
+    expect(big / small).toBeCloseTo(8, 0); // 16 ** 0.75
   });
 
   it("starts a Spawned Boid of any size short of it, with more Energy the bigger it is", () => {
@@ -127,5 +137,25 @@ describe("a famine", () => {
 
     expect(small.snapshot().boids).toHaveLength(0);
     expect(big.snapshot().boids.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the Energy Reproduction needs", () => {
+  it("grows with Mass as Digestion does, so a small Boid breeds no faster for its size", () => {
+    const small = massLawsOf({ ...PLAIN_HERBIVORE_SEED, size: 2, toughnessRating: 0 });
+    const plain = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
+    // Ticks of full Digestion to earn the Energy to reproduce: the same at Mass 1/4 as at Mass 1.
+    expect(small.reproductionEnergy / small.digestionEnergyPerTick).toBeCloseTo(
+      plain.reproductionEnergy / plain.digestionEnergyPerTick,
+      6,
+    );
+    expect(plain.reproductionEnergy).toBeCloseTo(60, 9); // unchanged at Mass 1
+  });
+
+  it("lets every Boid hold the Energy it needs to reproduce, at the smallest and largest sizes", () => {
+    for (const size of [1, 15]) {
+      const laws = massLawsOf({ ...PLAIN_HERBIVORE_SEED, size, toughnessRating: 0 });
+      expect(laws.energyCapacity).toBeGreaterThanOrEqual(laws.reproductionEnergy);
+    }
   });
 });

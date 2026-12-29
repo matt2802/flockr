@@ -68,9 +68,14 @@ export const TRAIT_NAMES = [
    */
   "dietAttitude",
   /**
-   * Attitude towards the nearest Food it can see. Only a Boid that chases Food (positive) eats it.
+   * Attitude towards small Food (a Food band): Food whose Food Richness is under about one of the
+   * Boid's own Mouthfuls. A Boid's Attitude towards a Food blends its two Food bands by that Food's
+   * Food Richness in its own Mouthfuls (`foodBandAttitudeOf`), and it eats only Food that blend
+   * chases (positive).
    */
-  "foodAttitude",
+  "smallFoodAttitude",
+  /** Attitude towards rich Food (a Food band): Food holding several of the Boid's own Mouthfuls. */
+  "richFoodAttitude",
   /**
    * Attitude towards the nearest Carcass it can see, other than its own Species'. Only a Boid that
    * chases Carcasses (positive) eats them.

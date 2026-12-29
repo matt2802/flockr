@@ -6,6 +6,7 @@ import {
   type TargetSource,
 } from "./eating";
 import { leaveFertileGround, type FoodSupply } from "./food";
+import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import { SIGHT_CELL_SIZE } from "./sight";
 import type { FertileGroundTally } from "./tallies";
@@ -126,8 +127,12 @@ export const CARCASS_SOURCE: TargetSource<CarcassSupply> = {
   ...CARCASS_EATING,
   speciesOf: (supply) => supply.species,
   killedByOf: (supply) => supply.killedBy,
-  nearestReached(supply, x, y, size, species, bounds) {
+  nearestReached(supply, eaters, i, bounds) {
     const { x: carcassXs, y: carcassYs, species: carcassSpecies, size: sizes, grid } = supply;
+    const x = eaters.x[i] ?? 0;
+    const y = eaters.y[i] ?? 0;
+    const size = eaters.traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0;
+    const species = eaters.species[i] ?? 0;
     let nearest = -1;
     let nearestGap = 0;
     const candidates = grid.collectNear(x, y, size + supply.largestSize, bounds.wraparound);

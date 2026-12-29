@@ -1,5 +1,6 @@
 import { growFloat64, growInt32 } from "./buffers";
-import { foodShareOf, TRAIT_INDEX } from "./genome";
+import { foodBandAttitudeOf, mayChaseFood } from "./attitudes";
+import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import {
   blobOf,
   clamp,
@@ -11,7 +12,7 @@ import {
   type Disc,
 } from "./geometry";
 import { createMouthfulLedger, type MouthfulLedger, type TargetSource } from "./eating";
-import { foodRichnessOfMouthfuls } from "./mass";
+import { foodRichnessOfMouthfuls, mouthfulOf } from "./mass";
 import { createNeighbourGrid, type NeighbourGrid } from "./neighbourGrid";
 import type { Random } from "./random";
 import { SIGHT_CELL_SIZE } from "./sight";
@@ -549,16 +550,25 @@ export function indexFood(supply: FoodSupply): void {
 }
 
 /**
- * Food as eating sees it (ADR 0005). A Boid whose Attitude towards Food is to chase eats the
- * nearest Food it touches, whatever its Species, keeping the herbivore end of its Diet's curve. A
- * Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
+ * Food as eating sees it (ADR 0005). A Boid eats the nearest Food it touches towards which its Food
+ * bands' blended Attitude is to chase (`foodBandAttitudeOf`), whatever its Species, keeping the
+ * herbivore end of its Diet's curve: a Food it ignores or flees it leaves, even with another it
+ * chases out of reach. A Food eaten to nothing goes at once, and its Patch's Energy is totalled
+ * afresh.
  */
 export const FOOD_SOURCE: TargetSource<FoodSupply> = {
-  attitudeTrait: TRAIT_INDEX.foodAttitude,
+  mayChase: mayChaseFood,
   shareOf: foodShareOf,
-  nearestReached(supply, x, y, size, _species, bounds) {
-    const { x: foodXs, y: foodYs, grid } = supply;
-    const reach = size + FOOD_RADIUS;
+  nearestReached(supply, eaters, i, bounds) {
+    const { x: foodXs, y: foodYs, grid, energyWhenGrown } = supply;
+    const { traits } = eaters;
+    const traitBase = i * TRAIT_COUNT;
+    const x = eaters.x[i] ?? 0;
+    const y = eaters.y[i] ?? 0;
+    const smallFoodAttitude = traits[traitBase + TRAIT_INDEX.smallFoodAttitude] ?? 0;
+    const richFoodAttitude = traits[traitBase + TRAIT_INDEX.richFoodAttitude] ?? 0;
+    const mouthful = mouthfulOf(eaters.mass[i] ?? 0);
+    const reach = (traits[traitBase + TRAIT_INDEX.size] ?? 0) + FOOD_RADIUS;
     let nearest = -1;
     let nearestSquared = reach * reach;
     const candidates = grid.collectNear(x, y, reach, bounds.wraparound);
@@ -570,6 +580,13 @@ export const FOOD_SOURCE: TargetSource<FoodSupply> = {
       const distanceSquared = dx * dx + dy * dy;
       if (distanceSquared > nearestSquared) continue;
       if (distanceSquared === nearestSquared && nearest !== -1 && k > nearest) continue;
+      const attitude = foodBandAttitudeOf(
+        smallFoodAttitude,
+        richFoodAttitude,
+        energyWhenGrown[k] ?? 0,
+        mouthful,
+      );
+      if (!(attitude > 0)) continue;
       nearest = k;
       nearestSquared = distanceSquared;
     }

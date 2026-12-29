@@ -38,7 +38,7 @@ function placed(
     speciesId,
     // No Toughness, so a Boid's Mass is set by its size alone, and no eye for Food, so a Boid
     // placed to die can't save itself by eating.
-    genome: { toughnessRating: 0, foodAttitude: 0, ...genome },
+    genome: { toughnessRating: 0, smallFoodAttitude: 0, richFoodAttitude: 0, ...genome },
     ...(energy !== undefined && { energy }),
   };
 }
@@ -190,7 +190,8 @@ describe("Fertile Ground", () => {
     // A small Carcass, so that one grazer, Spawned where it lay once its Fertile Ground has grown
     // all it holds, can eat all of it: slow and seeing all round, so it finds every crumb.
     const grazer: Partial<Genome> = {
-      foodAttitude: 3,
+      smallFoodAttitude: 3,
+      richFoodAttitude: 3,
       speedRating: 0,
       ...sightOf(40, 2 * Math.PI),
     };

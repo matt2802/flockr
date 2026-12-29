@@ -84,7 +84,8 @@ describe("World", () => {
       diet: 1,
       smallerAttitude: 3,
       biteRating: ratingOf("biteRating", 2),
-      foodAttitude: 0,
+      smallFoodAttitude: 0,
+      richFoodAttitude: 0,
       carcassAttitude: 2,
       size: 7,
     };
@@ -99,7 +100,8 @@ describe("World", () => {
             name: "Grazers",
             colour: "#7fd4ff",
             seed: {
-              foodAttitude: 2,
+              smallFoodAttitude: 2,
+              richFoodAttitude: 2,
               dietAttitude: -3,
               toughnessRating: ratingOf("toughnessRating", 1),
             },

@@ -6,6 +6,7 @@ import {
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
   DIGESTION_PER_UPKEEP,
+  EATING_TIME_FIXED_SHARE,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
   ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY,
@@ -18,6 +19,7 @@ import {
   LIGHTEST_TURN_RADIANS_PER_TICK,
   LIVING_ENERGY_PER_MASS,
   LIVING_MASS_EXPONENT,
+  POWER_MASS_EXPONENT,
   MASS_PER_SQUARE_SIZE,
   MASS_PER_TOUGHNESS,
   MOVEMENT_ENERGY_PER_MASS_SPEED_SQUARED,
@@ -25,6 +27,7 @@ import {
   PLAIN_POWER,
   POWER_SHARE_OF_LIVING,
   REPRODUCTION_ENERGY_PER_MASS,
+  REPRODUCTION_MASS_EXPONENT,
   SPEED_MASS_HALVING_TURN,
   THICKET_HALF_SLOWING_MASS,
   THICKET_MOST_SLOWING,
@@ -64,16 +67,17 @@ export function thicketSpeedFractionOf(mass: number): number {
 
 /**
  * The part of a Boid's Upkeep that is set by its Genome alone: living, which grows more slowly than
- * its Mass (ADR 0003), with a share (POWER_SHARE_OF_LIVING) that grows with its Power (ADR 0010).
- * Power's share grows with Mass as the rest does, so each point of Power costs the same share of
- * what a Boid digests, whatever its size. It is the first term of `upkeepEnergyPerTickOf`, kept
+ * its Mass (ADR 0003), plus a share (POWER_SHARE_OF_LIVING) that grows with its Power (ADR 0010).
+ * Power's share is priced in absolute Energy (ADR 0011): it grows with Mass only to
+ * POWER_MASS_EXPONENT, 0 by default, since the speed, Sight and Bite Power buys are the same at any
+ * size, so a small Boid pays as much for a Rating as a big one. At Mass 1 this is today's cost. It is the first term of `upkeepEnergyPerTickOf`, kept
  * apart only so the cache can hold it.
  */
 function livingEnergyPerTickOf(mass: number, power: number): number {
   return (
     LIVING_ENERGY_PER_MASS *
-    mass ** LIVING_MASS_EXPONENT *
-    (1 - POWER_SHARE_OF_LIVING + (POWER_SHARE_OF_LIVING * power) / PLAIN_POWER)
+    ((1 - POWER_SHARE_OF_LIVING) * mass ** LIVING_MASS_EXPONENT +
+      (POWER_SHARE_OF_LIVING * mass ** POWER_MASS_EXPONENT * power) / PLAIN_POWER)
   );
 }
 
@@ -131,11 +135,15 @@ const MOUTHFUL_ENERGY_PER_MASS =
 const GUT_CAPACITY_PER_MASS = GUT_CAPACITY_DIGESTION_TICKS * DIGESTION_ENERGY_PER_MASS;
 
 /**
- * The Energy at which a Boid of `mass` reproduces. Small Boids breed fast on little Energy; big
- * ones breed slowly but store more against a famine.
+ * The Energy at which a Boid of `mass` reproduces. It grows with Mass to REPRODUCTION_MASS_EXPONENT,
+ * as Digestion and the Mass-scaled part of living cost do (ADR 0011), so a small Boid needs less
+ * Energy in absolute terms but takes about as long to earn it as a big one, and breeds no faster
+ * for its size. A big Boid needs and stores more Energy, and its store lasts longer against a
+ * famine: Power's share of living cost is the same at any Mass, so it weighs more on a small Boid's
+ * store.
  */
 export function reproductionEnergyOf(mass: number): number {
-  return REPRODUCTION_ENERGY_PER_MASS * mass;
+  return REPRODUCTION_ENERGY_PER_MASS * mass ** REPRODUCTION_MASS_EXPONENT;
 }
 
 /** The most Energy a Boid of `mass` can hold: always above what its Reproduction needs. */
@@ -178,9 +186,21 @@ export function foodRichnessOfMouthfuls(mouthfuls: number): number {
   return mouthfuls * MASS_1_MOUTHFUL;
 }
 
-/** The ticks a whole Mouthful holds a Boid of `mass` still. */
+/** The fixed part of every Mouthful's Eating Time, in ticks: EATING_TIME_FIXED_SHARE of a Mass-1 Boid's whole one. */
+const EATING_TIME_FIXED_TICKS = EATING_TIME_FIXED_SHARE * EATING_TIME_TICKS_PER_MASS;
+
+/** The ticks a whole Mouthful holds a Boid of `mass` still: the fixed part, and the rest growing with Mass. Unchanged at Mass 1. */
 export function eatingTicksOf(mass: number): number {
-  return EATING_TIME_TICKS_PER_MASS * mass ** EATING_TIME_MASS_EXPONENT;
+  return (
+    EATING_TIME_FIXED_TICKS +
+    (EATING_TIME_TICKS_PER_MASS - EATING_TIME_FIXED_TICKS) * mass ** EATING_TIME_MASS_EXPONENT
+  );
+}
+
+/** The ticks a Mouthful of `taken`, out of a whole one of `mouthful`, holds a Boid of `mass` still: the whole fixed part, and its share of the rest. */
+export function heldTicksOf(mass: number, taken: number, mouthful: number): number {
+  const scaling = eatingTicksOf(mass) - EATING_TIME_FIXED_TICKS;
+  return EATING_TIME_FIXED_TICKS + (scaling * taken) / mouthful;
 }
 
 /** The Health a Boid of `mass` has when whole (ADR 0006). */
@@ -219,12 +239,14 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * - its healing, run every tick it is wounded (a power of Mass).
  *
  * The rest are worked out from the cached Mass where they are read. Most are one multiplication
- * (Reproduction Energy, Energy Capacity, Gut capacity, the Mouthful, maximum Health, the Energy it
- * is worth at Death), which costs about what reading a buffer does, and every cached buffer has to
- * be grown and copied as Boids are added and die. Eating Time is a power but is read once per
- * Mouthful, not every tick, and Thicket's slowing is read only for the Boids in Thicket. Either
- * way a law gives the same number cached or not, since both are worked out by the same law from
- * the same Mass.
+ * (Gut capacity, the Mouthful, maximum Health, the Energy it is worth at Death), which costs about
+ * what reading a buffer does, and every cached buffer has to be grown and copied as Boids are added
+ * and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
+ * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
+ * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
+ * shows the cost matters. Eating Time is a power but is read once per Mouthful, not every tick, and
+ * Thicket's slowing is read only for the Boids in Thicket. Either way a law gives the same number
+ * cached or not, since both are worked out by the same law from the same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;
