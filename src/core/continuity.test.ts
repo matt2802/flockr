@@ -11,7 +11,9 @@ import {
 
 // The neutral values of the Movement and Drives Traits: cruise at the full Sprint speed, chase at
 // any Hunger, and ignore Alarm and Confidence. A Boid with all four moves as Boids did before them.
+// Feeding style 1, the kill end, is today's Bite.
 const NEUTRAL: Partial<Genome> = {
+  feedingStyle: 1,
   cruiseSpeed: 1,
   hungerThreshold: 0,
   alarmResponse: 0,

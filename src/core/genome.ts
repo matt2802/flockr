@@ -66,6 +66,11 @@ export const TRAIT_NAMES = [
    * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
+  /**
+   * Feeding style: how a Bite splits, after Toughness, between drinking the victim's Energy (0)
+   * and taking its Health (1). Free, outside Power.
+   */
+  "feedingStyle",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
   // like a Flocking Rule weight.
   /**

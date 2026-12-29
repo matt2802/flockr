@@ -308,6 +308,15 @@ describe("the Movement and Drives Traits", () => {
   });
 });
 
+describe("Feeding style", () => {
+  it("starts both Plain Seeds near the kill end of Feeding style, never on it", () => {
+    for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
+      expect(seed.feedingStyle).toBeGreaterThan(0.9);
+      expect(seed.feedingStyle).toBeLessThan(1);
+    }
+  });
+});
+
 describe("Starting Spread", () => {
   // Every Trait well inside its bounds, so that no constraint pulls the Spawned Boids' average off
   // the Seed.
@@ -325,6 +334,7 @@ describe("Starting Spread", () => {
     confidenceResponse: 0.5,
     herding: 2,
     diet: 0.5,
+    feedingStyle: 0.5,
     smallerAttitude: 0,
     similarAttitude: -1,
     largerAttitude: 1,

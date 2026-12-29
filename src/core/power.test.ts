@@ -63,6 +63,13 @@ describe("Power", () => {
     expect(strong?.power).toBeGreaterThan(100);
   });
 
+  it("leaves Feeding style outside Power", () => {
+    const drinker = { ...PLAIN_CARNIVORE_SEED, feedingStyle: 0 };
+    const killer = { ...PLAIN_CARNIVORE_SEED, feedingStyle: 1 };
+
+    expect(physiqueOf(drinker).power).toBeCloseTo(physiqueOf(killer).power, 9);
+  });
+
   it("a Boid of more Power spends more Energy living", () => {
     // Without Toughness, so Mass 1, where Power's share is the same at any POWER_MASS_EXPONENT.
     const [plain, strong] = livingOver(

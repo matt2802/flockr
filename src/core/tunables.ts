@@ -114,6 +114,8 @@ export const DEFAULT_SEED: Genome = {
   confidenceResponse: 0.1,
   herding: 1,
   diet: 0,
+  // Near the kill end and not on it, so evolution has a slope towards drinking.
+  feedingStyle: 0.95,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -157,6 +159,7 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
+  feedingStyle: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
