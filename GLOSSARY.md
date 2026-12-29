@@ -127,7 +127,7 @@ _Avoid_: Compost, decay
 ### Evolution
 
 **Energy**:
-The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the two ways to **Death**. A **Bite** with a drink part takes some of it (**Drinking**), and a Boid drunk dry starves. Other **Bites** never take it.
+The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the ways to **Death**. A **Bite** with a drink part takes some of it (**Drinking**), and a Boid drunk dry starves. Other **Bites** never take it.
 _Avoid_: HP, fitness
 
 **Upkeep**:
@@ -383,7 +383,7 @@ A live summary of a **Species**: its population, the average and spread of its *
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
 **Tallies**:
-Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Swallows**, drinks and the Energy they moved, Boids waiting on **Gestation** with Energy to reproduce, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused, and, for each **Species**, the **Energy** it kept from **Food**, from each other Species' kills and **Carcasses**, and from **Swallowing** and **Drinking** them, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. A Species' Mouthfuls of a Carcass its own Bites made count as eating its kill, not as eating a Carcass. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds, by starvation and by being swallowed, **Mouthfuls** of each kind and the **Energy** they moved, **Swallows**, drinks and the Energy they moved, Boids waiting on **Gestation** with Energy to reproduce, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused, and, for each **Species**, the **Energy** it kept from **Food**, from each other Species' kills and **Carcasses**, and from **Swallowing** and **Drinking** them, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. A Species' Mouthfuls of a Carcass its own Bites made count as eating its kill, not as eating a Carcass. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
 _Avoid_: Stats, metrics, telemetry
 
 **In Play**:
