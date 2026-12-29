@@ -23,6 +23,7 @@ const CHASER: Partial<Genome> = {
   // Cruises at its full Sprint speed, as every Boid moved before cruising: this pins the Turning
   // Circle, not when a Boid sprints.
   cruiseSpeed: 1,
+  hungerThreshold: 0,
   size: CHASER_SIZE,
   toughnessRating: 0,
   diet: 1,

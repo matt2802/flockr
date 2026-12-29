@@ -1,3 +1,4 @@
+import { hungerOf } from "./drives";
 import { createTallies, growFoodWeb, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
 import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
@@ -308,6 +309,8 @@ export interface BoidSnapshot {
    * false if it cruised.
    */
   readonly sprinting: boolean;
+  /** The Boid's Hunger, from 0 (fed to the Energy Reproduction needs) to 1; the Gut counts. */
+  readonly hunger: number;
   /** How full the Boid's Stamina pool is, from 0 (run dry) to 1 (full). */
   readonly stamina: number;
 }
@@ -775,6 +778,7 @@ export function createWorld(conditions: InitialConditions): World {
         eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
         sprinting: boids.sprinting[i] === 1,
+        hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),
         stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
       };
     }

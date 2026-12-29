@@ -121,8 +121,14 @@ describe("Bites", () => {
     // Both cruise at their full Sprint speed, as every Boid moved before cruising, so the biter
     // spends as much on moving apart, cruising, as beside its prey, sprinting after it.
     const boids = [
-      placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1 }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1), cruiseSpeed: 1 }),
+      placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1, hungerThreshold: 0 }),
+      placed(BITER, 494, 500, {
+        ...HUNTER,
+        diet: 1,
+        ...bite(1),
+        cruiseSpeed: 1,
+        hungerThreshold: 0,
+      }),
     ];
     const [preyWound, biterWound] = woundsOver(boids);
     const [preyEnergy, biterEnergy] = energyFromBites(boids);

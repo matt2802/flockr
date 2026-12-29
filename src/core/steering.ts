@@ -2,6 +2,7 @@ import { attitudeTowardsBoid } from "./attitudes";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
 import type { CarcassSupply } from "./carcasses";
+import { chaseShareOf, hungerOf } from "./drives";
 import { holdForTick, isHeld } from "./eating";
 import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
@@ -76,6 +77,12 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
   desire.steered = true;
 }
 
+/** The share of its chase pulls Boid i feels at its Hunger (`chaseShareOf`). */
+function chaseShareOfBoid(boids: BoidBuffers, i: number): number {
+  const hunger = hungerOf(boids.energy[i] ?? 0, boids.gut[i] ?? 0, boids.mass[i] ?? 0);
+  return chaseShareOf(hunger, boids.traits[i * TRAIT_COUNT + TRAIT_INDEX.hungerThreshold] ?? 0);
+}
+
 /**
  * Works out how far each Boid turns this tick: separation, alignment and cohesion from the
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
@@ -84,7 +91,9 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * the start of the tick, so the order Boids are visited in never changes the outcome. Chooses
  * whether each Boid sprints this tick: when it may (`maySprint`), isn't held by its Eating Time,
  * and its Attitudes towards other Boids pull it, chasing or fleeing, at least SPRINT_PULL_LEVEL.
- * Food, Carcasses, Thicket and the Player never make it sprint. It turns no more than the speed it
+ * Food, Carcasses, Thicket and the Player never make it sprint. Hunger fades a Boid's chase
+ * (`chaseShareOf`): the pull of the Boids it chases, of Food and of Carcasses it is drawn to, but
+ * not a flight, the Thicket or the Player. It turns no more than the speed it
  * chose allows. Notes which Boids start the tick in Thicket, for moveBoids, and counts them in the
  * Tallies, with the Boids that wanted to turn further than their Turning Circle let them.
  */
@@ -200,6 +209,15 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumY += dy;
     }
 
+    // Hunger fades a chase: the share of its chase pulls a Boid feels, worked out at most once, and
+    // only for a Boid that has some chase pull this tick. Flights are never scaled.
+    let chaseShare = -1;
+    if (chaseX !== 0 || chaseY !== 0) {
+      chaseShare = chaseShareOfBoid(boids, i);
+      chaseX *= chaseShare;
+      chaseY *= chaseShare;
+    }
+
     // Only the pull of other Boids makes a Boid sprint, chasing or fleeing, and only while it has
     // the Stamina for it and isn't eating.
     sprinting[i] =
@@ -257,12 +275,23 @@ export function steerBoids(world: SteeringWorld): void {
           mouthfulOf(masses[i] ?? 0),
           sighting,
         );
-        // A Food it ignores doesn't steer it at all, as no Food in Sight doesn't.
-        if (attitudeTowardsFood !== 0) pull(desire, attitudeTowardsFood, sighting);
+        // A Food it ignores doesn't steer it at all, as no Food in Sight doesn't. A fed Boid's
+        // pull towards Food fades like any chase; a push away from it doesn't.
+        if (attitudeTowardsFood > 0) {
+          if (chaseShare < 0) chaseShare = chaseShareOfBoid(boids, i);
+          if (chaseShare > 0) pull(desire, attitudeTowardsFood * chaseShare, sighting);
+        } else if (attitudeTowardsFood < 0) {
+          pull(desire, attitudeTowardsFood, sighting);
+        }
       }
       const carcassAttitude = traits[traitBase + TRAIT_INDEX.carcassAttitude] ?? 0;
       if (carcassAttitude !== 0 && findNearestInSight(carcasses, viewer, bounds, sighting)) {
-        pull(desire, carcassAttitude, sighting);
+        if (carcassAttitude > 0) {
+          if (chaseShare < 0) chaseShare = chaseShareOfBoid(boids, i);
+          if (chaseShare > 0) pull(desire, carcassAttitude * chaseShare, sighting);
+        } else {
+          pull(desire, carcassAttitude, sighting);
+        }
       }
       const playerAttitude = traits[traitBase + TRAIT_INDEX.playerAttitude] ?? 0;
       if (

@@ -446,6 +446,8 @@ export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 export const STAMINA_REFILL_MULTIPLE = 3;
 /** The share of a full pool a Boid whose Stamina ran dry must refill before it sprints again, so it doesn't flicker between the two, and a tired hunter gives up the chase. */
 export const STAMINA_RECOVERED_SHARE = 0.5;
+/** How far below its Hunger threshold a Boid's chase Attitudes start to fade in (smoothstep from threshold − this to threshold), so their pull never jumps, and a threshold of 0 never fades a chase. */
+export const HUNGER_FADE_WIDTH = 0.2;
 /** The pull from other Boids' Attitudes, chase or flee, that makes a Boid sprint: a third of the plain carnivore's chase, so its chase does and a faint mutated Attitude doesn't. */
 export const SPRINT_PULL_LEVEL = 0.1;
 

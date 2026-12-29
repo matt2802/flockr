@@ -16,13 +16,16 @@ const NEUTRAL: Partial<Genome> = {
   confidenceResponse: 0,
 };
 const GRAZER: Genome = { ...PLAIN_HERBIVORE_SEED, ...NEUTRAL };
+// Grazers that flee the hunters and any larger Boid, so the pull of other Boids that pushes away,
+// and not only the pull that draws in, is covered.
+const FLEEING_GRAZER: Genome = { ...GRAZER, dietAttitude: -2, largerAttitude: -1 };
 const HUNTER: Genome = { ...PLAIN_CARNIVORE_SEED, ...NEUTRAL };
 const GRAZERS = 0;
 const HUNTERS = 1;
 const TICKS = 300;
 
 /** Ten grazers in a ring round the Food Patch and three hunters just outside it, facing about. */
-function placements(): BoidPlacement[] {
+function placements(grazer: Genome): BoidPlacement[] {
   const boids: BoidPlacement[] = [];
   for (let k = 0; k < 10; k++) {
     const angle = (k / 10) * 2 * Math.PI;
@@ -31,7 +34,7 @@ function placements(): BoidPlacement[] {
       y: 300 + 60 * Math.sin(angle),
       headingRadians: angle + 1,
       speciesId: GRAZERS,
-      genome: GRAZER,
+      genome: grazer,
     });
   }
   for (let k = 0; k < 3; k++) {
@@ -48,7 +51,7 @@ function placements(): BoidPlacement[] {
 }
 
 /** Every Boid's x, y and Energy after `TICKS` ticks, in snapshot order. */
-function run(): readonly (readonly [number, number, number])[] {
+function run(grazer: Genome): readonly (readonly [number, number, number])[] {
   const world = createWorld({
     randomSeed: 7,
     width: 600,
@@ -59,7 +62,7 @@ function run(): readonly (readonly [number, number, number])[] {
       { name: "Hunters", colour: "#ff7f7f" },
     ],
     foodPatches: [{ x: 300, y: 300, radius: 80 }],
-    boids: placements(),
+    boids: placements(grazer),
   });
   world.advance(TICKS);
   return world.snapshot().boids.map(({ x, y, energy }) => [x, y, energy] as const);
@@ -83,17 +86,43 @@ const BEFORE_THIS_STAGE: readonly (readonly [number, number, number])[] = [
   [552.151761379831, 80.17180773446087, 5.762417415412635],
 ];
 
+// Recorded from the same code, with the grazers fleeing: the hunters chase them, and they run.
+const FLEEING_BEFORE_THIS_STAGE: readonly (readonly [number, number, number])[] = [
+  [474.0181886959666, 554.515206445329, 62.90446262805205],
+  [555.129266623928, 443.57713126695245, 50.40639395057011],
+  [543.7945936497248, 458.78115487275267, 42.03053671370857],
+  [538.7708165784026, 220.59364416606033, 55.92279877514448],
+  [555.0930402976771, 60.79258544231943, 42.03053671370857],
+  [560.3625376478731, 426.8129915581633, 55.289188746442996],
+  [557.7616626844293, 461.2762352530976, 62.96532267867268],
+  [458.72343866309603, 545.9402543394667, 42.53072665135025],
+  [397.3478175874784, 162.52887851583444, 56.94657073293714],
+  [257.8133106311906, 184.48052707096676, 32.03293435755084],
+  [542.859218310876, 415.0661647138458, 9.762417415412463],
+  [527.9874757396366, 420.9042863822735, 5.737150521575507],
+];
+
+/** Asserts every Boid's x, y and Energy are those recorded. */
+function expectRecorded(
+  now: readonly (readonly [number, number, number])[],
+  recorded: readonly (readonly [number, number, number])[],
+): void {
+  expect(now).toHaveLength(recorded.length);
+  for (let i = 0; i < now.length; i++) {
+    const [x, y, energy] = now[i] ?? [NaN, NaN, NaN];
+    const [xBefore, yBefore, energyBefore] = recorded[i] ?? [NaN, NaN, NaN];
+    expect(x).toBeCloseTo(xBefore, 6);
+    expect(y).toBeCloseTo(yBefore, 6);
+    expect(energy).toBeCloseTo(energyBefore, 6);
+  }
+}
+
 describe("continuity with the Boids before Movement and Drives", () => {
   it("a Boid with cruise speed 1, Hunger threshold 0 and both Drive responses 0 moves exactly as before this stage", () => {
-    const now = run();
+    expectRecorded(run(GRAZER), BEFORE_THIS_STAGE);
+  });
 
-    expect(now).toHaveLength(BEFORE_THIS_STAGE.length);
-    for (let i = 0; i < now.length; i++) {
-      const [x, y, energy] = now[i] ?? [NaN, NaN, NaN];
-      const [xBefore, yBefore, energyBefore] = BEFORE_THIS_STAGE[i] ?? [NaN, NaN, NaN];
-      expect(x).toBeCloseTo(xBefore, 6);
-      expect(y).toBeCloseTo(yBefore, 6);
-      expect(energy).toBeCloseTo(energyBefore, 6);
-    }
+  it("grazers that flee, with those neutral values, flee exactly as before this stage", () => {
+    expectRecorded(run(FLEEING_GRAZER), FLEEING_BEFORE_THIS_STAGE);
   });
 });

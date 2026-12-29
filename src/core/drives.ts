@@ -1,0 +1,26 @@
+import { reproductionEnergyOf } from "./mass";
+import { HUNGER_FADE_WIDTH } from "./tunables";
+
+// Drives: values a Boid feels from its own condition or its surroundings, which scale how hard
+// other pulls steer it. Each is a scalar law; steering applies them.
+
+/**
+ * Hunger: 1 − (energy + gut) / reproductionEnergyOf(mass), clamped to 0–1. The Gut counts, so a
+ * Boid that has just filled it is fed.
+ */
+export function hungerOf(energy: number, gut: number, mass: number): number {
+  const hunger = 1 - (energy + gut) / reproductionEnergyOf(mass);
+  return hunger < 0 ? 0 : hunger > 1 ? 1 : hunger;
+}
+
+/**
+ * The share of its chase Attitudes' pull a Boid of this Hunger feels:
+ * smoothstep(threshold − HUNGER_FADE_WIDTH, threshold, hunger). A threshold of 0 gives 1 at every
+ * Hunger, so the chase never fades.
+ */
+export function chaseShareOf(hunger: number, hungerThreshold: number): number {
+  const t = (hunger - (hungerThreshold - HUNGER_FADE_WIDTH)) / HUNGER_FADE_WIDTH;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return t * t * (3 - 2 * t);
+}
