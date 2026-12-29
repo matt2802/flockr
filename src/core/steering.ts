@@ -7,6 +7,7 @@ import type { FoodSupply } from "./food";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { clamp, wrapAngle } from "./geometry";
 import { mouthfulOf, thicketSpeedFractionOf } from "./mass";
+import { maxTurnOf, maySprint, speedMovedOf } from "./movement";
 import type { NeighbourGrid } from "./neighbourGrid";
 import { isFree, OBSTACLE_EDGE_GAP, obstacleContaining, type Obstacle } from "./obstacles";
 import type { Random } from "./random";
@@ -28,8 +29,13 @@ import {
   OBSTACLE_CLEARANCE,
   SEPARATION_RANGE,
   SEPARATION_WEIGHT,
+  SPRINT_PULL_LEVEL,
   WALL_AVOIDANCE_WEIGHT,
 } from "./tunables";
+
+// A pull from other Boids at least SPRINT_PULL_LEVEL long makes a Boid sprint; squared, to compare
+// with a squared length.
+const SPRINT_PULL_LEVEL_SQUARED = SPRINT_PULL_LEVEL * SPRINT_PULL_LEVEL;
 
 /** Where the Player is, kept as plain fields the hot path can read without allocating. */
 export interface PlayerState {
@@ -75,9 +81,12 @@ function pull(desire: Desire, attitude: number, sighting: Sighting): void {
  * flockmates (Boids of its own Species) in its Sight, its Attitudes towards the other Boids, the
  * nearest Food, the nearest Carcass, the Player and the Thicket it sees, pushed away from nearby
  * Walls, and overruled by an Obstacle in its path. Every Boid steers from the Boids as they were at
- * the start of the tick, so the order Boids are visited in never changes the outcome. Notes which
- * Boids start the tick in Thicket, for moveBoids, and counts them in the Tallies, with the Boids
- * that wanted to turn further than their Turning Circle let them.
+ * the start of the tick, so the order Boids are visited in never changes the outcome. Chooses
+ * whether each Boid sprints this tick: when it may (`maySprint`), isn't held by its Eating Time,
+ * and its Attitudes towards other Boids pull it, chasing or fleeing, at least SPRINT_PULL_LEVEL.
+ * Food, Carcasses, Thicket and the Player never make it sprint. It turns no more than the speed it
+ * chose allows. Notes which Boids start the tick in Thicket, for moveBoids, and counts them in the
+ * Tallies, with the Boids that wanted to turn further than their Turning Circle let them.
  */
 export function steerBoids(world: SteeringWorld): void {
   const { boids, sightGrid: grid, obstacles, thickets, food, carcasses, player, bounds } = world;
@@ -96,7 +105,7 @@ export function steerBoids(world: SteeringWorld): void {
     traits,
     sightRange: sightRanges,
     sightConeWidthRadians: sightConeWidths,
-    maxTurnRadiansPerTick,
+    sprinting,
     mass: masses,
   } = boids;
   const { width, height, wraparound } = bounds;
@@ -145,9 +154,12 @@ export function steerBoids(world: SteeringWorld): void {
     let offsetSumX = 0;
     let offsetSumY = 0;
 
-    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it.
-    let attitudeX = 0;
-    let attitudeY = 0;
+    // The pull of the other Species' Boids in Sight, each by the Boid's Attitude towards it: the
+    // Boids it chases pull it towards them, and the Boids it flees push it away.
+    let chaseX = 0;
+    let chaseY = 0;
+    let fleeX = 0;
+    let fleeY = 0;
 
     const candidates = grid.collectNear(x, y, sightRange, wraparound);
     for (let c = 0; c < candidates; c++) {
@@ -164,8 +176,13 @@ export function steerBoids(world: SteeringWorld): void {
       if (!ownSpecies) {
         // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
         const attitude = attitudeTowardsBoid(boids, i, j);
-        attitudeX += (attitude * dx) / distance;
-        attitudeY += (attitude * dy) / distance;
+        if (attitude > 0) {
+          chaseX += (attitude * dx) / distance;
+          chaseY += (attitude * dy) / distance;
+        } else if (attitude < 0) {
+          fleeX += (attitude * dx) / distance;
+          fleeY += (attitude * dy) / distance;
+        }
         continue;
       }
 
@@ -182,6 +199,18 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumX += dx;
       offsetSumY += dy;
     }
+
+    // Only the pull of other Boids makes a Boid sprint, chasing or fleeing, and only while it has
+    // the Stamina for it and isn't eating.
+    sprinting[i] =
+      maySprint(boids, i) &&
+      !isHeld(boids, i) &&
+      (chaseX * chaseX + chaseY * chaseY >= SPRINT_PULL_LEVEL_SQUARED ||
+        fleeX * fleeX + fleeY * fleeY >= SPRINT_PULL_LEVEL_SQUARED)
+        ? 1
+        : 0;
+    const attitudeX = chaseX + fleeX;
+    const attitudeY = chaseY + fleeY;
 
     const avoidHeading = obstacleAvoidanceHeading(obstacles, x, y, forwardX, forwardY);
     let desiredHeading: number;
@@ -273,7 +302,7 @@ export function steerBoids(world: SteeringWorld): void {
     // However it wants to turn, a Boid turns no more than its Turning Circle allows, even to avoid
     // a Wall or an Obstacle: moveBoids keeps it out of those when it can't turn in time.
     const turn = wrapAngle(desiredHeading - heading);
-    const maxTurn = maxTurnRadiansPerTick[i] ?? 0;
+    const maxTurn = maxTurnOf(boids, i);
     turns[i] = clamp(turn, -maxTurn, maxTurn);
     // A Boid held by its Eating Time doesn't turn at all, so its Turning Circle cuts nothing short.
     if ((turn > maxTurn || turn < -maxTurn) && !isHeld(boids, i)) cutShort++;
@@ -326,23 +355,15 @@ function obstacleAvoidanceHeading(
 }
 
 /**
- * Moves every Boid along its heading after this tick's turn and a random wander: at its full
- * speed, or, if steerBoids found it starting the tick in Thicket, at the part of it its Mass keeps
- * there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
+ * Moves every Boid along its heading after this tick's turn and a random wander: at the speed
+ * steerBoids chose for it, sprint or cruise (`speedMovedOf`), or, if steerBoids found it starting
+ * the tick in Thicket, at the part of it its Mass keeps there. Then it keeps it inside the World (reflected off Walls, or wrapped round the edges) and out
  * of every Obstacle. A Boid its Eating Time holds stands still instead, neither moving nor
  * turning, and has a tick less of it to wait (ADR 0005).
  */
 export function moveBoids(world: SteeringWorld): void {
   const { boids, obstacles, bounds, random } = world;
-  const {
-    x: xs,
-    y: ys,
-    heading: headings,
-    turn: turns,
-    inThicket,
-    sprintSpeed: speeds,
-    mass,
-  } = boids;
+  const { x: xs, y: ys, heading: headings, turn: turns, inThicket, mass } = boids;
   const { width, height, wraparound } = bounds;
   for (let i = 0; i < boids.count; i++) {
     if (holdForTick(boids, i)) continue;
@@ -350,7 +371,7 @@ export function moveBoids(world: SteeringWorld): void {
       (headings[i] ?? 0) + (turns[i] ?? 0) + (random() - 0.5) * 2 * BOID_WANDER_RADIANS_PER_TICK;
     const startX = xs[i] ?? 0;
     const startY = ys[i] ?? 0;
-    let speed = speeds[i] ?? 0;
+    let speed = speedMovedOf(boids, i);
     if (inThicket[i] === 1) speed *= thicketSpeedFractionOf(mass[i] ?? 0);
     let x = startX + Math.cos(heading) * speed;
     let y = startY + Math.sin(heading) * speed;

@@ -329,15 +329,16 @@ describe("Food bands", () => {
     const distanceTo = (at: { x: number; y: number }, to: { x: number; y: number }) =>
       Math.hypot(at.x - to.x, at.y - to.y);
 
+    // Both cruise at their full Sprint speed, as every Boid moved before cruising.
     const banded = boidAmong(
-      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 2 },
+      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 2 },
       patches,
       40,
     );
     expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(banded, crumbAt));
     // Fleeing the crumb alone doesn't take it there: the bush draws it.
     const fleeingOnly = boidAmong(
-      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 0 },
+      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 0 },
       patches,
       40,
     );

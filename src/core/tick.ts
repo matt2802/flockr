@@ -11,6 +11,7 @@ import { digest } from "./gut";
 import type { NeighbourGrid } from "./neighbourGrid";
 import type { Obstacle } from "./obstacles";
 import type { Random } from "./random";
+import { spendStamina } from "./movement";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
 import type { RunningTallies } from "./tallies";
 import type { Thickets } from "./thicket";
@@ -106,14 +107,16 @@ function bitesAndKills(world: TickWorld): void {
 }
 
 /**
- * Boids digest, spend their Upkeep and heal, and those whose Energy has run out starve. Digestion
- * comes after every kind of eating, so that what a Boid ate this Tick starts turning into Energy at
- * once, and before spending, so that it can save a Boid on its last legs.
+ * Boids digest, spend their Upkeep and heal, spend or refill their Stamina, and those whose Energy
+ * has run out starve. Digestion comes after every kind of eating, so that what a Boid ate this Tick
+ * starts turning into Energy at once, and before spending, so that it can save a Boid on its last
+ * legs. Stamina is spent with Energy, for the same tick's sprint.
  */
 function digestionSpendingAndStarving(world: TickWorld): void {
   const { boids, carcasses, tallies } = world;
   digest(boids, tallies);
   spendEnergy(boids, world.environment);
+  spendStamina(boids);
   settleStarvations(boids, carcasses, tallies, world.species);
 }
 

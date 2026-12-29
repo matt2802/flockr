@@ -102,7 +102,8 @@ function woundsOver(boids: readonly BoidPlacement[], ticks = 5): number[] {
  * Energy each Boid gained over `ticks` ticks from being beside the others, in placement order
  * (negative for Energy it lost), counting what is still in its Gut: against a run with the same
  * Boids spread far apart, which spends the same on living and moving because that charge never
- * depends on where a Boid goes.
+ * depends on where a Boid goes, as long as it moves at the same speed in both: a Boid that sprints
+ * beside the others and cruises apart from them spends more beside them.
  */
 function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
   const energies = (conditions: InitialConditions) =>
@@ -117,9 +118,11 @@ function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
 
 describe("Bites", () => {
   it("a Boid that chases a Boid it touches Bites it, taking Health and moving no Energy", () => {
+    // Both cruise at their full Sprint speed, as every Boid moved before cruising, so the biter
+    // spends as much on moving apart, cruising, as beside its prey, sprinting after it.
     const boids = [
-      placed(PREY, 500, 500, HARMLESS),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1 }),
+      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1), cruiseSpeed: 1 }),
     ];
     const [preyWound, biterWound] = woundsOver(boids);
     const [preyEnergy, biterEnergy] = energyFromBites(boids);

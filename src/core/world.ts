@@ -303,6 +303,13 @@ export interface BoidSnapshot {
    * placed Boid, its parent's plus one for a Child.
    */
   readonly lineageDepth: number;
+  /**
+   * True if the Boid sprinted this tick, at its Sprint speed, because another Boid's pull made it;
+   * false if it cruised.
+   */
+  readonly sprinting: boolean;
+  /** How full the Boid's Stamina pool is, from 0 (run dry) to 1 (full). */
+  readonly stamina: number;
 }
 
 /**
@@ -767,6 +774,8 @@ export function createWorld(conditions: InitialConditions): World {
         eating,
         eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
+        sprinting: boids.sprinting[i] === 1,
+        stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
       };
     }
     const snapshotSpecies = registry.species.map((entry, id): SpeciesSnapshot => {
