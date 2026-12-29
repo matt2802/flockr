@@ -50,7 +50,7 @@ Measured in the balance harness as (numbers are Claude's call):
 - The hot path: about 2,000 Boids at 60 ticks a second. New per-tick work must allocate nothing and use indexed loops.
 - Glossary first: every new concept gets a `GLOSSARY.md` entry before it gets a name in code (list below).
 - Laws through Mass and tunables as design ratios against a Mass-1 Boid's Upkeep (the user's standing preferences). Every number lives in `tunables.ts`.
-- **The merge gate for stages 1–3 (user):** the existing Balance Bar counts Species Families, and with one plain herbivore and one plain carnivore a World starts with exactly 2 Families, which Speciation never adds to. So for stages 1–3 the gate on every Landscape is: no seed falls to 0 Boids; more Boids the faster Food regrows, as today; and at least 2 **Species** (not Families) alive in 4 of 5 seeds. Carnivore survival and the rest of the success criteria are reported, not required, and each stage's PR compares them with the stage before. Stage 4 makes the full success criteria the gate. Carnivores may die out more often in the app mid-sprint; that is accepted rather than tuning a model that is about to be replaced.
+- **The merge gate for stages 1–3 (user):** the existing Balance Bar counts Species Families, and with one plain herbivore and one plain carnivore a World starts with exactly 2 Families, which Speciation never adds to. So for stages 1–3 the gate on every Landscape is: no seed falls to 0 Boids; more Boids the faster Food regrows, as today; and at least 2 **Species** (not Families) alive in 4 of 5 seeds. Carnivore survival and the rest of the success criteria are reported, not required, and each stage's PR compares them with the stage before. Stage 4 makes the success criteria the gate, as option C: Power within 90–110 and no Runaway size or sprint speed Trait are reported, not gated (user, 2026-12-29). Carnivores may die out more often in the app mid-sprint; that is accepted rather than tuning a model that is about to be replaced.
 
 ## Approaches
 
@@ -130,7 +130,7 @@ So there are three ways to kill: **Bites** wearing Health down (hunters, packs, 
 
 - **The Food Web, in the core:** per Species, where its Energy has recently come from: Food, kills (by the Species killed, and how many biters each kill had), drinking, swallowing and Carcasses (by the Species eaten). It is what the glossary already defines as the Food Web; stage 1 builds the data only, as Tallies or a snapshot field, whichever grows the core's interface least.
 - **Niche reading, in the harness only:** a rough Niche label for each surviving Species from its Food Web and its body (size, cruise and sprint, Stamina, herding): for instance grazer, grazer herd, swarm, hunter, pack hunter, scavenger, and later swallower, drinker, ambusher. The harness prints them per seed and judges the success criteria. **The labelling rules are fixed in stage 1, against the baseline** (Claude's call), so that later retunes can't move the goalposts. Later stages may only add labels for what didn't exist before (swallower, drinker, ambusher). Any other change to the rules is called out in that stage's PR, with the baseline run again under the new rules.
-- **The Balance Bar changes** to the stage gate (Species rather than Families) and gains the success criteria as reports from stage 1; they become the gate at stage 4.
+- **The Balance Bar changes** to the stage gate (Species rather than Families) and gains the success criteria as reports from stage 1; they become the gate at stage 4, as option C, with Power and Runaway Traits reported (user, 2026-12-29).
 
 ## Stages
 
@@ -140,7 +140,7 @@ Each stage is its own spec (`docs/superpowers/specs/`), branch (`feat/<topic>`) 
 2. **Ratings and Power.** The Genome reshaped: ratings 0–20 with the soft Power budget and the pull to the middle (new ADR reopening 0003); size bands; herding scale and fixed separation; approach and group-size Cues dropped. Movement is still a single speed here (the cruise and sprint ratings arrive in stage 3).
    - **2b. Size balance.** Ratings priced in absolute Energy, a smaller edge in Reproduction, a fixed part of Eating Time, Food bands and Landscapes that lean a size, so small, medium and big Boids are all viable (`docs/superpowers/specs/2026-12-28-size-balance-design.md`, ADR 0011).
 3. **Movement and Drives.** Cruise, sprint and Stamina; Hunger, Alarm and Confidence; and Species that split along what you can see (`docs/superpowers/specs/2026-12-29-movement-and-drives-design.md`).
-4. **Feeding and breeding.** Gestation; swallowing; feeding style from drink to kill (new ADR reopening 0006); small meals on the move and the feeding trim. The new criteria become the gate.
+4. **Feeding and breeding.** Gestation; swallowing; feeding style from drink to kill (new ADR reopening 0006); small meals on the move and the feeding trim. The new criteria become the gate, as option C, with Power and Runaway Traits reported (user, 2026-12-29). Spec: `docs/superpowers/specs/2026-12-29-feeding-and-breeding-design.md`.
 
 ## ADRs touched
 

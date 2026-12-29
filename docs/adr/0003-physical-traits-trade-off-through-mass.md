@@ -38,3 +38,5 @@ This refines ADR 0001 and does not replace it. The laws apply to every Boid alik
 _Amended in ADR 0011: reproduction Energy grows with Mass^0.75, not in proportion to Mass, so small Boids no longer breed proportionally faster._
 
 _Amended in ADR 0011: with Reproduction Energy at Mass^0.75, the Mass^0.75 part of living cost grows as a Boid's store does, so it no longer gives big Boids a famine buffer. Part of the buffer survives through Power's share of living cost, now the same at any Mass: a big Boid's full store still lasts longer against its living cost than a small one's._
+
+_Amended in stage 4 ([the Feeding and breeding spec](../superpowers/specs/2026-12-29-feeding-and-breeding-design.md)): Gestation, a new law through Mass, and no ADR of its own. After it reproduces, a Boid cannot reproduce again for a gestation time that grows with Mass as `GESTATION_TICKS × Mass^GESTATION_MASS_EXPONENT`, the exponent starting at 0.25. It is one law of the kind this ADR covers, undone by one tunable, and its effect on crashes is measured, not decided._

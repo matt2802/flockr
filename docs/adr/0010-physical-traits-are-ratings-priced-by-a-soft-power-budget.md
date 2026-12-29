@@ -39,3 +39,5 @@ _Amended in ADR 0011: Power's share of living cost is priced in absolute Energy 
 _Amended in ADR 0011: the Speciation threshold is lowered back from 0.19 to 0.145, reversing the Consequence above. With Boids no longer drifting small, 0.19 all but stopped Speciation, so no second herbivore Species could form; at 0.145 Classic founds about 19 Species a run at 1×, not hundreds._
 
 _Amended in ADR 0012: the Speciation threshold now measures how far apart a Species' two most distinct groups are, with size, Diet, sprint speed and cruise speed weighted more, not how far one Boid is from the average. On that scale it is 0.08, and the stage 3 retune kept it there: Classic founds 8.6 Species a run at 1×._
+
+_Amended in ADR 0013: Feeding style is a free Trait by the Rating test above. Neither end of it, drink or kill, is better if free, so it is not a Rating and Power does not price it: it sets which job a Bite does, while the Bite Rating, priced through Power, sets how strong the Bite is._
