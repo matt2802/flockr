@@ -3,7 +3,10 @@
 
 import type { Tallies, WorldSnapshot } from "../src/core";
 
-/** Every number the Niche rules use. Fixed in stage 1: later stages may only add roles (spec, Measurement). */
+/**
+ * Every number the Niche rules use. Fixed in stage 1: later stages may only add labels for what
+ * didn't exist before (spec, Measurement), as stage 3 adds the movement words.
+ */
 export const NICHE_RULES = {
   /** The closing stretch of a run the Food Web is read over: two minutes at normal speed. */
   windowTicks: 7_200,
@@ -23,6 +26,18 @@ export const NICHE_RULES = {
    * docs/superpowers/baselines/2026-12-27-stage-2.md.
    */
   herdingCloseness: 1.4,
+  /**
+   * A hunter or pack hunter averaging a Cruise speed below this (a share of its Sprint speed), and a
+   * Stamina Rating below a plain Boid's, is an ambusher. Provisional until the stage 3 baseline.
+   */
+  ambusherCruiseSpeed: 0.5,
+  /** A plain Boid's Stamina Rating, the default Seed's: an ambusher's average is below it. */
+  ambusherStaminaRating: 10,
+  /**
+   * A hunter or pack hunter averaging a Stamina Rating above this (a plain Boid's is 10) is an
+   * endurance hunter. Provisional until the stage 3 baseline.
+   */
+  enduranceStaminaRating: 13,
 } as const;
 
 /** What one Species ate over the closing stretch, summed over the Species it ate. */
@@ -36,13 +51,21 @@ export interface RecentFoodWeb {
 
 export type NicheRole = "grazer" | "hunter" | "pack hunter" | "scavenger" | "omnivore";
 
+/** How a hunter or pack hunter moves, when it moves unlike a plain Boid. */
+export type NicheMovement = "ambusher" | "endurance";
+
 export interface Niche {
   readonly role: NicheRole;
   readonly size: "small" | "large" | null;
   readonly herding: boolean;
   /** The average others of its own Species near each of its Boids that the herding reading came from. */
   readonly closeness: number;
-  /** "[small|large] [herding] role", e.g. "large herding grazer": two Species share a Niche when their labels match. */
+  /** "ambusher" for a slow-cruising hunter that tires quickly, "endurance" for one with a deep Stamina pool; null otherwise, and for every other role. */
+  readonly movement: NicheMovement | null;
+  /**
+   * "[small|large] [herding] [ambusher|endurance] role", e.g. "large herding grazer" or "large
+   * ambusher hunter": two Species share a Niche when their labels match.
+   */
   readonly label: string;
 }
 
@@ -119,11 +142,32 @@ export function closenessOf(
   return closeness;
 }
 
+/** How a hunter or pack hunter moves, from its average Cruise speed and Stamina Rating; null for every other role. */
+function movementOf(
+  role: NicheRole,
+  averages: { readonly cruiseSpeed: number; readonly staminaRating: number },
+): NicheMovement | null {
+  if (role !== "hunter" && role !== "pack hunter") return null;
+  const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
+  if (
+    averages.cruiseSpeed < ambusherCruiseSpeed &&
+    averages.staminaRating < ambusherStaminaRating
+  ) {
+    return "ambusher";
+  }
+  return averages.staminaRating > enduranceStaminaRating ? "endurance" : null;
+}
+
+/** What a Niche is read from besides the Food Web: a Species' averages over its living Boids. */
+export interface NicheAverages {
+  readonly mass: number;
+  readonly closeness: number;
+  readonly cruiseSpeed: number;
+  readonly staminaRating: number;
+}
+
 /** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the closing stretch. */
-export function nicheOf(
-  recent: RecentFoodWeb,
-  averages: { readonly mass: number; readonly closeness: number },
-): Niche | null {
+export function nicheOf(recent: RecentFoodWeb, averages: NicheAverages): Niche | null {
   const kept = recent.foodKept + recent.killKept + recent.carcassKept;
   if (kept <= 0) return null;
   const role = roleOf(recent, kept);
@@ -134,6 +178,7 @@ export function nicheOf(
         ? "large"
         : null;
   const herding = averages.closeness >= NICHE_RULES.herdingCloseness;
-  const label = [size, herding ? "herding" : null, role].filter(Boolean).join(" ");
-  return { role, size, herding, closeness: averages.closeness, label };
+  const movement = movementOf(role, averages);
+  const label = [size, herding ? "herding" : null, movement, role].filter(Boolean).join(" ");
+  return { role, size, herding, closeness: averages.closeness, movement, label };
 }

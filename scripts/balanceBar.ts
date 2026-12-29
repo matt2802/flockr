@@ -49,7 +49,16 @@ export const SUCCESS_CRITERIA = {
     /** ...and all within these Masses (the Niche rules' small and large lines). */
     mediumMass: { min: 0.5, max: 2 },
   },
+  foundings: {
+    /** A founded Species is judged this many ticks after founding: two minutes at normal speed. */
+    laterTicks: 7_200,
+    /** The aim, reported: at least this share of judged foundings still alive then (spec, Success). */
+    aliveShare: 0.5,
+  },
 } as const;
+
+/** Ticks in a minute at normal speed, 60 ticks a second. */
+const TICKS_PER_MINUTE = 3_600;
 
 const { randomSeeds, speciesNeeded, seedsWithSpecies, dial, mostMeanBoids } = BALANCE_BAR;
 /** The share of seeds that must keep enough Species alive, however many were run. */
@@ -62,6 +71,7 @@ const {
   powerBand,
   powerShare,
   sizeEndings,
+  foundings: foundingCriteria,
 } = SUCCESS_CRITERIA;
 
 /** What the bar reports of a Species at the end of a run: averages over its living Boids. */
@@ -75,6 +85,18 @@ export interface EndingAverages {
   readonly closeness: number;
   /** Its average Power. */
   readonly power: number;
+  /** Its average Cruise speed, as a share of its Sprint speed. */
+  readonly cruiseSpeed: number;
+  /** Its average Stamina Rating, from 0 to 20. */
+  readonly staminaRating: number;
+}
+
+/** A Species founded by Speciation during a run, and how many Boids it had a while later. */
+export interface FoundingRecord {
+  readonly foundedTick: number;
+  readonly foundingPopulation: number;
+  /** Its population SUCCESS_CRITERIA.foundings.laterTicks after founding; null when the run ended first. */
+  readonly populationLater: number | null;
 }
 
 /** A Species as a run left it: every Species the World has had, Extinct ones included. */
@@ -99,6 +121,27 @@ export interface BarRun {
   readonly boidCounts: readonly number[];
   /** Every Species the World has had, at the end of the run. */
   readonly species: readonly SpeciesEnding[];
+  /** Each Species founded by Speciation during the run, in the order founded. */
+  readonly foundings: readonly FoundingRecord[];
+}
+
+/**
+ * A Species' population at the first sample at or after `foundedTick + laterTicks`, read from its
+ * population history, whose last sample is at ⌊endTick / intervalTicks⌋ × intervalTicks; null if
+ * there is none.
+ */
+export function populationAfter(
+  history: readonly number[],
+  foundedTick: number,
+  intervalTicks: number,
+  endTick: number,
+  laterTicks: number,
+): number | null {
+  const lastSampleTick = Math.floor(endTick / intervalTicks) * intervalTicks;
+  const sampleTick = Math.ceil((foundedTick + laterTicks) / intervalTicks) * intervalTicks;
+  if (sampleTick > lastSampleTick) return null;
+  const index = history.length - 1 - (lastSampleTick - sampleTick) / intervalTicks;
+  return index < 0 ? null : (history[index] ?? null);
 }
 
 export type Verdict = "pass" | "fail" | "not checked" | "reported";
@@ -238,6 +281,12 @@ export interface SuccessReport {
   readonly runaways: Condition;
   /** Reported only: which seeds ended with a small and a big herbivore Species, and which with a medium one. */
   readonly sizeEndings: Condition;
+  /** Reported only: how many seeds split by size, by the size endings' rule. */
+  readonly sizeSplits: Condition;
+  /** Reported only: Speciations a run, the founding groups, and the share of judged foundings alive later. */
+  readonly foundings: Condition;
+  /** Reported only: the ambusher and endurance hunter Species, by their Niche labels. */
+  readonly movement: Condition;
 }
 
 /**
@@ -368,6 +417,15 @@ export function judgeSuccessCriteria(
       `${mediumSeeds.length === 0 ? "no medium endings" : `medium in ${mediumSeeds.join(", ")}`}; ` +
       `median herbivore Mass ${medianMass === null ? "none" : medianMass.toFixed(2)}`,
   };
+  const sizeSplitsLabel = `seeds split by size, at ${defaultRate}×`;
+  const sizeSplits: Condition =
+    atDefault.length === 0
+      ? notCheckedAtDefault(sizeSplitsLabel)
+      : {
+          label: sizeSplitsLabel,
+          verdict: "reported",
+          finding: `${splitSeeds.length} of ${endings.length} seeds`,
+        };
   return {
     carnivores,
     niches,
@@ -375,7 +433,55 @@ export function judgeSuccessCriteria(
     power,
     runaways: runawayCondition,
     sizeEndings: sizeEndingsCondition,
+    sizeSplits,
+    foundings: judgeFoundings(atDefault, defaultRate),
+    movement: judgeMovement(atDefault, defaultRate),
   };
+}
+
+/** The foundings finding over the runs at the default rate: only judged foundings count towards the share alive. */
+function judgeFoundings(atDefault: readonly BarRun[], defaultRate: number): Condition {
+  const { laterTicks, aliveShare } = foundingCriteria;
+  const minutes = laterTicks / TICKS_PER_MINUTE;
+  const label = `Species founded as groups, ${aliveShare * 100}% alive ${minutes} minutes later, at ${defaultRate}×`;
+  if (atDefault.length === 0) return notCheckedAtDefault(label);
+  const all = atDefault.flatMap((run) => run.foundings);
+  const perRun = `${(all.length / atDefault.length).toFixed(1)} Speciations a run`;
+  if (all.length === 0) return { label, verdict: "reported", finding: `${perRun}; no foundings` };
+  const groups = all.map(({ foundingPopulation }) => foundingPopulation);
+  const groupLine = `founding groups median ${median(groups)}, smallest ${Math.min(...groups)}`;
+  const judged = all.flatMap(({ populationLater }) =>
+    populationLater === null ? [] : [populationLater],
+  );
+  const alive = judged.filter((population) => population > 0).length;
+  const aliveLine =
+    judged.length === 0
+      ? "none judged, every founding too late in the run"
+      : `${alive} of ${judged.length} alive ${minutes} minutes later (${Math.round((100 * alive) / judged.length)}%)`;
+  return { label, verdict: "reported", finding: `${perRun}; ${groupLine}; ${aliveLine}` };
+}
+
+/** The ambusher and endurance hunter Species living at the end of the runs at the default rate. */
+function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condition {
+  const label = `ambusher and endurance hunter Species, at ${defaultRate}×`;
+  if (atDefault.length === 0) return notCheckedAtDefault(label);
+  const seeds = atDefault.flatMap((run) => {
+    const moving = nichesAtEnd(run.species).filter(({ niche }) => niche.movement !== null);
+    return moving.length === 0 ? [] : [{ seed: run.seed, moving }];
+  });
+  const all = seeds.flatMap(({ moving }) => moving);
+  const count = (movement: Niche["movement"]): number =>
+    all.filter(({ niche }) => niche.movement === movement).length;
+  const counts =
+    `${count("ambusher")} ambusher and ${count("endurance")} endurance hunter Species, ` +
+    `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
+  const named = seeds
+    .map(
+      ({ seed, moving }) =>
+        `seed ${seed} ${moving.map(({ name, niche }) => `${name} (${niche.label})`).join(", ")}`,
+    )
+    .join("; ");
+  return { label, verdict: "reported", finding: named ? `${counts}: ${named}` : counts };
 }
 
 /** The distinct Niche labels, sorted. */

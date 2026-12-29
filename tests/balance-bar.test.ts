@@ -5,11 +5,14 @@ import {
   judgeBalanceBar,
   judgeSuccessCriteria,
   nichesAtEnd,
+  populationAfter,
   sizeEndingsOf,
+  SUCCESS_CRITERIA,
   type BarRun,
+  type FoundingRecord,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
-import type { RecentFoodWeb } from "../scripts/niches";
+import { NICHE_RULES, type RecentFoodWeb } from "../scripts/niches";
 import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
@@ -21,6 +24,8 @@ const AVERAGES = {
   thicketAttitude: 0,
   closeness: 0,
   power: 100,
+  cruiseSpeed: 0.9,
+  staminaRating: 10,
 };
 
 /** A Species created with the World, alive with `population` Boids. */
@@ -50,9 +55,14 @@ const BOTH_ALIVE = [created(0, "Coral", 200), created(1, "Blue", 30)];
 /** Coral alone: Blue is Extinct. */
 const CORAL_ALONE = [created(0, "Coral", 200), created(1, "Blue", 0)];
 
-function run(seed: number, species: readonly SpeciesEnding[], rate = 1): BarRun {
+function run(
+  seed: number,
+  species: readonly SpeciesEnding[],
+  rate = 1,
+  foundings: readonly FoundingRecord[] = [],
+): BarRun {
   const boidCount = species.reduce((total, entry) => total + entry.population, 0);
-  return { seed, rate, boidCounts: [340, boidCount], species };
+  return { seed, rate, boidCounts: [340, boidCount], species, foundings };
 }
 
 describe("the Balance Bar's Species condition", () => {
@@ -233,6 +243,8 @@ describe("the balance harness's report of how a seed ended", () => {
       thicketAttitude: 0.4,
       closeness: 0,
       power: 100,
+      cruiseSpeed: 0.9,
+      staminaRating: 10,
     };
     const coralII = {
       sprintRating: 14.2,
@@ -241,6 +253,8 @@ describe("the balance harness's report of how a seed ended", () => {
       thicketAttitude: 1.2,
       closeness: 0,
       power: 100,
+      cruiseSpeed: 0.9,
+      staminaRating: 10,
     };
     const blueII = {
       sprintRating: 12.8,
@@ -249,6 +263,8 @@ describe("the balance harness's report of how a seed ended", () => {
       thicketAttitude: -0.7,
       closeness: 0,
       power: 100,
+      cruiseSpeed: 0.9,
+      staminaRating: 10,
     };
     const species: SpeciesEnding[] = [
       {
@@ -602,5 +618,139 @@ describe("the size endings finding when a kind is empty", () => {
     const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.3, 50)])], 1, []);
 
     expect(sizeEndings.finding).toBe("no splits; no medium endings; median herbivore Mass 0.30");
+  });
+});
+
+describe("a founded Species' population later", () => {
+  // Samples at ticks 0, 60, 120 and 180: the last at ⌊200 / 60⌋ × 60.
+  const history = [5, 6, 7, 8];
+
+  it("reads the first sample at or after the founding tick plus the ticks later", () => {
+    expect(populationAfter(history, 0, 60, 200, 120)).toBe(7);
+  });
+
+  it("reads the next sample when none falls exactly then", () => {
+    expect(populationAfter(history, 10, 60, 200, 100)).toBe(7);
+  });
+
+  it("is null when the run ended first", () => {
+    expect(populationAfter(history, 100, 60, 200, 120)).toBeNull();
+  });
+
+  it("reads a history that starts after tick 0 from its end", () => {
+    // Founded at tick 70: samples at 120 and 180 only.
+    expect(populationAfter([3, 9], 70, 60, 200, 100)).toBe(9);
+  });
+});
+
+describe("the foundings criterion", () => {
+  const later = SUCCESS_CRITERIA.foundings.laterTicks;
+  const founding = (
+    foundingPopulation: number,
+    populationLater: number | null,
+  ): FoundingRecord => ({
+    foundedTick: 1_000,
+    foundingPopulation,
+    populationLater,
+  });
+
+  it("is reported, giving Speciations a run, the founding groups and the share alive, counting only judged foundings", () => {
+    const runs = [
+      run(1, BOTH_ALIVE, 1, [founding(10, 12), founding(30, 0)]),
+      run(2, BOTH_ALIVE, 1, [founding(20, null), founding(24, 5)]),
+      run(3, BOTH_ALIVE, 1, []),
+      run(4, BOTH_ALIVE, 1, [founding(40, 0)]),
+      run(5, BOTH_ALIVE, 1, []),
+      // Not at the default rate, so not counted.
+      run(1, BOTH_ALIVE, 2, [founding(11, 50)]),
+    ];
+
+    const { foundings } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(foundings.verdict).toBe("reported");
+    expect(foundings.finding).toBe(
+      `1.0 Speciations a run; founding groups median 24, smallest 10; ` +
+        `2 of 4 alive ${later / 3_600} minutes later (50%)`,
+    );
+  });
+
+  it("says so when no Species was founded", () => {
+    const { foundings } = judgeSuccessCriteria(fiveSeeds(BOTH_ALIVE), DEFAULT_RATE, []);
+
+    expect(foundings.verdict).toBe("reported");
+    expect(foundings.finding).toBe("0.0 Speciations a run; no foundings");
+  });
+
+  it("says so when every founding came too late to judge", () => {
+    const runs = [run(1, BOTH_ALIVE, 1, [founding(12, null)])];
+
+    expect(judgeSuccessCriteria(runs, DEFAULT_RATE, []).foundings.finding).toBe(
+      "1.0 Speciations a run; founding groups median 12, smallest 12; none judged, every founding too late in the run",
+    );
+  });
+
+  it("is not checked without runs at the default rate", () => {
+    const runs = [run(1, BOTH_ALIVE, 2, [founding(12, 3)])];
+
+    expect(judgeSuccessCriteria(runs, DEFAULT_RATE, []).foundings.verdict).toBe("not checked");
+  });
+});
+
+describe("the movement words criterion", () => {
+  const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
+  const moving = (
+    id: number,
+    name: string,
+    cruiseSpeed: number,
+    staminaRating: number,
+  ): SpeciesEnding => ({
+    ...eating(id, name, 0.9, HUNTING),
+    averages: { ...AVERAGES, diet: 0.9, cruiseSpeed, staminaRating },
+  });
+  const ambusher = (id: number, name: string): SpeciesEnding =>
+    moving(id, name, ambusherCruiseSpeed / 2, ambusherStaminaRating - 2);
+  const endurance = (id: number, name: string): SpeciesEnding =>
+    moving(id, name, 0.9, enduranceStaminaRating + 2);
+
+  it("counts the ambusher and endurance hunter Species at the default rate, naming them", () => {
+    const runs = [
+      run(1, [GRAZER, ambusher(1, "Blue")]),
+      run(2, [GRAZER, HUNTER]),
+      run(3, [GRAZER, ambusher(1, "Blue"), endurance(2, "Blue II")]),
+      // Not at the default rate, so not counted.
+      run(1, [GRAZER, endurance(1, "Blue")], 2),
+    ];
+
+    const { movement } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(movement.verdict).toBe("reported");
+    expect(movement.finding).toBe(
+      "2 ambusher and 1 endurance hunter Species, 3 in all, in 2 of 3 seeds: " +
+        "seed 1 Blue (ambusher hunter); seed 3 Blue (ambusher hunter), Blue II (endurance hunter)",
+    );
+  });
+
+  it("says none when no hunter moves differently", () => {
+    const { movement } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
+
+    expect(movement.finding).toBe(
+      "0 ambusher and 0 endurance hunter Species, 0 in all, in 0 of 1 seeds",
+    );
+  });
+});
+
+describe("the size endings count", () => {
+  it("is reported beside the split seeds", () => {
+    const runs = [
+      run(1, [sized(0, 1, 50)]),
+      run(2, [sized(0, 0.3, 40), sized(1, 1, 30)]),
+      run(3, [sized(0, 0.3, 40), sized(1, 1, 30)]),
+    ];
+
+    expect(judgeSuccessCriteria(runs, DEFAULT_RATE, []).sizeSplits).toEqual({
+      label: `seeds split by size, at ${DEFAULT_RATE}×`,
+      verdict: "reported",
+      finding: "2 of 3 seeds",
+    });
   });
 });
