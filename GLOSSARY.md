@@ -131,11 +131,11 @@ The store a **Boid** lives on, held up to its **Energy Capacity**. Living, movin
 _Avoid_: HP, fitness
 
 **Upkeep**:
-The **Energy** a **Boid** spends each **Tick** living and moving, before healing. Living grows as **Mass** to a power below 1, and a share of it grows with the Boid's **Power**; moving grows with Mass and the square of speed. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of Mass 1, the default **Seed's** size with no **Toughness** and a Power of 100, so they stay in step however living and moving costs are tuned.
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. Living has two parts: one grows as **Mass** to a power below 1, and the other, a share set by the Boid's **Power**, is the same at any Mass; moving grows with Mass and the square of speed. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of Mass 1, the default **Seed's** size with no **Toughness** and a Power of 100, so they stay in step however living and moving costs are tuned.
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid holds more Energy, but a full store lasts about the same time at any size, since living costs and Reproduction's Energy grow alike; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
+The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid holds more Energy, and a full store lasts it longer: the part of living cost that grows with Mass grows as Reproduction's Energy does, but **Power's** share is the same at any size, so it weighs more on a small Boid's store than on a big one's; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:

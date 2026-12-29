@@ -2,7 +2,7 @@
 
 ## Mechanism check
 
-Tasks 2–5 are in (absolute Power pricing, breeding Energy at Mass^0.75, a fixed part of Eating Time at `EATING_TIME_FIXED_SHARE` 0.5, the harness's size-endings line). Nothing else changed: the Food bands are not built yet. This check asks whether those mechanisms alone let a small and a big herbivore Species coexist (a split: two established herbivore Species at least 2.5× apart in Mass).
+Tasks 2–5 are in (absolute Power pricing, Reproduction Energy at Mass^0.75, a fixed part of Eating Time at `EATING_TIME_FIXED_SHARE` 0.5, the harness's size-endings line). Nothing else changed: the Food bands are not built yet. This check asks whether those mechanisms alone let a small and a big herbivore Species coexist (a split: two established herbivore Species at least 2.5× apart in Mass).
 
 Every run is `npm run balance -- --landscape <name> --seeds 1,2,3,4,5 --rates 1` (5 Random Seeds, 36,000 ticks, 1× only). Machine: arm64 (`uname -m`). Commit: 5a7d913. Outputs are kept outside the repo, in the scratchpad.
 
@@ -134,19 +134,20 @@ The Power criterion fails everywhere because Species founded by Speciation, many
 
 Stage 2 after its retune (its baseline's final section) against this stage after its retune, both at 1× unless it says otherwise. Landscapes in the order Classic, Archipelago, Canyons, Oasis, Riverlands. Stage 2 had no size-endings line; its figures here are read from its seed endings, which give every herbivore Species' Mass but not its population, so "established" can't be applied to them.
 
-| Measure (at 1×)                           | Stage 2, after the retune                                                                           | Size balance, after the retune                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Stage gate (with crowding)                | passes on all five without crowding; crowding fails in Archipelago (5,426 at 2×)                    | passes on all five, crowding included                                                 |
-| Runaway size or speed Traits              | 51 (46 size, 5 speed)                                                                               | **19** (16 size, 3 speed): Classic 3, Archipelago 5, Canyons 2, Oasis 5, Riverlands 4 |
-| Mean Boids at the end, 1×                 | 795, 845, 666, 669, 712                                                                             | **339, 566, 328, 379, 363**                                                           |
-| Mean Boids at the end, 2×                 | 1,460, 5,426, 1,162, 938, 1,358                                                                     | **847, 1,567, 993, 603, 717**                                                         |
-| Seeds that split (of 25)                  | none measured; at most 2 read from the endings (Canyons and Riverlands seed 5, populations unknown) | **3** (Riverlands seeds 3, 4 and 5); about 6% of seeds over 50                        |
-| Seeds that end medium (of 25)             | about 9 read from the endings                                                                       | **16** (Classic 5, Archipelago 0, Canyons 5, Oasis 4, Riverlands 2)                   |
-| Median herbivore Mass, lowest and highest | Archipelago about 0.19, Oasis about 0.54 (about 2.8×)                                               | **Archipelago 0.32, Classic 1.61 (5.0×)**                                             |
-| Carnivores alive (seeds)                  | 24 of 25 (Classic 4)                                                                                | 24 of 25 (Archipelago 4)                                                              |
-| Distinct sets of Niches across 5 seeds    | 4, 2, 4, 3, 4 (17)                                                                                  | 3, 4, 4, 5, 5 (21)                                                                    |
-| Seeds with 3 Species in different Niches  | 0, 0, 2, 0, 1 (3)                                                                                   | 2, 2, 1, 2, 4 (11)                                                                    |
-| Speciations a run (Classic, 1×)           | 2.0                                                                                                 | 18.8                                                                                  |
+| Measure (at 1×)                            | Stage 2, after the retune                                                                           | Size balance, after the retune                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Stage gate (with crowding)                 | passes on all five without crowding; crowding fails in Archipelago (5,426 at 2×)                    | passes on all five, crowding included                                                        |
+| Runaway size or speed Traits               | 51 (46 size, 5 speed)                                                                               | **19** (16 size, 3 speed): Classic 3, Archipelago 5, Canyons 2, Oasis 5, Riverlands 4        |
+| Mean Boids at the end, 1×                  | 795, 845, 666, 669, 712                                                                             | **339, 566, 328, 379, 363**                                                                  |
+| Mean Boids at the end, 2×                  | 1,460, 5,426, 1,162, 938, 1,358                                                                     | **847, 1,567, 993, 603, 717**                                                                |
+| Seeds that split (of 25)                   | none measured; at most 2 read from the endings (Canyons and Riverlands seed 5, populations unknown) | **3** (Riverlands seeds 3, 4 and 5); about 6% of seeds over 50                               |
+| Seeds that end medium (of 25)              | about 9 read from the endings                                                                       | **16** (Classic 5, Archipelago 0, Canyons 5, Oasis 4, Riverlands 2)                          |
+| Median herbivore Mass, lowest and highest  | Archipelago about 0.19, Oasis about 0.54 (about 2.8×)                                               | **Archipelago 0.32, Classic 1.61 (5.0×)**                                                    |
+| Carnivores alive (seeds)                   | 24 of 25 (Classic 4)                                                                                | 24 of 25 (Archipelago 4)                                                                     |
+| Distinct sets of Niches across 5 seeds     | 4, 2, 4, 3, 4 (17)                                                                                  | 3, 4, 4, 5, 5 (21)                                                                           |
+| Seeds with 3 Species in different Niches   | 0, 0, 2, 0, 1 (3)                                                                                   | 2, 2, 1, 2, 4 (11)                                                                           |
+| Speciations a run (Classic, 1×)            | 2.0                                                                                                 | 18.8                                                                                         |
+| Power criterion (90–110 in 75% of Species) | passes in 4 of 5 Landscapes (fails in Archipelago)                                                  | **passes in 0 of 5**: fails on every Landscape, on short-lived Species founded by Speciation |
 
 **What moved.** Boid counts at 1× fell back to stage 1's (365, 492, 365, 391, 373) or below, except Archipelago (566), and at 2× every Landscape is under the hot path's 2,000: Archipelago's 5,426 is 1,567. Runaway size or speed Traits fell from 51 to 19. Herbivores no longer shrink everywhere: they end medium on Classic, Canyons and Oasis, small on Archipelago, and from small to big on Riverlands, so the Landscapes now lean different ways, 5× apart at the medians. Niche variety rose, mostly from Species founded late in a run.
 
@@ -159,3 +160,4 @@ Stage 2 after its retune (its baseline's final section) against this stage after
 - **Landscape medians span at least 2×:** met, 5.0× (Archipelago 0.32 to Classic 1.61).
 - **Runaway size falls against stage 2's 51:** met, 19.
 - **Boid counts at 1× fall back towards stage 1's:** met everywhere but Archipelago (566 against 492).
+- **Anti-goal, a World where only one Landscape ever splits:** currently hit. Every split in the 50 seeds at the final tunables is on Riverlands; the fixed part at 0.5, which tied it at 3 splits, split only on Classic.

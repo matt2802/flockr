@@ -34,3 +34,5 @@ This refines ADR 0001 and does not replace it. The laws apply to every Boid alik
 - Mass is seen by other Boids only through size, which is already a Cue. No new Cue is needed.
 
 _Amended in ADR 0011: reproduction Energy grows with Mass^0.75, not in proportion to Mass, so small Boids no longer breed proportionally faster._
+
+_Amended in ADR 0011: with Reproduction Energy at Mass^0.75, the Mass^0.75 part of living cost grows as a Boid's store does, so it no longer gives big Boids a famine buffer. Part of the buffer survives through Power's share of living cost, now the same at any Mass: a big Boid's full store still lasts longer against its living cost than a small one's._

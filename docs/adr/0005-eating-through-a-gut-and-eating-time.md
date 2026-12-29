@@ -57,3 +57,5 @@ Like ADR 0003, this refines ADR 0001 and configures no roles. The laws apply to 
 - A Boid's Energy now lags behind what it eats, so Hunger and Reproduction respond to eating only as fast as Digestion allows.
 
 _Amended in ADR 0011: every Mouthful has a fixed part of Eating Time, the same at any Mass, so crumbs favour small Boids and bushes favour big ones; and the Food Attitude becomes two Food bands, by the Food's Food Richness in the eater's own Mouthfuls._
+
+_Amended in ADR 0011: Power's share of living cost is priced in absolute Energy, the same at any Mass, so the part of living cost that does not scale with Mass, which ADR 0010's amendment above said was gone, is back. It weighs more on a small Boid's Upkeep than on a big one's, which is what ADR 0011 wants: a small Boid no longer buys its Ratings for less._

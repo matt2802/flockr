@@ -33,3 +33,5 @@ What stage 2's retune found ([the stage-2 baseline](../superpowers/baselines/202
 - **Where carnivores die out, herbivores swell in number.** Carnivores survive 24 of 25 seeds at the default Food regrowth, but in Archipelago at 2× they die out in 4 of 5 seeds, and with no predators the herbivores shrink until Archipelago holds about 5,400 Boids, well over the 2,000 or so the hot path is built for. The stage gate doesn't judge carnivores, and the design accepts more carnivore die-outs mid-sprint, so this is reported, not tuned.
 
 _Amended in ADR 0011: Power's share of living cost is priced in absolute Energy (Mass^0, tunable), not Mass^0.75, because the Mass^0.75 price let small Boids buy Ratings cheaply and drove herbivores small._
+
+_Amended in ADR 0011: the Speciation threshold is lowered back from 0.19 to 0.145, reversing the Consequence above. With Boids no longer drifting small, 0.19 all but stopped Speciation, so no second herbivore Species could form; at 0.145 Classic founds about 19 Species a run at 1×, not hundreds._

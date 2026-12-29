@@ -14,7 +14,7 @@ A throwaway spike (2026-12-28; Classic and Archipelago, 5 seeds, 1×, full 36,00
 
 - **The population growth is headcount, not more Food.** Food eaten is pinned at the Food Budget (17.4–18.3 a tick against regrowth of 17.24) in stage 1, stage 2 and every variant. Herbivore n × Mass^0.75 is about constant per Landscape. The same Energy feeds more, smaller Boids, which also breed about twice as often. Seeds that lose their carnivores swell further (1,400–2,200 Boids).
 - **The main cause is how stage 2 prices Ratings.** Power's share of living cost scales with Mass^0.75 like the rest, so a small Boid buys the same absolute speed and Sight for less. Pricing Power's share in absolute Energy (Mass^0) roughly doubles herbivore Mass (Classic 0.58 → 1.00, Archipelago 0.18 → 0.36), grows carnivores (0.74 → 1.46), returns Boid counts to stage-1 levels (349 / 462) and nearly stops Speciation bursts. Pricing by Mass^1 makes it worse.
-- **The breeding edge is a smaller, separate cause.** Reproduction Energy in proportion to Mass makes generations faster as Boids shrink: a Mass-0.2 Species on the same Food has about 5× the births per tick, so 5× the Mutations. Scaling reproduction Energy with Mass^0.75 halves births and nearly stops Speciation bursts; stacked with absolute Power pricing, Classic herbivores reach Mass 1.61, with "large grazer" in 2 of 5 seeds.
+- **The edge in Reproduction is a smaller, separate cause.** Reproduction Energy in proportion to Mass makes generations faster as Boids shrink: a Mass-0.2 Species on the same Food has about 5× the births per tick, so 5× the Mutations. Scaling reproduction Energy with Mass^0.75 halves births and nearly stops Speciation bursts; stacked with absolute Power pricing, Classic herbivores reach Mass 1.61, with "large grazer" in 2 of 5 seeds.
 - **Turning mainly matters to carnivores** (without the light-Boid turning edge, carnivore Mass rises to about 1.25).
 - **Food grain decides mean size**: on Classic's layout with the same Food Budget, all crumbs ends at herbivore Mass 0.22, the usual mix at 0.58, all bushes at 0.86. But **no variant split into a small and a big Species in one seed**: nothing makes specialising pay, so a medium generalist takes mixed Food.
 
@@ -46,7 +46,7 @@ Measured in the balance harness on all 5 Landscapes × 5 seeds (numbers are Clau
 
 ## Approaches
 
-- **A. Fix the drift only:** price Ratings partly in absolute Energy, trim the breeding edge, give each Landscape its own Food mix. Measured to work; ends with one size per run.
+- **A. Fix the drift only:** price Ratings partly in absolute Energy, trim the edge in Reproduction, give each Landscape its own Food mix. Measured to work; ends with one size per run.
 - **B. A, plus an edge for each size on Food, and Attitudes towards Food by size:** mixed Food can split into small and big, uniform Food leaves one medium Species, and the Landscape tilts the odds. More design and tuning.
 - **C. Feeding edges only, keeping stage 2's pricing:** keeps ADR 0010 intact, but the spike shows Food grain alone leaves herbivores small (0.86 at best) while Ratings stay cheaper for small Boids.
 
@@ -62,7 +62,7 @@ Power's share of living cost no longer grows with Mass. A Boid's living cost bec
 
 with `s = POWER_SHARE_OF_LIVING` as today and a new tunable `POWER_MASS_EXPONENT = p`, **starting at 0** (the spike's measured form). At Mass 1 this equals today's cost at any Power. The retune may raise p towards 0.75 if absolute pricing overshoots (big Boids taking every run). This is close to what stage 1 had (flat Sight and Bite costs), now on the Power curve. Needs a new ADR (0011) amending ADR 0010's "Power's share grows with Mass as the rest does".
 
-### 2. A smaller breeding edge
+### 2. A smaller edge in Reproduction
 
 Reproduction Energy grows with `Mass^b`, a new tunable `REPRODUCTION_MASS_EXPONENT = b`, **starting at 0.75** (measured), retunable between 0.75 and 1. Energy Capacity stays a multiple of reproduction Energy, so a Boid can always hold enough to reproduce. At Mass 1 both are unchanged.
 
@@ -120,13 +120,13 @@ One task, last. It may move p, b, the fixed part of Eating Time, the Food band e
 
 ## ADRs touched
 
-| ADR                                | Effect                                                                                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0003 Traits trade off through Mass | Amended: the breeding law's exponent.                                                                                                                                   |
-| 0005 Gut and Eating Time           | Amended: the fixed part of Eating Time.                                                                                                                                 |
-| 0007 Landscapes                    | Amended: each Landscape's Food mix leans a size.                                                                                                                        |
-| 0010 Ratings and Power             | Amended by the new ADR: Power's share priced in absolute Energy.                                                                                                        |
-| **0011 (new)**                     | Size is balanced by absolute Rating prices, a smaller breeding edge and Food grain. Considered options: A, B and C above, and pricing Power by Mass^1 (measured worse). |
+| ADR                                | Effect                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0003 Traits trade off through Mass | Amended: the Reproduction Energy law's exponent.                                                                                                                               |
+| 0005 Gut and Eating Time           | Amended: the fixed part of Eating Time.                                                                                                                                        |
+| 0007 Landscapes                    | Amended: each Landscape's Food mix leans a size.                                                                                                                               |
+| 0010 Ratings and Power             | Amended by the new ADR: Power's share priced in absolute Energy.                                                                                                               |
+| **0011 (new)**                     | Size is balanced by absolute Rating prices, a smaller edge in Reproduction and Food grain. Considered options: A, B and C above, and pricing Power by Mass^1 (measured worse). |
 
 ## Changes to the sprint plan
 
@@ -136,7 +136,7 @@ One task, last. It may move p, b, the fixed part of Eating Time, the Food band e
 ## Glossary changes
 
 - New: **Food bands** (the two Attitudes and the Cue, in a Boid's own Mouthfuls). Avoid: food preference, taste.
-- Rewritten: **Attitude** and **Cue** (the Food Attitude becomes the Food bands), **Food**, **Eating Time** (the fixed part), **Power** (priced in absolute Energy), **Reproduction** and **Mass** (the breeding law), **Energy Capacity** if its wording depends on the breeding law.
+- Rewritten: **Attitude** and **Cue** (the Food Attitude becomes the Food bands), **Food**, **Eating Time** (the fixed part), **Power** (priced in absolute Energy), **Reproduction** and **Mass** (the Reproduction Energy law), **Energy Capacity** if its wording depends on the Reproduction Energy law.
 
 ## Left to the builder
 

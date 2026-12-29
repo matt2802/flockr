@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make small, medium and big Boids all viable. Ratings cost absolute Energy, breeding has a smaller size edge, every Mouthful has a fixed part of Eating Time, two Food band Attitudes replace the Food Attitude, and the Landscapes lean different ways. Then retune once, so mixed Food can hold a small and a big Species, uniform Food a medium one, and Boid counts stay within the hot path's budget.
+**Goal:** Make small, medium and big Boids all viable. Ratings cost absolute Energy, Reproduction has a smaller size edge, every Mouthful has a fixed part of Eating Time, two Food band Attitudes replace the Food Attitude, and the Landscapes lean different ways. Then retune once, so mixed Food can hold a small and a big Species, uniform Food a medium one, and Boid counts stay within the hot path's budget.
 
 **Architecture:** Three Mass laws change in `src/core/mass.ts`: the living cost, reproduction Energy and Eating Time. Each is unchanged at Mass 1. The Food Attitude becomes two Traits, `smallFoodAttitude` and `richFoodAttitude`. They are blended per Food by its Food Richness in the eater's own Mouthfuls. Steering uses the blend to pick the Food target, and eating uses it to decide whether to eat. The harness gains a reported "size endings" line, and a Balance Bar condition that caps mean Boids at the end.
 
@@ -15,7 +15,7 @@
 - ADRs 0003, 0005, 0007 and 0010;
 - `docs/superpowers/baselines/2026-12-27-stage-2.md`.
 
-The spike that measured sections 1 and 2 left local branches `spike/size-drift-v1b` (absolute Power pricing) and `spike/size-drift-v2` (breeding at Mass^0.75), one commit each, in `src/core/mass.ts`. They are useful references, not code to merge.
+The spike that measured sections 1 and 2 left local branches `spike/size-drift-v1b` (absolute Power pricing) and `spike/size-drift-v2` (Reproduction Energy at Mass^0.75), one commit each, in `src/core/mass.ts`. They are useful references, not code to merge.
 
 ## Global Constraints
 
@@ -44,7 +44,7 @@ The spike that measured sections 1 and 2 left local branches `spike/size-drift-v
 
 1. **The smallest Boid (size 1, no Toughness, Mass 1/16) eating a crumb.** A Mouthful cut short to a sliver still holds it for the whole fixed part of Eating Time, and never for a negative or NaN time. Test in Task 4.
 2. **A Boid with every Rating at 0 (Power 0) at the smallest Mass.** Its living cost stays positive and finite. Test in Task 2.
-3. **Energy Capacity at the smallest and largest Mass.** It is at least the reproduction Energy, so every Boid can still reproduce under the new breeding law. Test in Task 3.
+3. **Energy Capacity at the smallest and largest Mass.** It is at least the reproduction Energy, so every Boid can still reproduce under the new Reproduction Energy law. Test in Task 3.
 4. **A Boid that flees small Food and chases rich Food,** with a crumb nearer than a bush in Sight. It heads for the bush, and doesn't eat a crumb it touches. Test in Task 7.
 5. **Plain continuity.** A Boid whose two Food band Attitudes are equal behaves exactly as today's Food Attitude of that value, at any Food Richness and Mass, including a huge Boid whose Mouthful dwarfs every Food. Test in Task 7.
 
@@ -82,14 +82,14 @@ The spike that measured sections 1 and 2 left local branches `spike/size-drift-v
   - **Context:** the spike's findings, from the spec's "What the spike found".
   - **Decision:**
     - Power's share in absolute Energy (`POWER_MASS_EXPONENT`);
-    - breeding at Mass^0.75 (`REPRODUCTION_MASS_EXPONENT`), with the consequence the spec states: a full store lasts the same at any size, and small Boids still run dry sooner through the Gut;
+    - Reproduction Energy at Mass^0.75 (`REPRODUCTION_MASS_EXPONENT`), with the consequence the spec states: a full store lasts the same at any size, and small Boids still run dry sooner through the Gut;
     - the fixed part of Eating Time;
     - the Food bands;
     - Landscapes leaning a size.
   - **Considered Options:** the spec's A, B and C, and Power priced by Mass^1 (measured worse).
   - **Consequences:** write "to be filled in by the retune (Task 9)".
 - [ ] **Step 3: Amendment notes.** Add an italic note, in the style of those in ADRs 0001 and 0003, to each of:
-  - 0003 (the breeding law);
+  - 0003 (the Reproduction Energy law);
   - 0005 (the fixed part of Eating Time, and the Food bands replacing the Food Attitude);
   - 0007 (Landscapes lean a size);
   - 0010 (Power's share priced in absolute Energy).
@@ -177,7 +177,7 @@ git commit -m "Price Power in absolute Energy, the same at any Mass" -- src/core
 
 ---
 
-### Task 3: A smaller breeding edge
+### Task 3: A smaller edge in Reproduction
 
 **Files:**
 
