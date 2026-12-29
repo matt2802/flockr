@@ -1,5 +1,7 @@
 # Speciation by Divergence from the Species average
 
+_Superseded by ADR 0012: Species split along their two most distinct groups, and Boids change Species at a split._
+
 A lineage that pulls away from the rest of its Species used to stay invisible: it kept the Species' colour, kept flocking with its ancestors, and vanished into the Species' average Traits. So a lineage that has drifted far enough now founds a new Species, which makes divergence visible and lets "red learns to hunt blue" happen inside a single Species that splits.
 
 **Divergence** is a normalised distance between a Boid's Genome and its Species' _current_ average Traits, taken over every Trait. Each Trait's difference is scaled by the width of its bounds, so all Traits count equally whatever their units. The averages are worked out once per tick from the living Boids. Precisely, Divergence is the root mean square of those scaled differences: the square root of their mean square. It runs from 0 (the average itself) to 1, and taking the mean rather than the sum keeps the threshold on that scale if Traits are added. A Species' average is worked out after the tick's Deaths and before its Reproductions, so a Child is measured against the Species it was born into, not one that already includes it.

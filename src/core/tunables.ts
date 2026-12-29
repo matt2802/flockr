@@ -297,7 +297,7 @@ export const POWER_MASS_EXPONENT = 0;
 
 /**
  * Energy a Boid spends moving per tick, per unit of Mass × speed², at the default movement cost of
- * 1 (ADR 0003). Speed has no other Energy cost, so top speed is dear and big and fast very dear. A
+ * 1 (ADR 0003). Speed has no other Energy cost, so sprint speed is dear and big and fast very dear. A
  * Mass 1 Boid at the default Seed's speed spends under a third of its Upkeep on moving. At 0.0025
  * moving was so cheap that herbivores shrank and then sped up; dearer, and speed falls towards its
  * minimum.

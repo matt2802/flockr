@@ -1,5 +1,7 @@
 # Physical Traits trade off through Mass
 
+_Amended in stage 3 ([the Movement and Drives spec](../superpowers/specs/2026-12-29-movement-and-drives-design.md)): the cruise and sprint speeds this ADR deferred are taken up. Cruise is a free behavioural share of sprint speed, and sprint is the speed Rating. Moving costs Mass × speed² at the speed actually moved, and the Turning Circle follows that speed too._
+
 _Note: ADR 0010 reopens this ADR's pricing: physical Traits that are strictly better when free become Ratings priced by a soft Power budget, and the flat Sight and Bite costs below go, absorbed into Power's share of living cost. The laws through Mass stand._
 
 In the first playable each physical Trait had its own flat Energy cost, priced on its own. Whatever was worth its price anywhere was worth maximising everywhere, so speed and size climbed in a runaway arms race, a slower Boid could never escape a faster one, and keeping herbivores and carnivores both alive needed a Mutation rate too low to watch evolution happen. So we replaced the flat costs with a few general, physics-like laws that make physical Traits trade off against each other, so that no Trait is good in every niche.
