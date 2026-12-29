@@ -174,6 +174,26 @@ One retune, last, aimed at the gate, then at the reported criteria. It may move 
 - **New:** **Gestation** (Avoid: cooldown, pregnancy); **Swallowing** (Avoid: engulfing, gulping); **Drinking**, which also defines a drink (Avoid: draining, leeching, parasitism); **Feeding style** (Avoid: attack type).
 - **Rewritten:** **Bite** (split by Feeding style; may take Energy); **Death** (a third way, swallowed; drunk dry is starvation); **Eating Time** (not for swallowed Boids or drinks); **Mouthful** (one rule for what fits); **Sated** (no room for a whole Mouthful); **Energy Capacity** (binds under Gestation); **Reproduction** (Gestation, for parent and Child); **Balance Bar** (the gate). Also **Energy** (drinking Bites take it), **Gut**, **Carcass** (a kill leaves it whole), **Diet**, **Food Web**, **Tallies**, **Niche** (swallower, drinker) and **Trait** (Feeding style among the free Traits).
 
+## Settled after the builder check (Claude's call)
+
+- **The mechanism check's stop rule.**
+  - **What is measured:** Gestation alone is run on Classic and Archipelago, at 1×, over 5 seeds.
+  - **When it trips:** only if the median deepest fall is deeper than stage 3's by more than 10 percentage points on both Landscapes.
+  - **What the builder may try first:** `GESTATION_TICKS` at half and at double, and the Mass exponent at 0, 0.25 and 0.5.
+  - **If it still trips:** the builder reports what was tried, and the other tasks go ahead (this is a recorded finding, not a halt). Crashes getting shallower stays a reported aim.
+  - **The retune's "can't reach the gate":** this means after the retune has moved the stage's own tunables, the plain Seeds' new Traits and the swallower and drinker label rules. Only then does the builder report back.
+- **Floors for the swallower and drinker labels.**
+  - **Swallower:** a Species is a swallower only if at least a quarter of the Energy it kept over the Niche window came from Swallowing.
+  - **Drinker:** the same rule, a quarter of its kept Energy, from Drinking.
+  - **Raised against the first baseline:** each floor is raised, if needed, to just above the highest share any baseline Species reached. So no baseline Species carries the word, as stage 3 did with its movement words.
+  - **Why a floor:** the new words make new Niches. A real swallower or drinker is a different Niche, and the floor keeps trivial Swallowing or Drinking from counting as one.
+- **Drunk dry.**
+  - **Which death counts:** a Boid that starves on a Tick in which it was drunk from counts as killed by the Boids that drank from it that Tick. Its Carcass's killer is the Species of the drinker that took the most.
+  - **Where it is settled:** starvation is settled where it is today. The drinks of the Tick are recorded so the death can name its killer.
+  - **Wounds come first:** a Boid whose Health reaches 0 on the same Tick dies of wounds, as today.
+  - **What it feeds:** drunk-dry deaths count in the kill tallies, the pack reading and the drinker label.
+- **The kill test keeps its meaning.** A lone carnivore "gains from a kill" when its Energy rises from Energy it took from Boids it Bit, drank from or swallowed. With a kill now eaten as a Carcass from the next Tick, that includes meat it keeps from a Carcass of a Boid it Bit. The stage-3 figure (49 of 100) used the old eating rule, so the stage-4 figure is reported beside it with a note that the two aren't like for like.
+
 ## Left to the builder
 
 - Feeding style's curve, within §3's limits.
