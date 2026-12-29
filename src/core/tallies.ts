@@ -73,6 +73,7 @@ export interface RunningTallies {
   boidTicksInThicket: number;
   digestionPaused: number;
   reproductions: number;
+  gestationWaits: number;
   /** Deaths by their cause, as each is settled. */
   readonly deaths: Record<DeathCause, number>;
   readonly food: MouthfulTally;
@@ -118,6 +119,8 @@ export interface Tallies {
   readonly digestionPaused: number;
   /** Children born. */
   readonly reproductions: number;
+  /** Boid-ticks in which a Boid with Energy enough to reproduce waited on Gestation. */
+  readonly gestationWaits: number;
   /**
    * Deaths by starvation: every Boid that died with its Energy run out but Health left, whether
    * spending used it up or it was placed with none.
@@ -161,6 +164,7 @@ export function createTallies(): RunningTallies {
     boidTicksInThicket: 0,
     digestionPaused: 0,
     reproductions: 0,
+    gestationWaits: 0,
     deaths: { wounds: 0, starvation: 0 },
     food: createMouthfulTally(),
     carcasses: createMouthfulTally(),
@@ -253,6 +257,7 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     boidTicksInThicket: tallies.boidTicksInThicket,
     digestionPaused: tallies.digestionPaused,
     reproductions: tallies.reproductions,
+    gestationWaits: tallies.gestationWaits,
     starvations: deaths.starvation,
     kills: deaths.wounds,
     foodMouthfuls: food.mouthfuls,

@@ -272,11 +272,22 @@ export const REPRODUCTION_MASS_EXPONENT = 0.75;
 /**
  * A Boid's Energy Capacity as a multiple of the Energy its Reproduction needs: above 1, so that a
  * Boid can always reach it (ADR 0003). Digestion pauses at the capacity, so what a Boid eats waits
- * in its Gut (ADR 0005). But a Boid reproduces, halving its Energy, the tick it reaches the
- * Reproduction threshold, so in play the capacity binds only on a Boid placed above it. A Gut backs
- * up instead because eating outpaces Digestion (INTAKE_PER_DIGESTION).
+ * in its Gut (ADR 0005). A Boid waiting on Gestation with Energy enough to reproduce goes on
+ * digesting, so a well-fed one banks Energy up to the capacity, where it binds. A Gut also backs up
+ * because eating outpaces Digestion (INTAKE_PER_DIGESTION).
  */
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
+
+/**
+ * A Mass-1 Boid's gestation time, as a multiple of the ticks it takes to go from the Energy a
+ * parent keeps (half its Reproduction Energy) to its Energy Capacity, digesting flat out while
+ * cruising at the plain herbivore's Cruise speed. At 1 a well-fed Boid reaches its capacity about
+ * as gestation ends, and one feeding at under half that rate never waits on it.
+ */
+export const GESTATION_PER_CAPACITY_FILL = 1;
+
+/** The power of Mass that gestation time grows with, about real animals' law: a Mass-0.33 Boid waits about 0.76 as long as a Mass-1 one, a Mass-2.25 Boid about 1.22 times as long. */
+export const GESTATION_MASS_EXPONENT = 0.25;
 
 /**
  * The flat Energy costs per tick a plain Boid paid for its Sight range, Sight cone and Bite before

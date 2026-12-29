@@ -38,13 +38,14 @@ function placements(
   const boids: BoidPlacement[] = [];
   for (let k = 0; k < 10; k++) {
     const angle = (k / 10) * 2 * Math.PI;
+    const energy = grazerEnergy(k);
     boids.push({
       x: 300 + 60 * Math.cos(angle),
       y: 300 + 60 * Math.sin(angle),
       headingRadians: angle + 1,
       speciesId: GRAZERS,
       genome: grazer,
-      energy: grazerEnergy(k),
+      ...(energy === undefined ? {} : { energy }),
     });
   }
   for (let k = 0; k < 3; k++) {
@@ -142,10 +143,10 @@ describe("continuity with the Boids before Movement and Drives", () => {
   });
 });
 
-// Hunters with a weak Bite, which wound the grazers without killing one in the window, so the case
-// covers Biting but no kill: how a kill is eaten is not pinned here. At a Bite Rating of 2 the
-// grazers' Bites back kill a hunter late in the window; at 2.5 the hunters come through it with
-// well over half their Health.
+// Hunters with a weak Bite, which wound the grazers without killing one in the run, so the case
+// covers Biting but no kill: how a kill is eaten is left out of it. At a Bite Rating of 2 the
+// grazers' Bites back kill a hunter late in the run; at 2.5 the hunters come through it with well
+// over half their Health.
 const WEAK_HUNTER: Genome = { ...HUNTER, biteRating: 2.5 };
 const TICKS_BEFORE_SECOND_REPRODUCTION = 200;
 
@@ -154,7 +155,7 @@ function nearlyReadyEnergy(k: number): number | undefined {
   return k % 2 === 1 ? 0.9 * massLawsOf(GRAZER).reproductionEnergy : undefined;
 }
 
-/** Every Boid's x, y and Energy, and the Tallies, after the window. */
+/** Every Boid's x, y and Energy, and the Tallies, after TICKS_BEFORE_SECOND_REPRODUCTION ticks. */
 function runBeforeSecondReproduction(): {
   readonly boids: readonly (readonly [number, number, number])[];
   readonly tallies: Tallies;
@@ -192,8 +193,8 @@ const BEFORE_STAGE_4: readonly (readonly [number, number, number])[] = [
 
 describe("continuity with the Boids before stage 4", () => {
   it("a Boid of Feeding style 1, before its second Reproduction, lives exactly as before stage 4", () => {
-    // The window is shorter than any parent needs to earn back its Reproduction Energy from the half
-    // it keeps, digesting flat out, so no Boid reproduces twice in it and Gestation can't bind.
+    // The run is shorter than any parent needs to earn back its Reproduction Energy from the half it
+    // keeps, digesting flat out, so no Boid reproduces twice in it and Gestation can't bind.
     for (const genome of [GRAZER, WEAK_HUNTER]) {
       const { reproductionEnergy, digestionEnergyPerTick } = massLawsOf(genome);
       expect(TICKS_BEFORE_SECOND_REPRODUCTION).toBeLessThan(
@@ -203,7 +204,7 @@ describe("continuity with the Boids before stage 4", () => {
 
     const { boids, tallies } = runBeforeSecondReproduction();
 
-    // The window shows what the case exercises: Bites land and Boids reproduce, but none is killed.
+    // The run shows what the case exercises: Bites land and Boids reproduce, but none is killed.
     expect(tallies.bites).toBeGreaterThan(0);
     expect(tallies.reproductions).toBeGreaterThan(0);
     expect(tallies.kills).toBe(0);

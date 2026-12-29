@@ -305,6 +305,12 @@ export interface BoidSnapshot {
    */
   readonly lineageDepth: number;
   /**
+   * The ticks the Boid has left of its Gestation before it can reproduce: 0 for a placed or
+   * Spawned Boid, and its gestation time (`massLawsOf`) for a parent and its Child just after
+   * Reproduction.
+   */
+  readonly gestationTicksLeft: number;
+  /**
    * True if the Boid sprinted this tick, at its Sprint speed, because another Boid's pull or its
    * Alarm made it; false if it cruised.
    */
@@ -781,6 +787,7 @@ export function createWorld(conditions: InitialConditions): World {
         eating,
         eatingWhat: eating ? eatingWhatOf(boids.eatingFoodRichness[i] ?? 0) : null,
         lineageDepth,
+        gestationTicksLeft: boids.gestationTicksLeft[i] ?? 0,
         sprinting: boids.sprinting[i] === 1,
         alarm: boids.alarm[i] ?? 0,
         hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),

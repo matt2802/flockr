@@ -711,6 +711,9 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Energy Capacity", "Digestion paused at capacity", "% Boid-ticks", (r) =>
     percent(r.tallies.digestionPaused, r.tallies.boidTicks),
   );
+  add("Gestation", "Boids waiting with Energy enough to reproduce", "% Boid-ticks", (r) =>
+    percent(r.tallies.gestationWaits, r.tallies.boidTicks),
+  );
   add("Diet curve", "Energy eaten lost to Diet", "% of taken", (r) => {
     const t = r.tallies;
     const taken = t.foodTaken + t.carcassTaken + t.killTaken;

@@ -89,6 +89,11 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   /** The Food Richness of the Food each Boid is eating, or 0 for a Carcass (`MouthfulEaters`). */
   eatingFoodRichness: Float64Array;
   lineageDepth: Int32Array;
+  /**
+   * The ticks each Boid has left of its Gestation before it can reproduce: 0 for a placed or
+   * Spawned Boid, its gestation time for a parent and its Child just after Reproduction.
+   */
+  gestationTicksLeft: Float64Array;
   x: Float64Array;
   y: Float64Array;
   heading: Float64Array;
@@ -140,6 +145,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     eatingFoodRichness: new Float64Array(capacity),
     stoodStill: new Uint8Array(capacity),
     lineageDepth: new Int32Array(capacity),
+    gestationTicksLeft: new Float64Array(capacity),
     x: new Float64Array(capacity),
     y: new Float64Array(capacity),
     heading: new Float64Array(capacity),
@@ -258,6 +264,7 @@ export function appendBoid(
     boids.eatingFoodRichness = growFloat64(boids.eatingFoodRichness, capacity);
     boids.stoodStill = growUint8(boids.stoodStill, capacity);
     boids.lineageDepth = growInt32(boids.lineageDepth, capacity);
+    boids.gestationTicksLeft = growFloat64(boids.gestationTicksLeft, capacity);
     boids.x = growFloat64(boids.x, capacity);
     boids.y = growFloat64(boids.y, capacity);
     boids.heading = growFloat64(boids.heading, capacity);
@@ -281,6 +288,8 @@ export function appendBoid(
   boids.fleeing[i] = 0;
   boids.bitten[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
+  // A placed or Spawned Boid can reproduce at once; Reproduction sets a Child's own Gestation.
+  boids.gestationTicksLeft[i] = 0;
   boids.x[i] = x;
   boids.y[i] = y;
   boids.heading[i] = headingRadians;
@@ -324,6 +333,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.eatingFoodRichness[kept] = boids.eatingFoodRichness[i] ?? 0;
     boids.stoodStill[kept] = boids.stoodStill[i] ?? 0;
     boids.lineageDepth[kept] = boids.lineageDepth[i] ?? 0;
+    boids.gestationTicksLeft[kept] = boids.gestationTicksLeft[i] ?? 0;
     boids.x[kept] = boids.x[i] ?? 0;
     boids.y[kept] = boids.y[i] ?? 0;
     boids.heading[kept] = boids.heading[i] ?? 0;
