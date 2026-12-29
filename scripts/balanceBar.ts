@@ -49,6 +49,8 @@ export const SUCCESS_CRITERIA = {
     /** ...and all within these Masses (the Niche rules' small and large lines). */
     mediumMass: { min: 0.5, max: 2 },
   },
+  /** The deepest fall is read from this tick on, so every World's settling from its starting line-up is left out, the same for every stage measured. */
+  deepestFall: { fromTick: 6_000 },
   foundings: {
     /** A founded Species is judged this many ticks after founding: two minutes at normal speed. */
     laterTicks: 7_200,
@@ -119,6 +121,8 @@ export interface BarRun {
   readonly rate: number;
   /** How many Boids the World held at each checkpoint, the start included. */
   readonly boidCounts: readonly number[];
+  /** The tick of each `boidCounts` entry. */
+  readonly checkpointTicks: readonly number[];
   /** Every Species the World has had, at the end of the run. */
   readonly species: readonly SpeciesEnding[];
   /** Each Species founded by Speciation during the run, in the order founded. */
@@ -142,6 +146,27 @@ export function populationAfter(
   if (sampleTick > lastSampleTick) return null;
   const index = history.length - 1 - (lastSampleTick - sampleTick) / intervalTicks;
   return index < 0 ? null : (history[index] ?? null);
+}
+
+/**
+ * The deepest fall in a run's Boid count: the largest (earlier − later) / earlier over every pair
+ * of checkpoints at or after `fromTick`, the earlier first; 0 when the count never falls.
+ * A checkpoint with 0 Boids is never the earlier one.
+ */
+export function deepestFallOf(
+  boidCounts: readonly number[],
+  checkpointTicks: readonly number[],
+  fromTick: number,
+): number {
+  let deepest = 0;
+  for (let earlier = 0; earlier < boidCounts.length; earlier++) {
+    const before = boidCounts[earlier] ?? 0;
+    if ((checkpointTicks[earlier] ?? 0) < fromTick || before <= 0) continue;
+    for (let later = earlier + 1; later < boidCounts.length; later++) {
+      deepest = Math.max(deepest, (before - (boidCounts[later] ?? 0)) / before);
+    }
+  }
+  return deepest;
 }
 
 export type Verdict = "pass" | "fail" | "not checked" | "reported";
@@ -287,6 +312,8 @@ export interface SuccessReport {
   readonly foundings: Condition;
   /** Reported only: the ambusher and endurance hunter Species, by their Niche labels. */
   readonly movement: Condition;
+  /** Reported only: the deepest fall in each World's Boid count, judged over every rate. */
+  readonly deepestFall: Condition;
 }
 
 /**
@@ -436,7 +463,26 @@ export function judgeSuccessCriteria(
     sizeSplits,
     foundings: judgeFoundings(atDefault, defaultRate),
     movement: judgeMovement(atDefault, defaultRate),
+    deepestFall: judgeDeepestFall(runs, defaultRate),
   };
+}
+
+/** The deepest fall's median and worst over each rate's runs, the rates in order. */
+function judgeDeepestFall(runs: readonly BarRun[], defaultRate: number): Condition {
+  const { fromTick } = SUCCESS_CRITERIA.deepestFall;
+  const label = `deepest fall in a World's Boid count, from tick ${fromTick}`;
+  const rates = [...new Set(runs.map((run) => run.rate))].sort((a, b) => a - b);
+  if (rates.length === 0) return { label, verdict: "reported", finding: "no runs" };
+  const percent = (fall: number): string => `${Math.round(100 * fall)}%`;
+  const finding = rates
+    .map((rate) => {
+      const falls = runs
+        .filter((run) => run.rate === rate)
+        .map((run) => deepestFallOf(run.boidCounts, run.checkpointTicks, fromTick));
+      return `median ${percent(median(falls) ?? 0)}, worst ${percent(Math.max(...falls))} at ${rate / defaultRate}×`;
+    })
+    .join("; ");
+  return { label, verdict: "reported", finding };
 }
 
 /** The foundings finding over the runs at the default rate: only judged foundings count towards the share alive. */

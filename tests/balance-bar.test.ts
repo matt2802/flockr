@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  deepestFallOf,
   familiesAlive,
   familyEndings,
   judgeBalanceBar,
@@ -62,7 +63,14 @@ function run(
   foundings: readonly FoundingRecord[] = [],
 ): BarRun {
   const boidCount = species.reduce((total, entry) => total + entry.population, 0);
-  return { seed, rate, boidCounts: [340, boidCount], species, foundings };
+  return {
+    seed,
+    rate,
+    boidCounts: [340, boidCount],
+    checkpointTicks: [0, 3000],
+    species,
+    foundings,
+  };
 }
 
 describe("the Balance Bar's Species condition", () => {
@@ -143,7 +151,11 @@ describe("the Balance Bar's conditions at the default Environment", () => {
 describe("the Balance Bar's no-collapse condition", () => {
   it("fails when any seed falls to 0 Boids, even if it ends with Boids", () => {
     // Without Spawning a World can't come back from 0 Boids, but the bar doesn't rely on it.
-    const collapsed = { ...run(3, BOTH_ALIVE), boidCounts: [340, 0, 230] };
+    const collapsed = {
+      ...run(3, BOTH_ALIVE),
+      boidCounts: [340, 0, 230],
+      checkpointTicks: [0, 3000, 6000],
+    };
     const runs = [run(1, BOTH_ALIVE), run(2, BOTH_ALIVE), collapsed, run(4, BOTH_ALIVE)];
 
     expect(judgeBalanceBar(runs, DEFAULT_RATE).collapse.verdict).toBe("fail");
@@ -168,6 +180,7 @@ describe("the Balance Bar's Food regrowth dial", () => {
     return boidCounts.map((end, k) => ({
       ...run(k + 1, BOTH_ALIVE, rate),
       boidCounts: [340, end],
+      checkpointTicks: [0, 3000],
     }));
   }
 
@@ -574,6 +587,38 @@ describe("the size endings", () => {
     const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.9, 50, 0.9)])], 1, []);
 
     expect(sizeEndings.finding).toContain("median herbivore Mass none");
+  });
+});
+
+describe("the deepest fall", () => {
+  it("is the largest drop from any checkpoint to a later one, as a share of the earlier", () => {
+    const counts = [100, 200, 120, 150, 60];
+    const ticks = [0, 3000, 6000, 9000, 12000];
+
+    expect(deepestFallOf(counts, ticks, 3000)).toBeCloseTo(0.7);
+    expect(deepestFallOf(counts, ticks, 6000)).toBeCloseTo(0.6);
+    expect(deepestFallOf([1, 2, 3], [0, 3000, 6000], 0)).toBe(0);
+    expect(deepestFallOf([0, 5, 2], [0, 3000, 6000], 0)).toBeCloseTo(0.6);
+  });
+
+  it("is reported with its median and worst at each rate", () => {
+    const falling = (seed: number, fall: number): BarRun => ({
+      ...run(seed, BOTH_ALIVE),
+      boidCounts: [100, 100, 100 * (1 - fall)],
+      checkpointTicks: [
+        0,
+        SUCCESS_CRITERIA.deepestFall.fromTick,
+        2 * SUCCESS_CRITERIA.deepestFall.fromTick,
+      ],
+    });
+    const { deepestFall } = judgeSuccessCriteria(
+      [falling(1, 0.2), falling(2, 0.6)],
+      DEFAULT_RATE,
+      [],
+    );
+
+    expect(deepestFall.verdict).toBe("reported");
+    expect(deepestFall.finding).toContain("median 40%, worst 60% at 1×");
   });
 });
 

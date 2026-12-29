@@ -45,6 +45,7 @@ import {
 } from "../src/core";
 import {
   BALANCE_BAR,
+  deepestFallOf,
   familyEndings,
   sizeEndingsOf,
   judgeBalanceBar,
@@ -232,14 +233,17 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
   });
   const populations: number[][] = [];
   const boidCounts: number[] = [];
+  const checkpointTicks: number[] = [];
   const herbivores: number[] = [];
   const carnivores: number[] = [];
   const food: number[] = [];
   const traits: (Record<TraitName, TraitReading> | null)[][] = [];
+  let tick = 0;
   const record = (): void => {
     const snapshot = world.snapshot();
     populations.push(snapshot.species.map((species) => species.population));
     boidCounts.push(snapshot.boids.length);
+    checkpointTicks.push(tick);
     const carnivoreCount = snapshot.boids.filter(
       (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
     ).length;
@@ -270,7 +274,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     }
   };
   record();
-  for (let tick = 0; tick < options.ticks;) {
+  while (tick < options.ticks) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
     while (tick < nextCheckpoint) {
       let ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
@@ -295,6 +299,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     seed,
     rate,
     boidCounts,
+    checkpointTicks,
     species: end.species.map(
       ({ id, name, parentSpeciesId, population, averageTraits, averages }) => ({
         id,
@@ -617,6 +622,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.sizeSplits);
   line(success.foundings);
   line(success.movement);
+  line(success.deepestFall);
   return bar.overall === "fail";
 }
 
@@ -635,7 +641,8 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     const endings = familyEndings(run.species);
     const families = endings.map(({ family }) => family).join(", ");
     console.log(
-      `  seed ${run.seed}: ${endings.length} Species Families alive${families ? `: ${families}` : ""}`,
+      `  seed ${run.seed}: ${endings.length} Species Families alive${families ? `: ${families}` : ""}` +
+        `; deepest fall ${Math.round(100 * deepestFallOf(run.boidCounts, run.checkpointTicks, SUCCESS_CRITERIA.deepestFall.fromTick))}%`,
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
