@@ -7,10 +7,11 @@ import { tallyKill, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 
 /**
- * Why a Boid died: of its wounds, its Health brought to 0 by Bites, or of starvation, its Energy
- * run out. The two stay separate (ADR 0006). A new way to die, such as Hunt, is a new cause here.
+ * Why a Boid died: of its wounds, its Health brought to 0 by Bites; of starvation, its Energy run
+ * out; or swallowed whole (Swallowing). Wounds and starvation stay separate (ADR 0006). A new way
+ * to die, such as Hunt, is a new cause here.
  */
-export type DeathCause = "wounds" | "starvation";
+export type DeathCause = "wounds" | "starvation" | "swallowed";
 
 /**
  * Settles every Death by wounds this tick: each Boid whose Health Bites have brought to 0. It

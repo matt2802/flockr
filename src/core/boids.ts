@@ -63,6 +63,8 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   fleeing: Uint8Array;
   /** 1 for each Boid Bitten last tick, so the flockmates that see it are alarmed. */
   bitten: Uint8Array;
+  /** 1 for each Boid swallowed this tick, until it is removed; cleared as Swallows are settled. */
+  swallowed: Uint8Array;
   /**
    * Scratch for steering: each Boid's Alarm and fleeing worked out this tick, committed to `alarm`
    * and `fleeing` once every Boid has steered, so each reads the others' as they stood at the start
@@ -135,6 +137,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     alarm: new Float64Array(capacity),
     fleeing: new Uint8Array(capacity),
     bitten: new Uint8Array(capacity),
+    swallowed: new Uint8Array(capacity),
     nextAlarm: new Float64Array(capacity),
     nextFleeing: new Uint8Array(capacity),
     gut: new Float64Array(capacity),
@@ -254,6 +257,7 @@ export function appendBoid(
     boids.alarm = growFloat64(boids.alarm, capacity);
     boids.fleeing = growUint8(boids.fleeing, capacity);
     boids.bitten = growUint8(boids.bitten, capacity);
+    boids.swallowed = growUint8(boids.swallowed, capacity);
     boids.nextAlarm = growFloat64(boids.nextAlarm, capacity);
     boids.nextFleeing = growUint8(boids.nextFleeing, capacity);
     boids.gut = growFloat64(boids.gut, capacity);
@@ -287,6 +291,7 @@ export function appendBoid(
   boids.alarm[i] = 0;
   boids.fleeing[i] = 0;
   boids.bitten[i] = 0;
+  boids.swallowed[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   // A placed or Spawned Boid can reproduce at once; Reproduction sets a Child's own Gestation.
   boids.gestationTicksLeft[i] = 0;
@@ -325,6 +330,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.alarm[kept] = boids.alarm[i] ?? 0;
     boids.fleeing[kept] = boids.fleeing[i] ?? 0;
     boids.bitten[kept] = boids.bitten[i] ?? 0;
+    boids.swallowed[kept] = boids.swallowed[i] ?? 0;
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.health[kept] = boids.health[i] ?? 0;

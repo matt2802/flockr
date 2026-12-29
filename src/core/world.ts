@@ -1,7 +1,9 @@
 import { hungerOf } from "./drives";
+import { createSwallowLedger } from "./swallowing";
 import { createTallies, growFoodWeb, tallySnapshotOf, type Tallies } from "./tallies";
 import { addBoid, createBoidBuffers, genomeOf, keepBoids, type BoidBuffers } from "./boids";
-import { CONTACT_CELL_SIZE, createBiteLedger } from "./bites";
+import { createBiteLedger } from "./bites";
+import { CONTACT_CELL_SIZE, createContactLedger } from "./contacts";
 import { createWorldBounds } from "./bounds";
 import { createCarcassSupply } from "./carcasses";
 import { changeEnvironment, type Environment } from "./environment";
@@ -518,6 +520,8 @@ export function createWorld(conditions: InitialConditions): World {
     boids,
     sightGrid: createNeighbourGrid(width, height, SIGHT_CELL_SIZE),
     contactGrid: createNeighbourGrid(width, height, CONTACT_CELL_SIZE),
+    contacts: createContactLedger(),
+    swallowCandidates: createSwallowLedger(),
     bites: createBiteLedger(),
     food,
     foodGround,

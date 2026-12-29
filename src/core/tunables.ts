@@ -252,6 +252,12 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 export const CARCASS_ENERGY_PER_MASS = 40;
 
 /**
+ * The heaviest Boid a Boid can swallow, as a share of its own Mass. By Mass, so Toughness, which
+ * adds Mass, guards against Swallowing too.
+ */
+export const SWALLOW_MASS_RATIO = 0.2;
+
+/**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
  * other Boids need this times Mass to REPRODUCTION_MASS_EXPONENT (ADR 0011). A Spawned
  * Boid starts with half of what it needs, as a Child does. With DIGESTION_PER_UPKEEP it sets how fast

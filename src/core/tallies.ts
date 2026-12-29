@@ -23,6 +23,14 @@ export interface BiteTally {
   mealsInterrupted: number;
 }
 
+/** Where Swallowing writes down its Swallows as they are settled. */
+export interface SwallowTally {
+  /** The whole worth of the Boids swallowed. */
+  taken: number;
+  /** What went into their swallowers' Guts, by their Diet. */
+  kept: number;
+}
+
 /** Where fading writes down the Fertile Ground each Carcass that faded away left. */
 export interface FertileGroundTally {
   /** How many Fertile Grounds the Carcasses that faded away have left. */
@@ -48,7 +56,9 @@ export interface FoodWebRow {
    * counts in `killKept`.
    */
   carcassKept: Float64Array;
-  /** Kills the Species took part in, by the Species killed. */
+  /** Energy kept from Swallowing, by the Species swallowed. */
+  swallowKept: Float64Array;
+  /** Kills the Species took part in, by the Species killed, each Swallow a lone kill. */
   kills: Float64Array;
   /** Of those kills, the ones two or more of its Boids Bit on the killing Tick. */
   packKills: Float64Array;
@@ -79,6 +89,7 @@ export interface RunningTallies {
   readonly food: MouthfulTally;
   readonly carcasses: MouthfulTally;
   readonly bites: BiteTally;
+  readonly swallowing: SwallowTally;
   readonly fertileGround: FertileGroundTally;
   readonly foodWeb: FoodWebTally;
 }
@@ -99,7 +110,12 @@ export interface MeatTally {
   readonly killKept: number;
   /** Energy kept from Carcasses of this Species that other Species' kills or starvation left. */
   readonly carcassKept: number;
-  /** Boids of this Species that at least one of its Boids Bit on the killing Tick. */
+  /** Energy kept from Swallowing Boids of this Species. */
+  readonly swallowKept: number;
+  /**
+   * Boids of this Species that at least one of its Boids Bit on the killing Tick, or that one of
+   * its Boids swallowed.
+   */
   readonly kills: number;
   /** Of those kills, the ones where two or more of its Boids Bit on the killing Tick. */
   readonly packKills: number;
@@ -129,6 +145,11 @@ export interface Tallies {
    * placed with none.
    */
   readonly kills: number;
+  /** Deaths by Swallowing: every Boid swallowed whole. */
+  readonly swallows: number;
+  /** The whole worth of the Boids swallowed, and what their swallowers kept by their Diet. */
+  readonly swallowTaken: number;
+  readonly swallowKept: number;
   /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept by their Diet. */
   readonly foodMouthfuls: number;
   readonly foodTaken: number;
@@ -159,10 +180,11 @@ export function createTallies(): RunningTallies {
     digestionPaused: 0,
     reproductions: 0,
     gestationWaits: 0,
-    deaths: { wounds: 0, starvation: 0 },
+    deaths: { wounds: 0, starvation: 0, swallowed: 0 },
     food: createMouthfulTally(),
     carcasses: createMouthfulTally(),
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
+    swallowing: { taken: 0, kept: 0 },
     fertileGround: { count: 0, energy: 0 },
     foodWeb: { rows: [], biters: new Int32Array(0), woundsBy: new Float64Array(0) },
   };
@@ -188,6 +210,7 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
       foodKept: row?.foodKept ?? 0,
       killKept: widen(row?.killKept ?? new Float64Array(0)),
       carcassKept: widen(row?.carcassKept ?? new Float64Array(0)),
+      swallowKept: widen(row?.swallowKept ?? new Float64Array(0)),
       kills: widen(row?.kills ?? new Float64Array(0)),
       packKills: widen(row?.packKills ?? new Float64Array(0)),
     };
@@ -227,23 +250,35 @@ export function tallyMeatKept(
   counts[eaten] = (counts[eaten] ?? 0) + kept;
 }
 
+/** Writes down Energy kept by a Boid of Species `eater` from swallowing a Boid of Species `eaten`. */
+export function tallySwallowKept(
+  web: FoodWebTally,
+  eater: number,
+  eaten: number,
+  kept: number,
+): void {
+  const row = web.rows[eater];
+  if (row) row.swallowKept[eaten] = (row.swallowKept[eaten] ?? 0) + kept;
+}
+
 function foodWebSnapshotOf(web: FoodWebTally): readonly SpeciesFoodWebTally[] {
   return web.rows.map((row, speciesId) => {
     const meat: MeatTally[] = [];
     for (let eaten = 0; eaten < row.kills.length; eaten++) {
       const killKept = row.killKept[eaten] ?? 0;
       const carcassKept = row.carcassKept[eaten] ?? 0;
+      const swallowKept = row.swallowKept[eaten] ?? 0;
       const kills = row.kills[eaten] ?? 0;
       const packKills = row.packKills[eaten] ?? 0;
-      if (killKept === 0 && carcassKept === 0 && kills === 0) continue;
-      meat.push({ speciesId: eaten, killKept, carcassKept, kills, packKills });
+      if (killKept === 0 && carcassKept === 0 && swallowKept === 0 && kills === 0) continue;
+      meat.push({ speciesId: eaten, killKept, carcassKept, swallowKept, kills, packKills });
     }
     return { speciesId, foodKept: row.foodKept, meat };
   });
 }
 
 export function tallySnapshotOf(tallies: RunningTallies): Tallies {
-  const { deaths, food, carcasses, bites, fertileGround, foodWeb } = tallies;
+  const { deaths, food, carcasses, bites, swallowing, fertileGround, foodWeb } = tallies;
   return {
     boidTicks: tallies.boidTicks,
     turnsCutShort: tallies.turnsCutShort,
@@ -253,6 +288,9 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     gestationWaits: tallies.gestationWaits,
     starvations: deaths.starvation,
     kills: deaths.wounds,
+    swallows: deaths.swallowed,
+    swallowTaken: swallowing.taken,
+    swallowKept: swallowing.kept,
     foodMouthfuls: food.mouthfuls,
     foodTaken: food.taken,
     foodKept: food.kept,

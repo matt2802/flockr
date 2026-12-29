@@ -24,6 +24,7 @@ function placed(
   y: number,
   genome: Partial<Genome> = {},
   energy?: number,
+  health?: number,
 ): BoidPlacement {
   return {
     x,
@@ -33,6 +34,7 @@ function placed(
     // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
     genome: { toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
+    ...(health !== undefined && { health }),
   };
 }
 
@@ -259,7 +261,8 @@ describe("Carcasses", () => {
 
   it("Boids eating one Carcass share what is left in proportion to their Mouthfuls, and leave nothing behind", () => {
     // Mass 0.25, whose Mouthful is less than a size-2 Carcass holds, and Mass 4, whose Mouthful is
-    // more, so capped at all there is.
+    // more, so capped at all there is. The Boid that leaves it is placed with no Health, so it dies
+    // of its wounds rather than being swallowed by the big eater.
     const small = placed(EATERS, 499, 500, { ...SCAVENGER, diet: 1, size: 2 });
     const big = placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 });
     /**
@@ -270,7 +273,7 @@ describe("Carcasses", () => {
       const world = createWorld({
         ...roomy,
         environment: { movementCost: 0 },
-        boids: [placed(DEAD, 500, 500, { size: 2 }, LAST_GASP), ...eaters],
+        boids: [placed(DEAD, 500, 500, { size: 2 }, LAST_GASP, 0), ...eaters],
       });
       world.advance(1);
       const held = world.snapshot().carcasses[0]?.energy ?? NaN;

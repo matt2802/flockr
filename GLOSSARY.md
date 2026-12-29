@@ -163,7 +163,7 @@ How much a **Boid** takes in one go of a **Food** or a **Carcass**: in proportio
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Sated**:
-A **Boid** is Sated when its **Gut** has no room for a whole **Mouthful**, whatever it eats, allowing for rounding: it takes no Mouthful until **Digestion** has made room. It is one test, with no kinds of target or shares by **Diet**, and the same test as the Gut's one rule for what fits, so a Boid either takes Mouthfuls or is Sated. It costs a generalist a little: it stops with about a fifth of its Gut unused. A Boid whose Attitudes let it eat nothing is never Sated, since its Gut isn't what stops it.
+A **Boid** is Sated when its **Gut** has no room for a whole **Mouthful**, whatever it eats, allowing for rounding: it takes no Mouthful until **Digestion** has made room. It is one test, with no kinds of target or shares by **Diet**, and the same test as the Gut's one rule for what fits, so a Boid either takes Mouthfuls or is Sated. It costs a generalist a little: it stops with about a fifth of its Gut unused. It reads the Gut alone, whatever filled it: a Gut that **Swallows** or drinks have filled leaves a Boid Sated too, even one whose **Attitudes** let it take no Mouthful.
 _Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:

@@ -6,6 +6,7 @@ import {
   massLawsOf,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
+  SWALLOW_MASS_RATIO,
   type BoidPlacement,
   type Genome,
   type WorldSnapshot,
@@ -115,10 +116,12 @@ describe("A kill leaves a Carcass", () => {
   });
 
   it("a killer's Mouthful of its kill keeps the whole fixed part of Eating Time", () => {
-    // A tiny Boid, worth less than one Mouthful of its big killer, so the killer's one Mouthful of
-    // it is cut short by what is left.
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 1 }, 0.001, LAST_HEALTH);
+    // A small Boid, worth less than one Mouthful of its big killer, so the killer's one Mouthful of
+    // it is cut short by what is left. Its Mass is just over SWALLOW_MASS_RATIO of the killer's, so
+    // it is killed, not swallowed: Mass grows with the square of size.
     const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
+    const preySize = killerGenome.size * Math.sqrt(1.05 * SWALLOW_MASS_RATIO);
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 0.001, LAST_HEALTH);
     const world = createWorld({ ...roomy, boids: [prey, placed(KILLERS, 494, 500, killerGenome)] });
     world.advance(1);
     const killer = () => world.snapshot().boids[0];

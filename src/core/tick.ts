@@ -1,6 +1,7 @@
 import { biteBoids, type BiteLedger } from "./bites";
 import type { BoidBuffers } from "./boids";
 import type { WorldBounds } from "./bounds";
+import { findContacts, type ContactLedger } from "./contacts";
 import { CARCASS_SOURCE, fadeCarcasses, indexCarcasses, type CarcassSupply } from "./carcasses";
 import { settleDeathsByWounds, settleStarvations } from "./death";
 import { eat } from "./eating";
@@ -13,6 +14,7 @@ import type { Obstacle } from "./obstacles";
 import type { Random } from "./random";
 import { spendStamina } from "./movement";
 import { moveBoids, steerBoids, type PlayerState } from "./steering";
+import { settleSwallows, swallowBoids, type SwallowLedger } from "./swallowing";
 import type { RunningTallies } from "./tallies";
 import type { Thickets } from "./thicket";
 
@@ -43,6 +45,9 @@ export interface TickWorld {
   readonly sightGrid: NeighbourGrid;
   /** The World's grid for contact, with cells of CONTACT_CELL_SIZE. */
   readonly contactGrid: NeighbourGrid;
+  /** The pairs of Boids touching this Tick, found once for Swallowing and Biting alike. */
+  readonly contacts: ContactLedger;
+  readonly swallowCandidates: SwallowLedger;
   readonly bites: BiteLedger;
   readonly food: FoodSupply;
   readonly foodGround: FoodGround;
@@ -64,7 +69,7 @@ export interface TickWorld {
 export function runTick(world: TickWorld): void {
   sensingAndMoving(world);
   eating(world);
-  bitesAndKills(world);
+  swallowsBitesAndKills(world);
   digestionSpendingAndStarving(world);
   reproductionAndRegrowth(world);
 }
@@ -97,17 +102,23 @@ function eating(world: TickWorld): void {
 }
 
 /**
- * Boids touching Boids they chase Bite them, and those Bitten to no Health die of their wounds.
- * Biting comes after moving and eating: it judges contact by where Boids have got to, and a Bite
- * ends the Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick.
- * Deaths by wounds are settled at once, while this Tick's Bites are still written down to find the
- * killers by, so that each Carcass remembers its killers. It comes after eating, and Carcasses are
- * indexed at the start of a Tick, so the killers eat their kill from the next Tick.
+ * Boids that eat meat swallow much smaller Boids they touch, Boids touching Boids they chase Bite
+ * them, and those Bitten to no Health die of their wounds. All of it comes after moving and
+ * eating: contact is judged by where Boids have got to, found once for both, and a Bite ends the
+ * Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick, while a Boid held
+ * by one swallows nothing. Swallows come before Bites, so a swallowed Boid never Bites back.
+ * Deaths by wounds are settled next, while this Tick's Bites are still written down to find the
+ * killers by, so that each Carcass remembers its killers. Swallowed Boids are removed last, after
+ * them, since the Bite ledger indexes the Boids as they stood. It comes after eating, and
+ * Carcasses are indexed at the start of a Tick, so the killers eat their kill from the next Tick.
  */
-function bitesAndKills(world: TickWorld): void {
-  const { boids, bites, carcasses, tallies } = world;
-  biteBoids(boids, world.contactGrid, bites, world.bounds, tallies.bites);
+function swallowsBitesAndKills(world: TickWorld): void {
+  const { boids, contacts, bites, carcasses, tallies } = world;
+  findContacts(boids, world.contactGrid, contacts, world.bounds);
+  swallowBoids(boids, contacts, world.swallowCandidates, tallies);
+  biteBoids(boids, contacts, bites, tallies.bites);
   settleDeathsByWounds(boids, bites, carcasses, tallies, world.species);
+  settleSwallows(boids, bites, tallies, world.species);
 }
 
 /**
