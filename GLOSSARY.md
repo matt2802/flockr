@@ -369,7 +369,7 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses**, kills, **Swallows** and drinks of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses**, kills, **Swallows** and drinks of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**. A Species hunts another when at least a twentieth of the Energy it gained in that stretch came from the other's live **Boids**, by kills, **Swallowing** or **Drinking**: eating its Carcasses isn't hunting it, nor is killing without eating.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Niche**:

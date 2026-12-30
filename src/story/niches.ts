@@ -136,10 +136,16 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
   return recent;
 }
 
+/** All the Energy a Species kept, whatever the food source. */
+export function energyKeptOf(recent: RecentFoodWeb): number {
+  const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
+  return foodKept + killKept + carcassKept + swallowKept + drinkKept;
+}
+
 /** The share of the Energy a Species kept that came from each food source; null when it kept nothing. */
 export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> | null {
   const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
-  const kept = foodKept + killKept + carcassKept + swallowKept + drinkKept;
+  const kept = energyKeptOf(recent);
   if (kept <= 0) return null;
   return {
     food: foodKept / kept,

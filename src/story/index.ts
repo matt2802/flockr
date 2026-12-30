@@ -10,3 +10,5 @@ export type {
   NicheRole,
   RecentFoodWeb,
 } from "./niches";
+export { STORY_RULES, createStoryTracker } from "./tracker";
+export type { SpeciesStory, StoryTracker } from "./tracker";
