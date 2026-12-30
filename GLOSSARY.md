@@ -53,7 +53,7 @@ A named recipe that lays out a **World** from its **Random Seed**: its **Food Pa
 _Avoid_: Map, scenario, level
 
 **Line-up**:
-The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Coral and Blue; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
+The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Skimmer and Quill; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
 _Avoid_: Roster
 
 **Plain Seed**:
@@ -306,7 +306,7 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Species** splitting in two. Every few seconds each Species with enough **Boids** is divided into its two most distinct groups by **Trait**. The smaller group becomes a new Species there and then, its Boids changing Species and colour so the split is seen, when three tests pass: the **Divergence** between the groups is past the **Environment's** Speciation threshold; the gap test, that along the line joining the groups' averages the gap is a multiple of the **Spread** within the groups, so a single wide peak never splits; and the **Founding minimum**. The larger group stays the Species it was. The new Species takes as its **Seed** the **Genome** of its Boid nearest its group's average, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. Speciation is skipped while the **World** has its most living Species, and the **Speciation pause** follows a split.
+A **Species** splitting in two. Every few seconds each Species with enough **Boids** is divided into its two most distinct groups by **Trait**. The smaller group becomes a new Species there and then, its Boids changing Species and colour so the split is seen, when three tests pass: the **Divergence** between the groups is past the **Environment's** Speciation threshold; the gap test, that along the line joining the groups' averages the gap is a multiple of the **Spread** within the groups, so a single wide peak never splits; and the **Founding minimum**. The larger group stays the Species it was. The new Species takes as its **Seed** the **Genome** of its Boid nearest its group's average, a colour related to its parent Species', a name made of a word for the **Trait** that most set its group apart and its **Species Family's** root Species' name (such as "Swift Skimmer"), and a record of which Species it split from. Speciation is skipped while the **World** has its most living Species, and the **Speciation pause** follows a split.
 _Avoid_: Fork, branching, subspecies
 
 **Founding minimum**:
@@ -317,7 +317,7 @@ The while after a split in which neither the new **Species** nor its parent is c
 _Avoid_: Cooldown
 
 **Species Family**:
-A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
+A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species, whatever Species it split from, with a word for the **Trait** that most set its founding group apart from the group that stayed, and which way: "Swift Skimmer" sprints faster, "Plodding Skimmer" slower. A name already taken passes to the Trait that differs next most; when every word is taken the first is numbered ("Swift Skimmer II"), and when no Trait with a word differs the family name is ("Skimmer II"). The name is fixed at founding. The Species list nests each Species under the one it split from within its family.
 _Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:

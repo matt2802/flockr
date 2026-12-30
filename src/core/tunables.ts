@@ -702,10 +702,10 @@ export const STARTING_HERBIVORES_AT_FOOD_BUDGET = 300;
 export const STARTING_HERBIVORES_PER_CARNIVORE = 7.5;
 
 /** The name and colour of Classic's herbivore Species, the first in the palette a line-up draws. */
-const CORAL = { name: "Coral", colour: "#ff8a7a" } as const;
+const SKIMMER = { name: "Skimmer", colour: "#ff8a7a" } as const;
 
 /** The name and colour of Classic's carnivore Species, the second in the palette. */
-const BLUE = { name: "Blue", colour: "#7fd4ff" } as const;
+const QUILL = { name: "Quill", colour: "#7fd4ff" } as const;
 
 /** The plain herbivore every Landscape starts with: the default Seed, which leans towards no Niche. */
 export const PLAIN_HERBIVORE_SEED: Genome = DEFAULT_SEED;
@@ -782,8 +782,8 @@ export const CLASSIC_IN_MOUTHFULS: {
   readonly obstacles: readonly Obstacle[];
 } = {
   species: [
-    { ...CORAL, seed: PLAIN_HERBIVORE_SEED },
-    { ...BLUE, seed: PLAIN_CARNIVORE_SEED },
+    { ...SKIMMER, seed: PLAIN_HERBIVORE_SEED },
+    { ...QUILL, seed: PLAIN_CARNIVORE_SEED },
   ],
   // Full of Food when the World opens, so there is something to graze, in World units of a
   // 1600 × 900 World. A mix of Food richness (ADR 0005): two large, rich bushes in the middle, which
@@ -1092,16 +1092,16 @@ export const RIVERLANDS_LAYOUT = {
 export const NEWCOMER_JITTER = STARTING_JITTER_IN_MUTATIONS * DEFAULT_ENVIRONMENT.mutationRate;
 
 /**
- * The names and colours a line-up's Species take, each drawn at most once in a World. Plain colour
- * names, so none ends like a Speciation name ("Coral II").
+ * The names and colours a line-up's Species take, each drawn at most once in a World. Names of
+ * made-up creatures, one word each, so none reads like a founded Species' name ("Swift Skimmer").
  */
 export const SPECIES_PALETTE: readonly { readonly name: string; readonly colour: string }[] = [
-  CORAL,
-  BLUE,
-  { name: "Amber", colour: "#ffb347" },
-  { name: "Teal", colour: "#4fd1c5" },
-  { name: "Violet", colour: "#b48cff" },
-  { name: "Lime", colour: "#b8e986" },
-  { name: "Rose", colour: "#ff7eb6" },
-  { name: "Sand", colour: "#e0c097" },
+  SKIMMER,
+  QUILL,
+  { name: "Pipit", colour: "#ffb347" },
+  { name: "Marrow", colour: "#4fd1c5" },
+  { name: "Thrum", colour: "#b48cff" },
+  { name: "Tansy", colour: "#b8e986" },
+  { name: "Dapple", colour: "#ff7eb6" },
+  { name: "Wick", colour: "#e0c097" },
 ];

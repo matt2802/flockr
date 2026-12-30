@@ -170,7 +170,7 @@ describe("Speciation", () => {
     const [parent, founded] = snapshot.species;
     expect(snapshot.species).toHaveLength(2);
     expect(founded).toMatchObject({
-      name: "Coral II",
+      name: "Great Coral",
       parentSpeciesId: 0,
       foundedTick: SPECIATION_CHECK_TICKS - 1,
       foundingPopulation: 40,
@@ -187,6 +187,81 @@ describe("Speciation", () => {
       foundingPopulation: null,
     });
     expect(boidsOf(snapshot, 0).every((boid) => boid.genome.size === SMALL.size)).toBe(true);
+  });
+
+  describe("the founded Species' name", () => {
+    // Low enough that the groups of every case here split.
+    const threshold = 0.01;
+
+    /**
+     * The last Species' name after one check of `boids`, in a World that also has a Species, with
+     * no Boids, by each of the names `taken`.
+     */
+    function lastNameAfterACheck(boids: readonly BoidPlacement[], taken: readonly string[] = []) {
+      const species = [coral, ...taken.map((name) => ({ name, colour: coral.colour }))];
+      const world = worldOf(boids, threshold, { species });
+      world.advance(SPECIATION_CHECK_TICKS);
+      const { species: after } = world.snapshot();
+      expect(after).toHaveLength(species.length + 1);
+      return after.at(-1)?.name;
+    }
+
+    /** The name of the Species founded by 40 Boids of `founded`, apart from 60 of `staying`. */
+    function foundedName(
+      staying: Partial<Genome>,
+      founded: Partial<Genome>,
+      taken: readonly string[] = [],
+    ) {
+      return lastNameAfterACheck(
+        speciesOf([
+          { count: 60, genome: staying },
+          { count: 40, genome: founded },
+        ]),
+        taken,
+      );
+    }
+
+    it("says what set it apart, and which way", () => {
+      expect(foundedName({ size: 4 }, { size: 2 })).toBe("Little Coral");
+      expect(foundedName({ sprintRating: 6 }, { sprintRating: 16 })).toBe("Swift Coral");
+      expect(foundedName({ sprintRating: 16 }, { sprintRating: 6 })).toBe("Plodding Coral");
+    });
+
+    it("compares the founded group with the staying one, whichever the check finds first", () => {
+      // The one Boid at 20 is the furthest from the average, so the check groups from the staying
+      // Boids first, where with two plain peaks it starts from the founded ones.
+      const boids = speciesOf([
+        { count: 1, genome: { sprintRating: 20 } },
+        { count: 59, genome: { sprintRating: 16 } },
+        { count: 40, genome: { sprintRating: 6 } },
+      ]);
+
+      expect(lastNameAfterACheck(boids)).toBe("Plodding Coral");
+    });
+
+    it("passes over a taken name for the Trait that differs next most", () => {
+      // The groups differ most in sprint, then in Bite.
+      const staying = { sprintRating: 6, biteRating: 8 };
+      const founded = { sprintRating: 16, biteRating: 12 };
+
+      expect(foundedName(staying, founded)).toBe("Swift Coral");
+      expect(foundedName(staying, founded, ["Swift Coral"])).toBe("Fierce Coral");
+    });
+
+    it("is numbered when no worded Trait sets it apart", () => {
+      const staying = { playerAttitude: -4 };
+      const founded = { playerAttitude: 4 };
+
+      expect(foundedName(staying, founded)).toBe("Coral II");
+      expect(foundedName(staying, founded, ["Coral II"])).toBe("Coral III");
+    });
+
+    it("numbers the first choice when every word is taken", () => {
+      // Differs only in sprint.
+      expect(foundedName({ sprintRating: 6 }, { sprintRating: 16 }, ["Swift Coral"])).toBe(
+        "Swift Coral II",
+      );
+    });
   });
 
   it("weighs the Traits that set how a Boid lives more than the rest", () => {

@@ -2,7 +2,7 @@
 
 Every Landscape used to draw its Line-up from Templates: a grazer, a darter, a hunter or a scavenger, each a Seed already leaning towards a Niche. That defeats the success test for the behaviour-model redesign: start basic Boids off and, after ten minutes, see clear Niches form. If a World starts with the Niches written into its Seeds, whatever it ends with owes something to the Templates and not to evolution and Speciation, and every Landscape starts alike under the Templates it favours.
 
-So every Landscape starts from the two **Plain Seeds**: the plain herbivore, which is the default Seed, and the plain carnivore, the same build with just enough to live on meat. Neither leans towards a Niche, and Landscapes differ in terrain only. A Landscape's Line-up is one Species from each, named and coloured from the palette by its Random Seed; Classic's names stay fixed as Coral and Blue.
+So every Landscape starts from the two **Plain Seeds**: the plain herbivore, which is the default Seed, and the plain carnivore, the same build with just enough to live on meat. Neither leans towards a Niche, and Landscapes differ in terrain only. A Landscape's Line-up is one Species from each, named and coloured from the palette by its Random Seed; Classic's names stay fixed, as Skimmer and Quill.
 
 Acclimatisation (ADR 0008) existed because residents outgrew any Newcomer: a fresh Template Seed met Boids selection had been at work on for minutes. Under the Power budget the redesign brings, a Newcomer joins as an equal, so it needs no acclimatising. A Newcomer's Seed is drawn near the Plain Seed of its kind, and gets no help beyond that.
 

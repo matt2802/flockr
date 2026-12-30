@@ -1,7 +1,8 @@
 import { genomeOf, type BoidBuffers } from "./boids";
 import { constrainGenome, type Genome } from "./genome";
 import type { Random } from "./random";
-import { createSplitCheck, findSplit, foundingColour, foundingName } from "./speciation";
+import { createSplitCheck, findSplit, foundingColour } from "./speciation";
+import { foundingName } from "./speciesNames";
 import type { TickSpecies } from "./tick";
 import {
   DEFAULT_SEED,
@@ -178,7 +179,9 @@ export function createSpeciesRegistry(
       moved++;
     }
     entries.push({
-      name: foundingName(rootName, (name) => entries.some((entry) => entry.name === name)),
+      name: foundingName(rootName, splitCheck.difference, (name) =>
+        entries.some((entry) => entry.name === name),
+      ),
       colour: foundingColour(parent.colour, random),
       seed: genomeOf(boids, splitCheck.seedBoid),
       parentSpeciesId: parentId,
