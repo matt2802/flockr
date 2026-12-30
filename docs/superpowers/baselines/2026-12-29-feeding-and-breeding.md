@@ -542,9 +542,11 @@ All reported at 1×, not gated.
 
 ### The kill rate
 
-`carnivoreGainsFromAKill` over Random Seeds 1 to 100, by a throwaway `tsx` script: **96 of 100 on arm64, 97 on x64** (seeds 1 to 40: 38 and 39). Stage 3's was 49, Task 6's 39, and the build before the retune's 57 (arm64).
+`carnivoreGainsFromAKill` over Random Seeds 1 to 100, by a throwaway `tsx` script: **50 of 100 on arm64, 47 on x64** (seeds 1 to 40: 20 and 18, against the kill test's bar of 14). Stage 3's was 49 and Task 6's 39. The build before the retune gains in 41 of 100 (seeds 1 to 40: 15) by the same helper on arm64.
 
-**These aren't like for like.** A gain counts Energy kept from Boids the carnivore Bit, drank from or swallowed. The carnivore Seed now starts at Feeding style 0.6, so it gains from its first drink, long before a kill. Stage 3 counted a rise in Energy after a kill eaten on the killing tick.
+**The helper counts only kills.** A gain needs Energy kept from Boids the carnivore killed: the Carcasses of its kills, Bitten to Death or drunk dry, and the Boids it swallowed. A drink from a Boid it leaves alive doesn't count. Counting drinks as well, as the helper did before the task review, the carnivore Seed at Feeding style 0.6 gained from its first drink, in 96 of 100 seeds (97 on x64), whether or not it ever killed.
+
+**These aren't like for like with stage 3's.** Stage 3 counted a rise in Energy after a kill eaten on the killing tick. Now a kill is eaten as a Carcass from the next tick, a kill can be a Swallow or a Boid drunk dry, and the carnivore Seed starts at Feeding style 0.6, so its Bites wound at 54% of a kill-end Bite's.
 
 ### Before and after
 
@@ -560,7 +562,7 @@ All reported at 1×, not gated.
 | Mean Boids at the end, 2×                                             | 605, 1,061, 705, 589, 681                                                                           | 548, 903, 548, 503, 443                   | 412, 1,131, 763, 569, 484            |
 | Drinking, % of meat kept                                              | none                                                                                                | 0.10–0.21                                 | 23.5–27.2                            |
 | Digestion paused at capacity, % of Boid-ticks                         | 0.00 (old tally)                                                                                    | 0.00 (old tally); 0.07–1.13 (fixed tally) | 1.29–5.60                            |
-| Kill rate, seeds 1 to 100                                             | 49                                                                                                  | 57                                        | 96 (x64: 97)                         |
+| Kill rate, seeds 1 to 100                                             | 49                                                                                                  | 41 (kills only; 57 counting drinks)       | 50 (x64: 47)                         |
 
 Lists of five are Classic, Archipelago, Canyons, Oasis, Riverlands. Stage 3's gate verdicts apply option C to its rows, as the section above does: Archipelago and Canyons kept 3 Niches in only 3 of 5 seeds.
 
@@ -571,7 +573,7 @@ The core isn't bit-identical across machines (#105), and CI is x64. The seeded t
 | Test                                                              | arm64                                       | x64               |
 | ----------------------------------------------------------------- | ------------------------------------------- | ----------------- |
 | The default World keeps carnivores alive in at least 4 of 5 seeds | 5 of 5 (47 to 77 carnivores at tick 20,000) | 5 of 5 (41 to 71) |
-| The kill test, at least a third of seeds 1 to 40                  | 38 of 40 (bar 14)                           | 39 of 40          |
+| The kill test, at least a third of seeds 1 to 40                  | 20 of 40 (bar 14)                           | 18 of 40          |
 | Archipelago, at least 2 Species in 4 of 5 seeds at tick 20,000    | 5 of 5 (2 to 5 Species)                     | 5 of 5 (3 to 6)   |
 | Canyons, the same                                                 | 5 of 5 (5 to 7)                             | 5 of 5 (3 to 7)   |
 | Oasis and Riverlands scenario tests                               | pass                                        | pass              |
