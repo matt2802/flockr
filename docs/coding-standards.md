@@ -19,7 +19,8 @@ The sim core is **pure** (ADR 0002): a deterministic function of its seed and th
 
 ## Modules
 
-- There are three modules: **core**, **renderer** and **ui**. Each has a single public entry point, and other modules import only from that entry.
+- There are four modules: **core**, **renderer**, **story** and **ui**. Each has a single public entry point, and other modules import only from that entry.
+- **story** reads how Species live from the core's snapshots, outside the World (ADR 0014). It is as pure as the core, with time in ticks, and imports only from the core's entry point. The UI and the balance harness import it; the core and the renderer never do. Its own tests may import its files directly.
 - Keep interfaces small and implementations deep. The core's interface is create a World, submit actions, advance ticks, read a snapshot. A feature grows the interface only when no existing action or snapshot field can carry it.
 
 ## TypeScript

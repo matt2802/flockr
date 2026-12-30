@@ -13,7 +13,7 @@ import {
   type FoundingRecord,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
-import { NICHE_RULES, type RecentFoodWeb } from "../scripts/niches";
+import { NICHE_RULES, type RecentFoodWeb } from "../src/story";
 import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
@@ -115,15 +115,15 @@ function eating(
 const GRAZER = eating(0, "Coral", 0.1, GRAZING);
 const HUNTER = eating(1, "Blue", 0.9, HUNTING);
 const SCAVENGER = eating(2, "Green", 0.6, SCAVENGING);
-const OMNIVORE = eating(4, "Lime", 0.4, { ...GRAZING, foodKept: 50, killKept: 50, kills: 5 });
+const DRINKER = eating(4, "Lime", 0.4, { ...GRAZING, foodKept: 40, drinkKept: 60 });
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 /** Another set of 3 Niches with a carnivore. */
-const OTHER_THREE = [GRAZER, HUNTER, OMNIVORE];
+const OTHER_THREE = [GRAZER, HUNTER, DRINKER];
 /** 3 Niches, none of them a carnivore: Green and Lime are below the carnivore Diet. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
   { ...SCAVENGER, averages: { ...AVERAGES, diet: 0.4 } },
-  OMNIVORE,
+  DRINKER,
 ];
 const GRAZERS_ONLY = [GRAZER, eating(3, "Coral II", 0.1, GRAZING)];
 
@@ -574,8 +574,7 @@ describe("the success criteria, reported", () => {
   });
 });
 
-describe("the feeding words criterion", () => {
-  // All they kept came from Swallowing, or from Drinking: above any share the words could ask.
+describe("the feeding criterion", () => {
   const swallower = eating(5, "Grey", 0.9, { ...HUNTING, killKept: 0, swallowKept: 100 });
   const drinker = eating(6, "Pink", 0.9, { ...HUNTING, killKept: 0, drinkKept: 100 });
 
@@ -593,11 +592,11 @@ describe("the feeding words criterion", () => {
     expect(feeding.verdict).toBe("reported");
     expect(feeding.finding).toBe(
       "1 swallower and 2 drinker Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Grey (swallower hunter), Pink (drinker hunter); seed 3 Pink (drinker hunter)",
+        "seed 1 Grey (swallower), Pink (drinker); seed 3 Pink (drinker)",
     );
   });
 
-  it("says none when no Species swallows or drinks enough", () => {
+  it("says none when no Species lives by Swallowing or Drinking", () => {
     const { feeding } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
     expect(feeding.finding).toBe("0 swallower and 0 drinker Species, 0 in all, in 0 of 1 seeds");
@@ -839,7 +838,7 @@ describe("the movement words criterion", () => {
   const endurance = (id: number, name: string): SpeciesEnding =>
     moving(id, name, 0.9, enduranceStaminaRating + 2);
 
-  it("counts the ambusher and endurance hunter Species at the default rate, naming them", () => {
+  it("counts the ambush and endurance Species at the default rate, naming them", () => {
     const runs = [
       run(1, [GRAZER, ambusher(1, "Blue")]),
       run(2, [GRAZER, HUNTER]),
@@ -852,17 +851,15 @@ describe("the movement words criterion", () => {
 
     expect(movement.verdict).toBe("reported");
     expect(movement.finding).toBe(
-      "2 ambusher and 1 endurance hunter Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Blue (ambusher hunter); seed 3 Blue (ambusher hunter), Blue II (endurance hunter)",
+      "2 ambush and 1 endurance Species, 3 in all, in 2 of 3 seeds: " +
+        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush hunter), Blue II (endurance hunter)",
     );
   });
 
   it("says none when no hunter moves differently", () => {
     const { movement } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
-    expect(movement.finding).toBe(
-      "0 ambusher and 0 endurance hunter Species, 0 in all, in 0 of 1 seeds",
-    );
+    expect(movement.finding).toBe("0 ambush and 0 endurance Species, 0 in all, in 0 of 1 seeds");
   });
 });
 

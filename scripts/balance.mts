@@ -11,7 +11,7 @@
 // and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
 // their surviving Species ended with, and each living Species' Niche with the shares of what it kept
 // that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
-// Power, Runaway Traits, the foundings, the seeds split by size, the ambusher and endurance hunter
+// Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
 // Species, and the swallower and drinker Species. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
@@ -44,6 +44,7 @@ import {
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
+import { NICHE_RULES, closenessOf, recentFoodWebOf, type Niche } from "../src/story";
 import {
   BALANCE_BAR,
   deepestFallOf,
@@ -58,7 +59,6 @@ import {
   type Condition,
   type FoundingRecord,
 } from "./balanceBar";
-import { NICHE_RULES, closenessOf, recentFoodWebOf, type Niche } from "./niches";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -836,8 +836,8 @@ function percentOf(share: number): string {
 
 /**
  * The highest shares of what a living Species kept that it swallowed and that it drank, over the
- * runs at one rate, naming the Species and seed: what the swallower and drinker shares are set
- * against.
+ * runs at one rate, naming the Species and seed: how near any comes to living by Swallowing or
+ * Drinking alone.
  */
 function printFeedingShares(runs: readonly RunResult[]): void {
   const niches = runs.flatMap((run) =>
@@ -848,7 +848,6 @@ function printFeedingShares(runs: readonly RunResult[]): void {
       (best, entry) => (best === null || share(entry.niche) > share(best.niche) ? entry : best),
       null,
     );
-    // To a tenth of a percent: the shares are set by rounding the highest up.
     return top === null
       ? "none"
       : `${(100 * share(top.niche)).toFixed(1)}% (seed ${top.seed} ${top.name})`;

@@ -6,7 +6,7 @@
 // rest of the success criteria, Power and Runaway Traits among them, reported but not required.
 
 import { CARNIVORE_DIET_THRESHOLD } from "../src/core";
-import { nicheOf, type Niche, type RecentFoodWeb } from "./niches";
+import { nicheOf, type Niche, type RecentFoodWeb } from "../src/story";
 import type { Runaway } from "./runaways";
 
 /** What the Balance Bar asks, and of how many runs: every number in it, in one place. */
@@ -350,7 +350,7 @@ export interface SuccessReport {
   readonly runaways: Condition;
   /** Reported only: the gate's carnivore and Niche conditions at the rates other than the default. */
   readonly otherRates: Condition;
-  /** Reported only: the swallower and drinker Species, by their Niche labels. */
+  /** Reported only: the swallower and drinker Species, by their Niche roles. */
   readonly feeding: Condition;
   /** Reported only: which seeds ended with a small and a big herbivore Species, and which with a medium one. */
   readonly sizeEndings: Condition;
@@ -358,7 +358,7 @@ export interface SuccessReport {
   readonly sizeSplits: Condition;
   /** Reported only: Speciations a run, the founding groups, and the share of judged foundings alive later. */
   readonly foundings: Condition;
-  /** Reported only: the ambusher and endurance hunter Species, by their Niche labels. */
+  /** Reported only: the ambush and endurance Species, by their Niche labels. */
   readonly movement: Condition;
   /** Reported only: the deepest fall in each World's Boid count, judged over every rate. */
   readonly deepestFall: Condition;
@@ -492,14 +492,15 @@ function judgeFeeding(atDefault: readonly BarRun[], defaultRate: number): Condit
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const seeds = atDefault.flatMap((run) => {
     const feeding = nichesAtEnd(run.species).filter(
-      ({ niche }) => niche.swallower || niche.drinker,
+      ({ niche }) => niche.role === "swallower" || niche.role === "drinker",
     );
     return feeding.length === 0 ? [] : [{ seed: run.seed, feeding }];
   });
   const all = seeds.flatMap(({ feeding }) => feeding);
+  const count = (role: Niche["role"]): number =>
+    all.filter(({ niche }) => niche.role === role).length;
   const counts =
-    `${all.filter(({ niche }) => niche.swallower).length} swallower and ` +
-    `${all.filter(({ niche }) => niche.drinker).length} drinker Species, ` +
+    `${count("swallower")} swallower and ${count("drinker")} drinker Species, ` +
     `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
   const named = seeds
     .map(
@@ -550,9 +551,9 @@ function judgeFoundings(atDefault: readonly BarRun[], defaultRate: number): Cond
   return { label, verdict: "reported", finding: `${perRun}; ${groupLine}; ${aliveLine}` };
 }
 
-/** The ambusher and endurance hunter Species living at the end of the runs at the default rate. */
+/** The ambush and endurance Species living at the end of the runs at the default rate. */
 function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condition {
-  const label = `ambusher and endurance hunter Species, at ${defaultRate}×`;
+  const label = `ambush and endurance Species, at ${defaultRate}×`;
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const seeds = atDefault.flatMap((run) => {
     const moving = nichesAtEnd(run.species).filter(({ niche }) => niche.movement !== null);
@@ -562,7 +563,7 @@ function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condi
   const count = (movement: Niche["movement"]): number =>
     all.filter(({ niche }) => niche.movement === movement).length;
   const counts =
-    `${count("ambusher")} ambusher and ${count("endurance")} endurance hunter Species, ` +
+    `${count("ambush")} ambush and ${count("endurance")} endurance Species, ` +
     `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
   const named = seeds
     .map(

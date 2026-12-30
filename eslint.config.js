@@ -5,20 +5,63 @@ import tseslint from "typescript-eslint";
 
 // Modules import each other only through their public entry point (docs/coding-standards.md).
 const DEEP_MODULE_IMPORT = {
-  regex: "^(\\.\\.?/)+(core|renderer|ui)/.",
+  regex: "^(\\.\\.?/)+(core|renderer|story|ui)/.",
   message: "Import another module only from its public entry point, e.g. '../core'.",
 };
 
-const PURE_CORE_MESSAGE =
-  "The core is pure (ADR 0002): rendering and UI depend on it, never the reverse.";
+const RENDERING_LIBRARIES = [
+  "pixi.js",
+  "pixi.js/*",
+  "@pixi/*",
+  "react",
+  "react/*",
+  "react-dom",
+  "react-dom/*",
+];
+
+/** Forbids importing any of `modules` at all, entry point included. */
+const modulesBarred = (modules, message) => ({
+  regex: `^(\\.\\.?/)+(${modules.join("|")})(/|$)`,
+  message,
+});
+
+const PURE_CORE = "The core is pure (ADR 0002)";
+const PURE_CORE_MESSAGE = `${PURE_CORE}: rendering, story and UI depend on it, never the reverse.`;
 const CORE_IMPORTS = [
   DEEP_MODULE_IMPORT,
-  {
-    group: ["pixi.js", "pixi.js/*", "@pixi/*", "react", "react/*", "react-dom", "react-dom/*"],
-    message: PURE_CORE_MESSAGE,
-  },
-  { regex: "^(\\.\\.?/)+(renderer|ui)(/|$)", message: PURE_CORE_MESSAGE },
+  { group: RENDERING_LIBRARIES, message: PURE_CORE_MESSAGE },
+  modulesBarred(["renderer", "story", "ui"], PURE_CORE_MESSAGE),
 ];
+
+const PURE_STORY = "The story module is pure (ADR 0014)";
+const PURE_STORY_MESSAGE = `${PURE_STORY}: it imports only from '../core'.`;
+const STORY_IMPORTS = [
+  DEEP_MODULE_IMPORT,
+  { group: RENDERING_LIBRARIES, message: PURE_STORY_MESSAGE },
+  modulesBarred(["renderer", "ui"], PURE_STORY_MESSAGE),
+];
+
+/** What a pure module may not reach for: the DOM, the wall clock and unseeded randomness. */
+const pureRules = (purity) => ({
+  "no-restricted-globals": [
+    "error",
+    ...["Date", "performance", "window", "document", "globalThis", "self", "navigator"].map(
+      (name) => ({ name, message: `${purity}: count time in ticks and keep the DOM outside it.` }),
+    ),
+    ...["requestAnimationFrame", "setTimeout", "setInterval"].map((name) => ({
+      name,
+      message: `${purity}: time advances only by ticks.`,
+    })),
+  ],
+  "no-restricted-properties": [
+    "error",
+    {
+      object: "Math",
+      property: "random",
+      message: `${purity}: randomness comes only from the World's seeded generator.`,
+    },
+  ],
+});
 
 // Core tests test through the seam (docs/coding-standards.md: Tests), so they import the
 // core only from its public entry point, "." — never a core file such as "./tunables".
@@ -44,35 +87,38 @@ export default tseslint.config(
     files: ["src/core/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: CORE_IMPORTS }],
-      "no-restricted-globals": [
-        "error",
-        ...["Date", "performance", "window", "document", "globalThis", "self", "navigator"].map(
-          (name) => ({
-            name,
-            message:
-              "The core is pure (ADR 0002): count time in ticks and keep the DOM outside it.",
-          }),
-        ),
-        ...["requestAnimationFrame", "setTimeout", "setInterval"].map((name) => ({
-          name,
-          message: "The core is pure (ADR 0002): time advances only by ticks.",
-        })),
-      ],
-      "no-restricted-properties": [
-        "error",
-        {
-          object: "Math",
-          property: "random",
-          message:
-            "The core is pure (ADR 0002): draw randomness from the World's seeded generator.",
-        },
-      ],
+      ...pureRules(PURE_CORE),
     },
   },
   {
     files: ["src/core/**/*.test.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [...CORE_IMPORTS, CORE_INTERNAL_IMPORT] }],
+    },
+  },
+  {
+    // Story reads the core's snapshots from outside the World, as purely as the core runs (ADR 0014).
+    files: ["src/story/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: STORY_IMPORTS }],
+      ...pureRules(PURE_STORY),
+    },
+  },
+  {
+    files: ["src/renderer/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            DEEP_MODULE_IMPORT,
+            modulesBarred(
+              ["story"],
+              "The renderer draws the World; only the UI and the harness read its story.",
+            ),
+          ],
+        },
+      ],
     },
   },
 );
