@@ -470,9 +470,9 @@ The activity lines at 1×, mean over 5 seeds with the range of runs:
 
 **Drinking is in play on every Landscape at every rate:** about a quarter of the meat kept at 1×, up from under 1%. The harness flags no Drinking measure anywhere.
 
-**Drinking kills about as often as wounds do.** At 1×, Boids drunk dry (403 to 493 a run) are 8% to 11% of Deaths, against 560 to 710 Deaths by wounds. Before the retune, drunk dry was under 2% of Deaths. Kills per minute (Deaths by wounds) roughly halved against the build before the retune (Classic 56 against 123, Archipelago 57 against 105), as drinkers take part of what killers did. This is a point to watch against the spec's anti-goal, "a drinker that kills as well as a killer does".
+**Drinking kills about as often as wounds do.** At 1×, Boids drunk dry (403 to 493 a run) are 8% to 11% of Deaths, against 563 to 713 Deaths by wounds. Before the retune, drunk dry was about 2% of Deaths, at most 3%. Kills per minute (Deaths by wounds) roughly halved against the build before the retune (Classic 56 against 123, Archipelago 57 against 105), as drinkers take part of what killers did. This is a point to watch against the spec's anti-goal, "a drinker that kills as well as a killer does".
 
-**Swallowing is much as before:** 40% of the meat kept on Archipelago at 1× (52% before), 2% to 6% elsewhere.
+**Swallowing is much as before, but for Canyons:** 40% of the meat kept on Archipelago at 1× (52% before), 2% to 6% elsewhere. Canyons fell from 13% to 3.3%.
 
 **"A kill leaves a Carcass" isn't like for like with stage 3's "Kill, then eat".** Task 6 renamed the measure, and it now reads the Food Web's sums: a kill is eaten as a Carcass from the next tick, not on the killing tick.
 
