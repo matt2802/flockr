@@ -168,6 +168,7 @@ How the card shows strengths (user, from mockups): **bars around a plain Boid**,
 ## Documents
 
 - **ADR 0014:** Niches are read outside the World, by one module that the UI and the harness share.
+- **ADR 0009, amended.** It says Classic's names stay fixed as Coral and Blue. They stay fixed, but become Skimmer and Quill (Claude's call): the names change, not the reason for fixing them.
 - **Glossary:** new entry **Standout**. Changed: Niche, Species Card, Speciation, Species Family (names), Food Web (who hunts whom), and any example using a colour name.
 
 ## Left to the builder
