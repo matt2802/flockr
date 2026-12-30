@@ -246,7 +246,7 @@ A **Boid** that eats meat taking another whole into its **Gut**, by touch: a Boi
 _Avoid_: Engulfing, gulping
 
 **Drinking**:
-A **Bite's** drink part: it takes **Energy** from its victim, never its **Health**, into the biter's **Gut**, scaled by the carnivore end of its **Diet**, only if the Gut has room for all of it, and never more than the victim has. One such taking is a drink. A drink is small, a trickle at a time, and a Boid it drinks dry starves and counts as killed by the drinker (**Death**). Drinking is the **Feeding style's** drink end: a drinker's victims live, flee, heal and Bite back, and it can't take a kill's big meal. A drinking Bite is still a Bite: it alarms flockmates that see it and ends the victim's **Eating Time**. A drink sets no Eating Time. What a Boid spends each Tick living is **Upkeep**, never a drain on it, and Drinking is never called draining.
+A **Bite's** drink part: it takes **Energy** from its victim, never its **Health**, into the biter's **Gut**, scaled by the carnivore end of its **Diet**, only if the Gut has room for all of it, and never more than the victim has. One such taking is a drink. A drink is a small meal taken on the move, one **Tick's** Bite at a time, never a kill's big one, and a Boid it drinks dry starves and counts as killed by the drinker (**Death**). Drinking is the **Feeding style's** drink end: a drinker's victims live, flee, heal and Bite back, and it can't take a kill's big meal. A drinking Bite is still a Bite: it alarms flockmates that see it and ends the victim's **Eating Time**. A drink sets no Eating Time. What a Boid spends each Tick living is **Upkeep**, never a drain on it, and Drinking is never called draining.
 _Avoid_: Draining, leeching, parasitism
 
 **Bite**:
