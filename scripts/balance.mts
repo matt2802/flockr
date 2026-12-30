@@ -12,7 +12,9 @@
 // their surviving Species ended with, and each living Species' Niche with the shares of what it kept
 // that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
 // Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
-// Species, and the swallower and drinker Species. It exits non-zero when the bar fails.
+// Species, the swallower and drinker Species, how many Species ended in each role, and the pairs of
+// Species that share a label though their bars are far apart. Niches come from the story module's
+// tracker, which the UI reads too, so both show the same labels. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -44,7 +46,7 @@ import {
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
-import { NICHE_RULES, closenessOf, recentFoodWebOf, type Niche } from "../src/story";
+import { STORY_RULES, barsOf, createStoryTracker, type Niche } from "../src/story";
 import {
   BALANCE_BAR,
   deepestFallOf,
@@ -261,40 +263,29 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     );
   };
   const samples = emptySums();
-  // The Niche reading looks at the closing stretch of the run: its Tallies are taken from its start.
-  const closingStart = Math.max(0, options.ticks - NICHE_RULES.windowTicks);
-  let tallyAtClosingStart = world.snapshot().tallies;
-  // Herding is read from the samples at or after closingStart: each Species' closeness, summed per sample.
-  const closenessSums = new Map<number, { total: number; samples: number }>();
-  const addCloseness = (snapshot: WorldSnapshot): void => {
-    for (const [speciesId, closeness] of closenessOf(snapshot, NICHE_RULES.herdingRange)) {
-      const sum = closenessSums.get(speciesId) ?? { total: 0, samples: 0 };
-      sum.total += closeness;
-      sum.samples++;
-      closenessSums.set(speciesId, sum);
-    }
-  };
+  const tracker = createStoryTracker();
+  const { readingTicks } = STORY_RULES;
+  tracker.update(world.snapshot());
   record();
   while (tick < options.ticks) {
     const nextCheckpoint = Math.min(tick + options.every, options.ticks);
     while (tick < nextCheckpoint) {
-      let ticks = Math.min(options.sample - (tick % options.sample), nextCheckpoint - tick);
-      if (tick < closingStart) ticks = Math.min(ticks, closingStart - tick);
+      // Stop at whichever comes first: an activity sample, a reading or the checkpoint.
+      const ticks = Math.min(
+        options.sample - (tick % options.sample),
+        readingTicks - (tick % readingTicks),
+        nextCheckpoint - tick,
+      );
       world.advance(ticks);
       tick += ticks;
-      if (tick === closingStart) tallyAtClosingStart = world.snapshot().tallies;
-      if (tick % options.sample === 0) {
-        const snapshot = world.snapshot();
-        addSample(samples, snapshot);
-        if (tick >= closingStart) addCloseness(snapshot);
-      }
+      if (tick % options.sample === 0) addSample(samples, world.snapshot());
+      if (tick % readingTicks === 0) tracker.update(world.snapshot());
     }
     record();
   }
   const end = world.snapshot();
-  // A run shorter than one sample has none in the closing stretch: read the end instead.
-  if (closenessSums.size === 0) addCloseness(end);
-  const recent = recentFoodWebOf(tallyAtClosingStart, end.tallies);
+  tracker.update(end);
+  const stories = tracker.stories();
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);
   return {
     seed,
@@ -315,12 +306,13 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
                 mass: averages.mass,
                 diet: averageTraits.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
-                closeness: closenessAverage(closenessSums.get(id)),
                 power: averages.power,
                 cruiseSpeed: averageTraits.cruiseSpeed,
                 staminaRating: averageTraits.staminaRating,
               },
-        recentFoodWeb: population > 0 ? (recent.get(id) ?? null) : null,
+        // An Extinct Species keeps its last story, but ended the run in no Niche.
+        niche: population > 0 ? (stories.get(id)?.niche ?? null) : null,
+        bars: averageTraits === null ? null : barsOf(averageTraits),
       }),
     ),
     speciesNames: end.species.map((species) => species.name),
@@ -349,10 +341,6 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     tallies: end.tallies,
     samples,
   };
-}
-
-function closenessAverage(sum: { total: number; samples: number } | undefined): number {
-  return sum === undefined ? 0 : sum.total / sum.samples;
 }
 
 // Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
@@ -628,6 +616,8 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.runaways);
   line(success.otherRates);
   line(success.feeding);
+  line(success.roles);
+  line(success.sharedLabels);
   line(success.sizeEndings);
   line(success.sizeSplits);
   line(success.foundings);

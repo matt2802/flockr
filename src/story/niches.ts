@@ -65,7 +65,16 @@ export const FOOD_SOURCES: readonly FoodSource[] = [
   "drinks",
 ];
 
-export type NicheRole = "grazer" | "hunter" | "pack hunter" | "scavenger" | "swallower" | "drinker";
+/** Every role, in the order they are reported. */
+export const NICHE_ROLES = [
+  "grazer",
+  "hunter",
+  "pack hunter",
+  "scavenger",
+  "swallower",
+  "drinker",
+] as const;
+export type NicheRole = (typeof NICHE_ROLES)[number];
 
 /** How a Species living on live Boids moves, when it moves unlike a plain Boid. */
 export type NicheMovement = "ambush" | "endurance";
