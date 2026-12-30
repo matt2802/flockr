@@ -144,7 +144,7 @@ export interface Tallies {
   readonly turnsCutShort: number;
   /** Boid-ticks that began with the Boid in Thicket. */
   readonly boidTicksInThicket: number;
-  /** Boid-ticks in which Digestion paused with something in the Gut, Energy at its capacity. */
+  /** Boid-ticks in which Energy Capacity held Digestion back, stopping it or cutting it to the room left, with something in the Gut. */
   readonly digestionPaused: number;
   /** Children born. */
   readonly reproductions: number;

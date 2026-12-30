@@ -203,6 +203,20 @@ describe("Tallies", () => {
     expect(world.snapshot().tallies.boidTicksInThicket).toBe(5);
   });
 
+  it("count a Boid-tick in which Energy Capacity held Digestion back, though it left room for some", () => {
+    const { energyCapacity, digestionEnergyPerTick } = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      toughnessRating: 0,
+    });
+    const pile = { x: 500, y: 500, radius: 0.01 };
+    // Upkeep is spent after Digestion, so a Boid banked at its capacity starts each tick a little
+    // under it: its Digestion is cut to the room left, never stopped outright.
+    const nearlyFull = energyCapacity - 0.5 * digestionEnergyPerTick;
+    expect(
+      after([placed(500, 500, {}, { energy: nearlyFull })], 1, [pile]).tallies.digestionPaused,
+    ).toBe(1);
+  });
+
   it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {
     const { energyCapacity } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     const pile = { x: 500, y: 500, radius: 0.01 };
