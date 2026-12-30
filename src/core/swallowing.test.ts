@@ -288,6 +288,65 @@ describe("Swallowing", () => {
     expect(tallies.swallows).toBe(0);
   });
 
+  describe("on a Tick that also has a Death by wounds", () => {
+    const KILLERS = 3;
+    const species = [...roomy.species, { name: "Killers", colour: "#bf7fff" }];
+    /** Chases every Boid and Bites at the kill end; it neither eats meat nor swallows. */
+    const KILLER: Genome = {
+      ...PLAIN_HERBIVORE_SEED,
+      ...STILL,
+      toughnessRating: 0,
+      feedingStyle: 1,
+      smallerAttitude: 5,
+      similarAttitude: 5,
+      largerAttitude: 5,
+    };
+    const LAST_HEALTH = 0.01;
+
+    function after(boids: readonly BoidPlacement[]): WorldSnapshot {
+      const world = createWorld({ ...roomy, species, boids });
+      world.advance(1);
+      return world.snapshot();
+    }
+
+    it("tallies the kill to the wounders, though a Boid placed before their victim is swallowed", () => {
+      // The swallowed fly leaves the World, and the Boids after it move down: the Death by wounds
+      // must be settled from the Bites as they were written down, before that.
+      const snapshot = after([
+        placed(FLIES, 200, FLY),
+        placed(WHALES, 204, WHALE),
+        { ...placed(FLIES, 500, FLY), health: LAST_HEALTH },
+        placed(KILLERS, 504, KILLER),
+      ]);
+      const killsOf = (killer: number) =>
+        snapshot.tallies.foodWeb[killer]?.meat.find((entry) => entry.speciesId === FLIES)?.kills;
+
+      expect(snapshot.tallies.swallows).toBe(1);
+      expect(snapshot.tallies.kills).toBe(1);
+      expect(killsOf(KILLERS)).toBe(1);
+      expect(killsOf(WHALES)).toBe(1);
+    });
+
+    it("a whale Bitten to Death on the Tick it swallows leaves a Carcass holding all it swallowed, with no Energy made or lost", () => {
+      const whaleEnergy = 10;
+      const flyEnergy = 20;
+      const snapshot = after([
+        { ...placed(WHALES, 500, WHALE, whaleEnergy), health: LAST_HEALTH },
+        placed(FLIES, 504, FLY, flyEnergy),
+        placed(KILLERS, 500, KILLER, 1, 494),
+      ]);
+      const whaleWorth = massOf(WHALE) * CARCASS_ENERGY_PER_MASS + whaleEnergy;
+      const flyWorth = massOf(FLY) * CARCASS_ENERGY_PER_MASS + flyEnergy;
+
+      expect(snapshot.tallies.swallows).toBe(1);
+      expect(snapshot.tallies.kills).toBe(1);
+      expect(snapshot.boids.map((boid) => boid.speciesId)).toEqual([KILLERS]);
+      expect(snapshot.carcasses.map((carcass) => carcass.speciesId)).toEqual([WHALES]);
+      expect(snapshot.tallies.swallowKept).toBeCloseTo(flyWorth, 9);
+      expect(snapshot.carcasses[0]?.energy).toBeCloseTo(whaleWorth + flyWorth, 9);
+    });
+  });
+
   it("a swallowed Boid never Bites back", () => {
     const biting = { ...FLY, largerAttitude: 1, biteRating: 10 };
     const world = createWorld({

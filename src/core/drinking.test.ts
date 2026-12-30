@@ -239,6 +239,70 @@ describe("Drinking", () => {
       expect(killsBy(snapshot, DRINKERS, VICTIMS)).toBe(0);
     });
 
+    it("its drinker's Species eats its Carcass as its kill, not as a Carcass", () => {
+      const eatsCarcasses: Genome = { ...DRINKER, carcassAttitude: 1 };
+      // Two ticks: the drinker eats the Carcass from the Tick after the kill.
+      const snapshot = after(
+        [victim(little), placed(DRINKERS, WEST.x, WEST.y, eatsCarcasses, drinkerEnergy)],
+        2,
+      );
+      const meat = snapshot.tallies.foodWeb[DRINKERS]?.meat.find(
+        (entry) => entry.speciesId === VICTIMS,
+      );
+
+      expect(snapshot.tallies.drunkDry).toBe(1);
+      expect(meat?.killKept).toBeGreaterThan(0);
+      expect(meat?.carcassKept).toBe(0);
+    });
+
+    describe("still a kill by its drinker's Species when a Boid placed before it leaves the World that Tick", () => {
+      const WHALES = 4;
+      const FLIES = 5;
+      const species = [
+        ...roomy.species,
+        { name: "Whales", colour: "#7f9fff" },
+        { name: "Flies", colour: "#d4ff7f" },
+      ];
+      // Eats meat, so it swallows the fly it touches, and Bites nothing.
+      const WHALE: Genome = {
+        ...VICTIM,
+        size: 5,
+        diet: 1,
+        carcassAttitude: 1,
+        smallFoodAttitude: 0,
+        richFoodAttitude: 0,
+      };
+      const FLY: Genome = { ...VICTIM, size: 2 };
+
+      // Each Boid placed before the victim leaves the World before starvation is settled, so the
+      // victim and its drinker move down the Boids.
+      it.each([
+        ["a fly placed with no Health dies of its wounds", [placed(FLIES, 200, 500, FLY, 1, 0)]],
+        [
+          "a fly is swallowed",
+          [placed(FLIES, 200, 500, FLY, 1), placed(WHALES, 205, 500, WHALE, drinkerEnergy)],
+        ],
+      ])("%s", (_how, before) => {
+        const world = createWorld({
+          ...roomy,
+          species,
+          boids: [
+            ...before,
+            victim(little),
+            placed(DRINKERS, WEST.x, WEST.y, DRINKER, drinkerEnergy),
+          ],
+        });
+        world.advance(1);
+        const snapshot = world.snapshot();
+        const { tallies } = snapshot;
+
+        expect(tallies.kills + tallies.swallows).toBe(1);
+        expect(snapshot.boids.some((boid) => boid.speciesId === FLIES)).toBe(false);
+        expect(tallies.drunkDry).toBe(1);
+        expect(killsBy(snapshot, DRINKERS, VICTIMS)).toBe(1);
+      });
+    });
+
     it("drunk dry by two drinkers of one Species, it is that Species' pack kill", () => {
       const snapshot = after([
         victim(little),
