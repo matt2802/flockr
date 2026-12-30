@@ -379,6 +379,9 @@ _Avoid_: archetype
 **Species Card**:
 A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
 
+**Standout**:
+A physical **Trait** of a **Species** that is far enough from a plain **Boid's** to be worth a word, such as "Very fast" or "Fragile": a strength above it, a weakness below it. It is read from six bars, speed (the sprint **Rating**), **Bite**, **Sight**, **Stamina**, **Toughness** and size, each the average over the Species' Boids from 0 to 20, where 10 is a plain Boid's. Size is not a Rating, so it is put on that scale for display only, logarithmically each side of 10. The `story` module reads standouts from outside the **World**.
+
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
