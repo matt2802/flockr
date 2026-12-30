@@ -108,7 +108,8 @@ function tallyDrunkDry(
 }
 
 /**
- * Settles every Death of `cause` this tick, by one rule whatever the cause (ADR 0006). Each Boid
+ * Settles every Death of `cause` this tick, by one rule for wounds and starvation alike (ADR 0006);
+ * a swallowed Boid leaves no Carcass, so Swallows are settled apart (`settleSwallows`). Each Boid
  * whose `store` for that cause has run out leaves all it was worth, its meat, Energy left and Gut
  * (`worthAtDeathOf`), as its Carcass. The Carcass remembers the Species that killed it, if any:
  * those whose Bites wounded it to Death (`tallyKillsOf`), or the drinker that drank it dry
@@ -118,7 +119,7 @@ function tallyDrunkDry(
  */
 function settleDeaths(
   boids: BoidBuffers,
-  cause: DeathCause,
+  cause: Exclude<DeathCause, "swallowed">,
   store: Float64Array,
   bites: BiteLedger,
   carcasses: CarcassSupply,

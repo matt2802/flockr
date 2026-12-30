@@ -213,7 +213,8 @@ function settleDrinks(
     if (!(taken > 0)) continue;
     const d = biter[b] ?? 0;
     const t = target[b] ?? 0;
-    energy[t] = (energy[t] ?? 0) - taken;
+    // The shares add up to no more than the victim had, but rounding can leave it a hair below 0.
+    energy[t] = Math.max(0, (energy[t] ?? 0) - taken);
     const kept = fillGut(
       boids,
       d,

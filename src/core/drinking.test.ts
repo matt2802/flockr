@@ -343,6 +343,8 @@ describe("Drinking", () => {
     }
 
     it("drinks from every victim when its Gut holds all it asks", () => {
+      // Its Gut holds at least one victim's ask, or this test would ask nothing of it.
+      expect(fits).toBeGreaterThanOrEqual(1);
       const { tallies } = after(ringOf(fits));
 
       expect(tallies.bites).toBe(fits);
