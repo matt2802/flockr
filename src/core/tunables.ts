@@ -182,9 +182,10 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   carcassFadeTicks: 5400,
   // Below the Divergence of two groups a quarter of size's range apart and alike in every other
   // Trait (0.08, ADR 0012), so groups apart in Feeding style or Diet as well as size can split.
-  // With many Traits, two-means finds false gaps in small single-peaked Species, and this, not the
-  // gap test, keeps them from splitting. The stage 4 retune lowered it from 0.08: more Species
-  // ended in different Niches.
+  // With many Traits, two-means finds false gaps in small single-peaked Species, and at 0.08 this,
+  // not the gap test, kept plain Species from splitting falsely (ADR 0012). That guard was measured
+  // at 0.08, with 22 Traits; it was not re-measured at 0.06, nor with Feeding style as a 23rd. The
+  // stage 4 retune lowered it from 0.08: more Species ended in different Niches.
   speciationThreshold: 0.06,
 };
 
@@ -261,11 +262,12 @@ export const SWALLOW_MASS_RATIO = 0.2;
 
 /**
  * How Feeding style's curve bends, as Diet's does: a Bite's kill part is style^this and its drink
- * part (1 − style)^this. So a mixed style is weaker at each job than a specialist, its parts add to
- * less than one Bite (0.87 at the middle), and neither part is flat anywhere, so selection has a
- * slope from kill towards drink. At the herbivore Seed's 0.95 a Bite keeps 94% of its wound; at the
- * carnivore Seed's 0.6 it keeps 54% and drinks a third of a drink-end Bite. The stage 4 retune
- * lowered it from 1.5: at 1.5 the slope near the kill end was too shallow for drinking to pay.
+ * part (1 − style)^this. Above 1, so a mixed style is weaker at each job than a specialist, its
+ * parts add to less than one Bite, most of all in the middle, and neither part is flat anywhere,
+ * so selection has a slope from kill towards drink. The nearer this is to 1, the less a mixed
+ * style loses: the herbivore Seed, near the kill end, keeps nearly all of its wound, and the
+ * carnivore Seed, between the ends, wounds more than it drinks. The stage 4 retune lowered it
+ * from 1.5: at 1.5 the slope near the kill end was too shallow for drinking to pay.
  */
 export const FEEDING_STYLE_CURVE_EXPONENT = 1.2;
 /**
@@ -304,8 +306,8 @@ export const REPRODUCTION_MASS_EXPONENT = 0.75;
  * in its Gut (ADR 0005). A Boid waiting on Gestation with Energy enough to reproduce goes on
  * digesting, so a well-fed one banks Energy up to the capacity, where it binds. A Gut also backs up
  * because eating outpaces Digestion (INTAKE_PER_DIGESTION). The stage 4 retune lowered it from 1.5,
- * with a longer Gestation, so that banking reaches it: at 1.5 it held Digestion back in under 1% of
- * Boid-ticks.
+ * with a longer Gestation, so that banking reaches it: at 1.5 it held Digestion back in about 1% of
+ * Boid-ticks at most.
  */
 export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.3;
 
@@ -313,13 +315,18 @@ export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.3;
  * A Mass-1 Boid's gestation time, as a multiple of the ticks it takes to go from the Energy a
  * parent keeps (half its Reproduction Energy) to its Energy Capacity, digesting flat out while
  * cruising at the plain herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
- * that rate (0.57) reaches its capacity before its gestation ends and banks there, and one netting
- * under about a third of it never waits on it. The stage 4 retune raised it from 1 so that Energy
- * Capacity binds; at 2 and over, fewer Species ended in different Niches.
+ * that rate reaches its capacity before its gestation ends and banks there, and one netting too
+ * little to make up the other half of its Reproduction Energy within its gestation never waits on
+ * it. The stage 4 retune raised it from 1 so that Energy Capacity binds; at 2 and over, fewer
+ * Species ended in different Niches.
  */
 export const GESTATION_PER_CAPACITY_FILL = 1.75;
 
-/** The power of Mass that gestation time grows with, about real animals' law: a Mass-0.33 Boid waits about 0.76 as long as a Mass-1 one, a Mass-2.25 Boid about 1.22 times as long. */
+/**
+ * The power of Mass that gestation time grows with, about real animals' law: well below 1, so a
+ * small Boid waits somewhat less than a Mass-1 one and a big Boid somewhat longer, far from in
+ * proportion to its Mass.
+ */
 export const GESTATION_MASS_EXPONENT = 0.25;
 
 /**
