@@ -64,7 +64,10 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   fleeing: Uint8Array;
   /** 1 for each Boid Bitten last tick, so the flockmates that see it are alarmed. */
   bitten: Uint8Array;
-  /** 1 for each Boid swallowed this tick, until it is removed; cleared as Swallows are settled. */
+  /**
+   * 1 for each Boid swallowed this tick, until it is removed; cleared when the next tick's
+   * Swallowing starts.
+   */
   swallowed: Uint8Array;
   /**
    * The Species of the drinker that took the most from each Boid this tick, or `NO_KILLERS` if

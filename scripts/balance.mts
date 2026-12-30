@@ -510,10 +510,11 @@ function printReport(results: readonly RunResult[], options: Options): void {
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
       const { kills, starvations, drunkDry, swallows, drinks } = run.tallies;
+      // Every Swallow is a Death by Swallowing, so one number counts both.
       console.log(
         `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations} ` +
-          `(of which drunk dry ${drunkDry}), Swallowing ${swallows}; ` +
-          `Swallows ${swallows}, drinks ${drinks}`,
+          `(of which drunk dry ${drunkDry}), Swallowing ${swallows} (= Swallows); ` +
+          `drinks ${drinks}`,
       );
       for (const founding of run.foundings) {
         const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
@@ -721,7 +722,7 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Reproduction", "Boid-ticks per Reproduction", "ticks", (r) =>
     ratio(r.tallies.boidTicks, r.tallies.reproductions),
   );
-  add("Energy Capacity", "Digestion paused at capacity", "% Boid-ticks", (r) =>
+  add("Energy Capacity", "Digestion held back at capacity", "% Boid-ticks", (r) =>
     percent(r.tallies.digestionPaused, r.tallies.boidTicks),
   );
   add("Gestation", "Boids waiting with Energy enough to reproduce", "% Boid-ticks", (r) =>

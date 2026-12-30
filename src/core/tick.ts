@@ -103,14 +103,15 @@ function eating(world: TickWorld): void {
 
 /**
  * Boids that eat meat swallow much smaller Boids they touch, Boids touching Boids they chase Bite
- * them, wounding them and drinking their Energy, and those Bitten to no Health die of their wounds. All of it comes after moving and
- * eating: contact is judged by where Boids have got to, found once for both, and a Bite ends the
- * Eating Time of any Mouthful taken this Tick, so its victim can flee next Tick, while a Boid held
- * by one swallows nothing. Swallows come before Bites, so a swallowed Boid never Bites back.
- * Deaths by wounds are settled next, while this Tick's Bites are still written down to find the
- * killers by, so that each Carcass remembers its killers. Swallowed Boids are removed last, after
- * them, since the Bite ledger indexes the Boids as they stood. It comes after eating, and
- * Carcasses are indexed at the start of a Tick, so the killers eat their kill from the next Tick.
+ * them, wounding them and drinking their Energy, and those Bitten to no Health die of their wounds.
+ * All of it comes after moving and eating: contact is judged by where Boids have got to, found once
+ * for both, and a Bite ends the Eating Time of any Mouthful taken this Tick, so its victim can flee
+ * next Tick, while a Boid held by one swallows nothing. Swallows come before Bites, so a swallowed
+ * Boid never Bites back. Deaths by wounds are settled next, while this Tick's Bites are still
+ * written down to find the killers by, so that each Carcass remembers its killers. Swallowed Boids
+ * are removed last, after them, since the Bite ledger indexes the Boids as they stood. It comes
+ * after eating, and Carcasses are indexed at the start of a Tick, so the killers eat their kill
+ * from the next Tick.
  */
 function swallowsBitesAndKills(world: TickWorld): void {
   const { boids, contacts, bites, carcasses, tallies } = world;

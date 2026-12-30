@@ -5,7 +5,7 @@ describe("the balance harness's flags for mechanisms not in play", () => {
   it("flags a measure whose activity stays at zero in every run", () => {
     const paused = {
       mechanism: "Energy Capacity",
-      name: "Digestion paused at capacity",
+      name: "Digestion held back at capacity",
       unit: "% Boid-ticks",
       readings: [0, 0, 0],
     };

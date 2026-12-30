@@ -15,7 +15,10 @@ export interface MouthfulTally {
 /** Where Biting writes down its Bites as they are settled. */
 export interface BiteTally {
   bites: number;
-  /** The Health the Bites would have taken from Boids with no Toughness. */
+  /**
+   * The Bites' summed strength, set by each biter's Bite Rating: the Health each would take from a
+   * Boid with no Toughness at the kill end, before Feeding style splits it into wound and drink.
+   */
   strength: number;
   /** The Health they took, once Toughness had cut them. */
   wounds: number;
@@ -71,7 +74,9 @@ export interface FoodWebRow {
    * drunk dry a kill by the Species of the drinker that took the most.
    */
   kills: Float64Array;
-  /** Of those kills, the ones two or more of its Boids wounded, or drank dry, on the killing Tick. */
+  /**
+   * Of those kills, the ones two or more of its Boids wounded, or drank dry, on the killing Tick.
+   */
   packKills: Float64Array;
 }
 
@@ -112,7 +117,9 @@ export interface SpeciesFoodWebTally {
   readonly speciesId: number;
   /** Energy its Boids kept, into their Guts, from Food (Fertile Ground's included). */
   readonly foodKept: number;
-  /** What it ate of each other Species, one entry per Species it has eaten or killed any of, by id. */
+  /**
+   * What it ate of each other Species, one entry per Species it has eaten or killed any of, by id.
+   */
   readonly meat: readonly MeatTally[];
 }
 
@@ -132,7 +139,10 @@ export interface MeatTally {
    * its Boids swallowed, or that its Boids drank dry, taking more than any other Species' drinker.
    */
   readonly kills: number;
-  /** Of those kills, the ones where two or more of its Boids wounded, or drank dry, on the killing Tick. */
+  /**
+   * Of those kills, the ones where two or more of its Boids wounded, or drank dry, on the killing
+   * Tick.
+   */
   readonly packKills: number;
 }
 
@@ -144,7 +154,10 @@ export interface Tallies {
   readonly turnsCutShort: number;
   /** Boid-ticks that began with the Boid in Thicket. */
   readonly boidTicksInThicket: number;
-  /** Boid-ticks in which Energy Capacity held Digestion back, stopping it or cutting it to the room left, with something in the Gut. */
+  /**
+   * Boid-ticks in which Energy Capacity held Digestion back, stopping it or cutting it to the room
+   * left, with something in the Gut.
+   */
   readonly digestionPaused: number;
   /** Children born. */
   readonly reproductions: number;
@@ -165,7 +178,10 @@ export interface Tallies {
   /** The whole worth of the Boids swallowed, and what their swallowers kept by their Diet. */
   readonly swallowTaken: number;
   readonly swallowKept: number;
-  /** Bites that drank; the Energy they took from their victims, and what their drinkers kept by their Diet. */
+  /**
+   * Bites that drank; the Energy they took from their victims, and what their drinkers kept by
+   * their Diet.
+   */
   readonly drinks: number;
   readonly drinkTaken: number;
   readonly drinkKept: number;
@@ -184,6 +200,7 @@ export interface Tallies {
   readonly carcassKept: number;
   /** Bites between Boids, as `BiteTally` counts them. */
   readonly bites: number;
+  /** The Bites' summed strength, before Toughness and Feeding style, as `BiteTally.strength`. */
   readonly biteStrength: number;
   readonly wounds: number;
   readonly mealsInterrupted: number;
@@ -253,7 +270,10 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
   web.woundsBy = new Float64Array(speciesCount);
 }
 
-/** Writes down a kill by the Boids of Species `killer`, `biters` of which wounded or drank from its victim. */
+/**
+ * Writes down a kill by the Boids of Species `killer`, `biters` of which wounded or drank from its
+ * victim.
+ */
 export function tallyKill(web: FoodWebTally, killer: number, victim: number, biters: number): void {
   const row = web.rows[killer];
   if (!row) return;
@@ -284,7 +304,9 @@ export function tallyMeatKept(
   counts[eaten] = (counts[eaten] ?? 0) + kept;
 }
 
-/** Writes down Energy kept by a Boid of Species `eater` from swallowing a Boid of Species `eaten`. */
+/**
+ * Writes down Energy kept by a Boid of Species `eater` from swallowing a Boid of Species `eaten`.
+ */
 export function tallySwallowKept(
   web: FoodWebTally,
   eater: number,
@@ -295,7 +317,10 @@ export function tallySwallowKept(
   if (row) row.swallowKept[eaten] = (row.swallowKept[eaten] ?? 0) + kept;
 }
 
-/** Writes down Energy kept by a Boid of Species `eater` from drinking from a Boid of Species `eaten`. */
+/**
+ * Writes down Energy kept by a Boid of Species `eater` from drinking from a Boid of Species
+ * `eaten`.
+ */
 export function tallyDrinkKept(
   web: FoodWebTally,
   eater: number,

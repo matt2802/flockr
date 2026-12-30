@@ -52,8 +52,8 @@ function recordContact(ledger: ContactLedger, a: number, b: number): void {
 }
 
 /**
- * The one contact search a Tick makes, for Swallowing and Biting alike. Two Boids touch when their
- * bodies overlap, judged on where they are now and needing no Sight. It searches from every Boid
+ * The one contact search a Tick makes, for Swallowing and Biting alike. Two Boids touch when they
+ * overlap, judged on where they are now and needing no Sight. It searches from every Boid
  * that may chase Boids (`mayChaseBoids`) or may swallow (`CARCASS_EATING.mayChase`), since only
  * they can Bite first or swallow. Two searchers are one pair, found from the lower index. Rebuilds
  * `grid`, with cells of CONTACT_CELL_SIZE, and leaves the pairs in `ledger`. Called in the hot

@@ -270,7 +270,8 @@ export function biteBoids(
     const j = higher[p] ?? 0;
     if (swallowed[i] === 1 || swallowed[j] === 1) continue;
     if (attitudeTowardsBoid(boids, i, j) <= 0 && attitudeTowardsBoid(boids, j, i) <= 0) continue;
-    // Each Bite's strength: the Health it takes each tick from a target of no Toughness.
+    // Each Bite's strength: the Health it takes each tick from a target of no Toughness, at the
+    // kill end of Feeding style.
     const biteOfI = bites[i] ?? 0;
     const biteOfJ = bites[j] ?? 0;
     recordBite(ledger, boids, i, j);
