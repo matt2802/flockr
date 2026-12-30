@@ -10,6 +10,7 @@ import {
   carnivoreGainsFromAKill,
   isCarnivore,
   livingSpecies,
+  oncePerRandomSeed,
   species,
   speciesStartingWith,
 } from "../../tests/seamHelpers";
@@ -23,6 +24,20 @@ function population(snapshot: WorldSnapshot, carnivores: boolean): number {
     .reduce((total, entry) => total + entry.population, 0);
 }
 
+const CARNIVORE_SEEDS = [1, 2, 3, 4, 5];
+const SEEDS_KEEPING_CARNIVORES = 4;
+
+/** How many Boids, and how many carnivores by their own Diet, the default World has after 20,000 ticks. */
+const endingOf = oncePerRandomSeed((randomSeed) => {
+  const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
+  world.advance(20_000);
+  const { boids } = world.snapshot();
+  return {
+    boids: boids.length,
+    carnivores: boids.filter((boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD).length,
+  };
+});
+
 describe("the default World", () => {
   it("has both herbivores and carnivores", () => {
     const snapshot = createWorld({ randomSeed: 1, ...DEFAULT_WORLD }).snapshot();
@@ -33,8 +48,6 @@ describe("the default World", () => {
 
   // The balance harness runs it for ten minutes at normal speed over more Random Seeds; this is a
   // shorter guard.
-  // Carnivore survival returns as a requirement in stage 4 of the redesign; until
-  // then the plain carnivore may die out.
   it.each([1, 2, 3])(
     "keeps at least 2 Species alive without collapsing, at its Mutation rate of 0.05, at Random Seed %i",
     (randomSeed) => {
@@ -50,6 +63,28 @@ describe("the default World", () => {
       const end = world.snapshot();
       expect(livingSpecies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
     },
+  );
+
+  // Carnivore survival, the Balance Bar's condition: carnivores, by their own Diet, alive at the end
+  // in at least 4 of 5 Random Seeds. One seed's ending is chaotic, and the core is not bit-identical
+  // from arm64 to x64 (#105), so it is judged across the seeds, never on one. One World a test, so
+  // that no test runs past the timeout on CI.
+  it.each(CARNIVORE_SEEDS)("keeps its Boids for 20,000 ticks, at Random Seed %i", (randomSeed) => {
+    expect(endingOf(randomSeed).boids).toBeGreaterThan(0);
+  });
+
+  it(
+    `keeps carnivores alive in at least ${SEEDS_KEEPING_CARNIVORES} of ${CARNIVORE_SEEDS.length} Random Seeds`,
+    () => {
+      const keeping = CARNIVORE_SEEDS.filter((randomSeed) => endingOf(randomSeed).carnivores > 0);
+
+      expect(
+        keeping.length,
+        `kept carnivores in Random Seeds ${keeping.join(", ")}`,
+      ).toBeGreaterThanOrEqual(SEEDS_KEEPING_CARNIVORES);
+    },
+    // Run alone, it runs every World itself.
+    CARNIVORE_SEEDS.length * 120_000,
   );
 
   it.each([1, 2, 3])(

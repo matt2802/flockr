@@ -180,10 +180,12 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   mutationRate: 0.05,
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
-  // Near the Divergence of two groups a quarter of size's range apart and alike in every other
-  // Trait (ADR 0012); the stage 3 retune kept it. With many Traits, two-means finds false gaps in
-  // small single-peaked Species, and this, not the gap test, keeps them from splitting.
-  speciationThreshold: 0.08,
+  // Below the Divergence of two groups a quarter of size's range apart and alike in every other
+  // Trait (0.08, ADR 0012), so groups apart in Feeding style or Diet as well as size can split.
+  // With many Traits, two-means finds false gaps in small single-peaked Species, and this, not the
+  // gap test, keeps them from splitting. The stage 4 retune lowered it from 0.08: more Species
+  // ended in different Niches.
+  speciationThreshold: 0.06,
 };
 
 /**
@@ -260,12 +262,20 @@ export const SWALLOW_MASS_RATIO = 0.2;
 /**
  * How Feeding style's curve bends, as Diet's does: a Bite's kill part is style^this and its drink
  * part (1 − style)^this. So a mixed style is weaker at each job than a specialist, its parts add to
- * less than one Bite (0.71 at the middle), and neither part is flat anywhere, so selection has a
- * slope from kill towards drink. At the Plain Seeds' 0.95 a Bite keeps 93% of its wound.
+ * less than one Bite (0.87 at the middle), and neither part is flat anywhere, so selection has a
+ * slope from kill towards drink. At the herbivore Seed's 0.95 a Bite keeps 94% of its wound; at the
+ * carnivore Seed's 0.6 it keeps 54% and drinks a third of a drink-end Bite. The stage 4 retune
+ * lowered it from 1.5: at 1.5 the slope near the kill end was too shallow for drinking to pay.
  */
-export const FEEDING_STYLE_CURVE_EXPONENT = 1.5;
-/** What a drink-end Bite of Bite Rating 10 drinks per tick from a Boid of no Toughness, in a Mass-1 Boid's Digestion per tick: small, so drinking is a trickle. */
-export const DRINK_PER_DIGESTION = 1;
+export const FEEDING_STYLE_CURVE_EXPONENT = 1.2;
+/**
+ * What a drink-end Bite of Bite Rating 10 drinks per tick from a Boid of no Toughness, in a Mass-1
+ * Boid's Digestion per tick: as fast as a Mass-1 Boid takes in a Mouthful (INTAKE_PER_DIGESTION),
+ * so a drinker that stays on its victim fills its Gut as fast as an eater, but never takes a kill's
+ * big meal, and its victim flees, heals and Bites back. At 1, the spec's start, Drinking was under
+ * 1% of the meat Boids kept and never paid (the stage 4 retune).
+ */
+export const DRINK_PER_DIGESTION = 8;
 
 /**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
@@ -293,17 +303,21 @@ export const REPRODUCTION_MASS_EXPONENT = 0.75;
  * Boid can always reach it (ADR 0003). Digestion pauses at the capacity, so what a Boid eats waits
  * in its Gut (ADR 0005). A Boid waiting on Gestation with Energy enough to reproduce goes on
  * digesting, so a well-fed one banks Energy up to the capacity, where it binds. A Gut also backs up
- * because eating outpaces Digestion (INTAKE_PER_DIGESTION).
+ * because eating outpaces Digestion (INTAKE_PER_DIGESTION). The stage 4 retune lowered it from 1.5,
+ * with a longer Gestation, so that banking reaches it: at 1.5 it held Digestion back in under 1% of
+ * Boid-ticks.
  */
-export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.5;
+export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.3;
 
 /**
  * A Mass-1 Boid's gestation time, as a multiple of the ticks it takes to go from the Energy a
  * parent keeps (half its Reproduction Energy) to its Energy Capacity, digesting flat out while
- * cruising at the plain herbivore's Cruise speed. At 1 a well-fed Boid reaches its capacity about
- * as gestation ends, and one feeding at under half that rate never waits on it.
+ * cruising at the plain herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
+ * that rate (0.57) reaches its capacity before its gestation ends and banks there, and one netting
+ * under about a third of it never waits on it. The stage 4 retune raised it from 1 so that Energy
+ * Capacity binds; at 2 and over, fewer Species ended in different Niches.
  */
-export const GESTATION_PER_CAPACITY_FILL = 1;
+export const GESTATION_PER_CAPACITY_FILL = 1.75;
 
 /** The power of Mass that gestation time grows with, about real animals' law: a Mass-0.33 Boid waits about 0.76 as long as a Mass-1 one, a Mass-2.25 Boid about 1.22 times as long. */
 export const GESTATION_MASS_EXPONENT = 0.25;
@@ -725,6 +739,12 @@ export const PLAIN_CARNIVORE_SEED: Genome = {
   // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
   // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
   cruiseSpeed: 0.6,
+  // Between the ends of Feeding style, a little nearer the kill end, so evolution can take a
+  // carnivore Species either way, towards drinking or towards killing, and the curve's weak middle
+  // pushes groups apart. Started near the kill end with the herbivore, no carnivore moved far
+  // towards drinking in ten minutes (the stage 4 retune). It bends the spec's call that the Plain
+  // Seeds start near the kill end, as the Cruise speed above bends stage 3's.
+  feedingStyle: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,

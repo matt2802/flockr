@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
+  drinkShareOf,
+  killShareOf,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
@@ -309,11 +311,16 @@ describe("the Movement and Drives Traits", () => {
 });
 
 describe("Feeding style", () => {
-  it("starts both Plain Seeds near the kill end of Feeding style, never on it", () => {
-    for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
-      expect(seed.feedingStyle).toBeGreaterThan(0.9);
-      expect(seed.feedingStyle).toBeLessThan(1);
-    }
+  it("starts the Plain herbivore Seed near the kill end of Feeding style, and the carnivore Seed between the ends, nearer killing", () => {
+    expect(PLAIN_HERBIVORE_SEED.feedingStyle).toBeGreaterThan(0.9);
+    expect(PLAIN_HERBIVORE_SEED.feedingStyle).toBeLessThan(1);
+    // The stage 4 retune moved the carnivore off the kill end, so evolution can take a carnivore
+    // Species towards drinking as well as killing. Its Bites still wound more than they drink.
+    const carnivore = PLAIN_CARNIVORE_SEED.feedingStyle;
+    expect(carnivore).toBeGreaterThan(0.5);
+    expect(carnivore).toBeLessThan(PLAIN_HERBIVORE_SEED.feedingStyle);
+    expect(killShareOf(carnivore)).toBeGreaterThan(drinkShareOf(carnivore));
+    expect(drinkShareOf(carnivore)).toBeGreaterThan(0);
   });
 });
 

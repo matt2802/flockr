@@ -114,10 +114,16 @@ describe("Lineage Depth", () => {
     world.advance(ticksToEndGestation(world));
     expect(deepest()).toEqual([0, 2]);
 
-    // The Coral line has wandered a little way from where it started in its Gestation, and the Blue
-    // Boid further.
-    const tick = world.snapshot().tick;
-    world.submit({ type: "removeBoids", tick, x: 500, y: 500, radius: 250 });
+    // The Coral line has wandered from where it started in its Gestation, the longer the Gestation
+    // the further, so the brush reaches its furthest Boid, wherever that is.
+    const { tick, boids } = world.snapshot();
+    const radius =
+      Math.max(
+        ...boids
+          .filter((boid) => boid.speciesId === 1)
+          .map((boid) => Math.hypot(boid.x - 500, boid.y - 500)),
+      ) + 1;
+    world.submit({ type: "removeBoids", tick, x: 500, y: 500, radius });
     world.advance(1);
     expect(deepest()).toEqual([0, 0]);
   });
