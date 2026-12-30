@@ -3,23 +3,20 @@ import {
   CARNIVORE_DIET_THRESHOLD,
   createWorld,
   DEFAULT_WORLD,
-  massLawsOf,
-  PLAIN_HERBIVORE_SEED,
   ratingOf,
-  type SpeciesSnapshot,
   type WorldSnapshot,
 } from ".";
-import { livingSpecies } from "../../tests/seamHelpers";
+import {
+  carnivoreGainsFromAKill,
+  isCarnivore,
+  livingSpecies,
+  oncePerRandomSeed,
+  species,
+  speciesStartingWith,
+} from "../../tests/seamHelpers";
 
 // Seeded scenario tests for the default World (#17). Their assertions are coarse on purpose, so
 // that retuning the balance (npm run balance) doesn't break them while the ecosystem still works.
-
-const species = DEFAULT_WORLD.species ?? [];
-
-/** A Species is a herbivore or a carnivore by its Seed's Diet, never by its name or id. */
-function isCarnivore(entry: SpeciesSnapshot): boolean {
-  return entry.seed.diet > CARNIVORE_DIET_THRESHOLD;
-}
 
 function population(snapshot: WorldSnapshot, carnivores: boolean): number {
   return snapshot.species
@@ -27,13 +24,19 @@ function population(snapshot: WorldSnapshot, carnivores: boolean): number {
     .reduce((total, entry) => total + entry.population, 0);
 }
 
-/** The default World's Species, each starting with `count(carnivore)` Boids. */
-function speciesStartingWith(count: (carnivore: boolean) => number) {
-  return species.map((definition) => ({
-    ...definition,
-    boidCount: count((definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD),
-  }));
-}
+const CARNIVORE_SEEDS = [1, 2, 3, 4, 5];
+const SEEDS_KEEPING_CARNIVORES = 4;
+
+/** How many Boids, and how many carnivores by their own Diet, the default World has after 20,000 ticks. */
+const endingOf = oncePerRandomSeed((randomSeed) => {
+  const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
+  world.advance(20_000);
+  const { boids } = world.snapshot();
+  return {
+    boids: boids.length,
+    carnivores: boids.filter((boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD).length,
+  };
+});
 
 describe("the default World", () => {
   it("has both herbivores and carnivores", () => {
@@ -45,8 +48,6 @@ describe("the default World", () => {
 
   // The balance harness runs it for ten minutes at normal speed over more Random Seeds; this is a
   // shorter guard.
-  // Carnivore survival returns as a requirement in stage 4 of the redesign; until
-  // then the plain carnivore may die out.
   it.each([1, 2, 3])(
     "keeps at least 2 Species alive without collapsing, at its Mutation rate of 0.05, at Random Seed %i",
     (randomSeed) => {
@@ -62,6 +63,28 @@ describe("the default World", () => {
       const end = world.snapshot();
       expect(livingSpecies(end), `Random Seed ${randomSeed}`).toBeGreaterThanOrEqual(2);
     },
+  );
+
+  // Carnivore survival, the Balance Bar's condition: carnivores, by their own Diet, alive at the end
+  // in at least 4 of 5 Random Seeds. One seed's ending is chaotic, and the core is not bit-identical
+  // from arm64 to x64 (#105), so it is judged across the seeds, never on one. One World a test, so
+  // that no test runs past the timeout on CI.
+  it.each(CARNIVORE_SEEDS)("keeps its Boids for 20,000 ticks, at Random Seed %i", (randomSeed) => {
+    expect(endingOf(randomSeed).boids).toBeGreaterThan(0);
+  });
+
+  it(
+    `keeps carnivores alive in at least ${SEEDS_KEEPING_CARNIVORES} of ${CARNIVORE_SEEDS.length} Random Seeds`,
+    () => {
+      const keeping = CARNIVORE_SEEDS.filter((randomSeed) => endingOf(randomSeed).carnivores > 0);
+
+      expect(
+        keeping.length,
+        `kept carnivores in Random Seeds ${keeping.join(", ")}`,
+      ).toBeGreaterThanOrEqual(SEEDS_KEEPING_CARNIVORES);
+    },
+    // Run alone, it runs every World itself.
+    CARNIVORE_SEEDS.length * 120_000,
   );
 
   it.each([1, 2, 3])(
@@ -128,66 +151,18 @@ describe("the default World", () => {
   });
 
   // One carnivore alone in a herd, all of whose Boids Bite back (ADR 0006), can be killed before it
-  // kills. With its Seed's exact Genome, hunting lost some ground in the size-balance changes (ADR
-  // 0011), and more in Movement and Drives: over Random Seeds 1 to 100 it gains from a kill in
-  // about half, on arm64 and on x64 alike (49 and 50), against about 60 before. A bar of half of
-  // ten seeds sat on that rate, so one seed that differs from arm64 to x64 (#105) decided it. The
-  // bar is a third of forty seeds: as far below the rate as half of ten was below the 70% before,
-  // to leave room for seed luck, while a carnivore that kills in a quarter of seeds, about 10 of
-  // the 40, falls short of it.
+  // kills. A bar of half of ten seeds sat on stage 3's rate, so one seed that differs from arm64 to
+  // x64 (#105) decided it. The bar is a third of forty seeds: as far below the rate as half of ten
+  // was below the 70% before, to leave room for seed luck, while a carnivore that kills in a quarter
+  // of seeds, about 10 of the 40, falls short of it. A kill is now eaten as a Carcass from the next
+  // Tick, and a gain counts only Energy from Boids it killed, by Bites, by drinking dry or by
+  // Swallowing (`carnivoreGainsFromAKill`), never a drink from a Boid it leaves alive: the carnivore
+  // Seed starts between drinking and killing, and drinks would pass it without a kill. So its rate
+  // isn't like for like with stage 3's 49 of 100. After the stage 4 retune it gains in 20 of the 40
+  // on arm64 and 18 on x64 (#105).
   it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least a third of forty Random Seeds", () => {
-    // One carnivore in the middle of a herd, in a World with no Food, so a carnivore with any
-    // herbivore Diet left can't gain Energy any other way than by killing and eating its prey. It
-    // starts with Energy enough to hunt for the whole time, but not to reproduce. It is placed with
-    // its Seed's exact Genome: Spawned with a jittered one, a lighter Boid needs less Energy to
-    // reproduce, and could reproduce on its first tick, halving its Energy.
-    const carnivoreId = species.findIndex(
-      (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
-    );
-    const carnivoreSeed = { ...PLAIN_HERBIVORE_SEED, ...species[carnivoreId]?.seed };
-    const { reproductionEnergy } = massLawsOf(carnivoreSeed);
-
-    function gainsEnergyFromAKill(randomSeed: number): boolean {
-      const world = createWorld({
-        randomSeed,
-        width: 800,
-        height: 600,
-        species: speciesStartingWith(() => 0),
-        boids: [
-          {
-            x: 400,
-            y: 300,
-            headingRadians: 0,
-            speciesId: carnivoreId,
-            genome: carnivoreSeed,
-            energy: 0.99 * reproductionEnergy,
-          },
-        ],
-      });
-      const herbivoreId = world.snapshot().species.findIndex((entry) => !isCarnivore(entry));
-      world.submit({
-        type: "spawn",
-        tick: 0,
-        speciesId: herbivoreId,
-        x: 400,
-        y: 300,
-        count: 40,
-        radius: 150,
-      });
-
-      let previous = Infinity;
-      for (let tick = 0; tick < 1_500; tick++) {
-        world.advance(1);
-        const carnivores = world.snapshot().boids.filter((boid) => boid.speciesId === carnivoreId);
-        const energy = carnivores.reduce((total, boid) => total + boid.energy, 0);
-        if (energy > previous) return true;
-        previous = energy;
-      }
-      return false;
-    }
-
     const randomSeeds = Array.from({ length: 40 }, (_, index) => index + 1);
-    const gaining = randomSeeds.filter(gainsEnergyFromAKill);
+    const gaining = randomSeeds.filter(carnivoreGainsFromAKill);
     expect(gaining.length, `gained in Random Seeds ${gaining.join(", ")}`).toBeGreaterThanOrEqual(
       randomSeeds.length / 3,
     );

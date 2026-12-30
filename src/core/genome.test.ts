@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
+  drinkShareOf,
+  killShareOf,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
@@ -308,6 +310,20 @@ describe("the Movement and Drives Traits", () => {
   });
 });
 
+describe("Feeding style", () => {
+  it("starts the Plain herbivore Seed near the kill end of Feeding style, and the carnivore Seed between the ends, nearer killing", () => {
+    expect(PLAIN_HERBIVORE_SEED.feedingStyle).toBeGreaterThan(0.9);
+    expect(PLAIN_HERBIVORE_SEED.feedingStyle).toBeLessThan(1);
+    // The stage 4 retune moved the carnivore off the kill end, so evolution can take a carnivore
+    // Species towards drinking as well as killing. Its Bites still wound more than they drink.
+    const carnivore = PLAIN_CARNIVORE_SEED.feedingStyle;
+    expect(carnivore).toBeGreaterThan(0.5);
+    expect(carnivore).toBeLessThan(PLAIN_HERBIVORE_SEED.feedingStyle);
+    expect(killShareOf(carnivore)).toBeGreaterThan(drinkShareOf(carnivore));
+    expect(drinkShareOf(carnivore)).toBeGreaterThan(0);
+  });
+});
+
 describe("Starting Spread", () => {
   // Every Trait well inside its bounds, so that no constraint pulls the Spawned Boids' average off
   // the Seed.
@@ -325,6 +341,7 @@ describe("Starting Spread", () => {
     confidenceResponse: 0.5,
     herding: 2,
     diet: 0.5,
+    feedingStyle: 0.5,
     smallerAttitude: 0,
     similarAttitude: -1,
     largerAttitude: 1,

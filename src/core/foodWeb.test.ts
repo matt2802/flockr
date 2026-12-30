@@ -28,7 +28,7 @@ const roomy = {
   ],
 } as const;
 
-// Chases any Boid and keeps all the Energy of the Boids it eats. Slow, so it
+// Chases any Boid and keeps all the Energy of the Carcasses it eats. Slow, so it
 // stays touching its prey.
 const HUNTER: Partial<Genome> = {
   smallerAttitude: 5,
@@ -57,7 +57,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId,
-    genome: { toughnessRating: 0, ...genome },
+    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
+    genome: { toughnessRating: 0, feedingStyle: 1, ...genome },
     ...extra,
   };
 }
@@ -95,9 +96,10 @@ describe("Food Web tallies", () => {
   });
 
   it("a kill is tallied against the killer's Species and the Species killed", () => {
+    // Two ticks: the killer eats its kill's Carcass from the Tick after the kill.
     const { foodWeb } = webAfter(
       [doomedPrey(), placed(KILLERS, 490, 500, { ...HUNTER, ...EATS_KILLS })],
-      1,
+      2,
     );
 
     expect(foodWeb[KILLERS]?.meat).toHaveLength(1);
@@ -266,11 +268,7 @@ describe("Food Web tallies", () => {
       6,
     );
     // A killer's Mouthfuls of its kill's Carcass are Carcass Mouthfuls to the World but its kill to
-    // the Food Web, so only meat as a whole adds up, and kills hold at least the killers' Mouthfuls.
-    expect(sum((meat) => meat.killKept + meat.carcassKept)).toBeCloseTo(
-      tallies.killKept + tallies.carcassKept,
-      6,
-    );
-    expect(sum((meat) => meat.killKept)).toBeGreaterThanOrEqual(tallies.killKept - 1e-6);
+    // the Food Web, so only meat as a whole adds up.
+    expect(sum((meat) => meat.killKept + meat.carcassKept)).toBeCloseTo(tallies.carcassKept, 6);
   });
 });

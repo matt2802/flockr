@@ -5,7 +5,8 @@ import type { Tallies, WorldSnapshot } from "../src/core";
 
 /**
  * Every number the Niche rules use. Fixed in stage 1: later stages may only add labels for what
- * didn't exist before (spec, Measurement), as stage 3 adds the movement words.
+ * didn't exist before (spec, Measurement), as stage 3 adds the movement words and stage 4 the
+ * feeding words.
  */
 export const NICHE_RULES = {
   /** The closing stretch of a run the Food Web is read over: two minutes at normal speed. */
@@ -44,6 +45,21 @@ export const NICHE_RULES = {
    * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
    */
   enduranceStaminaRating: 13,
+  /**
+   * The share of what a Species kept that came from Swallowing, at or above which it is a
+   * swallower. The higher of a quarter (spec) and the highest baseline share rounded up to the next
+   * 0.05 above it: the baseline's living Species swallowed up to 92.8% of what they kept
+   * (Archipelago, 2×), so no baseline Species is a swallower. Fixed on 2026-12-29 against the
+   * stage 4 baseline before the retune; see the stage 4 baseline of 2026-12-29 in
+   * docs/superpowers/baselines/ (its name holds an Avoid word, so it isn't spelled out here).
+   */
+  swallowerShare: 0.95,
+  /**
+   * The same for Drinking: a drinker. The baseline's living Species drank at most 1.5% of what they
+   * kept (Canyons, 0.5×), so it stays at a quarter. Fixed on 2026-12-29 against the stage 4
+   * baseline before the retune; see the stage 4 baseline of 2026-12-29 in docs/superpowers/baselines/.
+   */
+  drinkerShare: 0.25,
 } as const;
 
 /** What one Species ate over the closing stretch, summed over the Species it ate. */
@@ -51,6 +67,9 @@ export interface RecentFoodWeb {
   readonly foodKept: number;
   readonly killKept: number;
   readonly carcassKept: number;
+  /** Energy kept from Swallowing and from Drinking: meat from live Boids, beside kills. */
+  readonly swallowKept: number;
+  readonly drinkKept: number;
   readonly kills: number;
   readonly packKills: number;
 }
@@ -68,9 +87,15 @@ export interface Niche {
   readonly closeness: number;
   /** "ambusher" for a slow-cruising hunter that tires quickly, "endurance" for one with a deep Stamina pool; null otherwise, and for every other role. */
   readonly movement: NicheMovement | null;
+  /** The shares of what it kept that came from Swallowing and from Drinking. */
+  readonly swallowedShare: number;
+  readonly drunkShare: number;
+  /** Whether those shares reach NICHE_RULES' swallower and drinker shares. */
+  readonly swallower: boolean;
+  readonly drinker: boolean;
   /**
-   * "[small|large] [herding] [ambusher|endurance] role", e.g. "large herding grazer" or "large
-   * ambusher hunter": two Species share a Niche when their labels match.
+   * "[small|large] [herding] [ambusher|endurance] [swallower] [drinker] role", e.g. "large herding
+   * grazer" or "large swallower omnivore": two Species share a Niche when their labels match.
    */
   readonly label: string;
 }
@@ -79,15 +104,27 @@ export interface Niche {
 function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
   let killKept = 0;
   let carcassKept = 0;
+  let swallowKept = 0;
+  let drinkKept = 0;
   let kills = 0;
   let packKills = 0;
   for (const meat of tally.meat) {
     killKept += meat.killKept;
     carcassKept += meat.carcassKept;
+    swallowKept += meat.swallowKept;
+    drinkKept += meat.drinkKept;
     kills += meat.kills;
     packKills += meat.packKills;
   }
-  return { foodKept: tally.foodKept, killKept, carcassKept, kills, packKills };
+  return {
+    foodKept: tally.foodKept,
+    killKept,
+    carcassKept,
+    swallowKept,
+    drinkKept,
+    kills,
+    packKills,
+  };
 }
 
 /** Each Species' Food Web over the closing stretch: the end Tallies less the Tallies at its start, by Species id. Species absent at the start count from 0. */
@@ -102,6 +139,8 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
       foodKept: now.foodKept - (then?.foodKept ?? 0),
       killKept: now.killKept - (then?.killKept ?? 0),
       carcassKept: now.carcassKept - (then?.carcassKept ?? 0),
+      swallowKept: now.swallowKept - (then?.swallowKept ?? 0),
+      drinkKept: now.drinkKept - (then?.drinkKept ?? 0),
       kills: now.kills - (then?.kills ?? 0),
       packKills: now.packKills - (then?.packKills ?? 0),
     });
@@ -109,11 +148,17 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
   return recent;
 }
 
+/** Energy a Species kept from live Boids: its kills, and what it swallowed and drank. */
+function liveMeatOf(recent: RecentFoodWeb): number {
+  return recent.killKept + recent.swallowKept + recent.drinkKept;
+}
+
 function roleOf(recent: RecentFoodWeb, kept: number): NicheRole {
   const { specialistShare, packShare } = NICHE_RULES;
   if (recent.foodKept / kept >= specialistShare) return "grazer";
-  if ((recent.killKept + recent.carcassKept) / kept >= specialistShare) {
-    if (recent.killKept < recent.carcassKept) return "scavenger";
+  const liveMeat = liveMeatOf(recent);
+  if ((liveMeat + recent.carcassKept) / kept >= specialistShare) {
+    if (liveMeat < recent.carcassKept) return "scavenger";
     return recent.kills > 0 && recent.packKills / recent.kills >= packShare
       ? "pack hunter"
       : "hunter";
@@ -174,7 +219,7 @@ export interface NicheAverages {
 
 /** The Niche of a Species from its recent Food Web and its ending averages; null when it kept nothing over the closing stretch. */
 export function nicheOf(recent: RecentFoodWeb, averages: NicheAverages): Niche | null {
-  const kept = recent.foodKept + recent.killKept + recent.carcassKept;
+  const kept = recent.foodKept + liveMeatOf(recent) + recent.carcassKept;
   if (kept <= 0) return null;
   const role = roleOf(recent, kept);
   const size =
@@ -185,6 +230,30 @@ export function nicheOf(recent: RecentFoodWeb, averages: NicheAverages): Niche |
         : null;
   const herding = averages.closeness >= NICHE_RULES.herdingCloseness;
   const movement = movementOf(role, averages);
-  const label = [size, herding ? "herding" : null, movement, role].filter(Boolean).join(" ");
-  return { role, size, herding, closeness: averages.closeness, movement, label };
+  const swallowedShare = recent.swallowKept / kept;
+  const drunkShare = recent.drinkKept / kept;
+  const swallower = swallowedShare >= NICHE_RULES.swallowerShare;
+  const drinker = drunkShare >= NICHE_RULES.drinkerShare;
+  const label = [
+    size,
+    herding ? "herding" : null,
+    movement,
+    swallower ? "swallower" : null,
+    drinker ? "drinker" : null,
+    role,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    role,
+    size,
+    herding,
+    closeness: averages.closeness,
+    movement,
+    swallowedShare,
+    drunkShare,
+    swallower,
+    drinker,
+    label,
+  };
 }

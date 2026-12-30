@@ -117,7 +117,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. If it was killed, its killers whose **Attitude** towards Carcasses is to chase first take a **Mouthful** of it each, and the Carcass holds the rest. A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**, or, for a Boid drunk dry, the Species of the single drinker that took the most **Energy** from it that Tick. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
@@ -127,7 +127,7 @@ _Avoid_: Compost, decay
 ### Evolution
 
 **Energy**:
-The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the two ways to **Death**. **Bites** never take it.
+The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the ways to **Death**. A **Bite** with a drink part takes some of it (**Drinking**), and a Boid drunk dry starves. Other **Bites** never take it.
 _Avoid_: HP, fitness
 
 **Upkeep**:
@@ -135,7 +135,7 @@ The **Energy** a **Boid** spends each **Tick** living and moving, before healing
 _Avoid_: Drain, metabolism, burn
 
 **Energy Capacity**:
-The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. A Boid reproduces, sharing its Energy, as soon as it has enough, so in play it rarely reaches its Energy Capacity. A bigger Boid holds more Energy, and a full store lasts it longer: the part of living cost that grows with Mass grows as Reproduction's Energy does, but **Power's** share is the same at any size, so it weighs more on a small Boid's store than on a big one's; a **Sated** Boid stops eating because its Gut has no room for its share of a whole **Mouthful**.
+The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. Under **Gestation** a Boid with enough Energy to reproduce must wait, and goes on digesting up to its Energy Capacity, so the Capacity binds and a well-fed Boid banks Energy. A bigger Boid holds more Energy, and a full store lasts it longer: the part of living cost that grows with Mass grows as Reproduction's Energy does, but **Power's** share is the same at any size, so it weighs more on a small Boid's store than on a big one's; a **Sated** Boid stops eating because its Gut has no room for a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
@@ -147,27 +147,27 @@ How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead o
 _Avoid_: Health percent, HP bar
 
 **Gut**:
-Where everything a **Boid** eats (**Food**, **Carcasses** and the Boids it kills) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**, and a Boid whose Gut has no room for what it would keep of a whole **Mouthful** takes none (**Sated**).
+Where everything a **Boid** takes in (**Food**, **Carcasses**, Boids it swallows and Energy it drinks) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**. One rule says what fits: a Boid takes a **Mouthful**, a **Swallow** or a drink only when its Gut has room for all of it, as taken and before **Diet** scales it, and a Boid with no room for a whole Mouthful is **Sated**.
 _Avoid_: Stomach, belly, crop
 
 **Gut fill**:
-How full a **Boid's** **Gut** is: what it holds as a part of its capacity, from 0 (empty) to 1 (full), so Boids of different **Mass** compare. A **Sated** Boid's Gut fill is near 1, but not always 1: it is Sated once there is no room for its share of a whole **Mouthful**.
+How full a **Boid's** **Gut** is: what it holds as a part of its capacity, from 0 (empty) to 1 (full), so Boids of different **Mass** compare. A **Sated** Boid's Gut fill is near 1, but not always 1: it is Sated once there is no room for a whole **Mouthful**, about a fifth of the Gut at any **Mass**.
 _Avoid_: Fullness, satiety
 
 **Digestion**:
-The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which in play rarely happens, since a Boid reproduces first.
+The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate that grows with **Mass** but more slowly than it, so a bigger Boid digests more per **Tick** but less for its size. A default **Seed's** Boid digests a few times its **Upkeep**, which caps how fast it can gain Energy. It pauses while the Boid is at its **Energy Capacity**, which happens when **Gestation** holds a well-fed Boid back from reproducing.
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much a **Boid** takes in one go of a **Food**, a **Carcass** or a Boid it has just killed: in proportion to its **Mass**, and no more than what is left. A Boid starts a Mouthful only when its **Gut** has room for all it would keep of a whole one, by its **Diet**, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful.
+How much a **Boid** takes in one go of a **Food** or a **Carcass**: in proportion to its **Mass**, and no more than what is left. It follows the Gut's one rule for what fits: a Boid starts a Mouthful only when its **Gut** has room for all of it, before its **Diet** scales it, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful, nor is a **Swallow** or a drink.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Sated**:
-A **Boid** is Sated when, of every kind of thing its **Attitudes** let it eat (**Food**, **Carcasses**, or both), its **Gut** has no room for what it would keep, by its **Diet**, of a whole **Mouthful**, allowing for rounding: it takes no Mouthful of any of them until **Digestion** has made room. A generalist keeps only part of each Mouthful, and a different part of Food than of Carcasses, so it is Sated only once its Gut has no room for the part it keeps of what it eats. A Boid whose Attitudes let it eat nothing is never Sated, since its Gut isn't what stops it.
+A **Boid** is Sated when its **Gut** has no room for a whole **Mouthful**, whatever it eats, allowing for rounding: it takes no Mouthful until **Digestion** has made room. It is one test, with no kinds of target or shares by **Diet**, and the same test as the Gut's one rule for what fits, so a Boid either takes Mouthfuls or is Sated. It costs a generalist a little: it stops with about a fifth of its Gut unused. It reads the Gut alone, whatever filled it: a Gut that **Swallows** or drinks have filled leaves a Boid Sated too, even one whose **Attitudes** let it take no Mouthful.
 _Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:
-How long a **Mouthful** holds a **Boid** still: a fixed part, the same at any **Mass**, plus a part that grows with Mass but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mass-1 Boid's whole Eating Time is unchanged by the fixed part, which is taken out of it. The fixed part gives crumbs to small Boids and bushes to big ones. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left pays the whole fixed part and its share of the rest. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once.
+How long a **Mouthful** holds a **Boid** still: a fixed part, the same at any **Mass**, plus a part that grows with Mass but more slowly than the Mouthful does, so a big Boid takes in more per **Tick** of eating but stands still longer. A Mass-1 Boid's whole Eating Time is unchanged by the fixed part, which is taken out of it. The fixed part gives crumbs to small Boids and bushes to big ones. Every Boid takes in several times its **Digestion** while eating, so a meal fills its **Gut** and a sated Boid must stop and digest. A Mouthful cut short by what is left pays the whole fixed part and its share of the rest. A held Boid pays no Energy for moving, and any **Bite** on it ends its Eating Time at once. A **Swallow** and a drink set none: they are eaten on the move.
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:
@@ -175,7 +175,7 @@ The full set of **Traits** a **Boid** inherits from its parent.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Stamina**, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers or how fast it cruises, not how strong it is. They are **Herding**, **Sight shape**, the **Attitudes**, **Diet**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
+One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, **Feeding style**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Stamina**, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers or how fast it cruises, not how strong it is. They are **Herding**, **Sight shape**, the **Attitudes**, **Diet**, **Feeding style**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
 _Avoid_: Stat, attribute, parameter
 
 **Rating**:
@@ -195,7 +195,7 @@ A **Rating**, and a pool each **Boid** carries. Sprinting drains the pool and cr
 _Avoid_: Fatigue
 
 **Power**:
-The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
+The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Feeding style**, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Sight shape**:
@@ -222,19 +222,35 @@ A visible property of another **Boid** that **Attitudes** respond to. The Cues a
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
-A **Boid** with enough **Energy** splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it. The Energy needed grows with the Boid's **Mass**, but more slowly than it, so small Boids need less Energy to breed but not proportionally less. It happens continuously, with no generations.
+A **Boid** with enough **Energy**, and past its **Gestation**, splitting off a **Child** whose **Genome** is a copy of its own with **Mutations**, and sharing its Energy with it evenly, so Energy banked during Gestation goes half to the Child. The Energy needed grows with the Boid's **Mass**, but more slowly than it, so small Boids need less Energy to breed but not proportionally less. After it, the parent and the Child each start a Gestation. It happens continuously, with no generations.
 _Avoid_: Breeding, spawning
 
+**Gestation**:
+The time after **Reproduction** in which a **Boid** cannot reproduce again, for the parent and for its **Child** alike. It grows with the Boid's **Mass**, but more slowly than it. It is no **Trait**: Mass sets it, and a well-fed Boid has the Energy to reproduce again as its Gestation ends. Meanwhile it goes on digesting up to its **Energy Capacity**, so a well-fed Boid banks Energy, and stops looking for **Food** once it has enough, though it still eats what it touches.
+_Avoid_: Cooldown, pregnancy
+
 **Child**:
-A **Boid** produced by **Reproduction**. It always belongs to its parent's **Species**; a **Speciation** split moves Boids that already live, not a newborn.
+A **Boid** produced by **Reproduction**, born with a **Gestation** of its own to wait. It always belongs to its parent's **Species**; a **Speciation** split moves Boids that already live, not a newborn.
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids** (the ones it kills, and **Carcasses**). The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from eating Boids by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from meat than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy of the Boids it eats. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids** (the ones it kills, swallows or drinks from, and **Carcasses**). The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from eating Boids (**Carcasses**, **Swallows** and drinks) by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from meat than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy of the Boids it eats. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
 _Avoid_: Food type, carnivory
 
+**Feeding style**:
+A behavioural **Trait**, outside **Power**, from 0 (drink) to 1 (kill), on which a **Bite's** effect is split once **Toughness** has cut it: a kill part that takes **Health**, and a drink part that takes **Energy** (**Drinking**). Each end is weak at the other's job, on a curve like **Diet's**, so a mixed style is weaker at each than a specialist and its two parts add up to less than one whole Bite. At the kill end a Bite wounds as it did before and drinks almost nothing; at the drink end it barely wounds. It is free because neither end is strictly better, so it sets which job a Bite does, not how strong it is. It is not a **Cue**.
+_Avoid_: Attack type
+
+**Swallowing**:
+A **Boid** that eats meat taking another whole into its **Gut**, by touch: a Boid of another **Species** whose **Mass** is at most a set share of its own goes in, one such taking being a **Swallow**. There is no fight, no **Bite** back and no chase needed, and no **Attitude** towards the smaller Boid is read. The swallowed Boid's whole worth (its meat, its **Energy** and its **Gut**) goes into the swallower's Gut, scaled by the carnivore end of its **Diet**, only if the Gut has room for all of it, and the swallowed Boid dies, leaving no **Carcass**. A Boid in **Eating Time** swallows nothing, and swallows at most one Boid a **Tick**. The heavier swallower gets a Boid two touch. Swallowing is settled before **Bites**, so a swallowed Boid never Bites back, and it sets no **Eating Time**. Flockmates that saw it are alarmed as if it had been Bitten to Death.
+_Avoid_: Engulfing, gulping
+
+**Drinking**:
+A **Bite's** drink part: it takes **Energy** from its victim, never its **Health**, into the biter's **Gut**, scaled by the carnivore end of its **Diet**, only if the Gut has room for all of it, and never more than the victim has. One such taking is a drink. Drinking is the **Feeding style's** drink end. A drink is taken on the move, one **Tick's** Bite at a time, and sets no **Eating Time**; at the drink end, a Bite of Bite Rating 10 takes in as fast per Tick as a Boid of **Mass** 1 eats. What holds a drinker back is that it must stay touching a victim that flees, heals and Bites back, that its Bite wounds less, and that each drink is capped by the victim's Energy and its own Gut room; it never takes a kill's big meal. A Boid it drinks dry starves and counts as killed by the drinker (**Death**). A drinking Bite is still a Bite: it alarms flockmates that see it and ends the victim's Eating Time. What a Boid spends each Tick living is **Upkeep**, never a drain on it, and Drinking is never called draining.
+_Avoid_: Draining, leeching, parasitism
+
 **Bite**:
-The act of wounding another **Boid**: taking **Health** from it, never **Energy**. It is also a **Rating**: the Boid's Bite Rating sets how much Health one Bite takes from a Boid with no **Toughness**, and is paid for through **Power**, not a cost of its own. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**. A Boid never Bites its own **Species**. A biter feeds only by eating what it kills: every Boid that Bit on the **Tick** of a kill and whose **Attitude** towards **Carcasses** is to chase takes a **Mouthful** of the dead Boid at once, sharing in proportion to their Bites if there isn't enough; any other killer moves on.
+The act of touching another **Boid** to wound or drink from it. **Toughness** cuts a Bite first, and **Feeding style** then splits what gets through: a kill part, which takes **Health**, and a drink part, which takes **Energy** (**Drinking**). It is also a **Rating**: the Boid's Bite Rating sets how much one Bite does to a Boid with no Toughness, and is paid for through **Power**, not a cost of its own. Bites from several Boids add up, any Boid can Bite what Bites it, and a Bite on an eating Boid ends its **Eating Time**, however little it takes. A Boid never Bites its own **Species**. A kill is never eaten on the **Tick** it is made: a Boid its Bites kill leaves a **Carcass**, with no sharing of a kill by Bites.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
@@ -242,7 +258,7 @@ A **Rating** that reduces the **Health** each **Bite** on a **Boid** takes, ever
 _Avoid_: Armour, defence
 
 **Mass**:
-How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle** (with the speed it moves at), what moving costs through the square of that speed, what living costs in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, and the Energy it is worth when it dies.
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle** (with the speed it moves at), what moving costs through the square of that speed, what living costs in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, the Energy it is worth when it dies, and its **Gestation**.
 _Avoid_: Weight, bulk
 
 **Turning Circle**:
@@ -305,7 +321,7 @@ A **Species** that was created rather than founded, its root Species, together w
 _Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:
-A **Boid** leaving the **World**: of its wounds, when **Bites** bring its **Health** to 0, or of starvation, when its **Energy** runs out. The two are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)
+A **Boid** leaving the **World**, in one of three ways. Of its wounds, when **Bites** bring its **Health** to 0. Of starvation, when its **Energy** runs out: a Boid drunk dry starves, and counts as killed by the Species of the single drinker that took the most from it that **Tick**. Or swallowed, when a bigger Boid takes it whole (**Swallowing**), leaving no **Carcass**. Wounds and starvation are separate, and running out of one never drains the other. A Boid whose Health reaches 0 on a Tick it is drunk from dies of its wounds. (A Boid touching the **Player** in **Hunt** dies too.)
 
 **Extinct**:
 The state of a **Species** with no living **Boids**. It stays known, keeping its last **Genome** and its **Seed**, and either can be used to **Spawn** it again.
@@ -353,11 +369,11 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses** and kills of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses**, kills, **Swallows** and drinks of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Niche**:
-A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**), its size, whether it herds, and how it moves: an ambusher, which cruises slowly and tires quickly, or an endurance hunter, with a deep **Stamina** pool. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
+A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**, and meat from live Boids by **Swallowing** or **Drinking**, which make a swallower or a drinker), its size, whether it herds, and how it moves: an ambusher, which cruises slowly and tires quickly, or an endurance hunter, with a deep **Stamina** pool. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
 _Avoid_: archetype
 
 **Species Card**:
@@ -367,7 +383,7 @@ A live summary of a **Species**: its population, the average and spread of its *
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.
 
 **Tallies**:
-Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds and by starvation, **Mouthfuls** of each kind and the **Energy** they moved, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Digestion** paused, and, for each **Species**, the **Energy** it kept from **Food** and from each other Species' kills and **Carcasses**, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. A Species' Mouthfuls of a Carcass its own Bites made count as eating its kill, not as eating a Carcass. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
+Running counts of what has happened in a **World** since it began: **Reproductions**, **Deaths** by wounds, by starvation and by being swallowed, **Mouthfuls** of each kind and the **Energy** they moved, **Swallows**, drinks and the Energy they moved, Boids waiting on **Gestation** with Energy to reproduce, **Bites** and the **Health** they took, and how often the **Turning Circle** cut a turn short or **Energy Capacity** held **Digestion** back, and, for each **Species**, the **Energy** it kept from **Food**, from each other Species' kills and **Carcasses**, and from **Swallowing** and **Drinking** them, and the kills it took part in, alone or with others of its Species: the counts the **Food Web** is read from. A Species' Mouthfuls of a Carcass its own Bites made count as eating its kill, not as eating a Carcass. Nothing in the World reads them; the balance harness uses them to check that every mechanism is in play.
 _Avoid_: Stats, metrics, telemetry
 
 **In Play**:
@@ -377,7 +393,7 @@ Said of a mechanism that acts in the default **World**. The balance harness meas
 A **Trait** whose average among a **Species'** living **Boids** heads for one of its bounds over a balance harness run: it moves a good way towards the bound and ends near it, or is on course to. The harness flags it as a sign of something out of balance; nothing in the **World** reads it.
 
 **Balance Bar**:
-What every **Landscape** must pass in the balance harness before it ships. Across 5 **Random Seeds** at 10 minutes, at the default **Environment**: at least 2 **Species** alive in 4 of the seeds, no seed falling to 0 **Boids**, and more Boids the faster **Food** regrows, from half to the default to twice the default Food regrowth rate. It asks that several Species survive, not that fixed roles do: the harness reports which Families survived each seed, and the average sprint speed, **Mass**, **Diet** and **Thicket** **Attitude** each of their surviving Species ended with, without judging them, since seeds and Landscapes may end differently. Beside it the harness reports how far the **World** is from the behaviour model's success criteria (carnivores alive, Species in different **Niches**, different endings across seeds, no **Runaway Trait** in size or speed), which it judges but doesn't require until they become part of the bar.
+What every **Landscape** must pass in the balance harness before it ships. It runs 5 **Random Seeds** for 10 minutes, at the default **Environment** and at half and twice its **Food** regrowth. At the default Environment it asks that no seed falls to 0 **Boids**, that carnivores are alive in at least 4 of the seeds, that at least 3 **Species** in different **Niches** are alive in 4 of them, and that no one set of Niches ends more than 3 of the 5. Across the rates it asks for more Boids the faster Food regrows, and mean Boids at the end under 2,000 at every rate. It asks that several Species survive, not that fixed roles do. It is the behaviour model's success criteria as option C: **Power** within 90 to 110 and no **Runaway Trait** in size or sprint speed are reported, and don't gate. The harness also reports which Families survived each seed, the averages each of their surviving Species ended with (**Sprint speed**, **Mass**, **Diet**, **Thicket** **Attitude**, Power, **Cruise speed** and **Stamina** among them), and the deepest fall in each World's Boid count, without judging them, since seeds and Landscapes may end differently.
 
 **Event**:
 A notable moment in the **World**: one **Species** starting or stopping hunting or fleeing another, a Species going **Extinct** or being re-**Spawned**, a population boom or crash, or a user intervention such as a **Species Edit** or **Environment** change.

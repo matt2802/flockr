@@ -53,7 +53,8 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId: PREY,
-    genome: { toughnessRating: 0, ...genome },
+    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
+    genome: { toughnessRating: 0, feedingStyle: 1, ...genome },
     ...extra,
   };
 }
@@ -103,7 +104,7 @@ describe("Tallies", () => {
     expect(carcasses).toHaveLength(1);
   });
 
-  it("count Mouthfuls of Food, Carcasses and kills, and the Energy each took and its eaters kept by their Diet", () => {
+  it("count Mouthfuls of Food and Carcasses, a kill's Carcass among them, and the Energy each took and its eaters kept by their Diet", () => {
     const pile = { x: 300, y: 300, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
     const { tallies } = after(
       [
@@ -126,7 +127,7 @@ describe("Tallies", () => {
             speciesId: HUNTERS,
           },
         ),
-        // Bitten to Death on its first tick by a hunter that eats it.
+        // Bitten to Death on its first tick by a hunter that eats its Carcass on the next.
         placed(500, 500, { biteRating: 0, sprintRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
       ],
@@ -136,58 +137,8 @@ describe("Tallies", () => {
     expect(tallies.foodMouthfuls).toBe(1);
     expect(tallies.foodTaken).toBeGreaterThan(0);
     expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken / 4, 9);
-    expect(tallies.carcassMouthfuls).toBe(1);
+    expect(tallies.carcassMouthfuls).toBe(2);
     expect(tallies.carcassKept).toBeCloseTo(tallies.carcassTaken, 9);
-    expect(tallies.killMouthfuls).toBe(1);
-    expect(tallies.killKept).toBeGreaterThan(0);
-  });
-
-  it("count a kill Mouthful only for each killer that took one, not for a sated killer in the pack", () => {
-    // Prey Spawn small, slow and harmless, with so little Health that one hunter's Bite can't kill
-    // one in a tick but two hunters' can. Hunters chase what is smaller than themselves and eat
-    // what they kill.
-    const hunter: Partial<Genome> = {
-      ...HUNTER,
-      smallerAttitude: 4,
-      similarAttitude: 0,
-      largerAttitude: 0,
-    };
-    const world = createWorld({
-      ...roomy,
-      species: [
-        {
-          name: "Prey",
-          colour: "#7fd4ff",
-          seed: { size: 1, toughnessRating: 0, biteRating: 0, sprintRating: 0 },
-        },
-        { name: "Hunters", colour: "#ff7f7f", seed: { ...hunter, toughnessRating: 0 } },
-      ],
-      boids: [
-        // A big Boid that starves on its first tick, leaving a Carcass the sated hunter eats from.
-        placed(500, 500, { size: 8 }, { energy: 0.001 }),
-        placed(490, 500, {}, { speciesId: HUNTERS }),
-      ],
-    });
-    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
-    const sated = () => {
-      const boid = world.snapshot().boids[0];
-      return boid !== undefined && !boid.eating && gutCapacity - boid.gut < mouthful;
-    };
-    for (let tick = 0; tick < 200 && !sated(); tick++) world.advance(1);
-    expect(sated()).toBe(true);
-    expect(world.snapshot().tallies.killMouthfuls).toBe(0);
-
-    // A Prey Boid Spawns between the sated hunter and a hungry one, away from the Carcass.
-    const { tick, boids } = world.snapshot();
-    const x = (boids[0]?.x ?? NaN) - 4;
-    const y = boids[0]?.y ?? NaN;
-    world.submit({ type: "spawn", tick, speciesId: PREY, x, y });
-    world.submit({ type: "spawn", tick, speciesId: HUNTERS, x: x - 4, y });
-    world.advance(1);
-
-    const { tallies } = world.snapshot();
-    expect(tallies.kills).toBe(1);
-    expect(tallies.killMouthfuls).toBe(1);
   });
 
   it("count Bites, the Health they would take with no Toughness and what they took, and the meals they ended", () => {
@@ -250,6 +201,20 @@ describe("Tallies", () => {
     world.advance(5);
 
     expect(world.snapshot().tallies.boidTicksInThicket).toBe(5);
+  });
+
+  it("count a Boid-tick in which Energy Capacity held Digestion back, though it left room for some", () => {
+    const { energyCapacity, digestionEnergyPerTick } = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      toughnessRating: 0,
+    });
+    const pile = { x: 500, y: 500, radius: 0.01 };
+    // Upkeep is spent after Digestion, so a Boid banked at its capacity starts each tick a little
+    // under it: its Digestion is cut to the room left, never stopped outright.
+    const nearlyFull = energyCapacity - 0.5 * digestionEnergyPerTick;
+    expect(
+      after([placed(500, 500, {}, { energy: nearlyFull })], 1, [pile]).tallies.digestionPaused,
+    ).toBe(1);
   });
 
   it("count the Boid-ticks Digestion paused with Energy at its Energy Capacity", () => {

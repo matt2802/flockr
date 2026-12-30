@@ -1,5 +1,7 @@
 # Bites take Health, and a kill is eaten
 
+_Reopened by ADR 0013: Bites may take Energy, by Feeding style._
+
 A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to one weak Bite, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
 
 **Bites.** A Bite takes Health from its victim, not Energy, and moves no Energy at all. The rest of Biting is unchanged: fights stay mutual (any Boid can Bite what Bites it), a Boid never Bites its own Species, and any Bite on an eating Boid ends its Eating Time. Bite keeps its own per-tick Energy cost. _(Amended in ADR 0010: Bite is paid through Power, not a flat per-tick cost, and the rejection of Bite adding Mass below no longer rests on that cost.)_
@@ -46,3 +48,5 @@ A Boid that dies with no killers, of starvation say, leaves all of itself as its
 - Only killers that chase Carcasses eat their kills, so a herbivore that kills by Biting back moves on at once, and its share stays in the Carcass for whoever scavenges it.
 - A bigger or better-fed Boid makes a richer meal, and its Gut contents are never lost.
 - Balance (K, Health per Mass, the healing rate, its exponent and its Energy cost, and meat per Mass) is tuned with the balance harness, as for ADR 0003. The Seeds' starting Toughness and K have to be tuned together.
+
+_Amended in stage 4 by the trim ([the Feeding and breeding spec](../superpowers/specs/2026-12-29-feeding-and-breeding-design.md)): a kill is no longer eaten on the killing Tick. Its killers take no Mouthful of it at once, and there is no sharing of a kill by Bites: every Death leaves its whole worth as a Carcass, which its killers, touching it, eat from the next Tick by the Carcass rule, and it counts as their kill since the Carcass remembers its killers. The "Kill, then eat" section above describes the rule before this amendment._

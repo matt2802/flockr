@@ -3,7 +3,7 @@ import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT } from "./genome";
 import { TWO_PI } from "./geometry";
 import { heal } from "./health";
-import { reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
+import { gestationTicksOf, reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import { speedMovedOf } from "./movement";
 import type { Random } from "./random";
 import { pullTowardsPower } from "./ratings";
@@ -33,10 +33,13 @@ export function spendEnergy(boids: BoidBuffers, environment: Environment): void 
 }
 
 /**
- * Splits every Boid with enough Energy for its Mass into itself and a Child of its Species, sharing
- * the Energy evenly so none is made or lost. The Child's Genome is its parent's with Mutations at the
- * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
- * Children made this tick wait until the next to reproduce in turn. Called in the hot path, so a
+ * Splits every Boid with enough Energy for its Mass, and past its Gestation, into itself and a Child
+ * of its Species, sharing the Energy evenly so none is made or lost, banked Energy included. Each
+ * Boid's Gestation counts down a tick first; one with Energy enough but Gestation left waits, and is
+ * counted in `tally.gestationWaits`. The parent and the Child then each start a gestation time of
+ * their own Mass, so a Child born near the threshold to a parent that banked Energy can't reproduce
+ * at once. The Child's Genome is its parent's with Mutations at the Environment's mutation rate. It
+ * starts where its parent is, facing a random way so the two part. Called in the hot path, so a
  * Child's Genome is written straight into its buffers, with nothing allocated. `born` is told of
  * every Child once it is complete; a Child always belongs to its parent's Species. Each Child is
  * counted in `tally`.
@@ -46,12 +49,19 @@ export function reproduceBoids(
   environment: Environment,
   random: Random,
   born: (child: number) => void,
-  tally: Pick<RunningTallies, "reproductions">,
+  tally: Pick<RunningTallies, "reproductions" | "gestationWaits">,
 ): void {
   const parents = boids.count;
   for (let i = 0; i < parents; i++) {
+    // Read from `boids` each time: appending a Child may replace any buffer to fit it.
+    const gestationLeft = Math.max(0, (boids.gestationTicksLeft[i] ?? 0) - 1);
+    boids.gestationTicksLeft[i] = gestationLeft;
     const energy = boids.energy[i] ?? 0;
     if (energy < reproductionEnergyOf(boids.mass[i] ?? 0)) continue;
+    if (gestationLeft > 0) {
+      tally.gestationWaits++;
+      continue;
+    }
     const shared = energy / 2;
     boids.energy[i] = shared;
     const child = appendBoid(
@@ -77,6 +87,8 @@ export function reproduceBoids(
       pullTowardsPower(traits, child * TRAIT_COUNT, share);
     }
     deriveFromGenome(boids, child);
+    boids.gestationTicksLeft[i] = gestationTicksOf(boids.mass[i] ?? 0);
+    boids.gestationTicksLeft[child] = gestationTicksOf(boids.mass[child] ?? 0);
     boids.heading[child] = random() * TWO_PI;
     born(child);
     tally.reproductions++;

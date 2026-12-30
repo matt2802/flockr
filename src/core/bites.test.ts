@@ -62,7 +62,8 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Bite takes its full strength.
-    genome: { ...SLOW, toughnessRating: 0, ...genome },
+    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
+    genome: { ...SLOW, toughnessRating: 0, feedingStyle: 1, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -308,7 +309,7 @@ describe("Death by Bites", () => {
     expect(species[PREY]?.extinct).toBe(true);
   });
 
-  it("a Boid killed by Bites is eaten by its killer, which goes on eating the Carcass of the rest", () => {
+  it("a Boid killed by Bites leaves a whole Carcass, which its killer eats from the next Tick", () => {
     const carcassFadeTicks = 1000;
     const world = createWorld({
       ...roomy,
@@ -321,13 +322,18 @@ describe("Death by Bites", () => {
     world.advance(1);
     const killed = world.snapshot();
     expect(killed.boids.map((boid) => boid.speciesId)).toEqual([BITER]);
-    expect(killed.boids[0]?.gut).toBeGreaterThan(0);
-    expect(killed.boids[0]?.eating).toBe(true);
+    // Nothing of it is eaten on the killing Tick.
+    expect(killed.boids[0]?.gut).toBe(0);
+    expect(killed.boids[0]?.eating).toBe(false);
     expect(killed.carcasses).toHaveLength(1);
     const { energy: left = NaN, energyAtDeath = NaN } = killed.carcasses[0] ?? {};
+    expect(left).toBe(energyAtDeath);
 
-    // Once its Eating Time is over, it takes Mouthfuls of the Carcass, which loses more than fading.
-    world.advance(30);
+    // From the next Tick, it takes Mouthfuls of the Carcass, which loses more than fading.
+    world.advance(1);
+    expect(world.snapshot().boids[0]?.eating).toBe(true);
+    expect(world.snapshot().boids[0]?.gut).toBeGreaterThan(0);
+    world.advance(29);
     const fadedOnly = left - (30 * energyAtDeath) / carcassFadeTicks;
     expect(world.snapshot().carcasses[0]?.energy ?? 0).toBeLessThan(fadedOnly);
   });

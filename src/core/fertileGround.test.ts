@@ -30,6 +30,7 @@ function placed(
   y: number,
   genome: Partial<Genome> = {},
   energy?: number,
+  health?: number,
 ): BoidPlacement {
   return {
     x,
@@ -40,6 +41,7 @@ function placed(
     // placed to die can't save itself by eating.
     genome: { toughnessRating: 0, smallFoodAttitude: 0, richFoodAttitude: 0, ...genome },
     ...(energy !== undefined && { energy }),
+    ...(health !== undefined && { health }),
   };
 }
 
@@ -163,7 +165,8 @@ describe("Fertile Ground", () => {
 
   it("a Carcass eaten completely leaves no Fertile Ground", () => {
     // A small Carcass, which a big scavenger beside it eats whole in its first Mouthful, before the
-    // Carcass has faded at all.
+    // Carcass has faded at all. The Boid that leaves it is placed with no Health, so it dies of its
+    // wounds rather than being swallowed by the scavenger.
     const bigScavenger: Partial<Genome> = {
       carcassAttitude: 1,
       diet: 1,
@@ -173,7 +176,7 @@ describe("Fertile Ground", () => {
     const world = createWorld({
       ...bare,
       boids: [
-        placed(DEAD, 500, 500, { size: 2 }, LAST_GASP),
+        placed(DEAD, 500, 500, { size: 2 }, LAST_GASP, 0),
         placed(EATERS, 485, 500, bigScavenger, 200),
       ],
     });

@@ -55,8 +55,8 @@ function placed(
   };
 }
 
-// Chases any Boid and keeps all the Energy of the
-// Boids it eats. Slow, so it stays touching what it starts beside.
+// Chases any Boid and keeps all the Energy of the Carcasses it eats. Slow, so it stays touching what
+// it starts beside.
 const HUNTER: Partial<Genome> = {
   smallerAttitude: 5,
   similarAttitude: 5,
@@ -72,7 +72,8 @@ const HUNTER: Partial<Genome> = {
 const DOOMED: Partial<Genome> = { biteRating: 0, sprintRating: 0, size: 8 };
 
 describe("the order a Tick runs in", () => {
-  // Eating comes before spending Energy.
+  // Eating comes before Digestion, and both before spending Energy: what a Boid ate this Tick starts
+  // turning into Energy at once.
   it("a Boid that reaches Food on its last legs is saved by it", () => {
     function survives(withFood: boolean): boolean {
       const world = createWorld({
@@ -139,8 +140,9 @@ describe("the order a Tick runs in", () => {
     expect(fled?.x !== grazer?.x || fled?.y !== grazer?.y).toBe(true);
   });
 
-  // Kills are eaten at once, while this Tick's Bites are still written down.
-  it("the killers of a Boid take their Mouthfuls of it on the Tick of the kill, found by that Tick's Bites", () => {
+  // Deaths by wounds are settled while this Tick's Bites are still written down, after eating, and
+  // Carcasses are indexed at the start of a Tick.
+  it("a kill's Carcass remembers the killers that Tick's Bites found, and they eat it from the next Tick", () => {
     const eatsKills = { ...HUNTER, carcassAttitude: 1 };
     const world = createWorld({
       ...roomy,
@@ -152,36 +154,23 @@ describe("the order a Tick runs in", () => {
     });
 
     world.advance(1);
+    const killed = world.snapshot();
+    expect(killed.boids.map((boid) => boid.speciesId)).toEqual([HUNTERS, HUNTERS]);
+    for (const killer of killed.boids) {
+      expect(killer.gut).toBe(0);
+      expect(killer.eating).toBe(false);
+    }
+    expect(killed.carcasses).toHaveLength(1);
 
-    const { boids, carcasses } = world.snapshot();
-    expect(boids.map((boid) => boid.speciesId)).toEqual([HUNTERS, HUNTERS]);
+    world.advance(1);
+    const { boids, tallies } = world.snapshot();
     for (const killer of boids) {
       expect(killer.gut).toBeGreaterThan(0);
       expect(killer.eating).toBe(true);
     }
-    // A big Boid, worth more than both Mouthfuls, so the rest is left as its Carcass.
-    expect(carcasses).toHaveLength(1);
-  });
-
-  // Digestion comes after eating, and before spending.
-  it("what a Boid ate this Tick starts turning into Energy at once, and can save it on its last legs", () => {
-    function killerSurvives(carcassAttitude: number): boolean {
-      const world = createWorld({
-        ...roomy,
-        boids: [
-          placed(GRAZERS, 500, 500, DOOMED, undefined, LAST_HEALTH),
-          placed(HUNTERS, 490, 500, { ...HUNTER, carcassAttitude }, LAST_GASP),
-        ],
-      });
-      world.advance(1);
-      const { boids } = world.snapshot();
-      // The kill happened either way.
-      expect(boids.some((boid) => boid.speciesId === GRAZERS)).toBe(false);
-      return boids.length === 1;
-    }
-
-    // A killer that moves on from its kill starves; one that eats it is kept alive by Digestion.
-    expect(killerSurvives(0)).toBe(false);
-    expect(killerSurvives(1)).toBe(true);
+    // Their Mouthfuls count as their kill, not as a Carcass of someone else's.
+    const eaten = tallies.foodWeb[HUNTERS]?.meat.find((meat) => meat.speciesId === GRAZERS);
+    expect(eaten?.killKept).toBeGreaterThan(0);
+    expect(eaten?.carcassKept).toBe(0);
   });
 });

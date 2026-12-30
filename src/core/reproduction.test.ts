@@ -9,6 +9,7 @@ import {
   type BoidPlacement,
   type Genome,
   type InitialConditions,
+  type World,
 } from ".";
 
 const EAST = 0;
@@ -24,6 +25,11 @@ const species = [
 /** A Boid in the middle of the World with `energy`, far more than Reproduction needs if large. */
 function boidWith(energy: number, placement: Partial<BoidPlacement> = {}): BoidPlacement {
   return { x: 500, y: 500, headingRadians: EAST, energy, ...placement };
+}
+
+/** The ticks until every Boid in `world` is past its Gestation, as its snapshot shows them. */
+function ticksToEndGestation(world: World): number {
+  return Math.ceil(Math.max(...world.snapshot().boids.map((boid) => boid.gestationTicksLeft)));
 }
 
 /**
@@ -59,25 +65,6 @@ describe("Reproduction", () => {
 
     expect(world.snapshot().boids).toHaveLength(1);
   });
-
-  it("goes on tick after tick while Boids have Energy enough, with no generations", () => {
-    // No Mutation, so every Child has its parent's Mass and needs the same Energy to reproduce.
-    const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
-    const world = createWorld({
-      ...roomy,
-      environment: { mutationRate: 0 },
-      boids: [boidWith(15 * reproductionEnergy)],
-    });
-
-    const populations: number[] = [];
-    for (let t = 0; t < 5; t++) {
-      world.advance(1);
-      populations.push(world.snapshot().boids.length);
-    }
-
-    // 15 times what Reproduction needs halves to 7.5, 3.75, 1.875 and then 0.9375 times, short of it.
-    expect(populations).toEqual([2, 4, 8, 16, 16]);
-  });
 });
 
 describe("Lineage Depth", () => {
@@ -101,8 +88,9 @@ describe("Lineage Depth", () => {
     world.advance(1);
     expect(world.snapshot().boids.map((boid) => boid.lineageDepth)).toEqual([0, 1]);
 
-    // Each now has 500, enough to reproduce again: the first Child's Child is two Reproductions on.
-    world.advance(1);
+    // Each has about 500, enough to reproduce again once its Gestation ends: the first Child's
+    // Child is two Reproductions on.
+    world.advance(ticksToEndGestation(world));
     expect(
       world
         .snapshot()
@@ -122,10 +110,20 @@ describe("Lineage Depth", () => {
     const deepest = () => world.snapshot().species.map((entry) => entry.deepestLineageDepth);
     expect(deepest()).toEqual([0, 0]);
 
-    world.advance(2);
+    world.advance(1);
+    world.advance(ticksToEndGestation(world));
     expect(deepest()).toEqual([0, 2]);
 
-    world.submit({ type: "removeBoids", tick: 2, x: 500, y: 500, radius: 100 });
+    // The Coral line has wandered from where it started in its Gestation, the longer the Gestation
+    // the further, so the brush reaches its furthest Boid, wherever that is.
+    const { tick, boids } = world.snapshot();
+    const radius =
+      Math.max(
+        ...boids
+          .filter((boid) => boid.speciesId === 1)
+          .map((boid) => Math.hypot(boid.x - 500, boid.y - 500)),
+      ) + 1;
+    world.submit({ type: "removeBoids", tick, x: 500, y: 500, radius });
     world.advance(1);
     expect(deepest()).toEqual([0, 0]);
   });
@@ -189,12 +187,15 @@ describe("Mutation", () => {
     const [first, second] = world.snapshot().boids;
     expect(second?.genome).not.toEqual(first?.genome);
 
-    // Both reproduce again, now with no Mutation: Children are added after their parents in order.
-    world.advance(1);
+    // Both reproduce again once their Gestation ends, now with no Mutation: each Child is a copy of
+    // its parent. Their gestation times differ with their Mass, so either may reproduce first.
+    world.advance(ticksToEndGestation(world));
     const boids = world.snapshot().boids;
     expect(world.snapshot().environment.mutationRate).toBe(0);
-    expect(boids[2]?.genome).toEqual(boids[0]?.genome);
-    expect(boids[3]?.genome).toEqual(boids[1]?.genome);
+    expect(boids).toHaveLength(4);
+    expect([boids[2]?.genome, boids[3]?.genome]).toEqual(
+      expect.arrayContaining([boids[0]?.genome, boids[1]?.genome]),
+    );
   });
 
   it("keeps the mutation rate inside its bounds", () => {

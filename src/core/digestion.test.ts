@@ -84,7 +84,11 @@ describe("Gut fill", () => {
 });
 
 describe("Sated", () => {
-  it("a generalist with room for what it keeps of a Mouthful, but not a whole one, isn't sated and takes Mouthfuls, and takes none while it is sated", () => {
+  // The Gut's one rule allows a hair of rounding; a Gut this close to room for a whole Mouthful is
+  // left out of the checks below.
+  const NEAR_EDGE = 1e-6;
+
+  it("a generalist with room for what it keeps of a Mouthful, but not a whole one, is Sated and takes no Mouthful", () => {
     // A tiny, slow generalist on a pile of the richest Food, which keeps about half of each
     // Mouthful by its Diet. It sees all round, so it circles back to the pile once it has room
     // again. It starts hungry, and is followed only until it reproduces, so it eats alone.
@@ -108,45 +112,61 @@ describe("Sated", () => {
     const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...generalist });
     const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
 
-    let satedTicks = 0;
-    let mouthfulsWithoutRoomForAWholeOne = 0;
+    let mouthfuls = 0;
+    let withRoomForWhatItKeepsOnly = 0;
     for (let t = 0; t < 1000; t++) {
-      const before = world.snapshot().boids[0];
+      const before = world.snapshot();
+      const boid = before.boids[0];
       const foodBefore = foodEnergy();
       world.advance(1);
-      if (world.snapshot().boids.length > 1 || before === undefined) break;
+      if (world.snapshot().boids.length > 1 || boid === undefined) break;
       const tookAMouthful = foodBefore - foodEnergy() > 1e-9;
-      if (before.sated) {
-        satedTicks++;
+      if (tookAMouthful) mouthfuls++;
+      if (before.tallies.foodTaken === 0) continue;
+      // What it keeps of each Mouthful by its Diet, from what it has eaten so far.
+      const kept = (mouthful * before.tallies.foodKept) / before.tallies.foodTaken;
+      const room = gutCapacity - boid.gut;
+      if (room >= kept && room < mouthful - NEAR_EDGE) {
+        withRoomForWhatItKeepsOnly++;
+        expect(boid.sated).toBe(true);
         expect(tookAMouthful).toBe(false);
       }
-      if (tookAMouthful && gutCapacity - before.gut < mouthful) {
-        mouthfulsWithoutRoomForAWholeOne++;
-        expect(before.sated).toBe(false);
-      }
     }
-    // It filled its Gut as far as its Diet lets it, stopped while sated, and kept eating with less
-    // room than a whole Mouthful.
-    expect(satedTicks).toBeGreaterThan(10);
-    expect(mouthfulsWithoutRoomForAWholeOne).toBeGreaterThan(3);
+    expect(mouthfuls).toBeGreaterThan(3);
+    expect(withRoomForWhatItKeepsOnly).toBeGreaterThan(10);
   });
 
-  it("a generalist that eats only Carcasses is sated by its share of a Carcass Mouthful, not of a Food one it never eats", () => {
-    // A tiny, slow generalist on the herbivore side of its Diet, but chasing Carcasses and ignoring
-    // Food: it keeps less of a Carcass Mouthful than it would of a Food one. Its meal
-    // is the Carcass of a big Boid of another Species, which dies of its wounds on the first tick
-    // and lasts far longer than the run.
+  it("a generalist is Sated by the same test whatever it eats: no room for a whole Mouthful", () => {
+    // Tiny, slow generalists, each followed as the first Boid. One eats only Food, from a pile of
+    // the richest; the other only Carcasses, from the Carcass of a big Boid of another Species,
+    // which dies of its wounds on the first tick and lasts far longer than the run. Each keeps a
+    // different part of what it takes by its Diet: the Carcass eater only about a fifth, so it
+    // fills slowly, and may reproduce first.
     const generalist = {
       size: 1.5,
       toughnessRating: 0,
       sprintRating: 0,
       sightShape: ALL_ROUND,
       diet: 0.45,
+    };
+    const eatsFood = { ...generalist, carcassAttitude: 0 };
+    const eatsCarcasses = {
+      ...generalist,
       smallFoodAttitude: 0,
       richFoodAttitude: 0,
       carcassAttitude: 1,
     };
-    const world = createWorld({
+    const foodWorld = createWorld({
+      ...roomy,
+      foodPatches: Array.from({ length: 5 }, () => ({
+        x: 500,
+        y: 500,
+        radius: 0.01,
+        richness: FOOD_RICHNESS_BOUNDS.max,
+      })),
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: eatsFood, energy: 1 }],
+    });
+    const carcassWorld = createWorld({
       ...roomy,
       environment: { ...roomy.environment, carcassFadeTicks: 18000 },
       species: [
@@ -155,34 +175,34 @@ describe("Sated", () => {
       ],
       boids: [
         { x: 500, y: 500, headingRadians: EAST, genome: { size: 15 }, health: 0 },
-        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: generalist, energy: 1 },
+        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: eatsCarcasses, energy: 1 },
       ],
     });
-    world.advance(1);
-    expect(world.snapshot().carcasses).toHaveLength(1);
+    carcassWorld.advance(1);
+    expect(carcassWorld.snapshot().carcasses).toHaveLength(1);
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...generalist });
 
-    // Long enough for its Gut to fill: it keeps only a fifth of what it takes, so it fills slowly,
-    // and may reproduce first. It is followed alone, as the first Boid: a Mouthful is a tick its Gut
-    // grows, since a Mouthful keeps far more than a tick digests.
-    let satedTicks = 0;
-    let mouthfuls = 0;
-    for (let t = 0; t < 3000 && satedTicks <= 10; t++) {
-      const before = world.snapshot().boids[0];
-      world.advance(1);
-      const after = world.snapshot().boids[0];
-      if (before === undefined || after === undefined) break;
-      expect(after.speciesId).toBe(1);
-      const tookAMouthful = after.gut > before.gut;
-      if (tookAMouthful) mouthfuls++;
-      if (before.sated) {
-        satedTicks++;
-        expect(tookAMouthful).toBe(false);
+    for (const world of [foodWorld, carcassWorld]) {
+      const speciesId = world.snapshot().boids[0]?.speciesId;
+      let mouthfuls = 0;
+      let satedTicks = 0;
+      for (let t = 0; t < 3000 && satedTicks <= 10; t++) {
+        const before = world.snapshot().boids[0];
+        world.advance(1);
+        const after = world.snapshot().boids[0];
+        if (before === undefined || after === undefined) break;
+        expect(after.speciesId).toBe(speciesId);
+        // A Mouthful keeps far more than a tick digests, so it is a tick its Gut grows.
+        const tookAMouthful = after.gut > before.gut;
+        if (tookAMouthful) mouthfuls++;
+        if (before.sated) satedTicks++;
+        if (before.sated) expect(tookAMouthful).toBe(false);
+        const room = gutCapacity - before.gut;
+        if (Math.abs(room - mouthful) > NEAR_EDGE) expect(before.sated).toBe(room < mouthful);
       }
-      if (tookAMouthful) expect(before.sated).toBe(false);
+      expect(mouthfuls).toBeGreaterThan(3);
+      expect(satedTicks).toBeGreaterThan(10);
     }
-    // It ate, and filled its Gut until even its share of a Carcass Mouthful had no room.
-    expect(mouthfuls).toBeGreaterThan(3);
-    expect(satedTicks).toBeGreaterThan(10);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Genome } from "./genome";
+import { drinkShareOf, type Genome } from "./genome";
 import { physiqueOf, type RatingName } from "./ratings";
 import {
   CARCASS_ENERGY_PER_MASS,
@@ -6,10 +6,13 @@ import {
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
   DIGESTION_PER_UPKEEP,
+  DRINK_PER_DIGESTION,
   EATING_TIME_FIXED_SHARE,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
   ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY,
+  GESTATION_MASS_EXPONENT,
+  GESTATION_PER_CAPACITY_FILL,
   GUT_CAPACITY_DIGESTION_TICKS,
   HEALING_ENERGY_PER_HEALTH,
   HEALING_MASS_EXPONENT,
@@ -156,6 +159,36 @@ export function energyCapacityOf(mass: number): number {
 }
 
 /**
+ * The spec's GESTATION_TICKS: a Mass-1 Boid's gestation time, GESTATION_PER_CAPACITY_FILL times the
+ * ticks it takes to go from the half of its Reproduction Energy a parent keeps to its Energy
+ * Capacity, digesting flat out while it cruises. It cruises at the plain herbivore's Cruise speed
+ * with a plain Boid's Power, at the default movement cost, and pays its Upkeep by the same law the
+ * World charges, so the design ratio holds however living, moving and Digestion are tuned.
+ */
+const GESTATION_TICKS = (() => {
+  const mass = massOf(DEFAULT_SEED.size, 0);
+  const cruisingUpkeep = upkeepEnergyPerTickOf(
+    livingEnergyPerTickOf(mass, PLAIN_POWER),
+    mass,
+    DEFAULT_SEED.cruiseSpeed * PLAIN_PHYSIQUE.sprintSpeed,
+    DEFAULT_ENVIRONMENT.movementCost,
+  );
+  const energyToFill =
+    (ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY - 0.5) * REPRODUCTION_ENERGY_PER_MASS;
+  return (
+    (GESTATION_PER_CAPACITY_FILL * energyToFill) / (DIGESTION_ENERGY_PER_MASS - cruisingUpkeep)
+  );
+})();
+
+/**
+ * The ticks a Boid of `mass` waits after it reproduces or is born before it can reproduce:
+ * GESTATION_TICKS × mass^GESTATION_MASS_EXPONENT. Read once per Reproduction, so not cached.
+ */
+export function gestationTicksOf(mass: number): number {
+  return GESTATION_TICKS * mass ** GESTATION_MASS_EXPONENT;
+}
+
+/**
  * The most Energy the Gut of a Boid of `mass` can hold. It grows in proportion to Mass and
  * Digestion more slowly, so a big Boid can take in a big meal but takes longer to digest it, and a
  * small one fills up fast and must stop (ADR 0005).
@@ -167,6 +200,20 @@ export function gutCapacityOf(mass: number): number {
 /** The most Energy Digestion moves from the Gut of a Boid of `mass` into its Energy each tick. */
 export function digestionEnergyPerTickOf(mass: number): number {
   return DIGESTION_ENERGY_PER_MASS * mass ** DIGESTION_MASS_EXPONENT;
+}
+
+/** What a drink-end Bite of a plain Bite drinks per tick from a Boid of no Toughness. */
+const PLAIN_DRINK = DRINK_PER_DIGESTION * digestionEnergyPerTickOf(1);
+
+/**
+ * The Energy a Bite asks to drink before its victim's Energy caps it:
+ * drinkShareOf(style) × through × DRINK_PER_DIGESTION × a Mass-1 Boid's Digestion per tick.
+ * `through` is what got past the victim's Toughness (`woundOf`): 1 for a plain Bite into no
+ * Toughness. A drink is counted in Digestion, not in the Bite's Health, so a drinker's trickle stays
+ * in step with what Boids eat however Bites are tuned (ADR 0013).
+ */
+export function drinkOf(through: number, feedingStyle: number): number {
+  return drinkShareOf(feedingStyle) * (through / PLAIN_PHYSIQUE.bite) * PLAIN_DRINK;
 }
 
 /**
@@ -248,9 +295,10 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
  * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
  * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
- * shows the cost matters. Eating Time is a power but is read once per Mouthful, not every tick, and
- * Thicket's slowing is read only for the Boids in Thicket. Either way a law gives the same number
- * cached or not, since both are worked out by the same law from the same Mass.
+ * shows the cost matters. Eating Time and gestation time are powers but are read once per Mouthful
+ * or Reproduction, not every tick, and Thicket's slowing is read only for the Boids in Thicket.
+ * Either way a law gives the same number cached or not, since both are worked out by the same law
+ * from the same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;
@@ -323,11 +371,13 @@ export interface MassLaws {
   readonly digestionEnergyPerTick: number;
   /**
    * The Energy of Food or Carcass it takes in a whole Mouthful. It starts one only when its Gut has
-   * room for what it keeps of it.
+   * room for all of it, before its Diet scales it.
    */
   readonly mouthful: number;
   /** The ticks a whole Mouthful holds it still. */
   readonly eatingTicks: number;
+  /** The ticks it waits after it reproduces or is born before it can reproduce (Gestation). */
+  readonly gestationTicks: number;
   /** The Health it has when whole, and at birth. */
   readonly maxHealth: number;
   /** The most Health it heals in one tick while wounded. */
@@ -361,6 +411,7 @@ export function massLawsOf(
     digestionEnergyPerTick: digestionEnergyPerTickOf(mass),
     mouthful: mouthfulOf(mass),
     eatingTicks: eatingTicksOf(mass),
+    gestationTicks: gestationTicksOf(mass),
     maxHealth: maxHealthOf(mass),
     healthHealedPerTick,
     healingEnergyPerTick: healthHealedPerTick * HEALING_ENERGY_PER_HEALTH,
