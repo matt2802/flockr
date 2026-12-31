@@ -341,9 +341,9 @@ export function cacheMassLaws(
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
 
-// The Genome query: the laws as read for a Genome not yet in a World, such as the renderer's
-// Turning Circle or a test's expected Mouthful. A Boid in a World is read from the snapshot. It
-// allocates, so it stays out of the hot path.
+// The Genome query: the laws as read for a Genome not yet in a World, such as a test's expected
+// Mouthful. A Boid in a World is read from the snapshot. It allocates, so it stays out of the hot
+// path.
 
 /** Everything Mass sets for a Genome, by the laws above. */
 export interface MassLaws {
