@@ -248,6 +248,18 @@ describe("Speciation", () => {
       expect(foundedName(staying, founded, ["Swift Coral"])).toBe("Fierce Coral");
     });
 
+    it("takes the earlier of two Traits that differ as much", () => {
+      // Two Ratings with the same bounds that count alike in Divergence, so equal steps tie exactly.
+      expect(TRAIT_NAMES.indexOf("biteRating")).toBeLessThan(
+        TRAIT_NAMES.indexOf("toughnessRating"),
+      );
+      const staying = { biteRating: 8, toughnessRating: 8 };
+      const founded = { biteRating: 14, toughnessRating: 14 };
+
+      expect(foundedName(staying, founded)).toBe("Fierce Coral");
+      expect(foundedName(staying, founded, ["Fierce Coral"])).toBe("Stout Coral");
+    });
+
     it("is numbered when no worded Trait sets it apart", () => {
       const staying = { playerAttitude: -4 };
       const founded = { playerAttitude: 4 };

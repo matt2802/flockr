@@ -284,6 +284,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     record();
   }
   const end = world.snapshot();
+  // Off a multiple of readingTicks no reading is due, so the last stands, but for a Species with none.
   tracker.update(end);
   const stories = tracker.stories();
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);

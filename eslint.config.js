@@ -41,6 +41,12 @@ const STORY_IMPORTS = [
   modulesBarred(["renderer", "ui"], PURE_STORY_MESSAGE),
 ];
 
+// Everything but the core's entry point and story's own files, which are all in one folder.
+const OUTSIDE_STORY_IMPORT = {
+  regex: "^(?!\\.\\./core$|\\./[^.])",
+  message: PURE_STORY_MESSAGE,
+};
+
 /** What a pure module may not reach for: the DOM, the wall clock and unseeded randomness. */
 const pureRules = (purity) => ({
   "no-restricted-globals": [
@@ -102,6 +108,14 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": ["error", { patterns: STORY_IMPORTS }],
       ...pureRules(PURE_STORY),
+    },
+  },
+  {
+    // Its tests also import Vitest, so only the rest is held to the core and its own files.
+    files: ["src/story/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [OUTSIDE_STORY_IMPORT] }],
     },
   },
   {

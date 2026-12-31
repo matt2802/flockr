@@ -75,6 +75,7 @@ describe("the pure story module (ADR 0014)", () => {
     ['import { createRenderer } from "../renderer";', "the renderer module"],
     ['import { App } from "../ui";', "the ui module"],
     ['import { createWorld } from "../core/world";', "past the core's public entry point"],
+    ['import { inertTraits } from "../../scripts/inert";', "the harness's scripts"],
   ])("fails lint when story imports %s (%s)", async (code) => {
     expect(await lintRules(`${code}\nexport {};\n`, storyPath)).toContain("no-restricted-imports");
   });
@@ -90,6 +91,11 @@ describe("the pure story module (ADR 0014)", () => {
 
   it("allows importing the core's public entry point", async () => {
     const code = 'import { createWorld } from "../core";\nexport { createWorld };\n';
+    expect(await lintRules(code, storyPath)).toEqual([]);
+  });
+
+  it("allows importing its own files", async () => {
+    const code = 'import { nicheOf } from "./niches";\nexport { nicheOf };\n';
     expect(await lintRules(code, storyPath)).toEqual([]);
   });
 

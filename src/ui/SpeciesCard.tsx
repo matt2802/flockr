@@ -187,8 +187,9 @@ export function SpeciesCard({
   onSelectSpecies,
   onClose,
 }: SpeciesCardProps) {
-  // With no Boids to average, an Extinct Species shows its last, and one never Spawned its Seed.
-  const traits = species.averageTraits ?? story?.traits ?? species.seed;
+  // From the story, so that the words change no more often than its readings. A Species founded since
+  // the last reading shows its average now, and one never Spawned its Seed.
+  const traits = story?.traits ?? species.averageTraits ?? species.seed;
   return (
     <section aria-label={`${species.name} Species Card`} style={cardStyle}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

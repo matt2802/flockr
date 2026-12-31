@@ -1,4 +1,11 @@
-import { createElement, type ComponentProps } from "react";
+import {
+  Children,
+  createElement,
+  isValidElement,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { createWorld, PLAIN_HERBIVORE_SEED, type Genome, type SpeciesSnapshot } from "../core";
@@ -52,20 +59,21 @@ function sharesOf(given: Partial<Record<FoodSource, number>>): Record<FoodSource
   return { food: 0, kills: 0, carcasses: 0, swallows: 0, drinks: 0, ...given };
 }
 
-function markupOf(overrides: Partial<ComponentProps<typeof SpeciesCard>> = {}): string {
-  return renderToStaticMarkup(
-    createElement(SpeciesCard, {
-      species: speciesWith(),
-      allSpecies: ALL_SPECIES,
-      story: storyWith(),
-      advancedShown: false,
-      onAdvancedToggle: () => undefined,
-      onSelectSpecies: () => undefined,
-      onClose: () => undefined,
-      ...overrides,
-    }),
-  );
+function cardWith(overrides: Partial<ComponentProps<typeof SpeciesCard>> = {}) {
+  return createElement(SpeciesCard, {
+    species: speciesWith(),
+    allSpecies: ALL_SPECIES,
+    story: storyWith(),
+    advancedShown: false,
+    onAdvancedToggle: () => undefined,
+    onSelectSpecies: () => undefined,
+    onClose: () => undefined,
+    ...overrides,
+  });
 }
+
+const markupOf = (overrides?: Parameters<typeof cardWith>[0]) =>
+  renderToStaticMarkup(cardWith(overrides));
 
 /** What the card reads as, its tags and tooltips left out: "Speed 16 Bite 15 …". */
 function textOf(markup: string): string {
@@ -77,11 +85,45 @@ function textOf(markup: string): string {
 
 const cardText = (overrides?: Parameters<typeof markupOf>[0]) => textOf(markupOf(overrides));
 
+interface WithChildren {
+  readonly children?: ReactNode;
+}
+type ButtonElement = ReactElement<ComponentProps<"button">>;
+
+/** Every button in `node`, its components, which use no hooks, called for what they render. */
+function buttonsIn(node: ReactNode): ButtonElement[] {
+  return Children.toArray(node).flatMap((child) => {
+    if (!isValidElement<WithChildren>(child)) return [];
+    if (typeof child.type === "function") {
+      const render = child.type as (props: WithChildren) => ReactNode;
+      return buttonsIn(render(child.props));
+    }
+    return child.type === "button" ? [child as ButtonElement] : buttonsIn(child.props.children);
+  });
+}
+
+/** Clicks the button in `card` that reads `text`. */
+function click(card: ReactElement, text: string): void {
+  const button = buttonsIn(card).find((each) => textOf(renderToStaticMarkup(each)) === text);
+  if (!button) throw new Error(`No button reads "${text}"`);
+  button.props.onClick?.({} as Parameters<NonNullable<typeof button.props.onClick>>[0]);
+}
+
+/** Each bar's fill in order, its left edge and width as percentages of the bar's track. */
+function fillsOf(markup: string) {
+  const fills = markup.matchAll(/height:100%;left:([\d.]+)%;width:([\d.]+)%;background:(#\w+)/g);
+  return Array.from(fills, ([, left, width, colour]) => ({
+    left: Number(left),
+    width: Number(width),
+    colour,
+  }));
+}
+
 describe("the Species Card", () => {
   it("leads with name, Niche, words, food and hunters", () => {
     const text = cardText({
-      species: speciesWith({ averageTraits: FAST_AND_FRAGILE }),
       story: storyWith({
+        traits: FAST_AND_FRAGILE,
         label: "pack hunter",
         foodShares: sharesOf({ kills: 0.61, carcasses: 0.27, drinks: 0.12 }),
         hunts: [1],
@@ -126,9 +168,52 @@ describe("the Species Card", () => {
 
   it("calls a plain Species Unspecialised", () => {
     expect(cardText()).toContain("Unspecialised");
-    expect(cardText({ species: speciesWith({ averageTraits: FAST_AND_FRAGILE }) })).not.toContain(
+    expect(cardText({ story: storyWith({ traits: FAST_AND_FRAGILE }) })).not.toContain(
       "Unspecialised",
     );
+  });
+
+  it("shows the bars and words of the latest reading, or of its Boids now before a first", () => {
+    const species = speciesWith({ averageTraits: FAST_AND_FRAGILE });
+    expect(cardText({ species, story: storyWith({ traits: PLAIN }) })).toContain("Unspecialised");
+    expect(cardText({ species, story: undefined })).toContain("Very fast");
+  });
+
+  it("lights a strength, a weakness and an ordinary bar differently, growing right and left", () => {
+    const traits = { ...PLAIN, sprintRating: 16, toughnessRating: 5, sightRating: 11 };
+    const [speed, , sight, , toughness] = fillsOf(markupOf({ story: storyWith({ traits }) }));
+
+    expect(speed).toMatchObject({ left: 50, width: 30 });
+    expect(sight).toMatchObject({ left: 50, width: 5 });
+    expect(toughness).toMatchObject({ left: 25, width: 25 });
+    expect(new Set([speed?.colour, sight?.colour, toughness?.colour]).size).toBe(3);
+  });
+
+  it("draws a larger Species as a larger Boid", () => {
+    const noseOf = (size: number) => {
+      const markup = markupOf({ story: storyWith({ traits: { ...PLAIN, size } }) });
+      return Number(/ d="M([\d.]+),0/.exec(markup)?.[1]);
+    };
+
+    expect(noseOf(PLAIN.size)).toBeGreaterThan(noseOf(PLAIN.size / 2));
+    expect(noseOf(PLAIN.size * 2)).toBeGreaterThan(noseOf(PLAIN.size));
+  });
+
+  it("selects the Species whose name is clicked, and toggles Advanced", () => {
+    const selected: number[] = [];
+    let toggles = 0;
+    const card = cardWith({
+      story: storyWith({ hunts: [1, 2] }),
+      onSelectSpecies: (speciesId) => selected.push(speciesId),
+      onAdvancedToggle: () => toggles++,
+    });
+
+    click(card, "Quill");
+    expect(selected).toEqual([2]);
+    expect(toggles).toBe(0);
+
+    click(card, "▸ Advanced");
+    expect(toggles).toBe(1);
   });
 
   it("leaves out a food source that rounds to 0%", () => {

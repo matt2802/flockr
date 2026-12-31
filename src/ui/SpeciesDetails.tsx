@@ -58,10 +58,11 @@ type Section = "Physical" | "Movement and Drives" | "Flocking" | "Diet and Attit
 /**
  * How the Species Card's Advanced part names and shows each Trait, converting the core's World
  * units, ticks and radians for display, and the section it sits under. Keyed by every TraitName, so
- * a new Trait won't compile until it has a row. A Trait whose value reads as a word or a direction ("chase",
- * "carnivore") gets a `formatSpread`, since its Spread is a plain distance; the others show their
- * Spread in the same units as the value. A Rating shows on its 0–20 scale, with the physical
- * quantity it gives in the row's tooltip (`describe`), read from the Species' average Genome.
+ * a new Trait won't compile until it has a row. A Trait whose value reads as a word or a direction
+ * ("chase", "carnivore") gets a `formatSpread`, since its Spread is a plain distance; the others
+ * show their Spread in the same units as the value. A Rating shows on its 0–20 scale, with the
+ * physical quantity it gives in the row's tooltip (`describe`), read from the Species' average
+ * Genome.
  */
 const TRAIT_DISPLAY: {
   readonly [Name in TraitName]: {

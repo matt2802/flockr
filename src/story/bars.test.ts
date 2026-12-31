@@ -24,6 +24,7 @@ describe("bars", () => {
     expect(size(PLAIN_HERBIVORE_SEED.size)).toBeCloseTo(10);
     expect(size(TRAIT_BOUNDS.size.max)).toBeCloseTo(20);
     expect(size(2) - size(1)).toBeCloseTo(size(4) - size(2));
+    expect(size(8) - size(4)).toBeCloseTo(size(14) - size(7));
   });
 });
 
@@ -43,6 +44,14 @@ describe("standouts", () => {
     ]);
     expect(words({ speed: 6, toughness: 16, size: 17 })).toEqual(["Huge", "Very tough", "Slow"]);
     expect(words({})).toEqual([]);
+  });
+
+  it("gives equal standouts in the bars' order, leaving out the last", () => {
+    expect(words({ size: 15, toughness: 15, sight: 15, bite: 15 })).toEqual([
+      "Strong bite",
+      "Keen-eyed",
+      "Tough",
+    ]);
   });
 
   it("uses the stronger word from 16 up and from 4 down", () => {

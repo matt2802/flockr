@@ -43,7 +43,10 @@ export interface SpeciesStory {
 
 /** Follows one World, from the snapshots it is given in the order of their ticks. */
 export interface StoryTracker {
-  /** Takes a reading if one is due: often enough, or at once for a Species with no story yet. */
+  /**
+   * Takes a reading if one is due: often enough, or at once for a Species with no story yet. A
+   * Species that goes Extinct and is Spawned again between two readings is read as if it had lived on.
+   */
   update(snapshot: WorldSnapshot): void;
   /**
    * Each Species' story by id, an Extinct one's from when it last had Boids. The same object until
@@ -159,11 +162,9 @@ function livingStories(
   previous: ReadonlyMap<number, SpeciesStory>,
 ): Map<number, SpeciesStory> {
   const start = readings[0]?.tallies ?? snapshot.tallies;
-  const living = new Set(
-    snapshot.species.filter(({ population }) => population > 0).map(({ id }) => id),
-  );
+  const living = readings.at(-1)?.living;
   const hunts = huntsBetween(start, snapshot.tallies, recent).filter(
-    ({ hunter, prey }) => living.has(hunter) && living.has(prey),
+    ({ hunter, prey }) => living?.has(hunter) && living.has(prey),
   );
 
   const stories = new Map<number, SpeciesStory>();

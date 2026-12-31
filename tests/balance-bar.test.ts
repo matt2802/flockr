@@ -816,7 +816,11 @@ describe("the movement words criterion", () => {
     const runs = [
       run(1, [GRAZER, ambusher(1, "Blue")]),
       run(2, [GRAZER, HUNTER]),
-      run(3, [GRAZER, ambusher(1, "Blue"), endurance(2, "Blue II")]),
+      run(3, [
+        GRAZER,
+        living(1, "Blue", 0.9, nicheAs("drinker", "ambush")),
+        endurance(2, "Blue II"),
+      ]),
       // Not at the default rate, so not counted.
       run(1, [GRAZER, endurance(1, "Blue")], 2),
     ];
@@ -826,11 +830,11 @@ describe("the movement words criterion", () => {
     expect(movement.verdict).toBe("reported");
     expect(movement.finding).toBe(
       "2 ambush and 1 endurance Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush hunter), Blue II (endurance hunter)",
+        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush drinker), Blue II (endurance hunter)",
     );
   });
 
-  it("says none when no hunter moves differently", () => {
+  it("says none when no Species living on live Boids has a movement word", () => {
     const { movement } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
     expect(movement.finding).toBe("0 ambush and 0 endurance Species, 0 in all, in 0 of 1 seeds");
@@ -905,6 +909,15 @@ describe("the shared labels report", () => {
       "2 pairs in 1 of 1 seeds; the most different: " +
         "seed 1 Species 0 and Species 2 (grazer), speed 5.0 and 10.1",
     );
+  });
+
+  it("counts one pair as a pair, of living Species", () => {
+    const { label, finding } = sharedLabelsOf([run(1, [withSpeed(0, 5), withSpeed(1, 10)])]);
+
+    expect(label).toBe(
+      "pairs of living Species sharing a label though a bar is 5 points apart, at 1×",
+    );
+    expect(finding).toMatch(/^1 pair in 1 of 1 seeds;/);
   });
 
   it("names the most different pair of all the seeds, by the bar furthest apart", () => {

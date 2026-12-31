@@ -570,7 +570,7 @@ function outlineReach(vertex: number, diet: number): number {
 
 /**
  * Draws the hovered Boid's Sight cone, out as far as it sees from where it is (less in Thicket).
- * It shows on hover only until the Boid card brings clicking a Boid, which then shows it instead.
+ * It stays on hover until the Boid card brings clicking a Boid, which then shows it instead.
  */
 function drawSightCone(
   overlay: Graphics,

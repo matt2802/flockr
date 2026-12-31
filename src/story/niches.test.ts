@@ -107,14 +107,14 @@ describe("Niches", () => {
     const slow = ambusherCruiseSpeed * 0.6;
 
     it("movement words go to Species that live on live Boids, and to no others", () => {
-      const slow = { ...average, cruiseSpeed: 0.4, staminaRating: 8 };
-      expect(nicheOf(recent({ killKept: 1 }), slow)?.label).toBe("ambush hunter");
-      expect(nicheOf(recent({ drinkKept: 1 }), slow)?.label).toBe("ambush drinker");
-      expect(nicheOf(recent({ swallowKept: 1 }), { ...slow, mass: 3 })?.label).toBe(
+      const ambusher = { ...average, cruiseSpeed: 0.4, staminaRating: 8 };
+      expect(nicheOf(recent({ killKept: 1 }), ambusher)?.label).toBe("ambush hunter");
+      expect(nicheOf(recent({ drinkKept: 1 }), ambusher)?.label).toBe("ambush drinker");
+      expect(nicheOf(recent({ swallowKept: 1 }), { ...ambusher, mass: 3 })?.label).toBe(
         "large ambush swallower",
       );
-      expect(nicheOf(recent({ foodKept: 1 }), slow)?.label).toBe("grazer");
-      expect(nicheOf(recent({ carcassKept: 1 }), slow)?.label).toBe("scavenger");
+      expect(nicheOf(recent({ foodKept: 1 }), ambusher)?.label).toBe("grazer");
+      expect(nicheOf(recent({ carcassKept: 1 }), ambusher)?.label).toBe("scavenger");
     });
 
     it("a hunter that cruises slowly and tires quickly is an ambush hunter", () => {

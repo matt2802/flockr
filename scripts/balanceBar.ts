@@ -557,11 +557,11 @@ interface SharedLabel {
 /** The pairs in the runs at the default rate that share a label though a bar is far apart, naming the most different. */
 function judgeSharedLabels(atDefault: readonly BarRun[], defaultRate: number): Condition {
   const { barsApart } = SUCCESS_CRITERIA.sharedLabels;
-  const label = `pairs of Species sharing a label though a bar is ${barsApart} points apart, at ${defaultRate}×`;
+  const label = `pairs of living Species sharing a label though a bar is ${barsApart} points apart, at ${defaultRate}×`;
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const pairs = atDefault.flatMap(sharedLabelsIn).filter(({ apart }) => apart >= barsApart);
   const seeds = new Set(pairs.map(({ seed }) => seed)).size;
-  const counts = `${pairs.length} pairs in ${seeds} of ${atDefault.length} seeds`;
+  const counts = `${pairs.length} ${pairs.length === 1 ? "pair" : "pairs"} in ${seeds} of ${atDefault.length} seeds`;
   const [most] = pairs.sort((a, b) => b.apart - a.apart);
   return {
     label,
