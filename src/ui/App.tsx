@@ -7,6 +7,7 @@ import {
   type WorldSnapshot,
 } from "../core";
 import { createRenderer, type Renderer, type WorldPointer } from "../renderer";
+import { createStoryTracker, type SpeciesStory, type StoryTracker } from "../story";
 import { Dock, DropLine } from "./Dock";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { DOCK_SIDES, type PanelId } from "./layout";
@@ -37,6 +38,8 @@ const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 const MAX_CATCH_UP_TICKS_AT_NORMAL_SPEED = 5;
 // Panels re-render from snapshots at about 10 Hz, not every tick (docs/coding-standards.md).
 const PANEL_REFRESH_MS = 100;
+
+const NO_STORIES: ReadonlyMap<number, SpeciesStory> = new Map();
 
 // Holds the Toolbar and, below it however many lines it wraps onto, the Docks, with the Floating
 // Panels over them all, placed from the page's corner. It lets the pointer through to the World
@@ -93,6 +96,8 @@ export function App() {
   const [trails, setTrails] = useState(false);
   // The snapshot the panels show, refreshed at about 10 Hz from the latest frame's.
   const [snapshot, setSnapshot] = useState<WorldSnapshot>();
+  // Each Species' story, read by the tracker on the same refresh as the snapshot.
+  const [stories, setStories] = useState<ReadonlyMap<number, SpeciesStory>>(NO_STORIES);
   // The renderer's display frames per second, whole, read on the same refresh as the snapshot.
   const [framesPerSecond, setFramesPerSecond] = useState<number>();
   const [pendingWraparound, setPendingWraparound] = useState<Pending<boolean>>();
@@ -116,6 +121,8 @@ export function App() {
   // The snapshot the renderer drew last, shared with everything that reads the World between
   // frames, so that nothing takes a snapshot of its own.
   const latestSnapshotRef = useRef<WorldSnapshot>(undefined);
+  // Follows the World running now, and only it: openWorld swaps it with the World.
+  const storyTrackerRef = useRef<StoryTracker>(undefined);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -150,10 +157,17 @@ export function App() {
 
   useEffect(() => {
     if (!world) return;
-    // While time is paused the World hands out the same snapshot, so React skips re-rendering, as
-    // it does while the frame rate, which changes about once a second, reads the same.
+    // While time is paused the World hands out the same snapshot, and the tracker the same stories,
+    // so React skips re-rendering, as it does while the frame rate, which changes about once a
+    // second, reads the same.
     const refresh = () => {
-      setSnapshot(latestSnapshotRef.current);
+      const latest = latestSnapshotRef.current;
+      const tracker = storyTrackerRef.current;
+      setSnapshot(latest);
+      if (latest && tracker) {
+        tracker.update(latest);
+        setStories(tracker.stories());
+      }
       const measured = renderer?.framesPerSecond();
       setFramesPerSecond(measured === undefined ? undefined : Math.round(measured));
     };
@@ -239,12 +253,17 @@ export function App() {
     const created = createWorld(opened.conditions);
     shownBy?.showLandscape(opened.landscape, opened.randomSeed);
     worldRef.current = created;
-    latestSnapshotRef.current = created.snapshot();
+    const first = created.snapshot();
+    latestSnapshotRef.current = first;
+    const tracker = createStoryTracker();
+    tracker.update(first);
+    storyTrackerRef.current = tracker;
     pendingCreationsRef.current = { tick: -1, count: 0 };
     // The Player, if the pointer is steering one, joins the new World at its next frame.
     if (playerTargetRef.current.position !== null) playerTargetRef.current.sent = false;
     setWorld(created);
-    setSnapshot(latestSnapshotRef.current);
+    setSnapshot(first);
+    setStories(tracker.stories());
     // The Environment and wraparound start at the Landscape's defaults, as the URL replays them.
     setPendingWraparound(undefined);
     setPendingEnvironment(undefined);
@@ -325,6 +344,7 @@ export function App() {
         return (
           <SpeciesPanel
             species={species}
+            stories={stories}
             selectedSpeciesId={selectedSpeciesId}
             onSelectSpecies={setSelectedSpeciesId}
             onCreateSpecies={createSpecies}

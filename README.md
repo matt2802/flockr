@@ -32,10 +32,11 @@ Then open the URL Vite prints.
 
 ## How it's built
 
-TypeScript, Vite, PixiJS, React and Vitest, in three modules:
+TypeScript, Vite, PixiJS, React and Vitest, in four modules:
 
 - **`src/core`**: the simulation. Pure and deterministic: the same Random Seed and the same user actions replay the same World exactly.
 - **`src/renderer`**: draws the World with PixiJS from the core's snapshots.
+- **`src/story`**: reads how each Species lives, its Niche included, from the core's snapshots.
 - **`src/ui`**: the React controls around it.
 
 ## Contributing

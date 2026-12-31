@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { FoodSource } from "../story";
 
 /** The gap, in pixels, between a Panel and the edge of the page or the next Panel. */
 export const PANEL_MARGIN = 12;
@@ -38,4 +39,27 @@ export const iconButtonStyle: CSSProperties = {
   padding: "0 4px",
   border: "none",
   lineHeight: 1,
+};
+
+/** A button that reads as the text around it, such as a Species' name. */
+export const plainButtonStyle: CSSProperties = {
+  padding: 0,
+  background: "none",
+  border: "none",
+  color: "inherit",
+  font: "inherit",
+  textAlign: "left",
+  cursor: "pointer",
+};
+
+/** Text that labels or qualifies what stands beside it. */
+export const MUTED_TEXT_COLOUR = "#8fa0b5";
+
+/** The one colour each food source has wherever it is shown. */
+export const FOOD_SOURCE_COLOURS: Readonly<Record<FoodSource, string>> = {
+  food: "#8fce6b",
+  kills: "#e8697d",
+  carcasses: "#c49a6c",
+  swallows: "#5fb3e6",
+  drinks: "#a78bfa",
 };

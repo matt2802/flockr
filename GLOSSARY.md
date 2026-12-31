@@ -53,7 +53,7 @@ A named recipe that lays out a **World** from its **Random Seed**: its **Food Pa
 _Avoid_: Map, scenario, level
 
 **Line-up**:
-The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Coral and Blue; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
+The **Species** a **Landscape** starts a **World** with: one from each **Plain Seed**, a herbivore and a carnivore. Classic's names are fixed as Skimmer and Quill; every other Landscape draws its two names and colours from a fixed palette by its **Random Seed**, without repeats. Landscapes differ in terrain only. Drawing it never moves the Landscape's layout.
 _Avoid_: Roster
 
 **Plain Seed**:
@@ -306,7 +306,7 @@ How widely one **Trait** varies among a **Species'** living **Boids**: the stand
 _Avoid_: Variance, diversity, range
 
 **Speciation**:
-A **Species** splitting in two. Every few seconds each Species with enough **Boids** is divided into its two most distinct groups by **Trait**. The smaller group becomes a new Species there and then, its Boids changing Species and colour so the split is seen, when three tests pass: the **Divergence** between the groups is past the **Environment's** Speciation threshold; the gap test, that along the line joining the groups' averages the gap is a multiple of the **Spread** within the groups, so a single wide peak never splits; and the **Founding minimum**. The larger group stays the Species it was. The new Species takes as its **Seed** the **Genome** of its Boid nearest its group's average, a colour related to its parent Species', a name derived from its **Species Family's** root Species (such as "Coral II"), and a record of which Species it split from. Speciation is skipped while the **World** has its most living Species, and the **Speciation pause** follows a split.
+A **Species** splitting in two. Every few seconds each Species with enough **Boids** is divided into its two most distinct groups by **Trait**. The smaller group becomes a new Species there and then, its Boids changing Species and colour so the split is seen, when three tests pass: the **Divergence** between the groups is past the **Environment's** Speciation threshold; the gap test, that along the line joining the groups' averages the gap is a multiple of the **Spread** within the groups, so a single wide peak never splits; and the **Founding minimum**. The larger group stays the Species it was. The new Species takes as its **Seed** the **Genome** of its Boid nearest its group's average, a colour related to its parent Species', a name made of a word for the **Trait** that most set its group apart and its **Species Family's** root Species' name (such as "Swift Skimmer"), and a record of which Species it split from. Speciation is skipped while the **World** has its most living Species, and the **Speciation pause** follows a split.
 _Avoid_: Fork, branching, subspecies
 
 **Founding minimum**:
@@ -317,7 +317,7 @@ The while after a split in which neither the new **Species** nor its parent is c
 _Avoid_: Cooldown
 
 **Species Family**:
-A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species ("Coral II", "Coral III"), whatever Species it split from, and the Species list nests each Species under the one it split from within its family.
+A **Species** that was created rather than founded, its root Species, together with every Species founded from it by **Speciation**, directly or through others. A founded Species is named after its family's root Species, whatever Species it split from, with a word for the **Trait** that most set its founding group apart from the group that stayed, and which way: "Swift Skimmer" sprints faster, "Plodding Skimmer" slower. A name already taken passes to the Trait that differs next most; when every word is taken the first is numbered ("Swift Skimmer II"), and when no Trait with a word differs the family name is ("Skimmer II"). The name is fixed at founding. The Species list nests each Species under the one it split from within its family.
 _Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:
@@ -369,15 +369,18 @@ _Avoid_: Settings, globals
 ### Watching
 
 **Food Web**:
-The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses**, kills, **Swallows** and drinks of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**.
+The measured picture of where each **Species'** **Energy** has recently come from: **Food**, or the **Carcasses**, kills, **Swallows** and drinks of each other Species. **Predator** and **Prey** roles, and **Events** about hunting, are read from it. It is read from the **Tallies** over a recent stretch of **Ticks**. A Species hunts another when at least a twentieth of the Energy it gained in that stretch came from the other's live **Boids**, by kills, **Swallowing** or **Drinking**: eating its Carcasses isn't hunting it, nor is killing without eating. A living Species' lists of what it hunts and what hunts it leave out **Extinct** Species.
 _Avoid_: Relationships, food chain, interaction matrix
 
 **Niche**:
-A descriptive label, like **Predator**, for the way of life a **Species** has settled into: what it eats, as its **Food Web** shows (**Food**, kills, alone or as a pack, or **Carcasses**, and meat from live Boids by **Swallowing** or **Drinking**, which make a swallower or a drinker), its size, whether it herds, and how it moves: an ambusher, which cruises slowly and tires quickly, or an endurance hunter, with a deep **Stamina** pool. Read by the balance harness from how a Species lives, never stored in the **World**. Two Species fill the same Niche when their labels match.
+A descriptive label, like **Predator**, for the way of life a **Species** has settled into: its size, whether it herds, how it moves and its role, such as "large ambush hunter". The role comes from what it gained the most **Energy** from lately, as its **Food Web** shows: **Food** makes a grazer, kills a hunter, or a pack hunter when at least half were made with others of its Species, **Carcasses** a scavenger, **Swallowing** a swallower and **Drinking** a drinker. A tie goes to the earlier of these, and there is no role for a mixed eater: its largest source names it. Near a cut-off a label holds: it changes only once the Species is clearly past the cut-off, or another food source clearly leads, so it depends a little on what the Species was before. One **Spawned** again after going **Extinct** starts afresh. Only Species that live on live Boids (hunters, pack hunters, swallowers and drinkers) have a word for how they move: ambush, for one that cruises slowly and tires quickly, or endurance, for one with a deep **Stamina** pool. Niches are read from outside the **World** by the `story` module, by one set of rules for the UI and the balance harness, and never stored in the World. The two take their readings at different ticks, so a Species near a cut-off can occasionally be labelled differently by each. Two Species fill the same Niche when their labels match.
 _Avoid_: archetype
 
 **Species Card**:
-A live summary of a **Species**: its population, the average and spread of its **Traits** and **Attitudes** with their trends, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
+One **Species** at a glance: its name, **Niche**, population and whether that is growing or shrinking; a word for each of its **Standouts**, or "Unspecialised", over the six bars they are read from; the shares of the **Energy** it gained lately from each food source; and the Species it hunts and is hunted by. An **Extinct** Species shows how it was when it last had **Boids**, and one never **Spawned** shows its **Seed's** bars. Its Advanced part, closed until the user opens it, holds the rest: the average and **Spread** of each **Trait** and **Attitude** beside its Seed, its other averages, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.
+
+**Standout**:
+A physical **Trait** of a **Species** that is far enough from a plain **Boid's** to be worth a word, such as "Very fast" or "Fragile": a strength above it, a weakness below it. It is read from six bars, speed (the sprint **Rating**), **Bite**, **Sight**, **Stamina**, **Toughness** and size, each the average over the Species' Boids from 0 to 20, where 10 is a plain Boid's. Size is not a Rating, so it is put on that scale for display only, logarithmically each side of 10. The `story` module reads standouts from outside the **World**.
 
 **Population Graph**:
 A chart of each **Species'** population over time. A Species' line starts when it was created or founded by **Speciation**, and an **Extinct** Species' line stays, faded.

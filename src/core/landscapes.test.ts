@@ -212,12 +212,12 @@ describe("Classic", () => {
     expect(rest).toEqual(DEFAULT_WORLD);
   });
 
-  it("starts with 300 Coral herbivores and 40 Blue carnivores", () => {
+  it("starts with 300 Skimmer herbivores and 40 Quill carnivores", () => {
     const species = landscapeConditions(classic, 1).species ?? [];
 
     expect(species.map(({ name, boidCount }) => [name, boidCount])).toEqual([
-      ["Coral", 300],
-      ["Blue", 40],
+      ["Skimmer", 300],
+      ["Quill", 40],
     ]);
   });
 

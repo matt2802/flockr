@@ -302,8 +302,8 @@ describe("the Movement and Drives Traits", () => {
       expect(seed.confidenceResponse).toBeLessThan(0.25);
     }
     // The herbivore cruises near its sprint. The stage 3 retune slowed the plain carnivore's cruise,
-    // so that a slow-cruising hunter is in reach of selection, but not below the harness's ambusher
-    // cut-off of 0.5: no Species starts out an ambusher.
+    // so that a slow-cruising hunter is in reach of selection, but not below the story module's
+    // ambusher cut-off of 0.5: no Species starts out an ambusher.
     expect(PLAIN_HERBIVORE_SEED.cruiseSpeed).toBeGreaterThan(0.75);
     expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeLessThan(PLAIN_HERBIVORE_SEED.cruiseSpeed);
     expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeGreaterThanOrEqual(0.5);

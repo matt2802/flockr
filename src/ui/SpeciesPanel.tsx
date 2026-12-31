@@ -1,5 +1,6 @@
 import type { CSSProperties, FormEvent } from "react";
 import type { Action, NewcomerKind, SpeciesSnapshot } from "../core";
+import type { SpeciesStory } from "../story";
 import { Panel, type PanelLayout } from "./Panel";
 import { SpeciesCard } from "./SpeciesCard";
 import { familyRows, type FamilyRow } from "./speciesFamilies";
@@ -17,6 +18,8 @@ export interface SpeciesPanelInput {
   readonly newColour: string;
   readonly newKind: NewcomerKind;
   readonly extinctShown: boolean;
+  /** Whether the Species Card's Advanced part is open, whichever Species it shows. */
+  readonly advancedShown: boolean;
 }
 
 export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
@@ -24,6 +27,7 @@ export const INITIAL_SPECIES_PANEL_INPUT: SpeciesPanelInput = {
   newColour: "#ffd166",
   newKind: DEFAULT_NEWCOMER_KIND,
   extinctShown: false,
+  advancedShown: false,
 };
 
 /**
@@ -42,7 +46,7 @@ const MAX_FAMILY_DEPTH = 4;
 // for creating a new Species.
 const EXTINCT_LIST_MAX_HEIGHT_PX = 180;
 
-// As wide as the Species Card needs for its table of Traits.
+// As wide as the Species Card needs for its table of Traits, under Advanced.
 const SPECIES_PANEL_WIDTH_PX = 320;
 
 const inputStyle: CSSProperties = {
@@ -82,6 +86,8 @@ const listStyle: CSSProperties = { display: "flex", flexDirection: "column", gap
 
 interface SpeciesPanelProps {
   readonly species: readonly SpeciesSnapshot[];
+  /** Each Species' story by id; a Species that has never had Boids has none. */
+  readonly stories: ReadonlyMap<number, SpeciesStory>;
   readonly selectedSpeciesId: number | undefined;
   readonly onSelectSpecies: (speciesId: number | undefined) => void;
   readonly onCreateSpecies: (newSpecies: NewSpecies) => void;
@@ -96,6 +102,7 @@ interface SpeciesPanelProps {
  */
 export function SpeciesPanel({
   species,
+  stories,
   selectedSpeciesId,
   onSelectSpecies,
   onCreateSpecies,
@@ -103,9 +110,8 @@ export function SpeciesPanel({
   onInputChange,
   layout,
 }: SpeciesPanelProps) {
-  const { newName, newColour, newKind, extinctShown } = input;
+  const { newName, newColour, newKind, extinctShown, advancedShown } = input;
   const selected = species.find((entry) => entry.id === selectedSpeciesId);
-  const selectedParent = species.find((entry) => entry.id === selected?.parentSpeciesId);
   // Extinct Species collapse into a section of their own, so the list stays short as Species come
   // and go. Each section nests Species under the ones they split from.
   const living = species.filter((entry) => !entry.extinct);
@@ -223,7 +229,13 @@ export function SpeciesPanel({
       {selected && (
         <SpeciesCard
           species={selected}
-          parentSpecies={selectedParent}
+          allSpecies={species}
+          story={stories.get(selected.id)}
+          advancedShown={advancedShown}
+          onAdvancedToggle={() => {
+            onInputChange({ ...input, advancedShown: !advancedShown });
+          }}
+          onSelectSpecies={onSelectSpecies}
           onClose={() => {
             onSelectSpecies(undefined);
           }}

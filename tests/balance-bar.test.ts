@@ -13,7 +13,7 @@ import {
   type FoundingRecord,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
-import { NICHE_RULES, type RecentFoodWeb } from "../scripts/niches";
+import type { Bars, Niche, NicheMovement, NicheRole } from "../src/story";
 import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
@@ -23,11 +23,12 @@ const AVERAGES = {
   mass: 1,
   diet: 0.1,
   thicketAttitude: 0,
-  closeness: 0,
   power: 100,
   cruiseSpeed: 0.9,
   staminaRating: 10,
 };
+/** A plain Boid's bars. */
+const PLAIN_BARS: Bars = { speed: 10, bite: 10, sight: 10, stamina: 10, toughness: 10, size: 10 };
 
 /** A Species created with the World, alive with `population` Boids. */
 function created(id: number, name: string, population: number): SpeciesEnding {
@@ -37,7 +38,8 @@ function created(id: number, name: string, population: number): SpeciesEnding {
     parentSpeciesId: null,
     population,
     averages: population > 0 ? AVERAGES : null,
-    recentFoodWeb: null,
+    niche: null,
+    bars: population > 0 ? PLAIN_BARS : null,
   };
 }
 
@@ -73,59 +75,39 @@ function run(
   };
 }
 
-// What the gate's carnivore and Niche conditions read: each living Species' Diet and recent Food Web.
-const GRAZING: RecentFoodWeb = {
-  foodKept: 100,
-  killKept: 0,
-  carcassKept: 0,
-  swallowKept: 0,
-  drinkKept: 0,
-  kills: 0,
-  packKills: 0,
-};
-const HUNTING: RecentFoodWeb = {
-  foodKept: 0,
-  killKept: 100,
-  carcassKept: 0,
-  swallowKept: 0,
-  drinkKept: 0,
-  kills: 10,
-  packKills: 0,
-};
-const SCAVENGING: RecentFoodWeb = {
-  foodKept: 0,
-  killKept: 0,
-  carcassKept: 100,
-  swallowKept: 0,
-  drinkKept: 0,
-  kills: 0,
-  packKills: 0,
-};
-
-/** A living Species with the given Diet and recent Food Web. */
-function eating(
-  id: number,
-  name: string,
-  diet: number,
-  recentFoodWeb: RecentFoodWeb,
-): SpeciesEnding {
-  return { ...created(id, name, 50), averages: { ...AVERAGES, diet }, recentFoodWeb };
+/** A Niche of no size word that doesn't herd, labelled as the story module labels it. */
+function nicheAs(role: NicheRole, movement: NicheMovement | null = null): Niche {
+  return {
+    role,
+    size: null,
+    herding: false,
+    closeness: 0,
+    movement,
+    swallowedShare: role === "swallower" ? 1 : 0,
+    drunkShare: role === "drinker" ? 1 : 0,
+    label: movement === null ? role : `${movement} ${role}`,
+  };
 }
 
-const GRAZER = eating(0, "Coral", 0.1, GRAZING);
-const HUNTER = eating(1, "Blue", 0.9, HUNTING);
-const SCAVENGER = eating(2, "Green", 0.6, SCAVENGING);
-const OMNIVORE = eating(4, "Lime", 0.4, { ...GRAZING, foodKept: 50, killKept: 50, kills: 5 });
+/** A living Species with the given Diet and Niche. */
+function living(id: number, name: string, diet: number, niche: Niche): SpeciesEnding {
+  return { ...created(id, name, 50), averages: { ...AVERAGES, diet }, niche };
+}
+
+const GRAZER = living(0, "Coral", 0.1, nicheAs("grazer"));
+const HUNTER = living(1, "Blue", 0.9, nicheAs("hunter"));
+const SCAVENGER = living(2, "Green", 0.6, nicheAs("scavenger"));
+const DRINKER = living(4, "Lime", 0.4, nicheAs("drinker"));
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 /** Another set of 3 Niches with a carnivore. */
-const OTHER_THREE = [GRAZER, HUNTER, OMNIVORE];
+const OTHER_THREE = [GRAZER, HUNTER, DRINKER];
 /** 3 Niches, none of them a carnivore: Green and Lime are below the carnivore Diet. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
   { ...SCAVENGER, averages: { ...AVERAGES, diet: 0.4 } },
-  OMNIVORE,
+  DRINKER,
 ];
-const GRAZERS_ONLY = [GRAZER, eating(3, "Coral II", 0.1, GRAZING)];
+const GRAZERS_ONLY = [GRAZER, living(3, "Coral II", 0.1, nicheAs("grazer"))];
 
 /** A living Species named "Species <id>" whose Boids average `power`. */
 function poweredSpecies(id: number, power: number): SpeciesEnding {
@@ -375,7 +357,6 @@ describe("the balance harness's report of how a seed ended", () => {
       mass: 0.9,
       diet: 0.05,
       thicketAttitude: 0.4,
-      closeness: 0,
       power: 100,
       cruiseSpeed: 0.9,
       staminaRating: 10,
@@ -385,7 +366,6 @@ describe("the balance harness's report of how a seed ended", () => {
       mass: 0.6,
       diet: 0.1,
       thicketAttitude: 1.2,
-      closeness: 0,
       power: 100,
       cruiseSpeed: 0.9,
       staminaRating: 10,
@@ -395,7 +375,6 @@ describe("the balance harness's report of how a seed ended", () => {
       mass: 1.6,
       diet: 0.9,
       thicketAttitude: -0.7,
-      closeness: 0,
       power: 100,
       cruiseSpeed: 0.9,
       staminaRating: 10,
@@ -407,7 +386,8 @@ describe("the balance harness's report of how a seed ended", () => {
         parentSpeciesId: null,
         population: 150,
         averages: coral,
-        recentFoodWeb: null,
+        niche: null,
+        bars: PLAIN_BARS,
       },
       {
         id: 1,
@@ -415,7 +395,8 @@ describe("the balance harness's report of how a seed ended", () => {
         parentSpeciesId: null,
         population: 0,
         averages: null,
-        recentFoodWeb: null,
+        niche: null,
+        bars: null,
       },
       {
         id: 2,
@@ -423,7 +404,8 @@ describe("the balance harness's report of how a seed ended", () => {
         parentSpeciesId: 0,
         population: 60,
         averages: coralII,
-        recentFoodWeb: null,
+        niche: null,
+        bars: PLAIN_BARS,
       },
       {
         id: 3,
@@ -431,7 +413,8 @@ describe("the balance harness's report of how a seed ended", () => {
         parentSpeciesId: 1,
         population: 20,
         averages: blueII,
-        recentFoodWeb: null,
+        niche: null,
+        bars: PLAIN_BARS,
       },
       {
         id: 4,
@@ -439,7 +422,8 @@ describe("the balance harness's report of how a seed ended", () => {
         parentSpeciesId: 2,
         population: 0,
         averages: null,
-        recentFoodWeb: null,
+        niche: null,
+        bars: null,
       },
     ];
 
@@ -563,7 +547,7 @@ describe("the success criteria, reported", () => {
   });
 
   it("lists the Niches of the living Species by name, leaving out Species with none", () => {
-    const silent = { ...created(4, "Quiet", 20), recentFoodWeb: null };
+    const silent = created(4, "Quiet", 20);
 
     expect(
       nichesAtEnd([GRAZER, silent, HUNTER]).map(({ name, niche }) => [name, niche.label]),
@@ -574,10 +558,9 @@ describe("the success criteria, reported", () => {
   });
 });
 
-describe("the feeding words criterion", () => {
-  // All they kept came from Swallowing, or from Drinking: above any share the words could ask.
-  const swallower = eating(5, "Grey", 0.9, { ...HUNTING, killKept: 0, swallowKept: 100 });
-  const drinker = eating(6, "Pink", 0.9, { ...HUNTING, killKept: 0, drinkKept: 100 });
+describe("the feeding criterion", () => {
+  const swallower = living(5, "Grey", 0.9, nicheAs("swallower"));
+  const drinker = living(6, "Pink", 0.9, nicheAs("drinker"));
 
   it("names the swallower and drinker Species at the default rate, seed by seed", () => {
     const runs = [
@@ -593,11 +576,11 @@ describe("the feeding words criterion", () => {
     expect(feeding.verdict).toBe("reported");
     expect(feeding.finding).toBe(
       "1 swallower and 2 drinker Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Grey (swallower hunter), Pink (drinker hunter); seed 3 Pink (drinker hunter)",
+        "seed 1 Grey (swallower), Pink (drinker); seed 3 Pink (drinker)",
     );
   });
 
-  it("says none when no Species swallows or drinks enough", () => {
+  it("says none when no Species lives by Swallowing or Drinking", () => {
     const { feeding } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
     expect(feeding.finding).toBe("0 swallower and 0 drinker Species, 0 in all, in 0 of 1 seeds");
@@ -824,26 +807,20 @@ describe("the foundings criterion", () => {
 });
 
 describe("the movement words criterion", () => {
-  const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
-  const moving = (
-    id: number,
-    name: string,
-    cruiseSpeed: number,
-    staminaRating: number,
-  ): SpeciesEnding => ({
-    ...eating(id, name, 0.9, HUNTING),
-    averages: { ...AVERAGES, diet: 0.9, cruiseSpeed, staminaRating },
-  });
   const ambusher = (id: number, name: string): SpeciesEnding =>
-    moving(id, name, ambusherCruiseSpeed / 2, ambusherStaminaRating - 2);
+    living(id, name, 0.9, nicheAs("hunter", "ambush"));
   const endurance = (id: number, name: string): SpeciesEnding =>
-    moving(id, name, 0.9, enduranceStaminaRating + 2);
+    living(id, name, 0.9, nicheAs("hunter", "endurance"));
 
-  it("counts the ambusher and endurance hunter Species at the default rate, naming them", () => {
+  it("counts the ambush and endurance Species at the default rate, naming them", () => {
     const runs = [
       run(1, [GRAZER, ambusher(1, "Blue")]),
       run(2, [GRAZER, HUNTER]),
-      run(3, [GRAZER, ambusher(1, "Blue"), endurance(2, "Blue II")]),
+      run(3, [
+        GRAZER,
+        living(1, "Blue", 0.9, nicheAs("drinker", "ambush")),
+        endurance(2, "Blue II"),
+      ]),
       // Not at the default rate, so not counted.
       run(1, [GRAZER, endurance(1, "Blue")], 2),
     ];
@@ -852,17 +829,15 @@ describe("the movement words criterion", () => {
 
     expect(movement.verdict).toBe("reported");
     expect(movement.finding).toBe(
-      "2 ambusher and 1 endurance hunter Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Blue (ambusher hunter); seed 3 Blue (ambusher hunter), Blue II (endurance hunter)",
+      "2 ambush and 1 endurance Species, 3 in all, in 2 of 3 seeds: " +
+        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush drinker), Blue II (endurance hunter)",
     );
   });
 
-  it("says none when no hunter moves differently", () => {
+  it("says none when no Species living on live Boids has a movement word", () => {
     const { movement } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
-    expect(movement.finding).toBe(
-      "0 ambusher and 0 endurance hunter Species, 0 in all, in 0 of 1 seeds",
-    );
+    expect(movement.finding).toBe("0 ambush and 0 endurance Species, 0 in all, in 0 of 1 seeds");
   });
 });
 
@@ -879,5 +854,102 @@ describe("the size endings count", () => {
       verdict: "reported",
       finding: "2 of 3 seeds",
     });
+  });
+});
+
+describe("the roles report", () => {
+  const packHunter = living(5, "Grey", 0.9, nicheAs("pack hunter"));
+  const extinctDrinker: SpeciesEnding = { ...DRINKER, population: 0, averages: null, bars: null };
+
+  it("counts the living Species in each role", () => {
+    const runs = [run(1, [...GRAZERS_ONLY, packHunter, extinctDrinker])];
+
+    const { roles } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(roles).toEqual({
+      label: "living Species in each role, at 1×",
+      verdict: "reported",
+      finding: "2 grazer, 0 hunter, 1 pack hunter, 0 scavenger, 0 swallower, 0 drinker",
+    });
+  });
+
+  it("counts them at every rate that was run, over its seeds", () => {
+    const runs = [run(1, THREE_NICHES, 2), run(1, GRAZERS_ONLY, 0.5), run(2, [GRAZER], 0.5)];
+
+    const { roles } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(roles.label).toBe("living Species in each role, at 0.5×, 2×");
+    expect(roles.finding).toBe(
+      "at 0.5×, 3 grazer, 0 hunter, 0 pack hunter, 0 scavenger, 0 swallower, 0 drinker; " +
+        "at 2×, 1 grazer, 1 hunter, 0 pack hunter, 1 scavenger, 0 swallower, 0 drinker",
+    );
+  });
+
+  it("is not checked without runs", () => {
+    expect(judgeSuccessCriteria([], DEFAULT_RATE, []).roles.verdict).toBe("not checked");
+  });
+});
+
+describe("the shared labels report", () => {
+  const withSpeed = (id: number, speed: number, role: NicheRole = "grazer"): SpeciesEnding => ({
+    ...living(id, `Species ${id}`, 0.1, nicheAs(role)),
+    bars: { ...PLAIN_BARS, speed },
+  });
+  const sharedLabelsOf = (runs: readonly BarRun[]) =>
+    judgeSuccessCriteria(runs, DEFAULT_RATE, []).sharedLabels;
+
+  it("counts pairs that share a label though a bar is 5 points apart", () => {
+    // 5 and 10 are exactly 5 apart, 5 and 10.1 further, and 10 and 10.1 alike.
+    const runs = [run(1, [withSpeed(0, 5), withSpeed(1, 10), withSpeed(2, 10.1)])];
+
+    const sharedLabels = sharedLabelsOf(runs);
+
+    expect(sharedLabels.verdict).toBe("reported");
+    expect(sharedLabels.finding).toBe(
+      "2 pairs in 1 of 1 seeds; the most different: " +
+        "seed 1 Species 0 and Species 2 (grazer), speed 5.0 and 10.1",
+    );
+  });
+
+  it("counts one pair as a pair, of living Species", () => {
+    const { label, finding } = sharedLabelsOf([run(1, [withSpeed(0, 5), withSpeed(1, 10)])]);
+
+    expect(label).toBe(
+      "pairs of living Species sharing a label though a bar is 5 points apart, at 1×",
+    );
+    expect(finding).toMatch(/^1 pair in 1 of 1 seeds;/);
+  });
+
+  it("names the most different pair of all the seeds, by the bar furthest apart", () => {
+    const tough: SpeciesEnding = {
+      ...withSpeed(1, 16),
+      bars: { ...PLAIN_BARS, speed: 16, toughness: 18 },
+    };
+    const runs = [
+      run(1, [withSpeed(0, 5), withSpeed(1, 10)]),
+      run(2, [withSpeed(0, 10), tough]),
+      run(3, [withSpeed(0, 4), withSpeed(1, 10)]),
+    ];
+
+    expect(sharedLabelsOf(runs).finding).toBe(
+      "3 pairs in 3 of 3 seeds; the most different: " +
+        "seed 2 Species 0 and Species 1 (grazer), toughness 10.0 and 18.0",
+    );
+  });
+
+  it("doesn't count two such Species in different runs, with different labels, or Extinct", () => {
+    const extinct: SpeciesEnding = { ...withSpeed(2, 5), population: 0, averages: null };
+    const runs = [
+      run(1, [withSpeed(0, 5), withSpeed(1, 15, "scavenger")]),
+      run(2, [withSpeed(0, 15), extinct]),
+      // Not at the default rate, so not counted.
+      run(1, [withSpeed(0, 5), withSpeed(1, 15)], 2),
+    ];
+
+    expect(sharedLabelsOf(runs).finding).toBe("0 pairs in 0 of 2 seeds");
+  });
+
+  it("is not checked without runs at the default rate", () => {
+    expect(sharedLabelsOf([run(1, THREE_NICHES, 2)]).verdict).toBe("not checked");
   });
 });

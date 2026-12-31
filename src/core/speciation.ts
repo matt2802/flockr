@@ -24,6 +24,11 @@ export interface SplitCheck {
   readonly averageA: Float64Array;
   readonly averageB: Float64Array;
   /**
+   * The smaller group's average less the larger's, by TRAIT_INDEX, in weighted Trait coordinates:
+   * what set a new Species apart, and which way.
+   */
+  readonly difference: Float64Array;
+  /**
    * What each Trait is multiplied by to give its coordinate: its share of the Divergence weights'
    * total, square-rooted, over its width. Two Boids' distance in these coordinates is then their
    * weighted root mean square difference, from 0 to 1.
@@ -47,6 +52,7 @@ export function createSplitCheck(): SplitCheck {
     group: new Uint8Array(0),
     averageA: new Float64Array(TRAIT_COUNT),
     averageB: new Float64Array(TRAIT_COUNT),
+    difference: new Float64Array(TRAIT_COUNT),
     scales: Float64Array.from(TRAIT_NAMES, (name) => {
       const { min, max } = TRAIT_BOUNDS[name];
       return Math.sqrt((DIVERGENCE_WEIGHTS[name] ?? 1) / total) / (max - min);
@@ -81,6 +87,7 @@ export function findSplit(check: SplitCheck, boids: BoidBuffers, speciesId: numb
   check.distinct = false;
   check.smallerCount = 0;
   check.seedBoid = -1;
+  check.difference.fill(0);
 
   // The Species' average, worked out in averageA for now.
   averageA.fill(0);
@@ -167,6 +174,10 @@ export function findSplit(check: SplitCheck, boids: BoidBuffers, speciesId: numb
   // The smaller group, ties to B, and its Boid nearest its average.
   const smaller = countA < countB ? 0 : 1;
   const smallerAverage = smaller === 1 ? averageB : averageA;
+  const largerAverage = smaller === 1 ? averageA : averageB;
+  for (let t = 0; t < TRAIT_COUNT; t++) {
+    check.difference[t] = (smallerAverage[t] ?? 0) - (largerAverage[t] ?? 0);
+  }
   check.smallerCount = smaller === 1 ? countB : countA;
   let nearest = Infinity;
   for (let i = 0; i < count; i++) {
@@ -253,46 +264,6 @@ export function foundingColour(colour: string, random: Random): string {
 const MIN_FOUNDING_SATURATION = 0.4;
 const MIN_FOUNDING_LIGHTNESS = 0.3;
 const MAX_FOUNDING_LIGHTNESS = 0.8;
-
-/**
- * A new Species' name: the name of its Species Family's root Species, `rootName`, followed by the
- * lowest numeral from II up that no Species in the World is already called, such as "Coral II"
- * and then "Coral III".
- */
-export function foundingName(rootName: string, isTaken: (name: string) => boolean): string {
-  for (let numeral = 2; ; numeral++) {
-    const name = `${rootName} ${romanNumeral(numeral)}`;
-    if (!isTaken(name)) return name;
-  }
-}
-
-const ROMAN_NUMERALS: readonly (readonly [number, string])[] = [
-  [1000, "M"],
-  [900, "CM"],
-  [500, "D"],
-  [400, "CD"],
-  [100, "C"],
-  [90, "XC"],
-  [50, "L"],
-  [40, "XL"],
-  [10, "X"],
-  [9, "IX"],
-  [5, "V"],
-  [4, "IV"],
-  [1, "I"],
-];
-
-function romanNumeral(value: number): string {
-  let left = value;
-  let numeral = "";
-  for (const [amount, letters] of ROMAN_NUMERALS) {
-    while (left >= amount) {
-      numeral += letters;
-      left -= amount;
-    }
-  }
-  return numeral;
-}
 
 /** Hue in degrees, saturation and lightness from 0 to 1, of a "#rgb" or "#rrggbb" colour. */
 function hexToHsl(colour: string): [number, number, number] | undefined {

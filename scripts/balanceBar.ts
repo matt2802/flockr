@@ -6,7 +6,7 @@
 // rest of the success criteria, Power and Runaway Traits among them, reported but not required.
 
 import { CARNIVORE_DIET_THRESHOLD } from "../src/core";
-import { nicheOf, type Niche, type RecentFoodWeb } from "./niches";
+import { BAR_NAMES, NICHE_ROLES, type BarName, type Bars, type Niche } from "../src/story";
 import type { Runaway } from "./runaways";
 
 /** What the Balance Bar asks, and of how many runs: every number in it, in one place. */
@@ -54,6 +54,8 @@ export const SUCCESS_CRITERIA = {
     /** The aim, reported: at least this share of judged foundings still alive then (spec, Success). */
     aliveShare: 0.5,
   },
+  /** Two living Species of one run that share a label are too different for it when a bar is at least this many points apart. */
+  sharedLabels: { barsApart: 5 },
 } as const;
 
 /** Ticks in a minute at normal speed, 60 ticks a second. */
@@ -77,8 +79,6 @@ export interface EndingAverages {
   readonly mass: number;
   readonly diet: number;
   readonly thicketAttitude: number;
-  /** Average others of its own Species within herding distance of each Boid, over the closing stretch. */
-  readonly closeness: number;
   /** Its average Power. */
   readonly power: number;
   /** Its average Cruise speed, as a share of its Sprint speed. */
@@ -104,8 +104,10 @@ export interface SpeciesEnding {
   readonly population: number;
   /** Its averages, or null when it has no Boids. */
   readonly averages: EndingAverages | null;
-  /** What it ate over the closing stretch of the run, or null when it has no Boids. */
-  readonly recentFoodWeb: RecentFoodWeb | null;
+  /** Its Niche at the end, by the rules the UI reads by; null when it has no Boids, or only a guess for a label. */
+  readonly niche: Niche | null;
+  /** The bars of its average Traits, or null when it has no Boids. */
+  readonly bars: Bars | null;
 }
 
 /** What the bar reads of one harness run. Plain data: it crosses from a child process as JSON. */
@@ -350,15 +352,19 @@ export interface SuccessReport {
   readonly runaways: Condition;
   /** Reported only: the gate's carnivore and Niche conditions at the rates other than the default. */
   readonly otherRates: Condition;
-  /** Reported only: the swallower and drinker Species, by their Niche labels. */
+  /** Reported only: the swallower and drinker Species, by their Niche roles. */
   readonly feeding: Condition;
+  /** Reported only: how many living Species ended in each role, at every rate that was run. */
+  readonly roles: Condition;
+  /** Reported only: the pairs of living Species in one run that share a label though a bar sets them well apart. */
+  readonly sharedLabels: Condition;
   /** Reported only: which seeds ended with a small and a big herbivore Species, and which with a medium one. */
   readonly sizeEndings: Condition;
   /** Reported only: how many seeds split by size, by the size endings' rule. */
   readonly sizeSplits: Condition;
   /** Reported only: Speciations a run, the founding groups, and the share of judged foundings alive later. */
   readonly foundings: Condition;
-  /** Reported only: the ambusher and endurance hunter Species, by their Niche labels. */
+  /** Reported only: the ambush and endurance Species, by their Niche labels. */
   readonly movement: Condition;
   /** Reported only: the deepest fall in each World's Boid count, judged over every rate. */
   readonly deepestFall: Condition;
@@ -455,6 +461,8 @@ export function judgeSuccessCriteria(
     runaways: runawayCondition,
     otherRates: judgeOtherRates(runs, defaultRate),
     feeding: judgeFeeding(atDefault, defaultRate),
+    roles: judgeRoles(runs, defaultRate),
+    sharedLabels: judgeSharedLabels(atDefault, defaultRate),
     sizeEndings: sizeEndingsCondition,
     sizeSplits,
     foundings: judgeFoundings(atDefault, defaultRate),
@@ -492,14 +500,15 @@ function judgeFeeding(atDefault: readonly BarRun[], defaultRate: number): Condit
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const seeds = atDefault.flatMap((run) => {
     const feeding = nichesAtEnd(run.species).filter(
-      ({ niche }) => niche.swallower || niche.drinker,
+      ({ niche }) => niche.role === "swallower" || niche.role === "drinker",
     );
     return feeding.length === 0 ? [] : [{ seed: run.seed, feeding }];
   });
   const all = seeds.flatMap(({ feeding }) => feeding);
+  const count = (role: Niche["role"]): number =>
+    all.filter(({ niche }) => niche.role === role).length;
   const counts =
-    `${all.filter(({ niche }) => niche.swallower).length} swallower and ` +
-    `${all.filter(({ niche }) => niche.drinker).length} drinker Species, ` +
+    `${count("swallower")} swallower and ${count("drinker")} drinker Species, ` +
     `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
   const named = seeds
     .map(
@@ -508,6 +517,86 @@ function judgeFeeding(atDefault: readonly BarRun[], defaultRate: number): Condit
     )
     .join("; ");
   return { label, verdict: "reported", finding: named ? `${counts}: ${named}` : counts };
+}
+
+/** How many living Species ended in each role at each rate, the rates in order and named when there are several. */
+function judgeRoles(runs: readonly BarRun[], defaultRate: number): Condition {
+  const rates = [...new Set(runs.map((run) => run.rate))].sort((a, b) => a - b);
+  const multiples = rates.map((rate) => `${rate / defaultRate}×`);
+  if (rates.length === 0) {
+    return { label: "living Species in each role", verdict: "not checked", finding: "no runs" };
+  }
+  const counts = rates.map((rate) => {
+    const niches = runs
+      .filter((run) => run.rate === rate)
+      .flatMap((run) => nichesAtEnd(run.species));
+    return NICHE_ROLES.map(
+      (role) => `${niches.filter(({ niche }) => niche.role === role).length} ${role}`,
+    ).join(", ");
+  });
+  return {
+    label: `living Species in each role, at ${multiples.join(", ")}`,
+    verdict: "reported",
+    finding:
+      counts.length === 1
+        ? counts.join()
+        : counts.map((count, k) => `at ${multiples[k]}, ${count}`).join("; "),
+  };
+}
+
+/** Two living Species of one run with the same label, and the bar they are furthest apart on. */
+interface SharedLabel {
+  readonly seed: number;
+  readonly names: readonly [string, string];
+  readonly label: string;
+  readonly bar: BarName;
+  readonly values: readonly [number, number];
+  readonly apart: number;
+}
+
+/** The pairs in the runs at the default rate that share a label though a bar is far apart, naming the most different. */
+function judgeSharedLabels(atDefault: readonly BarRun[], defaultRate: number): Condition {
+  const { barsApart } = SUCCESS_CRITERIA.sharedLabels;
+  const label = `pairs of living Species sharing a label though a bar is ${barsApart} points apart, at ${defaultRate}×`;
+  if (atDefault.length === 0) return notCheckedAtDefault(label);
+  const pairs = atDefault.flatMap(sharedLabelsIn).filter(({ apart }) => apart >= barsApart);
+  const seeds = new Set(pairs.map(({ seed }) => seed)).size;
+  const counts = `${pairs.length} ${pairs.length === 1 ? "pair" : "pairs"} in ${seeds} of ${atDefault.length} seeds`;
+  const [most] = pairs.sort((a, b) => b.apart - a.apart);
+  return {
+    label,
+    verdict: "reported",
+    finding:
+      most === undefined
+        ? counts
+        : `${counts}; the most different: seed ${most.seed} ${most.names.join(" and ")} ` +
+          `(${most.label}), ${most.bar} ${most.values.map((value) => value.toFixed(1)).join(" and ")}`,
+  };
+}
+
+/** Every pair of a run's living Species with the same label, however alike their bars. */
+function sharedLabelsIn({ seed, species }: BarRun): SharedLabel[] {
+  const niches = nichesAtEnd(species);
+  return niches.flatMap((one, k) =>
+    niches.slice(k + 1).flatMap((other) => {
+      if (one.niche.label !== other.niche.label) return [];
+      const { bars } = one;
+      const { bars: otherBars } = other;
+      if (bars === null || otherBars === null) return [];
+      const apartOn = (bar: BarName): number => Math.abs(bars[bar] - otherBars[bar]);
+      const bar = BAR_NAMES.reduce((best, name) => (apartOn(name) > apartOn(best) ? name : best));
+      return [
+        {
+          seed,
+          names: [one.name, other.name] as const,
+          label: one.niche.label,
+          bar,
+          values: [bars[bar], otherBars[bar]] as const,
+          apart: apartOn(bar),
+        },
+      ];
+    }),
+  );
 }
 
 /** The deepest fall's median and worst over each rate's runs, the rates in order. */
@@ -550,9 +639,9 @@ function judgeFoundings(atDefault: readonly BarRun[], defaultRate: number): Cond
   return { label, verdict: "reported", finding: `${perRun}; ${groupLine}; ${aliveLine}` };
 }
 
-/** The ambusher and endurance hunter Species living at the end of the runs at the default rate. */
+/** The ambush and endurance Species living at the end of the runs at the default rate. */
 function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condition {
-  const label = `ambusher and endurance hunter Species, at ${defaultRate}×`;
+  const label = `ambush and endurance Species, at ${defaultRate}×`;
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const seeds = atDefault.flatMap((run) => {
     const moving = nichesAtEnd(run.species).filter(({ niche }) => niche.movement !== null);
@@ -562,7 +651,7 @@ function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condi
   const count = (movement: Niche["movement"]): number =>
     all.filter(({ niche }) => niche.movement === movement).length;
   const counts =
-    `${count("ambusher")} ambusher and ${count("endurance")} endurance hunter Species, ` +
+    `${count("ambush")} ambush and ${count("endurance")} endurance Species, ` +
     `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
   const named = seeds
     .map(
@@ -578,15 +667,13 @@ function distinctLabels(niches: readonly { readonly niche: Niche }[]): string[] 
   return [...new Set(niches.map(({ niche }) => niche.label))].sort();
 }
 
-/** The Niches of a run's living Species, in Species order, with each Species' name; Species with no Niche left out. */
+/** A run's living Species that have a Niche, in Species order. */
 export function nichesAtEnd(
   species: readonly SpeciesEnding[],
-): { readonly name: string; readonly niche: Niche }[] {
-  return species.flatMap((entry) => {
-    if (entry.population <= 0 || entry.averages === null || entry.recentFoodWeb === null) return [];
-    const niche = nicheOf(entry.recentFoodWeb, entry.averages);
-    return niche === null ? [] : [{ name: entry.name, niche }];
-  });
+): (SpeciesEnding & { readonly niche: Niche })[] {
+  return species.flatMap((entry) =>
+    entry.population > 0 && entry.niche !== null ? [{ ...entry, niche: entry.niche }] : [],
+  );
 }
 
 /**
