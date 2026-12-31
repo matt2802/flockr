@@ -65,13 +65,16 @@ What a Boid does to one it touches follows from their Masses. **Feeding style go
 - **Drinking starts late** (user), so that pack hunters and drinkers stay separate Niches: a pack must be able to wound prey bigger than its members. The 3 and 5 are starting values (Claude's call), and 5 mirrors the Swallow ratio of 0.2.
 - The fade is a smooth step on the ratio of Masses, so a lineage can change its way of life by changing size (user: slopes, never locks).
 - The wound share and the drink share add up to one whole Bite. Toughness cuts a Bite first, as today.
+- **Only a meat eater drinks** (Claude's call), by the same Diet test as Swallowing (§3). A grazer's Bite wounds at any size, so a herd can still hurt a hunter far bigger than its members, and grazers never drain Energy they can't use.
+- **Attitudes still decide who hunts whom** (ADR 0001). Size sets only what a touch does once a chase has led to one.
 - A drink stays capped by the victim's Energy and the drinker's Gut room, is eaten on the move, and is scaled by the carnivore end of Diet.
 - `DRINK_PER_DIGESTION` starts at 12, up from 8.
 
 ### 2. Prey Bite back, but not at the tiny (user)
 
 - Fights stay mutual: when either Boid's Attitude is to chase, both Bite.
-- **A Boid can hardly hurt one small enough to drink from it:** its Bite on a much smaller Boid fades out over the same ratios, 3 to 5 times, seen from the other side. So a big hunter can't Bite what it could swallow.
+- **A Boid can hardly hurt one small enough to drink from it** when it only Bites back: its Bite on a much smaller attacker fades out over the same ratios, 3 to 5 times, seen from the other side.
+- **A Boid that is itself chasing Bites in full, whatever the size** (Claude's call). Without this, Boids between a fifth and a third of a hunter's Mass could be neither bitten nor swallowed, which would make one safe size for everyone. It also leaves drinkers something to fear. The trials faded both kinds of Bite, so this is untested.
 - "Only the chaser Bites" was tried and rejected: it made the best hunters, but emptied whole Worlds.
 
 ### 3. Only meat eaters swallow
@@ -83,8 +86,8 @@ What a Boid does to one it touches follows from their Masses. **Feeding style go
 
 - When its Energy runs out a Boid no longer dies. **It pays its Upkeep from its Health,** at a set Energy for each Health burnt (starts at 0.5), and dies of starvation when its Health reaches 0.
 - While it has no Energy it **can't sprint** and can't heal. If it eats, it recovers and heals as today.
-- **What it burnt is gone from its Carcass:** a starved Boid is worth less than one killed in good health. Healing builds back what was burnt.
-- **Drunk dry** (Claude's call): a drink that takes the last of a Boid's Energy no longer kills it. If the Boid then starves without having had any Energy since, it counts as killed by the Species that last drank from it, as today's drunk dry does.
+- **What it burnt is gone from its Carcass:** exactly the Energy it got from burning Health, so none is made or lost. Healing builds back what was burnt. At the starting values a starved Mass-1 Boid leaves 47.5 of its 55 meat (Claude's call). That is a mild cut on purpose: when starved Carcasses were left nearly empty, every meat eater died out in every trial. Found Carcasses lose their pull through faster fading and more prey taken before they starve.
+- **Drunk dry** (Claude's call): a drink that takes the last of a Boid's Energy no longer kills it. If the Boid then starves without having eaten since, it counts as killed by the Species that last drank from it, as today's drunk dry does. Digesting what was already in its Gut doesn't clear this; a Mouthful, Swallow or drink of its own does.
 - Death's three causes stay: wounds, starvation, swallowed. A Boid whose last Health goes to a Bite died of its wounds, however starved it was.
 
 ### 5. Hunting pays
@@ -103,12 +106,12 @@ What a Boid does to one it touches follows from their Masses. **Feeding style go
 | **tank grazer** | its Mass or its Toughness Rating is clearly above a plain Boid's |
 | **grazer**      | none of these                                                    |
 
-- When several fit, the one furthest past its cut-off, as a share of it, names the Species (Claude's call).
+- When several fit, the strongest names the Species (Claude's call). They are compared on the Species Card's 0–20 bars: Speed for a darter, the higher of Size and Toughness for a tank grazer. How closely a herd grazer's Boids keep together is put on the same scale, with its cut-off level with the bars' cut-off and three times its cut-off at 20. A tie goes to the earlier in the table.
 - They hold near a cut-off by the rules labels already hold by.
 - "Herding" is dropped from grazers' labels, and the size word from tank grazers, where the role already says it.
 - **"hunter" becomes "solo hunter"** (Claude's call), to match the user's list beside "pack hunter".
 - The words that remain (size, herding, ambush and endurance) work as today for the other roles.
-- The cut-offs are set from the grazers that evolve under the new rules, before the final retune.
+- **The cut-offs are set once and then frozen** (Claude's call): from the grazers that evolve under today's rules, checked once more when the new rules are in, and not moved in the retune. A way of life that isn't viable is fixed in the sim, never by loosening its label.
 
 ### 7. Packs
 
@@ -150,6 +153,7 @@ With all eight designed Species placed together, darters and tank grazers lived 
 
 - The core stays pure and deterministic, tested through its seam (ADR 0002). The hot path allocates nothing per tick at about 2,000 Boids. Every number is a tunable.
 - **Decisions this reopens,** each with an ADR saying so:
+  - ADR 0001 rejected "size decides predation", partly because it rules out pack hunting. It is amended, not overturned: Diet and Attitudes still decide who hunts whom, and a pack can wound prey of up to 3 times its members' Mass in full, fading out by 5.
   - ADR 0013: Feeding style goes; size decides between wounding and drinking.
   - ADR 0006: running out of Energy now drains Health; Health no longer grows in proportion to Mass.
   - ADR 0014: the grazer labels, and "solo hunter".
@@ -160,9 +164,9 @@ With all eight designed Species placed together, darters and tank grazers lived 
 
 ## Order of work
 
-1. **Measure first:** the viability test, the 30-minute run and the new reports in the harness, run on today's rules.
-2. **Rules,** one task each: only meat eaters swallow; feeding by size with no Bite back at the tiny; starving; Health, meat and fading.
-3. **Labels** for grazers, and the Balance Bar's change.
+1. **Labels** for grazers and solo hunters, and the Balance Bar's change, since the viability test reads them.
+2. **Measure:** the viability test, the 30-minute run and the new reports in the harness, run on today's rules.
+3. **Rules,** one task each: only meat eaters swallow; feeding by size with no Bite back at the tiny; starving; Health, meat and fading. Then the labels' cut-offs are checked and frozen.
 4. **The retune, last and once,** against the three gated measures. Its first targets are packs, drinkers, herd grazers and scavengers.
 
 It goes up as one PR.
