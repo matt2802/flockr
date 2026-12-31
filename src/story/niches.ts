@@ -39,6 +39,13 @@ export const NICHE_RULES = {
    * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
    */
   enduranceStaminaRating: 13,
+  /**
+   * How far past a cut-off a Species must be before a word it was last read with changes, as a share
+   * of the cut-off, and before its role changes, in the shares its role is read from. Without them
+   * a Species near a cut-off changed its label at almost every reading.
+   */
+  holdShare: 0.1,
+  holdPoints: 0.05,
 } as const;
 
 /** What one Species ate over a recent stretch, summed over the Species it ate. */
@@ -165,16 +172,35 @@ export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> 
   };
 }
 
-/** The role of the largest food source, a tie going to the earlier in FOOD_SOURCES. */
-function roleOf(shares: Record<FoodSource, number>, recent: RecentFoodWeb): NicheRole {
+/** The food source each role lives on. */
+const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
+  grazer: "food",
+  hunter: "kills",
+  "pack hunter": "kills",
+  scavenger: "carcasses",
+  swallower: "swallows",
+  drinker: "drinks",
+};
+
+/**
+ * The role of the largest food source, a tie going to the earlier in FOOD_SOURCES. A `held` role
+ * keeps its source until another clearly leads it.
+ */
+function roleOf(
+  shares: Record<FoodSource, number>,
+  recent: RecentFoodWeb,
+  held: NicheRole | null,
+): NicheRole {
   const largest = FOOD_SOURCES.reduce((best, source) =>
     shares[source] > shares[best] ? source : best,
   );
-  switch (largest) {
+  const heldSource = held === null ? largest : SOURCE_OF_ROLE[held];
+  const clearlyLeads = shares[largest] - shares[heldSource] >= NICHE_RULES.holdPoints;
+  switch (clearlyLeads ? largest : heldSource) {
     case "food":
       return "grazer";
     case "kills":
-      return recent.kills > 0 && recent.packKills / recent.kills >= NICHE_RULES.packShare
+      return recent.kills > 0 && recent.packKills / recent.kills >= packShareFor(held)
         ? "pack hunter"
         : "hunter";
     case "carcasses":
@@ -186,20 +212,47 @@ function roleOf(shares: Record<FoodSource, number>, recent: RecentFoodWeb): Nich
   }
 }
 
+/** The pack share that makes a hunter a pack hunter: further off for one `held` as either. */
+function packShareFor(held: NicheRole | null): number {
+  const { packShare, holdPoints } = NICHE_RULES;
+  if (held === "hunter") return packShare + holdPoints;
+  return held === "pack hunter" ? packShare - holdPoints : packShare;
+}
+
+/**
+ * The cut-off to judge an average by: moved away from the side it was last read on, so that it has
+ * to be clearly past `cutOff` to change sides. `wasAbove` is null at a first reading.
+ */
+function heldCutOff(cutOff: number, wasAbove: boolean | null): number {
+  if (wasAbove === null) return cutOff;
+  const margin = 1 + NICHE_RULES.holdShare;
+  return wasAbove ? cutOff / margin : cutOff * margin;
+}
+
+/** The size word of an average Mass; null for one that is neither small nor large. */
+function sizeOf(mass: number, held: Niche | null): Niche["size"] {
+  const { smallMass, largeMass } = NICHE_RULES;
+  if (mass < heldCutOff(smallMass, held && held.size !== "small")) return "small";
+  return mass > heldCutOff(largeMass, held && held.size === "large") ? "large" : null;
+}
+
 /** How a Species living on live Boids moves, from its average Cruise speed and Stamina Rating; null for a grazer or scavenger. */
 function movementOf(
   role: NicheRole,
-  averages: { readonly cruiseSpeed: number; readonly staminaRating: number },
+  averages: Pick<NicheAverages, "cruiseSpeed" | "staminaRating">,
+  held: Niche | null,
 ): NicheMovement | null {
   if (role === "grazer" || role === "scavenger") return null;
   const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
+  const wasNoAmbusher = held && held.movement !== "ambush";
   if (
-    averages.cruiseSpeed < ambusherCruiseSpeed &&
-    averages.staminaRating < ambusherStaminaRating
+    averages.cruiseSpeed < heldCutOff(ambusherCruiseSpeed, wasNoAmbusher) &&
+    averages.staminaRating < heldCutOff(ambusherStaminaRating, wasNoAmbusher)
   ) {
     return "ambush";
   }
-  return averages.staminaRating > enduranceStaminaRating ? "endurance" : null;
+  const enduranceCutOff = heldCutOff(enduranceStaminaRating, held && held.movement === "endurance");
+  return averages.staminaRating > enduranceCutOff ? "endurance" : null;
 }
 
 /** What a Niche is read from besides the Food Web: a Species' averages over its living Boids. */
@@ -210,19 +263,23 @@ export interface NicheAverages {
   readonly staminaRating: number;
 }
 
-/** The Niche of a Species from its recent Food Web and its averages; null when it kept nothing. */
-export function nicheOf(recent: RecentFoodWeb, averages: NicheAverages): Niche | null {
+/**
+ * The Niche of a Species from its recent Food Web and its averages; null when it kept nothing.
+ * `held` is its Niche at the reading before, whose words change only when clearly past a cut-off;
+ * null at a first reading.
+ */
+export function nicheOf(
+  recent: RecentFoodWeb,
+  averages: NicheAverages,
+  held: Niche | null = null,
+): Niche | null {
   const shares = foodSharesOf(recent);
   if (shares === null) return null;
-  const role = roleOf(shares, recent);
-  const size =
-    averages.mass < NICHE_RULES.smallMass
-      ? "small"
-      : averages.mass > NICHE_RULES.largeMass
-        ? "large"
-        : null;
-  const herding = averages.closeness >= NICHE_RULES.herdingCloseness;
-  const movement = movementOf(role, averages);
+  const role = roleOf(shares, recent, held && held.role);
+  const size = sizeOf(averages.mass, held);
+  const herding =
+    averages.closeness >= heldCutOff(NICHE_RULES.herdingCloseness, held && held.herding);
+  const movement = movementOf(role, averages, held);
   return {
     role,
     size,

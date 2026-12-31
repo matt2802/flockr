@@ -71,6 +71,8 @@ export function createStoryTracker(): StoryTracker {
   /** The first is where the recent stretch starts. */
   let readings: readonly Reading[] = [];
   let stories: ReadonlyMap<number, SpeciesStory> = new Map();
+  /** The Niches read of the Species with Boids at the latest reading, none from before they were last Extinct. */
+  let niches: ReadonlyMap<number, Niche> = new Map();
 
   function isDue({ tick, species }: WorldSnapshot): boolean {
     const latest = readings.at(-1);
@@ -85,7 +87,13 @@ export function createStoryTracker(): StoryTracker {
       if (!isDue(snapshot)) return;
       const latest = readingOf(snapshot);
       readings = since([...readings, latest], latest.tick - NICHE_RULES.windowTicks);
-      stories = new Map([...stories, ...livingStories(snapshot, readings, stories)]);
+      const start = readings[0]?.tallies ?? latest.tallies;
+      const recent = recentFoodWebOf(start, latest.tallies);
+      niches = livingNiches(snapshot, readings, recent, niches);
+      stories = new Map([
+        ...stories,
+        ...livingStories(snapshot, readings, recent, niches, stories),
+      ]);
     },
     stories: () => stories,
   };
@@ -112,14 +120,45 @@ function since(readings: readonly Reading[], tick: number): readonly Reading[] {
   });
 }
 
+/**
+ * The Niches of the Species with Boids in `snapshot`, the latest of `readings`, each holding to its
+ * Niche at the reading before, in `held`. Leaving the others out is what starts a Species afresh
+ * when it is Spawned again.
+ */
+function livingNiches(
+  snapshot: WorldSnapshot,
+  readings: readonly Reading[],
+  recent: ReadonlyMap<number, RecentFoodWeb>,
+  held: ReadonlyMap<number, Niche>,
+): Map<number, Niche> {
+  const niches = new Map<number, Niche>();
+  for (const { id, averageTraits, averages } of snapshot.species) {
+    const ate = recent.get(id);
+    // The averages are null only for a Species with no Boids.
+    if (averageTraits === null || averages === null || ate === undefined) continue;
+    const before = held.get(id) ?? null;
+    const { cruiseSpeed, staminaRating } = averageTraits;
+    const closeness = averageCloseness(readings, id);
+    const read = nicheOf(
+      ate,
+      { mass: averages.mass, closeness, cruiseSpeed, staminaRating },
+      before,
+    );
+    const niche = read ?? before;
+    if (niche !== null) niches.set(id, niche);
+  }
+  return niches;
+}
+
 /** The stories of the Species with Boids in `snapshot`, the latest of `readings`. */
 function livingStories(
   snapshot: WorldSnapshot,
   readings: readonly Reading[],
+  recent: ReadonlyMap<number, RecentFoodWeb>,
+  niches: ReadonlyMap<number, Niche>,
   previous: ReadonlyMap<number, SpeciesStory>,
 ): Map<number, SpeciesStory> {
   const start = readings[0]?.tallies ?? snapshot.tallies;
-  const recent = recentFoodWebOf(start, snapshot.tallies);
   const living = new Set(
     snapshot.species.filter(({ population }) => population > 0).map(({ id }) => id),
   );
@@ -128,21 +167,12 @@ function livingStories(
   );
 
   const stories = new Map<number, SpeciesStory>();
-  for (const { id, averageTraits, averages } of snapshot.species) {
+  for (const { id, averageTraits } of snapshot.species) {
     // Null only for a Species with no Boids.
-    if (averageTraits === null || averages === null) continue;
+    if (averageTraits === null) continue;
     const ate = recent.get(id);
     const before = previous.get(id);
-    const nicheNow =
-      ate === undefined
-        ? null
-        : nicheOf(ate, {
-            mass: averages.mass,
-            closeness: averageCloseness(readings, id),
-            cruiseSpeed: averageTraits.cruiseSpeed,
-            staminaRating: averageTraits.staminaRating,
-          });
-    const niche = nicheNow ?? before?.niche ?? null;
+    const niche = niches.get(id) ?? before?.niche ?? null;
     stories.set(id, {
       speciesId: id,
       niche,
@@ -161,9 +191,17 @@ function guessFrom(diet: number): string {
   return diet > CARNIVORE_DIET_THRESHOLD ? "likely meat eater" : "likely grazer";
 }
 
-/** Closeness averaged over the readings Species `id` had Boids in. */
+/** The readings since Species `id` was founded or last Spawned after Extinction. */
+function readingsAlive(readings: readonly Reading[], id: number): readonly Reading[] {
+  const lastWithout = readings.map(({ living }) => living.has(id)).lastIndexOf(false);
+  return readings.slice(lastWithout + 1);
+}
+
+/** Closeness averaged over the readings of the Boids Species `id` has now. */
 function averageCloseness(readings: readonly Reading[], id: number): number {
-  const values = readings.flatMap(({ living }) => living.get(id)?.closeness ?? []);
+  const values = readingsAlive(readings, id).flatMap(
+    ({ living }) => living.get(id)?.closeness ?? [],
+  );
   return values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 }
 
@@ -172,8 +210,7 @@ function averageCloseness(readings: readonly Reading[], id: number): number {
  * founded or Spawned again.
  */
 function trendOf(readings: readonly Reading[], id: number): SpeciesStory["trend"] {
-  const lastWithout = readings.map(({ living }) => living.has(id)).lastIndexOf(false);
-  const alive = readings.slice(lastWithout + 1);
+  const alive = readingsAlive(readings, id);
   const now = alive.at(-1);
   if (now === undefined) return "steady";
   const then = since(alive, now.tick - STORY_RULES.trendTicks)[0];

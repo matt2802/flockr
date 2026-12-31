@@ -301,6 +301,65 @@ describe("the story tracker", () => {
     expect(storyOf(tracker, 0).traits.diet).toBe(0.8);
   });
 
+  it("a Species whose Mass goes back and forth over a cut-off keeps its label", () => {
+    const labelsAt = (...masses: readonly number[]) => {
+      const tracker = trackerFed(snapshotAt(0, {}));
+      return masses.map((mass, i) => {
+        tracker.update(snapshotAt((i + 1) * readingTicks, { foodKept: 1, mass }));
+        return storyOf(tracker, 0).label;
+      });
+    };
+
+    expect(labelsAt(1.95, 2.05, 1.95, 2.05)).toEqual(Array(4).fill("grazer"));
+    expect(labelsAt(2.05, 1.95, 2.05, 1.95)).toEqual(Array(4).fill("large grazer"));
+    expect(labelsAt(1.95, 2.05, 2.3, 1.95)).toEqual([
+      "grazer",
+      "grazer",
+      "large grazer",
+      "large grazer",
+    ]);
+  });
+
+  it("a Species Spawned again holds nothing of the label it had before", () => {
+    const large = { foodKept: 1, mass: 3 };
+    const tracker = trackerFed(
+      snapshotAt(0, {}),
+      snapshotAt(300, large),
+      snapshotAt(600, { ...large, population: 0 }),
+      snapshotAt(900, { ...large, mass: 1.95 }),
+    );
+
+    expect(storyOf(tracker, 0).label).toBe("grazer");
+  });
+
+  it("a Species Spawned again keeps its last Niche until it eats, and is then read afresh", () => {
+    const large = { foodKept: 1, mass: 3 };
+    const respawned = 600 + windowTicks;
+    const tracker = trackerFed(
+      snapshotAt(0, {}),
+      snapshotAt(300, large),
+      snapshotAt(600, { ...large, population: 0 }),
+      snapshotAt(respawned, { ...large, mass: 1.95 }),
+    );
+    expect(storyOf(tracker, 0).label).toBe("large grazer");
+
+    tracker.update(snapshotAt(respawned + 300, { foodKept: 2, mass: 1.95 }));
+    expect(storyOf(tracker, 0).label).toBe("grazer");
+  });
+
+  it("reads herding from a Species' new Boids alone once it is Spawned again", () => {
+    const together = { population: 4, together: true, foodKept: 1 };
+    const tracker = trackerFed(
+      snapshotAt(0, { ...together, foodKept: 0 }),
+      snapshotAt(300, together),
+      snapshotAt(600, { ...together, population: 0 }),
+      snapshotAt(900, { ...together, together: false }),
+    );
+
+    expect(storyOf(tracker, 0).niche?.closeness).toBe(0);
+    expect(storyOf(tracker, 0).label).toBe("grazer");
+  });
+
   it("calls a trend at a tenth in thirty seconds", () => {
     const trendTo = (population: number) =>
       storyOf(

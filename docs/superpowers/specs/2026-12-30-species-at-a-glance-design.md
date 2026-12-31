@@ -77,7 +77,11 @@ How the card shows strengths (user, from mockups): **bars around a plain Boid**,
   - if it has been read before, it keeps its last Niche;
   - otherwise its label is a guess from its average Diet, "likely grazer" or "likely meat eater" (Claude's call), split where the Glossary splits Herbivore and Carnivore. The harness counts a guess as no Niche, as today.
 - **An Extinct Species** keeps the last reading made while it lived.
-- **Flicker:** the two-minute window is the only smoothing (Claude's call). If labels still flicker in the app, the fix goes in the tracker, so that the harness gets it too.
+- **Flicker:** a label holds until its Species is clearly past a cut-off (Claude's call, after measuring: 71 quick flips fell to 1). The harness reads the same held labels.
+  - **Size, herding and movement words** change only when the average is more than 10% past the cut-off.
+  - **The role's food source** changes only when another source leads the held one by at least 5 percentage points of all the Energy kept.
+  - **Hunter and pack hunter** change into each other only when the pack share is 5 points past its cut-off.
+  - **A first reading**, and the first after a Species is Spawned again, is judged at the cut-offs themselves.
 
 ### 3. The Species Card
 
