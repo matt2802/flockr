@@ -30,7 +30,7 @@ Measured over 5 Landscapes × 5 Random Seeds, 10 minutes, 1× Food regrowth:
 - **Meat eaters mix.** Their largest food source gives 54% of their Energy on average. Half comes from Carcasses they didn't kill, 25% from drinks, 18% from their own kills and 7% from Swallows.
 - **Starvation is 72% of Deaths,** and each leaves a whole Carcass, so scavenging is always the easy living.
 - **Feeding style never reaches an end.** Every meat-eating Species ends between 0.32 and 0.81, since a mixed style keeps 87% of a Bite at the middle.
-- **Grazers swallow small Boids.** Swallowing asks only for a Carcass Attitude above 0, which Mutation gives many grazers. They keep almost none of the Energy, but 40 designed drinkers among big grazers died out within about a minute. With meat eaters only allowed to swallow, they grew to 350–500 in 80 seconds.
+- **Grazers swallow small Boids.** Swallowing asks only for a Carcass Attitude above 0, which Mutation gives many grazers. They keep almost none of the Energy, but 40 designed drinkers among big grazers died out within 80 seconds. With meat eaters only allowed to swallow, they grew to 350–500 in 80 seconds.
 
 ## Goals, non-goals, anti-goals
 
@@ -122,7 +122,7 @@ Packs made only 1–7% of kills in every trial, even against tough prey, so noth
 
 **How meat eaters are made to specialise:**
 
-- **A steeper Feeding style curve.** Tried at an exponent of 2: scavengers rose from 50% to 61% of what meat eaters ate, and drinkers vanished.
+- **A steeper Feeding style curve.** Tried at an exponent of 2: found Carcasses rose from 46% to 61% of what meat eaters ate (10 runs), and drinkers vanished.
 - **A scavenging trade-off,** where killers get less from Carcasses. The user preferred to leave killing alone and make found Carcasses less worthwhile.
 - **Feeding by size.** **Picked (user).** The largest food source went from 54% to about 70%, the only change that moved it by more than a few points.
 
