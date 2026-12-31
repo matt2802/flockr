@@ -44,8 +44,9 @@ export interface SpeciesStory {
 /** Follows one World, from the snapshots it is given in the order of their ticks. */
 export interface StoryTracker {
   /**
-   * Takes a reading if one is due: often enough, or at once for a Species with no story yet. A
-   * Species that goes Extinct and is Spawned again between two readings is read as if it had lived on.
+   * Takes a reading if one is due: often enough, or at once for a living Species that had no Boids
+   * at the latest one, being new or Spawned again. A Species that goes Extinct and is Spawned again
+   * between two readings is read as if it had lived on.
    */
   update(snapshot: WorldSnapshot): void;
   /**
@@ -81,7 +82,8 @@ export function createStoryTracker(): StoryTracker {
     const latest = readings.at(-1);
     if (latest === undefined || tick - latest.tick >= STORY_RULES.readingTicks) return true;
     return (
-      tick > latest.tick && species.some(({ id, population }) => population > 0 && !stories.has(id))
+      tick > latest.tick &&
+      species.some(({ id, population }) => population > 0 && !latest.living.has(id))
     );
   }
 
@@ -95,7 +97,7 @@ export function createStoryTracker(): StoryTracker {
       niches = livingNiches(snapshot, readings, recent, niches);
       stories = new Map([
         ...stories,
-        ...livingStories(snapshot, readings, recent, niches, stories),
+        ...livingStories(snapshot, readings, start, recent, niches, stories),
       ]);
     },
     stories: () => stories,
@@ -153,15 +155,18 @@ function livingNiches(
   return niches;
 }
 
-/** The stories of the Species with Boids in `snapshot`, the latest of `readings`. */
+/**
+ * The stories of the Species with Boids in `snapshot`, the latest of `readings`, whose recent stretch
+ * starts at the Tallies `start`.
+ */
 function livingStories(
   snapshot: WorldSnapshot,
   readings: readonly Reading[],
+  start: Tallies,
   recent: ReadonlyMap<number, RecentFoodWeb>,
   niches: ReadonlyMap<number, Niche>,
   previous: ReadonlyMap<number, SpeciesStory>,
 ): Map<number, SpeciesStory> {
-  const start = readings[0]?.tallies ?? snapshot.tallies;
   const living = readings.at(-1)?.living;
   const hunts = huntsBetween(start, snapshot.tallies, recent).filter(
     ({ hunter, prey }) => living?.has(hunter) && living.has(prey),

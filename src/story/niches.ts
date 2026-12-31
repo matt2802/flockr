@@ -40,11 +40,15 @@ export const NICHE_RULES = {
    */
   enduranceStaminaRating: 13,
   /**
-   * How far past a cut-off a Species must be before a word it was last read with changes, as a share
-   * of the cut-off, and before its role changes, in the shares its role is read from. Without them
-   * a Species near a cut-off changed its label at almost every reading.
+   * How far past a size, herding or movement cut-off, as a share of it, an average must be before
+   * the word changes. Without it and holdPoints, a Species near a cut-off changed its label at
+   * almost every reading.
    */
   holdShare: 0.1,
+  /**
+   * How far a new largest food source must lead the held one, as a share of all the Energy kept,
+   * before the role changes; and how far the pack share, a share of kills, must pass its cut-off.
+   */
   holdPoints: 0.05,
 } as const;
 
@@ -244,6 +248,7 @@ function movementOf(
 ): NicheMovement | null {
   if (role === "grazer" || role === "scavenger") return null;
   const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
+  // A held grazer or scavenger counts as read without a movement word, so it must be clearly past a cut-off to gain one.
   const wasNoAmbusher = held && held.movement !== "ambush";
   if (
     averages.cruiseSpeed < heldCutOff(ambusherCruiseSpeed, wasNoAmbusher) &&

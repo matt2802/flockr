@@ -51,7 +51,7 @@ How the card shows strengths (user, from mockups): **bars around a plain Boid**,
 - It is pure, as the core is: a function of the snapshots it has been given, with time in ticks.
 - It holds a **tracker** for one World. The tracker is given snapshots, takes a reading when one is due, and answers, for any Species: its Niche, food shares, what it hunts, what hunts it, its standouts and its trend.
 - **The window** stays at 7,200 ticks, two minutes at normal speed. In a younger World it reaches back to the start.
-- **A reading is due every 300 ticks** (Claude's call), five seconds at normal speed. At faster speeds the UI may hand snapshots over further apart; the tracker takes the ones it gets.
+- **A reading is due every 300 ticks** (Claude's call), five seconds at normal speed, and at once for a living Species that had no Boids at the latest one. At faster speeds the UI may hand snapshots over further apart; the tracker takes the ones it gets.
 - **Cost:** a reading must cause no visible hitch at 2,000 Boids. The aim is under 4 ms (Claude's call). `closenessOf` compares every pair of Boids today, so it needs a faster method that gives the same answers.
 - `scripts/niches.ts` moves here. The harness feeds the same tracker as it runs, in place of its own window and closeness sums.
 - The UI keeps one tracker per World, fed from the snapshots its Panels already refresh from. New World starts a new one.
@@ -77,7 +77,7 @@ How the card shows strengths (user, from mockups): **bars around a plain Boid**,
   - if it has been read before, it keeps its last Niche;
   - otherwise its label is a guess from its average Diet, "likely grazer" or "likely meat eater" (Claude's call), split where the Glossary splits Herbivore and Carnivore. The harness counts a guess as no Niche, as today.
 - **An Extinct Species** keeps the last reading made while it lived.
-- **Flicker:** a label holds until its Species is clearly past a cut-off (Claude's call, after measuring: 71 quick flips fell to 1). The harness reads the same held labels.
+- **Flicker:** a label holds until its Species is clearly past a cut-off (Claude's call, after measuring: 71 quick flips fell to 1). The harness holds labels by the same rules. It reads at different ticks from the UI, so a Species near a cut-off can occasionally be labelled differently.
   - **Size, herding and movement words** change only when the average is more than 10% past the cut-off.
   - **The role's food source** changes only when another source leads the held one by at least 5 percentage points of all the Energy kept.
   - **Hunter and pack hunter** change into each other only when the pack share is 5 points past its cut-off.

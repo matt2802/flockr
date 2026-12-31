@@ -187,8 +187,8 @@ export function SpeciesCard({
   onSelectSpecies,
   onClose,
 }: SpeciesCardProps) {
-  // From the story, so that the words change no more often than its readings. A Species founded since
-  // the last reading shows its average now, and one never Spawned its Seed.
+  // From the story, so that the words change no more often than its readings. A Species with no story,
+  // such as one never Spawned, shows its average now, or its Seed when it has no Boids.
   const traits = story?.traits ?? species.averageTraits ?? species.seed;
   return (
     <section aria-label={`${species.name} Species Card`} style={cardStyle}>

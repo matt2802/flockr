@@ -104,7 +104,7 @@ export interface SpeciesEnding {
   readonly population: number;
   /** Its averages, or null when it has no Boids. */
   readonly averages: EndingAverages | null;
-  /** Its Niche, as the UI shows it at the end; null when it has no Boids, or only a guess for a label. */
+  /** Its Niche at the end, by the rules the UI reads by; null when it has no Boids, or only a guess for a label. */
   readonly niche: Niche | null;
   /** The bars of its average Traits, or null when it has no Boids. */
   readonly bars: Bars | null;

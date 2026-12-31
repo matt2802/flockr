@@ -270,6 +270,19 @@ describe("Niches", () => {
       ).toBeNull();
     });
 
+    it("a scavenger turned hunter must be clearly past the ambush cut-off to gain the word", () => {
+      const scavenger = nicheOf(recent({ carcassKept: 100 }), average);
+      const hunterAt = (cruiseSpeed: number, staminaRating: number) =>
+        nicheOf(kills, { ...average, cruiseSpeed, staminaRating }, scavenger);
+
+      const justPast = hunterAt(downTo(ambusherCruiseSpeed), downTo(ambusherStaminaRating));
+      expect(justPast?.role).toBe("hunter");
+      expect(justPast?.movement).toBeNull();
+      expect(
+        hunterAt(wellBelow(ambusherCruiseSpeed), wellBelow(ambusherStaminaRating))?.movement,
+      ).toBe("ambush");
+    });
+
     it("a role changes only when another food source clearly leads its own", () => {
       const grazer = nicheOf(food, average);
       const scavenger = nicheOf(recent({ carcassKept: 100 }), average);

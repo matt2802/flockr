@@ -107,6 +107,16 @@ describe("the story tracker", () => {
     expect(storyOf(tracker, 1).label).toBe("likely grazer");
   });
 
+  it("reads at once when a Species is Spawned again", () => {
+    const tracker = trackerFed(
+      snapshotAt(0, { diet: 0.1 }),
+      snapshotAt(300, { population: 0 }),
+      snapshotAt(330, { diet: 0.9 }),
+    );
+
+    expect(storyOf(tracker, 0).traits.diet).toBe(0.9);
+  });
+
   it("does nothing at a tick it has already read", () => {
     const tracker = trackerFed(snapshotAt(0, {}));
     const before = tracker.stories();

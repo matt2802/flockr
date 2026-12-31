@@ -14,7 +14,9 @@
 // Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
 // Species, the swallower and drinker Species, how many Species ended in each role, and the pairs of
 // Species that share a label though their bars are far apart. Niches come from the story module's
-// tracker, which the UI reads too, so both show the same labels. It exits non-zero when the bar fails.
+// tracker, which the UI reads too, so both share one set of rules. They take their readings at
+// different ticks, so a Species near a cut-off can occasionally be labelled differently by each.
+// It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -284,7 +286,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     record();
   }
   const end = world.snapshot();
-  // Off a multiple of readingTicks no reading is due, so the last stands, but for a Species with none.
+  // Off a multiple of readingTicks no reading is due, so the last stands, but for a Species founded since.
   tracker.update(end);
   const stories = tracker.stories();
   const founded = end.species.filter((species) => species.parentSpeciesId !== null);
