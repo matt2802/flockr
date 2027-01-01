@@ -1,6 +1,6 @@
-# Fights favour the hunter, and starving takes Health
+# Fights favour the hunter, starving takes Health, and size protects
 
-_Amends ADR 0006, its separate pools and its two ways to die among them, and the Bite in full of ADR 0015._
+_Amends ADR 0006, its separate pools, its two ways to die and its Health in proportion to Mass among them, and the Bite in full of ADR 0015._
 
 ADR 0006 made fights mutual and equal: any Boid that was Bitten Bit back in full. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) ask for herds that are tough enough for their Bites back to hurt, and for pack and solo hunters that can still live on them. Equal Bites left the hunters too little.
 
@@ -30,6 +30,15 @@ ADR 0006 also kept Energy and Health apart, so that running out of one never dra
 - **What it burnt is gone from its Carcass,** or from what it is worth swallowed: exactly the Energy it got. Healing builds that back first, whatever cost it the Health. A Child starts with nothing burnt, and its parent keeps what it has burnt.
 - Wounds and starvation stay two causes of Death. Bites are settled before Upkeep, so a Boid they bring to no Health dies of its wounds. One they leave some, and whose Upkeep takes the rest on the same Tick, has starved: it has no killer, as ADR 0015 says.
 
+### Health outgrows Mass
+
+The same spec asks that hunting pays, and that big prey is what a pack is for. ADR 0006 gave a Boid Health in proportion to its Mass, which is also what its meat grows with, so a big kill cost as much Biting for each Energy of meat as a small one.
+
+- A Boid's maximum Health is `HEALTH_PER_MASS` × Mass to a power above 1 (`HEALTH_MASS_EXPONENT`), so **size protects**: a heavier Boid takes more Biting for its size to kill. It is lower at Mass 1 than it was, so small prey dies quickly.
+- Meat stays in proportion to Mass, and is richer (`CARCASS_ENERGY_PER_MASS`). Carcasses fade sooner by default.
+- Healing's law is unchanged, so a big Boid takes longer still to heal from nothing to whole, and longer to starve.
+- Health burnt while Starving grows faster than meat. The meat of a Carcass is floored at nothing, and the tunables keep the heaviest Boid the bounds allow above that floor.
+
 ## Considered Options
 
 - **Leaving when to stop to the Hunger threshold.** Replaced by one rule for every carnivore, and one Trait fewer.
@@ -39,6 +48,7 @@ ADR 0006 also kept Energy and Health apart, so that running out of one never dra
 - **Bites back at half strength.** Rejected: lone hunters lived on tough herds then as well as packs, and prey too tough for one is meant to be what a pack lives on. At three quarters, in trials, packs lived in 14 of 25 Worlds and lone hunters in 4.
 - **Dying the Tick its Energy runs out** (ADR 0006). Dropped: ADR 0006 rejected burning Health because it blurs the two ways to die, and a starving Boid would linger. The cause is still told apart, by what took the last of its Health, and the lingering is now the point: it is something to see, and a chance for a hunter or a late meal.
 - **A starved Boid leaving a whole Carcass.** Rejected: the Energy it lived on while starving would come from nowhere.
+- **Health in proportion to Mass** (ADR 0006). Dropped: size then bought no protection for what it cost.
 
 ## Consequences
 
@@ -46,4 +56,6 @@ ADR 0006 also kept Energy and Health apart, so that running out of one never dra
 - A Bite's strength now depends on both Boids: how the biter regards its target, and how much heavier it is, before Toughness cuts it.
 - The share and the fade's two ends are tunables, judged by the retune that ends the spec.
 - A Boid lives longer without food, by what its whole Health is worth in Upkeep, so a famine kills more slowly and hunters take some of what starvation would have.
+- A small Boid dies to fewer Bites than before, and only a very big one takes more.
+- A Boid's maximum Health is a power of its Mass, so the core keeps it per Boid with the other laws through Mass.
 - Each Boid remembers the Energy it has burnt, since its Health alone can't tell Bites from starving.

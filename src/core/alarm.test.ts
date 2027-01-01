@@ -5,6 +5,7 @@ import {
   createWorld,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
 } from ".";
@@ -155,11 +156,15 @@ describe("Alarm", () => {
     // drawn twice as hard to a Food beyond it: without Alarm the Food outweighs the flight, and with
     // a strong response the flight outweighs the Food.
     function flight(alarmResponse: number, dietAttitude: number) {
+      // The victim is as tough as the bounds allow, so the Bites that keep Alarm up last the run.
+      const [victim, biter] = bite(500, 500) as [BoidPlacement, BoidPlacement];
+      const toughVictim = { ...VICTIM, toughnessRating: TRAIT_BOUNDS.toughnessRating.max };
       const world = createWorld({
         ...roomy,
         foodPatches: [{ x: 520, y: 500, radius: 0.01 }],
         boids: [
-          ...bite(500, 500),
+          { ...victim, genome: toughVictim },
+          biter,
           {
             x: 480,
             y: 500,
@@ -181,6 +186,7 @@ describe("Alarm", () => {
         sprinted ||= self?.sprinting === true;
         alarm = Math.max(alarm, self?.alarm ?? NaN);
       }
+      expect(world.snapshot().boids).toHaveLength(3);
       const [, hunter, self] = world.snapshot().boids;
       const distance = Math.hypot(
         (self?.x ?? NaN) - (hunter?.x ?? NaN),

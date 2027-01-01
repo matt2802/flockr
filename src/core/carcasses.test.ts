@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { LAST_GASP } from "../../tests/seamHelpers";
-import { createWorld, ENVIRONMENT_BOUNDS, type BoidPlacement, type Diet, type Genome } from ".";
+import {
+  CARCASS_ENERGY_PER_MASS,
+  createWorld,
+  ENVIRONMENT_BOUNDS,
+  massLawsOf,
+  PLAIN_HERBIVORE_SEED,
+  STARVING_ENERGY_PER_HEALTH,
+  TRAIT_BOUNDS,
+  type BoidPlacement,
+  type Diet,
+  type Genome,
+} from ".";
 
 const EAST = 0;
 const DEAD = 0;
@@ -172,6 +183,40 @@ describe("Carcasses", () => {
     expect(fromGut).toBeGreaterThan(0);
     expect(fromGut).toBeLessThan(fed.eaten);
     expect(fromGut).toBeGreaterThan(fed.eaten / 2);
+  });
+
+  // Health grows faster than Mass and meat only with it, so the most burnt is by the heaviest Boid.
+  // Were that ever more than its meat, its Carcass would be floored at nothing.
+  it("the heaviest Boid the bounds allow, starved from whole, still leaves a Carcass", () => {
+    const heaviest: Genome = {
+      ...PLAIN_HERBIVORE_SEED,
+      size: TRAIT_BOUNDS.size.max,
+      toughnessRating: TRAIT_BOUNDS.toughnessRating.max,
+    };
+    const { mass, maxHealth } = massLawsOf(heaviest);
+    const world = createWorld({
+      ...roomy,
+      // No Food grows, so it never eats.
+      environment: { foodRegrowthRate: 0 },
+      boids: [{ ...placed(DEAD, 500, 500, heaviest), energy: 0 }],
+    });
+    expect(world.snapshot().boids[0]?.health).toBe(maxHealth);
+    for (let ticks = 0; ticks < 20_000 && world.snapshot().boids.length > 0; ticks++) {
+      world.advance(1);
+    }
+
+    const { carcasses, tallies } = world.snapshot();
+    expect(tallies.starvations).toBe(1);
+    const meatLeft = mass * CARCASS_ENERGY_PER_MASS - maxHealth * STARVING_ENERGY_PER_HEALTH;
+    expect(carcasses[0]?.energyAtDeath).toBeGreaterThan(0);
+    expect(carcasses[0]?.energyAtDeath).toBeCloseTo(meatLeft, 6);
+  });
+
+  it("Carcasses fade within 30 to 60 seconds by default", () => {
+    const { carcassFadeTicks } = createWorld(roomy).snapshot().environment;
+
+    expect(carcassFadeTicks).toBeGreaterThanOrEqual(30 * 60);
+    expect(carcassFadeTicks).toBeLessThanOrEqual(60 * 60);
   });
 
   it("a Carcass fades steadily to nothing over the Environment's Carcass fade time", () => {

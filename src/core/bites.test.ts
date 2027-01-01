@@ -311,11 +311,11 @@ describe("Bites", () => {
       placed(BITER, 996, 500, { ...HUNTER, ...bite(1) }),
     ];
     const [walled] = woundsOver(boids);
-    const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 20);
-    const maxHealth = maxHealthOf(wrapped);
+    const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 5);
 
     expect(walled).toBe(0);
-    expect(wrapped?.health).toBeLessThan(maxHealth);
+    expect(wrapped?.speciesId).toBe(PREY);
+    expect(wrapped?.health).toBeLessThan(maxHealthOf(wrapped));
   });
 });
 

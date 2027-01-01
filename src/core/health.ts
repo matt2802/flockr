@@ -1,5 +1,4 @@
 import { smoothstep } from "./geometry";
-import { maxHealthOf } from "./mass";
 import {
   BITE_SIZE_FADE,
   HEALING_ENERGY_PER_HEALTH,
@@ -41,7 +40,8 @@ export interface StarvingBoids {
 
 /** What healing reads and changes of the Boids: the core's per-Boid buffers. */
 export interface HealingBoids extends StarvingBoids {
-  readonly mass: Float64Array;
+  /** The Health each Boid has when whole, from the per-Boid cache (`MassLawCache`). */
+  readonly maxHealth: Float64Array;
   /** How much Health each Boid heals per tick, from the per-Boid cache (`MassLawCache`). */
   readonly healthHealedPerTick: Float64Array;
 }
@@ -54,7 +54,7 @@ export interface HealingBoids extends StarvingBoids {
  */
 export function heal(boids: HealingBoids, i: number, energy: number): number {
   const health = boids.health[i] ?? 0;
-  const missing = maxHealthOf(boids.mass[i] ?? 0) - health;
+  const missing = (boids.maxHealth[i] ?? 0) - health;
   if (missing <= 0 || health <= 0) return energy;
   const healed = Math.min(missing, boids.healthHealedPerTick[i] ?? 0);
   const cost = healed * HEALING_ENERGY_PER_HEALTH;

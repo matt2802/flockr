@@ -1,6 +1,6 @@
 # Bites take Health, and a kill is eaten
 
-_Reopened by ADR 0013, which let Bites take Energy, by Feeding style. ADR 0015 supersedes it: a Bite only wounds, as here. ADR 0018 amends it: a Bite back is weaker than a hunting Bite, a Bite fades on a Boid far smaller than the biter, and a Boid whose Energy runs out no longer dies at once but burns its Health, which this ADR rejected._
+_Reopened by ADR 0013, which let Bites take Energy, by Feeding style. ADR 0015 supersedes it: a Bite only wounds, as here. ADR 0018 amends it: a Bite back is weaker than a hunting Bite, a Bite fades on a Boid far smaller than the biter, and a Boid whose Energy runs out no longer dies at once but burns its Health, which this ADR rejected. It also makes maximum Health grow faster than Mass, not in proportion to it._
 
 A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to one weak Bite, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
 
@@ -8,7 +8,7 @@ A Bite used to drain Energy straight from its victim, so one pool did three jobs
 
 **Health.**
 
-- Every Boid has Health, up to a maximum in proportion to its Mass. It is derived, so it is not a Trait, and a bigger or tougher Boid takes more Bites to kill.
+- Every Boid has Health, up to a maximum in proportion to its Mass _(amended in ADR 0018: it grows faster than Mass)_. It is derived, so it is not a Trait, and a bigger or tougher Boid takes more Bites to kill.
 - A Boid heals at a rate in proportion to Mass raised to a power below 1 (about 0.75, like living costs and Digestion), so a big Boid heals more per Tick but more slowly for its size. Healing is paid for from Energy, so a Boid with no Energy to spare can't heal.
 - A Boid dies when its Health reaches 0 (wounds) or when its Energy reaches 0 (starvation). These are two separate ways to die: running out of one never drains the other.
 - Wounds don't slow a Boid or change what it does. A wounded Boid moves, turns and eats like a whole one.

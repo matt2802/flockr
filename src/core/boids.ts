@@ -7,7 +7,7 @@ import {
   type Diet,
   type Genome,
 } from "./genome";
-import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
+import { cacheMassLaws, reproductionEnergyOf, type MassLawCache } from "./mass";
 import type { MovingBoids } from "./movement";
 import { powerOfTraits, quantityOf, sightRangeOf } from "./ratings";
 import { CRUISE_SPEED, STAMINA_TICKS } from "./tunables";
@@ -55,6 +55,7 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   sprintMaxTurnRadiansPerTick: Float64Array;
   cruiseMaxTurnRadiansPerTick: Float64Array;
   digestionEnergyPerTick: Float64Array;
+  maxHealth: Float64Array;
   // How each Boid moves (`MovingBoids` says what each holds): its cruising speed, worked out from
   // its Sprint speed and Diet with the rest, then its Stamina pool and this tick's choice to
   // sprint.
@@ -88,8 +89,8 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
    */
   gut: Float64Array;
   /**
-   * What Bites and starving have left of each Boid's Health, up to its maximum in proportion to its
-   * Mass (ADR 0006, ADR 0018). It dies at 0.
+   * What Bites and starving have left of each Boid's Health, up to its `maxHealth` (ADR 0006,
+   * ADR 0018). It dies at 0.
    */
   health: Float64Array;
   /**
@@ -156,6 +157,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     digestionEnergyPerTick: new Float64Array(capacity),
     health: new Float64Array(capacity),
     burnt: new Float64Array(capacity),
+    maxHealth: new Float64Array(capacity),
     healthHealedPerTick: new Float64Array(capacity),
     eatingTicksLeft: new Float64Array(capacity),
     eatingFoodRichness: new Float64Array(capacity),
@@ -235,7 +237,7 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
     cruisingSpeed,
     power,
   );
-  boids.health[i] = maxHealthOf(boids.mass[i] ?? 0);
+  boids.health[i] = boids.maxHealth[i] ?? 0;
 }
 
 /**
@@ -282,6 +284,7 @@ export function appendBoid(
     boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
     boids.health = growFloat64(boids.health, capacity);
     boids.burnt = growFloat64(boids.burnt, capacity);
+    boids.maxHealth = growFloat64(boids.maxHealth, capacity);
     boids.healthHealedPerTick = growFloat64(boids.healthHealedPerTick, capacity);
     boids.eatingTicksLeft = growFloat64(boids.eatingTicksLeft, capacity);
     boids.eatingFoodRichness = growFloat64(boids.eatingFoodRichness, capacity);
@@ -356,6 +359,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.health[kept] = boids.health[i] ?? 0;
     boids.burnt[kept] = boids.burnt[i] ?? 0;
+    boids.maxHealth[kept] = boids.maxHealth[i] ?? 0;
     boids.healthHealedPerTick[kept] = boids.healthHealedPerTick[i] ?? 0;
     boids.eatingTicksLeft[kept] = boids.eatingTicksLeft[i] ?? 0;
     boids.eatingFoodRichness[kept] = boids.eatingFoodRichness[i] ?? 0;

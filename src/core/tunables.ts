@@ -154,8 +154,8 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   // Lively enough that Traits visibly evolve and Species split within ten minutes, with the
   // default World's herbivores and carnivores both still alive at the end (npm run balance).
   mutationRate: 0.05,
-  // 90 seconds at normal speed.
-  carcassFadeTicks: 5400,
+  // 45 seconds at normal speed, so a kill is food for whoever is near, not a store to live off.
+  carcassFadeTicks: 2700,
   // Below the Divergence of two groups a quarter of size's range apart and alike in every other
   // Trait (ADR 0012), so groups less far apart in size, but apart in speed too, can split.
   // With many Traits, two-means finds false gaps in small single-peaked Species, and at 0.08 this,
@@ -217,10 +217,10 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 /**
  * The meat of a dead Boid: the Energy it is worth per unit of its Mass, on top of what was in its
  * Gut and whatever Energy it had left (ADR 0006), and less what it burnt of its Health while it
- * starved (ADR 0018). A whole Boid of Mass 1 is worth at least 40, as it was when a Carcass's worth
- * was set by size.
+ * starved (ADR 0018). Near the Energy a Mass 1 Boid's Reproduction needs, so a kill all but pays for
+ * a Child and hunting pays.
  */
-export const CARCASS_ENERGY_PER_MASS = 40;
+export const CARCASS_ENERGY_PER_MASS = 55;
 
 /**
  * The heaviest Boid a Boid can swallow, as a share of its own Mass. By Mass, so Toughness, which
@@ -401,12 +401,20 @@ export const DEFAULT_FOOD_RICHNESS_MOUTHFULS = 2;
 export const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
 
 /**
- * The Health a Boid has when whole, per unit of Mass (ADR 0006). Against the default World's
- * carnivores' Bite, cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a
- * carnivore must stay in contact to kill a herbivore of its Seed. At 45 the carnivores starved in
- * the opening minutes in some Random Seeds; at 30 hunting pushed herbivores small and fast.
+ * The Health a Boid of Mass 1 has when whole (ADR 0006). It is per unit of Mass only there: other
+ * Boids have this times Mass to HEALTH_MASS_EXPONENT. Against the default World's carnivores' Bite,
+ * cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a carnivore must stay
+ * in contact to kill a herbivore of its Seed.
  */
-export const HEALTH_PER_MASS = 35;
+export const HEALTH_PER_MASS = 15;
+
+/**
+ * The power of Mass that maximum Health grows with. Above 1, so a big Boid is harder to kill for its
+ * Mass and size protects (ADR 0018). Its meat grows only in proportion to Mass, so it must stay low
+ * enough that the heaviest Boid starved from whole still leaves some
+ * (STARVING_ENERGY_PER_HEALTH).
+ */
+export const HEALTH_MASS_EXPONENT = 1.6;
 
 /**
  * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength
@@ -439,14 +447,15 @@ export const HEALTH_HEALED_PER_MASS = 0.05;
 
 /**
  * The power of Mass that healing grows with. Below 1, like living costs and Digestion, so a big Boid
- * heals more per tick but takes longer to heal from nothing to whole.
+ * heals more per tick but takes longer to heal from nothing to whole, the more so as its maximum
+ * Health grows faster than its Mass (HEALTH_MASS_EXPONENT).
  */
 export const HEALING_MASS_EXPONENT = 0.75;
 
 /**
  * The Energy a Boid spends on each unit of Health it heals (ADR 0006), so wounds cost food: with
- * HEALTH_PER_MASS against REPRODUCTION_ENERGY_PER_MASS, healing from nothing to whole costs a Boid
- * over half the Energy its Reproduction needs.
+ * HEALTH_PER_MASS against REPRODUCTION_ENERGY_PER_MASS, healing from nothing to whole costs a Mass 1
+ * Boid a real share of the Energy its Reproduction needs, and a bigger Boid a larger share.
  */
 export const HEALING_ENERGY_PER_HEALTH = 1;
 

@@ -368,7 +368,14 @@ describe("Hunger", () => {
         y: 500,
         headingRadians: EAST,
         speciesId: HUNTERS,
-        genome: { ...PLAIN_CARNIVORE_SEED, ...UNMOVED, toughnessRating: 0, sprintRating: 0 },
+        // No Bite, so the grazer that ignores it lives to show where it went.
+        genome: {
+          ...PLAIN_CARNIVORE_SEED,
+          ...UNMOVED,
+          toughnessRating: 0,
+          sprintRating: 0,
+          biteRating: 0,
+        },
       };
       const grazer: BoidPlacement = {
         x: 500,

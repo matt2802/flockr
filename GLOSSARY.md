@@ -117,7 +117,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**, less the Energy it got by burning **Health** while **Starving** and hasn't healed back. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and all that is eaten goes into the eater's **Gut**. Only a carnivore eats Carcasses: a herbivore's Attitude towards them is held at ignore. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass** (its meat), plus whatever Energy it had left and what was in its **Gut**, less the Energy it got by burning **Health** while **Starving** and hasn't healed back, which is less than its meat even for the heaviest Boid. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets (45 seconds at normal speed by default), and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and all that is eaten goes into the eater's **Gut**. Only a carnivore eats Carcasses: a herbivore's Attitude towards them is held at ignore. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
@@ -143,7 +143,7 @@ The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduc
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
-How much a **Boid** can lose before it dies, to **Bites** or by **Starving**: a pool of its own, beside **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. Bites take it, and a Boid with no Energy burns it to pay its **Upkeep**, so a Starving Boid is easier to kill. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
+How much a **Boid** can lose before it dies, to **Bites** or by **Starving**: a pool of its own, beside **Energy**, up to a maximum that grows with its **Mass** and faster than it, so a big Boid is harder to kill for its size, and it is not a **Trait**. Bites take it, and a Boid with no Energy burns it to pay its **Upkeep**, so a Starving Boid is easier to kill. It heals at a rate that grows with Mass but more slowly than it, so a big Boid takes longer still to heal from nothing to whole, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
 _Avoid_: HP, hit points, life
 
 **Health fraction**:
@@ -251,7 +251,7 @@ A **Rating** that reduces the **Health** each **Bite** on a **Boid** takes, ever
 _Avoid_: Armour, defence
 
 **Mass**:
-How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle** (with the speed it moves at), what moving costs through the square of that speed, what living costs in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** and how fast it heals, the Energy it is worth when it dies, and its **Gestation**.
+How heavy a **Boid** is, derived from its size and increased by its **Toughness**. It is not a **Trait**: it sets the Boid's **Turning Circle** (with the speed it moves at), what moving costs through the square of that speed, what living costs in **Energy** (the part **Power** sets excepted), how much Energy **Reproduction** needs (growing more slowly than Mass), its **Energy Capacity**, the size of its **Gut** and how fast its **Digestion** runs, its **Mouthful** and **Eating Time**, its maximum **Health** (which grows faster than Mass) and how fast it heals, the Energy it is worth when it dies, and its **Gestation**.
 _Avoid_: Weight, bulk
 
 **Turning Circle**:

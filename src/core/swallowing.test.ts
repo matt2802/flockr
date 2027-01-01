@@ -114,20 +114,21 @@ describe("Swallowing", () => {
   });
 
   it("a starving Boid swallowed is worth what its Carcass would have been", () => {
-    const ticksStarving = 100;
     const world = createWorld({
       ...roomy,
       species: [{ ...roomy.species[WHALES], seed: WHALE }, roomy.species[FLIES]],
       boids: [placed(FLIES, 500, FLY, 0)],
     });
-    world.advance(ticksStarving);
+    const { maxHealth } = massLawsOf(FLY);
+    // Starving until half its Health is burnt.
+    while ((world.snapshot().boids[0]?.health ?? 0) > maxHealth / 2) world.advance(1);
     const [fly] = world.snapshot().boids;
-    const healthBurnt = massLawsOf(FLY).maxHealth - (fly?.health ?? NaN);
+    const healthBurnt = maxHealth - (fly?.health ?? NaN);
     expect(healthBurnt).toBeGreaterThan(0);
 
     world.submit({
       type: "spawn",
-      tick: ticksStarving,
+      tick: world.snapshot().tick,
       speciesId: WHALES,
       x: fly?.x ?? NaN,
       y: fly?.y ?? NaN,

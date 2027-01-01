@@ -18,7 +18,7 @@ import {
 } from "./food";
 import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome, type Traits } from "./genome";
 import { clamp, hasPositiveDiscs, TWO_PI, type Disc, type KeptBlob } from "./geometry";
-import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
+import { energyCapacityOf, gutCapacityOf } from "./mass";
 import { isHeld } from "./eating";
 import { isSated } from "./gut";
 import { createNeighbourGrid } from "./neighbourGrid";
@@ -768,7 +768,7 @@ export function createWorld(conditions: InitialConditions): World {
       const gut = boids.gut[i] ?? 0;
       const health = boids.health[i] ?? 0;
       const gutFill = gut / gutCapacityOf(mass);
-      const healthFraction = health / maxHealthOf(mass);
+      const healthFraction = health / (boids.maxHealth[i] ?? 0);
       const power = boids.power[i] ?? 0;
       gatherAverages(snapshotTraitStatistics, speciesId, {
         mass,

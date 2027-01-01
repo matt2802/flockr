@@ -127,9 +127,9 @@ describe("A kill leaves a Carcass", () => {
   });
 
   it("a killer's Mouthful of its kill keeps the whole fixed part of Eating Time", () => {
-    // A small Boid, worth less than one Mouthful of its big killer, so the killer's one Mouthful of
-    // it is cut short by what is left. Its Mass is just over SWALLOW_MASS_RATIO of the killer's, so
-    // it is killed, not swallowed: Mass grows with the square of size.
+    // A small Boid, worth a little over one Mouthful of its big killer, so the killer's second
+    // Mouthful of it is cut short by what is left. Its Mass is just over SWALLOW_MASS_RATIO of the
+    // killer's, so it is killed, not swallowed: Mass grows with the square of size.
     const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
     const preySize = killerGenome.size * Math.sqrt(1.05 * SWALLOW_MASS_RATIO);
     // So little Health that the killer's Bite, nearly faded to nothing on a Boid so much smaller,
@@ -141,9 +141,13 @@ describe("A kill leaves a Carcass", () => {
     const killer = () => world.snapshot().boids[0];
     expect(world.snapshot().carcasses).toHaveLength(1);
     const { eatingTicks, mouthful } = massLawsOf(killer()?.genome ?? PLAIN_HERBIVORE_SEED);
-    expect(world.snapshot().carcasses[0]?.energy).toBeLessThan(mouthful);
+    expect(world.snapshot().carcasses[0]?.energy).toBeGreaterThan(mouthful);
+    expect(world.snapshot().carcasses[0]?.energy).toBeLessThan(1.5 * mouthful);
 
-    world.advance(1);
+    // The whole Mouthful first, then the crumb left, once that has let it go.
+    for (let ticks = 0; ticks < 2 * eatingTicks && world.snapshot().carcasses.length > 0; ticks++) {
+      world.advance(1);
+    }
     expect(killer()?.eatingWhat).toEqual({ type: "carcass" });
     expect(world.snapshot().carcasses).toHaveLength(0);
     let heldTicks = 0;
@@ -163,7 +167,11 @@ describe("A kill leaves a Carcass", () => {
     // The scavenger, of a third Species, has twice the killer's Mass, so twice its Mouthful; it
     // Bites nothing. The dead Boid is worth more than either Mouthful, but less than both.
     const CARRION = 2;
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: 3.3 }, 1, LAST_HEALTH);
+    const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
+    // Meat and 1 Energy left make two and a half of the killer's Mouthfuls: Mass grows with the
+    // square of size, and a Boid of size 4 is of Mass 1.
+    const preySize = 4 * Math.sqrt((2.5 * mouthful - 1) / CARCASS_ENERGY_PER_MASS);
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 1, LAST_HEALTH);
     const scavenger: Partial<Genome> = {
       smallerAttitude: 0,
       similarAttitude: 0,
@@ -196,7 +204,6 @@ describe("A kill leaves a Carcass", () => {
     const carrion = placed(CARRION, 506, 500, scavenger);
     const shared = run([prey, killer, carrion]);
 
-    const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     expect(shared.worth).toBeGreaterThan(2 * mouthful);
     expect(shared.worth).toBeLessThan(3 * mouthful);
     // Eaten to nothing, all of it into their Guts, with nothing created or lost.

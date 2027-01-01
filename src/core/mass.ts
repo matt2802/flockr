@@ -17,6 +17,7 @@ import {
   HEALING_ENERGY_PER_HEALTH,
   HEALING_MASS_EXPONENT,
   HEALTH_HEALED_PER_MASS,
+  HEALTH_MASS_EXPONENT,
   HEALTH_PER_MASS,
   INTAKE_PER_DIGESTION,
   LIGHTEST_TURN_RADIANS_PER_TICK,
@@ -240,9 +241,12 @@ export function heldTicksOf(mass: number, taken: number, mouthful: number): numb
   return EATING_TIME_FIXED_TICKS + (scaling * taken) / mouthful;
 }
 
-/** The Health a Boid of `mass` has when whole (ADR 0006). */
+/**
+ * The Health a Boid of `mass` has when whole (ADR 0006). It grows faster than Mass, so a big Boid is
+ * harder to kill for its size (ADR 0018).
+ */
 export function maxHealthOf(mass: number): number {
-  return HEALTH_PER_MASS * mass;
+  return HEALTH_PER_MASS * mass ** HEALTH_MASS_EXPONENT;
 }
 
 /**
@@ -301,12 +305,12 @@ export function worthOfBoid(boids: WorthBuffers, i: number): number {
  * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass,
  *   scaled by its Power);
  * - its Digestion, run every tick it has anything in its Gut (a power of Mass);
+ * - its maximum Health, checked every tick to see whether it is wounded (a power of Mass);
  * - its healing, run every tick it is wounded (a power of Mass).
  *
  * The rest are worked out from the cached Mass where they are read. Most are one multiplication
- * (Gut capacity, the Mouthful, maximum Health, the Energy it is worth at Death), which costs about
- * what reading a buffer does, and every cached buffer has to be grown and copied as Boids are added
- * and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
+ * (Gut capacity, the Mouthful, the Energy it is worth at Death), which costs about what reading a
+ * buffer does, and every cached buffer has to be grown and copied as Boids are added and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
  * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
  * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
  * shows the cost matters. Eating Time and gestation time are powers but are read once per Mouthful
@@ -328,6 +332,8 @@ export interface MassLawCache {
   readonly livingEnergyPerTick: Float64Array;
   /** How much each Boid digests per tick. */
   readonly digestionEnergyPerTick: Float64Array;
+  /** The Health each Boid has when whole. */
+  readonly maxHealth: Float64Array;
   /** How much Health each Boid heals per tick. */
   readonly healthHealedPerTick: Float64Array;
 }
@@ -352,6 +358,7 @@ export function cacheMassLaws(
   cache.sprintMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   cache.cruiseMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(cruisingSpeed, mass);
   cache.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
+  cache.maxHealth[i] = maxHealthOf(mass);
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
 
