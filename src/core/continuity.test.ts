@@ -9,11 +9,9 @@ import {
   type Tallies,
 } from ".";
 
-// The neutral values of the Movement and Drives Traits, and of Feeding style: cruise at the full
-// Sprint speed, chase at any Hunger, ignore Alarm and Confidence, and Bite at the kill end. A Boid
-// with all five moves and Bites as Boids did before them.
+// The neutral values of the Movement and Drives Traits: cruise at the full Sprint speed, chase at
+// any Hunger, and ignore Alarm and Confidence. A Boid with all four moves as Boids did before them.
 const NEUTRAL: Partial<Genome> = {
-  feedingStyle: 1,
   cruiseSpeed: 1,
   hungerThreshold: 0,
   alarmResponse: 0,
@@ -139,7 +137,7 @@ const BEFORE_STAGE_4: readonly (readonly [number, number, number])[] = [
 ];
 
 describe("continuity with the Boids before stage 4", () => {
-  it("a Boid of Feeding style 1, before its second Reproduction, lives exactly as before stage 4", () => {
+  it("a Boid of neutral Movement and Drives Traits, before its second Reproduction, lives exactly as before stage 4", () => {
     // The run is shorter than any parent needs to earn back its Reproduction Energy from the half it
     // keeps, digesting flat out, so no Boid reproduces twice in it and Gestation can't bind.
     for (const genome of [GRAZER, WEAK_HUNTER]) {

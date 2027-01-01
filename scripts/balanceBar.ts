@@ -153,7 +153,7 @@ export function deathsOf({ kills, starvations, swallows }: Tallies): Deaths {
   return { wounds: kills, starvation: starvations, swallowed: swallows };
 }
 
-/** Kills summed over every Species' Food Web row, each Swallow and each Boid drunk dry among them. */
+/** Kills summed over every Species' Food Web row, each Swallow among them. */
 export function killsOf({ foodWeb }: Tallies): Kills {
   const meat = foodWeb.flatMap((row) => row.meat);
   return {
@@ -389,8 +389,8 @@ export interface SuccessReport {
   readonly runaways: Condition;
   /** Reported only: the gate's carnivore and Niche conditions at the rates other than the default. */
   readonly otherRates: Condition;
-  /** Reported only: the swallower and drinker Species, by their Niche roles. */
-  readonly feeding: Condition;
+  /** Reported only: the swallower Species, by their Niche labels. */
+  readonly swallowers: Condition;
   /** Reported only: how many living Species ended in each role, at every rate that was run. */
   readonly roles: Condition;
   /** Reported only: the pairs of living Species in one run that share a label though a bar sets them well apart. */
@@ -503,7 +503,7 @@ export function judgeSuccessCriteria(
     power,
     runaways: runawayCondition,
     otherRates: judgeOtherRates(runs, defaultRate),
-    feeding: judgeFeeding(atDefault, defaultRate),
+    swallowers: judgeSwallowers(atDefault, defaultRate),
     roles: judgeRoles(runs, defaultRate),
     sharedLabels: judgeSharedLabels(atDefault, defaultRate),
     sizeEndings: sizeEndingsCondition,
@@ -595,26 +595,20 @@ function judgeOtherRates(runs: readonly BarRun[], defaultRate: number): Conditio
   return { label, verdict: "reported", finding };
 }
 
-/** The swallower and drinker Species living at the end of the runs at the default rate. */
-function judgeFeeding(atDefault: readonly BarRun[], defaultRate: number): Condition {
-  const label = `swallower and drinker Species, at ${defaultRate}×`;
+/** The swallower Species living at the end of the runs at the default rate. */
+function judgeSwallowers(atDefault: readonly BarRun[], defaultRate: number): Condition {
+  const label = `swallower Species, at ${defaultRate}×`;
   if (atDefault.length === 0) return notCheckedAtDefault(label);
   const seeds = atDefault.flatMap((run) => {
-    const feeding = nichesAtEnd(run.species).filter(
-      ({ niche }) => niche.role === "swallower" || niche.role === "drinker",
-    );
-    return feeding.length === 0 ? [] : [{ seed: run.seed, feeding }];
+    const swallowers = nichesAtEnd(run.species).filter(({ niche }) => niche.role === "swallower");
+    return swallowers.length === 0 ? [] : [{ seed: run.seed, swallowers }];
   });
-  const all = seeds.flatMap(({ feeding }) => feeding);
-  const count = (role: Niche["role"]): number =>
-    all.filter(({ niche }) => niche.role === role).length;
-  const counts =
-    `${count("swallower")} swallower and ${count("drinker")} drinker Species, ` +
-    `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
+  const count = seeds.reduce((total, { swallowers }) => total + swallowers.length, 0);
+  const counts = `${count} swallower Species, in ${seeds.length} of ${atDefault.length} seeds`;
   const named = seeds
     .map(
-      ({ seed, feeding }) =>
-        `seed ${seed} ${feeding.map(({ name, niche }) => `${name} (${niche.label})`).join(", ")}`,
+      ({ seed, swallowers }) =>
+        `seed ${seed} ${swallowers.map(({ name, niche }) => `${name} (${niche.label})`).join(", ")}`,
     )
     .join("; ");
   return { label, verdict: "reported", finding: named ? `${counts}: ${named}` : counts };

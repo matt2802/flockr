@@ -16,7 +16,6 @@ const FOOD_SOURCE_LABELS: Readonly<Record<FoodSource, string>> = {
   kills: "Kills",
   carcasses: "Carcasses",
   swallows: "Swallows",
-  drinks: "Drinks",
 };
 
 const TREND_LABELS: Readonly<Record<SpeciesStory["trend"], string>> = {

@@ -16,7 +16,6 @@ const TRAIT_WORDS: Partial<Record<TraitName, readonly [higher: string, lower: st
   confidenceResponse: ["Bold", "Timid"],
   herding: ["Flocking", "Lone"],
   diet: ["Ravening", "Meadow"],
-  feedingStyle: ["Savage", "Sipping"],
   thicketAttitude: ["Hedge", "Plains"],
 };
 

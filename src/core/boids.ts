@@ -1,6 +1,5 @@
 import { growFloat64, growInt32, growUint8 } from "./buffers";
 import { readGenome, TRAIT_COUNT, TRAIT_INDEX, writeGenome, type Genome } from "./genome";
-import { NO_KILLERS } from "./carcasses";
 import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
 import type { MovingBoids } from "./movement";
 import { powerOfTraits, quantityOf, sightConeWidthOf, sightRangeOf } from "./ratings";
@@ -69,21 +68,6 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
    * Swallowing starts.
    */
   swallowed: Uint8Array;
-  /**
-   * The Species of the drinker that took the most from each Boid this tick, or `NO_KILLERS` if
-   * none drank from it, and how many of that Species' Boids drank from it: what names the killer of
-   * a Boid drunk dry. Reset when the next tick's Biting starts, and copied by `keepBoids`, since
-   * Deaths by wounds and Swallows compact the Boids before starvation reads them.
-   */
-  drunkBy: Int32Array;
-  drunkByDrinkers: Int32Array;
-  /**
-   * Scratch for settling drinks: the Energy each Boid asks to drink this tick in all, and is asked
-   * for. Grown with the rest but not copied by `keepBoids`: Biting zeroes them for every Boid in a
-   * Bite before reading them.
-   */
-  drinkAskedBy: Float64Array;
-  drinkAskedOf: Float64Array;
   /**
    * Scratch for steering: each Boid's Alarm and fleeing worked out this tick, committed to `alarm`
    * and `fleeing` once every Boid has steered, so each reads the others' as they stood at the start
@@ -157,10 +141,6 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     fleeing: new Uint8Array(capacity),
     bitten: new Uint8Array(capacity),
     swallowed: new Uint8Array(capacity),
-    drunkBy: new Int32Array(capacity),
-    drunkByDrinkers: new Int32Array(capacity),
-    drinkAskedBy: new Float64Array(capacity),
-    drinkAskedOf: new Float64Array(capacity),
     nextAlarm: new Float64Array(capacity),
     nextFleeing: new Uint8Array(capacity),
     gut: new Float64Array(capacity),
@@ -281,10 +261,6 @@ export function appendBoid(
     boids.fleeing = growUint8(boids.fleeing, capacity);
     boids.bitten = growUint8(boids.bitten, capacity);
     boids.swallowed = growUint8(boids.swallowed, capacity);
-    boids.drunkBy = growInt32(boids.drunkBy, capacity);
-    boids.drunkByDrinkers = growInt32(boids.drunkByDrinkers, capacity);
-    boids.drinkAskedBy = growFloat64(boids.drinkAskedBy, capacity);
-    boids.drinkAskedOf = growFloat64(boids.drinkAskedOf, capacity);
     boids.nextAlarm = growFloat64(boids.nextAlarm, capacity);
     boids.nextFleeing = growUint8(boids.nextFleeing, capacity);
     boids.gut = growFloat64(boids.gut, capacity);
@@ -319,8 +295,6 @@ export function appendBoid(
   boids.fleeing[i] = 0;
   boids.bitten[i] = 0;
   boids.swallowed[i] = 0;
-  boids.drunkBy[i] = NO_KILLERS;
-  boids.drunkByDrinkers[i] = 0;
   boids.lineageDepth[i] = lineageDepth;
   // A placed or Spawned Boid can reproduce at once; Reproduction sets a Child's own Gestation.
   boids.gestationTicksLeft[i] = 0;
@@ -360,8 +334,6 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.fleeing[kept] = boids.fleeing[i] ?? 0;
     boids.bitten[kept] = boids.bitten[i] ?? 0;
     boids.swallowed[kept] = boids.swallowed[i] ?? 0;
-    boids.drunkBy[kept] = boids.drunkBy[i] ?? NO_KILLERS;
-    boids.drunkByDrinkers[kept] = boids.drunkByDrinkers[i] ?? 0;
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.health[kept] = boids.health[i] ?? 0;

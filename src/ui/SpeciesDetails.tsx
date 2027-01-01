@@ -165,14 +165,6 @@ const TRAIT_DISPLAY: {
     format: formatDiet,
     formatSpread: formatDietSpread,
   },
-  feedingStyle: {
-    section: "Diet and Attitudes",
-    label: "Feeding style",
-    format: (value) => `${Math.round(value * 100)}% kill`,
-    formatSpread: formatPercent,
-    describe: () =>
-      "How its Bite splits between drinking Energy into its Gut (0%) and taking Health (100%). A mixed style does each job worse than a specialist.",
-  },
   // The Attitudes towards other Boids, labelled by what a chase is drawn towards.
   smallerAttitude: {
     section: "Diet and Attitudes",

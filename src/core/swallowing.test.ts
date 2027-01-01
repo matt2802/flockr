@@ -296,7 +296,6 @@ describe("Swallowing", () => {
       ...PLAIN_HERBIVORE_SEED,
       ...STILL,
       toughnessRating: 0,
-      feedingStyle: 1,
       smallerAttitude: 5,
       similarAttitude: 5,
       largerAttitude: 5,

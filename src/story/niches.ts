@@ -57,34 +57,20 @@ export interface RecentFoodWeb {
   readonly foodKept: number;
   readonly killKept: number;
   readonly carcassKept: number;
-  /** Energy kept from Swallowing and from Drinking: meat from live Boids, beside kills. */
+  /** Energy kept from Swallowing: meat from live Boids, beside kills. */
   readonly swallowKept: number;
-  readonly drinkKept: number;
   readonly kills: number;
   readonly packKills: number;
 }
 
-/** What a Species can gain Energy from: Food, its kills, Carcasses, Swallows and drinks. */
-export type FoodSource = "food" | "kills" | "carcasses" | "swallows" | "drinks";
+/** What a Species can gain Energy from: Food, its kills, Carcasses and Swallows. */
+export type FoodSource = "food" | "kills" | "carcasses" | "swallows";
 
 /** Every food source, in the order that settles a tie for the largest. */
-export const FOOD_SOURCES: readonly FoodSource[] = [
-  "food",
-  "kills",
-  "carcasses",
-  "swallows",
-  "drinks",
-];
+export const FOOD_SOURCES: readonly FoodSource[] = ["food", "kills", "carcasses", "swallows"];
 
 /** Every role, in the order they are reported. */
-export const NICHE_ROLES = [
-  "grazer",
-  "hunter",
-  "pack hunter",
-  "scavenger",
-  "swallower",
-  "drinker",
-] as const;
+export const NICHE_ROLES = ["grazer", "hunter", "pack hunter", "scavenger", "swallower"] as const;
 export type NicheRole = (typeof NICHE_ROLES)[number];
 
 /** How a Species living on live Boids moves, when it moves unlike a plain Boid. */
@@ -98,12 +84,11 @@ export interface Niche {
   readonly closeness: number;
   /** "ambush" for a slow cruiser that tires quickly, "endurance" for a deep Stamina pool; null otherwise, and for grazers and scavengers. */
   readonly movement: NicheMovement | null;
-  /** The shares of what it kept that came from Swallowing and from Drinking. */
+  /** The share of what it kept that came from Swallowing. */
   readonly swallowedShare: number;
-  readonly drunkShare: number;
   /**
    * "[small|large] [herding] [ambush|endurance] role", e.g. "large herding grazer" or "ambush
-   * drinker": two Species share a Niche when their labels match.
+   * swallower": two Species share a Niche when their labels match.
    */
   readonly label: string;
 }
@@ -113,14 +98,12 @@ function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
   let killKept = 0;
   let carcassKept = 0;
   let swallowKept = 0;
-  let drinkKept = 0;
   let kills = 0;
   let packKills = 0;
   for (const meat of tally.meat) {
     killKept += meat.killKept;
     carcassKept += meat.carcassKept;
     swallowKept += meat.swallowKept;
-    drinkKept += meat.drinkKept;
     kills += meat.kills;
     packKills += meat.packKills;
   }
@@ -129,7 +112,6 @@ function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
     killKept,
     carcassKept,
     swallowKept,
-    drinkKept,
     kills,
     packKills,
   };
@@ -148,7 +130,6 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
       killKept: now.killKept - (then?.killKept ?? 0),
       carcassKept: now.carcassKept - (then?.carcassKept ?? 0),
       swallowKept: now.swallowKept - (then?.swallowKept ?? 0),
-      drinkKept: now.drinkKept - (then?.drinkKept ?? 0),
       kills: now.kills - (then?.kills ?? 0),
       packKills: now.packKills - (then?.packKills ?? 0),
     });
@@ -158,13 +139,13 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
 
 /** All the Energy a Species kept, whatever the food source. */
 export function energyKeptOf(recent: RecentFoodWeb): number {
-  const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
-  return foodKept + killKept + carcassKept + swallowKept + drinkKept;
+  const { foodKept, killKept, carcassKept, swallowKept } = recent;
+  return foodKept + killKept + carcassKept + swallowKept;
 }
 
 /** The share of the Energy a Species kept that came from each food source; null when it kept nothing. */
 export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> | null {
-  const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
+  const { foodKept, killKept, carcassKept, swallowKept } = recent;
   const kept = energyKeptOf(recent);
   if (kept <= 0) return null;
   return {
@@ -172,7 +153,6 @@ export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> 
     kills: killKept / kept,
     carcasses: carcassKept / kept,
     swallows: swallowKept / kept,
-    drinks: drinkKept / kept,
   };
 }
 
@@ -183,7 +163,6 @@ const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
   "pack hunter": "kills",
   scavenger: "carcasses",
   swallower: "swallows",
-  drinker: "drinks",
 };
 
 /**
@@ -211,8 +190,6 @@ function roleOf(
       return "scavenger";
     case "swallows":
       return "swallower";
-    case "drinks":
-      return "drinker";
   }
 }
 
@@ -292,7 +269,6 @@ export function nicheOf(
     closeness: averages.closeness,
     movement,
     swallowedShare: shares.swallows,
-    drunkShare: shares.drinks,
     label: [size, herding ? "herding" : null, movement, role].filter(Boolean).join(" "),
   };
 }

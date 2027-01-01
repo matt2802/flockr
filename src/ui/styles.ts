@@ -61,5 +61,4 @@ export const FOOD_SOURCE_COLOURS: Readonly<Record<FoodSource, string>> = {
   kills: "#e8697d",
   carcasses: "#c49a6c",
   swallows: "#5fb3e6",
-  drinks: "#a78bfa",
 };

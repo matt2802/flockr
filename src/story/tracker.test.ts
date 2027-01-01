@@ -56,7 +56,6 @@ function snapshotAt(tick: number, ...given: readonly GivenSpecies[]): WorldSnaps
           killKept: 0,
           carcassKept: 0,
           swallowKept: 0,
-          drinkKept: 0,
           kills: 0,
           packKills: 0,
           ...eaten,
@@ -208,7 +207,7 @@ describe("the story tracker", () => {
         {
           foodKept: 401,
           meat: [
-            { speciesId: 1, killKept: 20, swallowKept: 20, drinkKept: 10 },
+            { speciesId: 1, killKept: 30, swallowKept: 20 },
             { speciesId: 2, killKept: 49 },
             { speciesId: 3, carcassKept: 500 },
           ],
@@ -255,7 +254,7 @@ describe("the story tracker", () => {
           meat: [
             { speciesId: 1, killKept: 20 },
             { speciesId: 2, killKept: 30 },
-            { speciesId: 3, drinkKept: 50 },
+            { speciesId: 3, swallowKept: 50 },
           ],
         },
         // A larger share of its Energy than Species 0's, but less Energy.

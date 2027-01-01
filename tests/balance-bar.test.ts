@@ -91,7 +91,6 @@ function nicheAs(role: NicheRole, movement: NicheMovement | null = null): Niche 
     closeness: 0,
     movement,
     swallowedShare: role === "swallower" ? 1 : 0,
-    drunkShare: role === "drinker" ? 1 : 0,
     label: movement === null ? role : `${movement} ${role}`,
   };
 }
@@ -104,15 +103,15 @@ function living(id: number, name: string, diet: number, niche: Niche): SpeciesEn
 const GRAZER = living(0, "Coral", 0.1, nicheAs("grazer"));
 const HUNTER = living(1, "Blue", 0.9, nicheAs("hunter"));
 const SCAVENGER = living(2, "Green", 0.6, nicheAs("scavenger"));
-const DRINKER = living(4, "Lime", 0.4, nicheAs("drinker"));
+const SWALLOWER = living(4, "Lime", 0.4, nicheAs("swallower"));
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 /** Another set of 3 Niches with a carnivore. */
-const OTHER_THREE = [GRAZER, HUNTER, DRINKER];
+const OTHER_THREE = [GRAZER, HUNTER, SWALLOWER];
 /** 3 Niches, none of them a carnivore: Green and Lime are below the carnivore Diet. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
   { ...SCAVENGER, averages: { ...AVERAGES, diet: 0.4 } },
-  DRINKER,
+  SWALLOWER,
 ];
 const GRAZERS_ONLY = [GRAZER, living(3, "Coral II", 0.1, nicheAs("grazer"))];
 
@@ -570,32 +569,32 @@ describe("the success criteria, reported", () => {
   });
 });
 
-describe("the feeding criterion", () => {
-  const swallower = living(5, "Grey", 0.9, nicheAs("swallower"));
-  const drinker = living(6, "Pink", 0.9, nicheAs("drinker"));
+describe("the swallowers criterion", () => {
+  const grey = living(5, "Grey", 0.9, nicheAs("swallower"));
+  const pink = living(6, "Pink", 0.9, nicheAs("swallower"));
 
-  it("names the swallower and drinker Species at the default rate, seed by seed", () => {
+  it("names the swallower Species at the default rate, seed by seed", () => {
     const runs = [
-      run(1, [GRAZER, swallower, drinker]),
+      run(1, [GRAZER, grey, pink]),
       run(2, THREE_NICHES),
-      run(3, [GRAZER, drinker]),
+      run(3, [GRAZER, pink]),
       // Not at the default rate, so not counted.
-      run(1, [GRAZER, swallower], 2),
+      run(1, [GRAZER, grey], 2),
     ];
 
-    const { feeding } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+    const { swallowers } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
 
-    expect(feeding.verdict).toBe("reported");
-    expect(feeding.finding).toBe(
-      "1 swallower and 2 drinker Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Grey (swallower), Pink (drinker); seed 3 Pink (drinker)",
+    expect(swallowers.verdict).toBe("reported");
+    expect(swallowers.finding).toBe(
+      "3 swallower Species, in 2 of 3 seeds: " +
+        "seed 1 Grey (swallower), Pink (swallower); seed 3 Pink (swallower)",
     );
   });
 
-  it("says none when no Species lives by Swallowing or Drinking", () => {
-    const { feeding } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
+  it("says none when no Species lives by Swallowing", () => {
+    const { swallowers } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
 
-    expect(feeding.finding).toBe("0 swallower and 0 drinker Species, 0 in all, in 0 of 1 seeds");
+    expect(swallowers.finding).toBe("0 swallower Species, in 0 of 1 seeds");
   });
 });
 
@@ -830,7 +829,7 @@ describe("the movement words criterion", () => {
       run(2, [GRAZER, HUNTER]),
       run(3, [
         GRAZER,
-        living(1, "Blue", 0.9, nicheAs("drinker", "ambush")),
+        living(1, "Blue", 0.9, nicheAs("swallower", "ambush")),
         endurance(2, "Blue II"),
       ]),
       // Not at the default rate, so not counted.
@@ -842,7 +841,7 @@ describe("the movement words criterion", () => {
     expect(movement.verdict).toBe("reported");
     expect(movement.finding).toBe(
       "2 ambush and 1 endurance Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush drinker), Blue II (endurance hunter)",
+        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush swallower), Blue II (endurance hunter)",
     );
   });
 
@@ -871,17 +870,22 @@ describe("the size endings count", () => {
 
 describe("the roles report", () => {
   const packHunter = living(5, "Grey", 0.9, nicheAs("pack hunter"));
-  const extinctDrinker: SpeciesEnding = { ...DRINKER, population: 0, averages: null, bars: null };
+  const extinctSwallower: SpeciesEnding = {
+    ...SWALLOWER,
+    population: 0,
+    averages: null,
+    bars: null,
+  };
 
   it("counts the living Species in each role", () => {
-    const runs = [run(1, [...GRAZERS_ONLY, packHunter, extinctDrinker])];
+    const runs = [run(1, [...GRAZERS_ONLY, packHunter, extinctSwallower])];
 
     const { roles } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
 
     expect(roles).toEqual({
       label: "living Species in each role, at 1×",
       verdict: "reported",
-      finding: "2 grazer, 0 hunter, 1 pack hunter, 0 scavenger, 0 swallower, 0 drinker",
+      finding: "2 grazer, 0 hunter, 1 pack hunter, 0 scavenger, 0 swallower",
     });
   });
 
@@ -892,8 +896,8 @@ describe("the roles report", () => {
 
     expect(roles.label).toBe("living Species in each role, at 0.5×, 2×");
     expect(roles.finding).toBe(
-      "at 0.5×, 3 grazer, 0 hunter, 0 pack hunter, 0 scavenger, 0 swallower, 0 drinker; " +
-        "at 2×, 1 grazer, 1 hunter, 0 pack hunter, 1 scavenger, 0 swallower, 0 drinker",
+      "at 0.5×, 3 grazer, 0 hunter, 0 pack hunter, 0 scavenger, 0 swallower; " +
+        "at 2×, 1 grazer, 1 hunter, 0 pack hunter, 1 scavenger, 0 swallower",
     );
   });
 
@@ -976,7 +980,6 @@ describe("how specialised carnivores are, and how Boids die, reported", () => {
       kills: largest,
       carcasses: 0,
       swallows: 0,
-      drinks: 0,
     },
   });
 
@@ -1032,7 +1035,6 @@ describe("how specialised carnivores are, and how Boids die, reported", () => {
       killKept: 0,
       carcassKept: 0,
       swallowKept: 0,
-      drinkKept: 0,
     });
     const tallies = {
       ...createWorld(landscapeConditions(landscape("classic"), 1)).snapshot().tallies,

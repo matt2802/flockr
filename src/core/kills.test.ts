@@ -61,8 +61,7 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Boid's Mass is set by its size alone.
-    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
-    genome: { toughnessRating: 0, feedingStyle: 1, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };

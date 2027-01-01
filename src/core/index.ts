@@ -1,6 +1,6 @@
 // The core's public entry point: the single seam other modules and tests use (ADR 0002).
 export { createWorld } from "./world";
-export { drinkShareOf, killShareOf, TRAIT_NAMES } from "./genome";
+export { TRAIT_NAMES } from "./genome";
 export type { Genome, TraitName } from "./genome";
 export { RATING_NAMES, physiqueOf, ratingOf } from "./ratings";
 export type { Physique, RatingTraits, RatingName } from "./ratings";
@@ -24,10 +24,8 @@ export {
   CARNIVORE_DIET_THRESHOLD,
   CONFIDENCE_HALF_COUNT,
   DIVERGENCE_WEIGHTS,
-  DRINK_PER_DIGESTION,
   EATING_TIME_FIXED_SHARE,
   ENVIRONMENT_BOUNDS,
-  FEEDING_STYLE_CURVE_EXPONENT,
   FOOD_BANDS,
   FOOD_PATCH_BRUSH_RADIUS,
   FOUNDING_MINIMUM,

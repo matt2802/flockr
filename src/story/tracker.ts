@@ -254,5 +254,5 @@ function huntsBetween(
 }
 
 function keptFromLiveBoids(eaten: Tallies["foodWeb"][number]["meat"][number]): number {
-  return eaten.killKept + eaten.swallowKept + eaten.drinkKept;
+  return eaten.killKept + eaten.swallowKept;
 }

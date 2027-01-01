@@ -114,8 +114,6 @@ export const DEFAULT_SEED: Genome = {
   confidenceResponse: 0.1,
   herding: 1,
   diet: 0,
-  // Near the kill end and not on it, so evolution has a slope towards drinking.
-  feedingStyle: 0.95,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -159,7 +157,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
   diet: { min: 0, max: 1 },
-  feedingStyle: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
@@ -181,11 +178,11 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
   // Below the Divergence of two groups a quarter of size's range apart and alike in every other
-  // Trait (0.08, ADR 0012), so groups apart in Feeding style or Diet as well as size can split.
+  // Trait (0.08, ADR 0012), so groups apart in Diet as well as size can split.
   // With many Traits, two-means finds false gaps in small single-peaked Species, and at 0.08 this,
   // not the gap test, kept plain Species from splitting falsely (ADR 0012). That guard was measured
-  // at 0.08, with 22 Traits; it was not re-measured at 0.06, nor with Feeding style as a 23rd. The
-  // stage 4 retune lowered it from 0.08: more Species ended in different Niches.
+  // at 0.08, with 22 Traits; it was not re-measured at 0.06. The stage 4 retune lowered it from
+  // 0.08: more Species ended in different Niches.
   speciationThreshold: 0.06,
 };
 
@@ -259,25 +256,6 @@ export const CARCASS_ENERGY_PER_MASS = 40;
  * adds Mass, guards against Swallowing too.
  */
 export const SWALLOW_MASS_RATIO = 0.2;
-
-/**
- * How Feeding style's curve bends, as Diet's does: a Bite's kill part is style^this and its drink
- * part (1 − style)^this. Above 1, so a mixed style is weaker at each job than a specialist, its
- * parts add to less than one Bite, most of all in the middle, and neither part is flat anywhere,
- * so selection has a slope from kill towards drink. The nearer this is to 1, the less a mixed
- * style loses: the herbivore Seed, near the kill end, keeps nearly all of its wound, and the
- * carnivore Seed, between the ends, wounds more than it drinks. The stage 4 retune lowered it
- * from 1.5: at 1.5 the slope near the kill end was too shallow for drinking to pay.
- */
-export const FEEDING_STYLE_CURVE_EXPONENT = 1.2;
-/**
- * What a drink-end Bite of Bite Rating 10 drinks per tick from a Boid of no Toughness, in a Mass-1
- * Boid's Digestion per tick: as fast as a Mass-1 Boid takes in a Mouthful (INTAKE_PER_DIGESTION),
- * so a drinker that stays on its victim fills its Gut as fast as an eater, but never takes a kill's
- * big meal, and its victim flees, heals and Bites back. At 1, the spec's start, Drinking was under
- * 1% of the meat Boids kept and never paid (the stage 4 retune).
- */
-export const DRINK_PER_DIGESTION = 8;
 
 /**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
@@ -746,12 +724,6 @@ export const PLAIN_CARNIVORE_SEED: Genome = {
   // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
   // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
   cruiseSpeed: 0.6,
-  // Between the ends of Feeding style, a little nearer the kill end, so evolution can take a
-  // carnivore Species either way, towards drinking or towards killing, and the curve's weak middle
-  // pushes groups apart. Started near the kill end with the herbivore, no carnivore moved far
-  // towards drinking in ten minutes (the stage 4 retune). It bends the spec's call that the Plain
-  // Seeds start near the kill end, as the Cruise speed above bends stage 3's.
-  feedingStyle: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,

@@ -17,19 +17,13 @@ export interface BiteTally {
   bites: number;
   /**
    * The Bites' summed strength, set by each biter's Bite Rating: the Health each would take from a
-   * Boid with no Toughness at the kill end, before Feeding style splits it into wound and drink.
+   * Boid with no Toughness.
    */
   strength: number;
   /** The Health they took, once Toughness had cut them. */
   wounds: number;
   /** Eating Times they ended. */
   mealsInterrupted: number;
-  /** Bites that drank, each drink once. */
-  drinks: number;
-  /** The Energy the drinks took from their victims. */
-  drinkTaken: number;
-  /** What went into their drinkers' Guts, by their Diet. */
-  drinkKept: number;
 }
 
 /** Where Swallowing writes down its Swallows as they are settled. */
@@ -67,15 +61,12 @@ export interface FoodWebRow {
   carcassKept: Float64Array;
   /** Energy kept from Swallowing, by the Species swallowed. */
   swallowKept: Float64Array;
-  /** Energy kept from Drinking, by the Species drunk from. */
-  drinkKept: Float64Array;
   /**
-   * Kills the Species took part in, by the Species killed, each Swallow a lone kill and each Boid
-   * drunk dry a kill by the Species of the drinker that took the most.
+   * Kills the Species took part in, by the Species killed, each Swallow a lone kill.
    */
   kills: Float64Array;
   /**
-   * Of those kills, the ones two or more of its Boids wounded, or drank dry, on the killing Tick.
+   * Of those kills, the ones two or more of its Boids wounded on the killing Tick.
    */
   packKills: Float64Array;
 }
@@ -100,8 +91,6 @@ export interface RunningTallies {
   digestionPaused: number;
   reproductions: number;
   gestationWaits: number;
-  /** Deaths by starvation of Boids drunk from on the Tick they starved. */
-  drunkDry: number;
   /** Deaths by their cause, as each is settled. */
   readonly deaths: Record<DeathCause, number>;
   readonly food: MouthfulTally;
@@ -132,17 +121,12 @@ export interface MeatTally {
   readonly carcassKept: number;
   /** Energy kept from Swallowing Boids of this Species. */
   readonly swallowKept: number;
-  /** Energy kept from Drinking from Boids of this Species. */
-  readonly drinkKept: number;
   /**
-   * Boids of this Species that at least one of its Boids wounded on the killing Tick, that one of
-   * its Boids swallowed, or that its Boids drank dry, taking more than any other Species' drinker.
+   * Boids of this Species that at least one of its Boids wounded on the killing Tick, or that one
+   * of its Boids swallowed.
    */
   readonly kills: number;
-  /**
-   * Of those kills, the ones where two or more of its Boids wounded, or drank dry, on the killing
-   * Tick.
-   */
+  /** Of those kills, the ones where two or more of its Boids wounded on the killing Tick. */
   readonly packKills: number;
 }
 
@@ -178,18 +162,6 @@ export interface Tallies {
   /** The whole worth of the Boids swallowed, and what their swallowers kept by their Diet. */
   readonly swallowTaken: number;
   readonly swallowKept: number;
-  /**
-   * Bites that drank; the Energy they took from their victims, and what their drinkers kept by
-   * their Diet.
-   */
-  readonly drinks: number;
-  readonly drinkTaken: number;
-  readonly drinkKept: number;
-  /**
-   * Deaths by starvation of Boids drunk from on the Tick they starved: counted in `starvations`
-   * too, and as a kill in the Food Web.
-   */
-  readonly drunkDry: number;
   /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept by their Diet. */
   readonly foodMouthfuls: number;
   readonly foodTaken: number;
@@ -200,7 +172,7 @@ export interface Tallies {
   readonly carcassKept: number;
   /** Bites between Boids, as `BiteTally` counts them. */
   readonly bites: number;
-  /** The Bites' summed strength, before Toughness and Feeding style, as `BiteTally.strength`. */
+  /** The Bites' summed strength, before Toughness, as `BiteTally.strength`. */
   readonly biteStrength: number;
   readonly wounds: number;
   readonly mealsInterrupted: number;
@@ -221,19 +193,10 @@ export function createTallies(): RunningTallies {
     digestionPaused: 0,
     reproductions: 0,
     gestationWaits: 0,
-    drunkDry: 0,
     deaths: { wounds: 0, starvation: 0, swallowed: 0 },
     food: createMouthfulTally(),
     carcasses: createMouthfulTally(),
-    bites: {
-      bites: 0,
-      strength: 0,
-      wounds: 0,
-      mealsInterrupted: 0,
-      drinks: 0,
-      drinkTaken: 0,
-      drinkKept: 0,
-    },
+    bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
     swallowing: { taken: 0, kept: 0 },
     fertileGround: { count: 0, energy: 0 },
     foodWeb: { rows: [], biters: new Int32Array(0), woundsBy: new Float64Array(0) },
@@ -261,7 +224,6 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
       killKept: widen(row?.killKept ?? new Float64Array(0)),
       carcassKept: widen(row?.carcassKept ?? new Float64Array(0)),
       swallowKept: widen(row?.swallowKept ?? new Float64Array(0)),
-      drinkKept: widen(row?.drinkKept ?? new Float64Array(0)),
       kills: widen(row?.kills ?? new Float64Array(0)),
       packKills: widen(row?.packKills ?? new Float64Array(0)),
     };
@@ -271,8 +233,7 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
 }
 
 /**
- * Writes down a kill by the Boids of Species `killer`, `biters` of which wounded or drank from its
- * victim.
+ * Writes down a kill by the Boids of Species `killer`, `biters` of which wounded its victim.
  */
 export function tallyKill(web: FoodWebTally, killer: number, victim: number, biters: number): void {
   const row = web.rows[killer];
@@ -317,20 +278,6 @@ export function tallySwallowKept(
   if (row) row.swallowKept[eaten] = (row.swallowKept[eaten] ?? 0) + kept;
 }
 
-/**
- * Writes down Energy kept by a Boid of Species `eater` from drinking from a Boid of Species
- * `eaten`.
- */
-export function tallyDrinkKept(
-  web: FoodWebTally,
-  eater: number,
-  eaten: number,
-  kept: number,
-): void {
-  const row = web.rows[eater];
-  if (row) row.drinkKept[eaten] = (row.drinkKept[eaten] ?? 0) + kept;
-}
-
 function foodWebSnapshotOf(web: FoodWebTally): readonly SpeciesFoodWebTally[] {
   return web.rows.map((row, speciesId) => {
     const meat: MeatTally[] = [];
@@ -338,17 +285,15 @@ function foodWebSnapshotOf(web: FoodWebTally): readonly SpeciesFoodWebTally[] {
       const killKept = row.killKept[eaten] ?? 0;
       const carcassKept = row.carcassKept[eaten] ?? 0;
       const swallowKept = row.swallowKept[eaten] ?? 0;
-      const drinkKept = row.drinkKept[eaten] ?? 0;
       const kills = row.kills[eaten] ?? 0;
       const packKills = row.packKills[eaten] ?? 0;
-      const ateAny = killKept !== 0 || carcassKept !== 0 || swallowKept !== 0 || drinkKept !== 0;
+      const ateAny = killKept !== 0 || carcassKept !== 0 || swallowKept !== 0;
       if (!ateAny && kills === 0) continue;
       meat.push({
         speciesId: eaten,
         killKept,
         carcassKept,
         swallowKept,
-        drinkKept,
         kills,
         packKills,
       });
@@ -371,10 +316,6 @@ export function tallySnapshotOf(tallies: RunningTallies): Tallies {
     swallows: deaths.swallowed,
     swallowTaken: swallowing.taken,
     swallowKept: swallowing.kept,
-    drinks: bites.drinks,
-    drinkTaken: bites.drinkTaken,
-    drinkKept: bites.drinkKept,
-    drunkDry: tallies.drunkDry,
     foodMouthfuls: food.mouthfuls,
     foodTaken: food.taken,
     foodKept: food.kept,

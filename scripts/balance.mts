@@ -10,9 +10,9 @@
 // printing PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
 // and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
 // their surviving Species ended with, and each living Species' Niche with the shares of what it kept
-// that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
+// that it swallowed. Beside the bar it reports the rest of the success criteria, among them
 // Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
-// Species, the swallower and drinker Species, how many Species ended in each role, and the pairs of
+// Species, the swallower Species, how many Species ended in each role, and the pairs of
 // Species that share a label though their bars are far apart, carnivores' largest food share,
 // starvation's share of Deaths and pack kills' share of kills. Niches come from the story module's
 // tracker, which the UI reads too, so both share one set of rules. They take their readings at
@@ -47,7 +47,7 @@ import {
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
-import { STORY_RULES, barsOf, createStoryTracker, type Niche } from "../src/story";
+import { STORY_RULES, barsOf, createStoryTracker } from "../src/story";
 import {
   BALANCE_BAR,
   deathsOf,
@@ -485,12 +485,11 @@ function printReport(results: readonly RunResult[], options: Options): void {
       console.log(
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
-      const { kills, starvations, drunkDry, swallows, drinks } = run.tallies;
+      const { kills, starvations, swallows } = run.tallies;
       // Every Swallow is a Death by Swallowing, so one number counts both.
       console.log(
-        `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations} ` +
-          `(of which drunk dry ${drunkDry}), Swallowing ${swallows} (= Swallows); ` +
-          `drinks ${drinks}`,
+        `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations}, ` +
+          `Swallowing ${swallows} (= Swallows)`,
       );
       for (const founding of run.foundings) {
         const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
@@ -535,7 +534,7 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
-    printFeedingShares(runs);
+    printSwallowedShare(runs);
     const measures = activityMeasures(runs, options);
     printActivity(measures);
     printTrajectories(runs, ticks, options);
@@ -603,7 +602,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.power);
   line(success.runaways);
   line(success.otherRates);
-  line(success.feeding);
+  line(success.swallowers);
   line(success.roles);
   line(success.sharedLabels);
   line(success.sizeEndings);
@@ -651,7 +650,7 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
       .map(
         ({ name, niche }) =>
           `${name}: ${niche.label} (${niche.closeness.toFixed(1)}; ` +
-          `swallowed ${percentOf(niche.swallowedShare)}, drunk ${percentOf(niche.drunkShare)})`,
+          `swallowed ${percentOf(niche.swallowedShare)})`,
       )
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
@@ -772,18 +771,12 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     }
     return percent(killKept, killKept + carcassKept);
   });
-  // Meat kept: every Carcass Mouthful, a kill's included, and every Swallow and drink.
-  const meatKept = (r: RunResult): number =>
-    r.tallies.carcassKept + r.tallies.swallowKept + r.tallies.drinkKept;
+  // Meat kept: every Carcass Mouthful, a kill's included, and every Swallow.
+  const meatKept = (r: RunResult): number => r.tallies.carcassKept + r.tallies.swallowKept;
   add("Swallowing", "Swallows", "per minute", (r) => r.tallies.swallows / minutes);
   add("Swallowing", "Energy from Swallowing", "% of meat kept", (r) =>
     percent(r.tallies.swallowKept, meatKept(r)),
   );
-  add("Drinking", "drinks", "per minute", (r) => r.tallies.drinks / minutes);
-  add("Drinking", "Energy from drinking", "% of meat kept", (r) =>
-    percent(r.tallies.drinkKept, meatKept(r)),
-  );
-  add("Drinking", "drunk dry", "% of Deaths", (r) => percent(r.tallies.drunkDry, deaths(r)));
   add(
     "Fertile Ground",
     "Fertile Ground left",
@@ -816,27 +809,23 @@ function percentOf(share: number): string {
 }
 
 /**
- * The highest shares of what a living Species kept that it swallowed and that it drank, over the
- * runs at one rate, naming the Species and seed: how near any comes to living by Swallowing or
- * Drinking alone.
+ * The highest share of what a living Species kept that it swallowed, over the runs at one rate,
+ * naming the Species and seed: how near any comes to living by Swallowing alone.
  */
-function printFeedingShares(runs: readonly RunResult[]): void {
+function printSwallowedShare(runs: readonly RunResult[]): void {
   const niches = runs.flatMap((run) =>
     nichesAtEnd(run.species).map((entry) => ({ seed: run.seed, ...entry })),
   );
-  const highest = (share: (niche: Niche) => number): string => {
-    const top = niches.reduce<(typeof niches)[number] | null>(
-      (best, entry) => (best === null || share(entry.niche) > share(best.niche) ? entry : best),
-      null,
-    );
-    return top === null
-      ? "none"
-      : `${(100 * share(top.niche)).toFixed(1)}% (seed ${top.seed} ${top.name})`;
-  };
-  console.log(
-    `  Highest shares a living Species kept: swallowed ${highest((n) => n.swallowedShare)}, ` +
-      `drunk ${highest((n) => n.drunkShare)}`,
+  const top = niches.reduce<(typeof niches)[number] | null>(
+    (best, entry) =>
+      best === null || entry.niche.swallowedShare > best.niche.swallowedShare ? entry : best,
+    null,
   );
+  const highest =
+    top === null
+      ? "none"
+      : `${(100 * top.niche.swallowedShare).toFixed(1)}% (seed ${top.seed} ${top.name})`;
+  console.log(`  Highest share a living Species kept: swallowed ${highest}`);
 }
 
 /** Each activity measure: the mean over the runs, with its lowest and highest run. */

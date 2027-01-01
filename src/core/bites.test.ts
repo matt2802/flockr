@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   createWorld,
   massLawsOf,
+  physiqueOf,
+  PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   type BoidPlacement,
@@ -62,8 +64,7 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Bite takes its full strength.
-    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
-    genome: { ...SLOW, toughnessRating: 0, feedingStyle: 1, ...genome },
+    genome: { ...SLOW, toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -141,6 +142,28 @@ describe("Bites", () => {
     // The prey's only Energy lost is what it spent healing, and the carnivore gains none.
     expect(preyEnergy).toBeCloseTo(-5 * healingEnergyPerTick, 9);
     expect(biterEnergy).toBe(0);
+  });
+
+  it("a Bite takes Health and no Energy, and puts nothing in the biter's Gut", () => {
+    const victim = placed(PREY, 500, 500, HARMLESS);
+    const carnivore = { ...PLAIN_CARNIVORE_SEED, ...SLOW };
+    const [prey, biter] = boidsAfter(
+      { ...roomy, boids: [victim, placed(BITER, 494, 500, carnivore)] },
+      1,
+    );
+    // The same prey with its biter out of reach.
+    const [twin] = boidsAfter({ ...roomy, boids: [victim, placed(BITER, 100, 100, carnivore)] }, 1);
+    const { maxHealth, healthHealedPerTick, healingEnergyPerTick } = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      toughnessRating: 0,
+    });
+    // Into no Toughness, a Bite wounds by the whole of the biter's Bite.
+    const wound = physiqueOf(PLAIN_CARNIVORE_SEED).bite;
+
+    expect(prey?.health).toBeCloseTo(maxHealth - wound + healthHealedPerTick, 9);
+    // The only Energy it is short of its twin is what it spent healing the wound.
+    expect(prey?.energy).toBeCloseTo((twin?.energy ?? NaN) - healingEnergyPerTick, 9);
+    expect(biter?.gut).toBe(0);
   });
 
   it("two Boids Biting one target wound it twice as fast as one", () => {

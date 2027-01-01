@@ -1,4 +1,4 @@
-import { drinkShareOf, type Genome } from "./genome";
+import type { Genome } from "./genome";
 import { physiqueOf, type RatingName } from "./ratings";
 import {
   CARCASS_ENERGY_PER_MASS,
@@ -6,7 +6,6 @@ import {
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
   DIGESTION_PER_UPKEEP,
-  DRINK_PER_DIGESTION,
   EATING_TIME_FIXED_SHARE,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
@@ -200,20 +199,6 @@ export function gutCapacityOf(mass: number): number {
 /** The most Energy Digestion moves from the Gut of a Boid of `mass` into its Energy each tick. */
 export function digestionEnergyPerTickOf(mass: number): number {
   return DIGESTION_ENERGY_PER_MASS * mass ** DIGESTION_MASS_EXPONENT;
-}
-
-/** What a drink-end Bite of a plain Bite drinks per tick from a Boid of no Toughness. */
-const PLAIN_DRINK = DRINK_PER_DIGESTION * digestionEnergyPerTickOf(1);
-
-/**
- * The Energy a Bite asks to drink before its victim's Energy caps it:
- * drinkShareOf(style) × through × DRINK_PER_DIGESTION × a Mass-1 Boid's Digestion per tick.
- * `through` is what got past the victim's Toughness (`woundOf`): 1 for a plain Bite into no
- * Toughness. A drink is counted in Digestion, not in the Bite's Health, so a drinker's trickle stays
- * in step with what Boids eat however Bites are tuned (ADR 0013).
- */
-export function drinkOf(through: number, feedingStyle: number): number {
-  return drinkShareOf(feedingStyle) * (through / PLAIN_PHYSIQUE.bite) * PLAIN_DRINK;
 }
 
 /**

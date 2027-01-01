@@ -42,12 +42,6 @@ export interface WayDesign {
 /** The Worlds a way's `needed` is counted out of: 5 Landscapes × 5 Random Seeds. */
 const WORLDS = 25;
 
-/**
- * The plain carnivore near the kill end of Feeding style: every carnivore design starts from it, so
- * that none of them drinks its living.
- */
-const KILLER_SEED: Genome = { ...PLAIN_CARNIVORE_SEED, feedingStyle: 0.95 };
-
 /** The Ratings a design sets; its Stamina Rating stays a plain Boid's. */
 function ratings(
   sprintRating: number,
@@ -91,7 +85,7 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
   },
   scavenger: {
     seed: {
-      ...KILLER_SEED,
+      ...PLAIN_CARNIVORE_SEED,
       ...ratings(9, 13, 6, 10),
       size: 4,
       carcassAttitude: 3,
@@ -104,7 +98,7 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
   },
   swallower: {
     seed: {
-      ...KILLER_SEED,
+      ...PLAIN_CARNIVORE_SEED,
       ...ratings(9, 12, 5, 10),
       size: 10,
       smallerAttitude: 1.5,
@@ -117,7 +111,7 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
   },
   "pack hunter": {
     seed: {
-      ...KILLER_SEED,
+      ...PLAIN_CARNIVORE_SEED,
       ...ratings(11, 8, 14, 10),
       size: 5,
       herding: 2.5,
@@ -130,7 +124,7 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
     needed: 12,
   },
   "solo hunter": {
-    seed: KILLER_SEED,
+    seed: PLAIN_CARNIVORE_SEED,
     fits: (niche) => niche.role === "hunter",
     needed: 13,
   },

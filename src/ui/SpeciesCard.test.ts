@@ -56,7 +56,7 @@ function storyWith(overrides: Partial<SpeciesStory> = {}): SpeciesStory {
 }
 
 function sharesOf(given: Partial<Record<FoodSource, number>>): Record<FoodSource, number> {
-  return { food: 0, kills: 0, carcasses: 0, swallows: 0, drinks: 0, ...given };
+  return { food: 0, kills: 0, carcasses: 0, swallows: 0, ...given };
 }
 
 function cardWith(overrides: Partial<ComponentProps<typeof SpeciesCard>> = {}) {
@@ -125,7 +125,7 @@ describe("the Species Card", () => {
       story: storyWith({
         traits: FAST_AND_FRAGILE,
         label: "pack hunter",
-        foodShares: sharesOf({ kills: 0.61, carcasses: 0.27, drinks: 0.12 }),
+        foodShares: sharesOf({ kills: 0.61, carcasses: 0.39 }),
         hunts: [1],
         trend: "growing",
       }),
@@ -135,7 +135,7 @@ describe("the Species Card", () => {
       "Pack hunter",
       "Very fast · Strong bite · Fragile",
       "Speed 16 Bite 15 Sight 10 Stamina 10 Toughness 5 Size 10",
-      "Kills 61% Carcasses 27% Drinks 12%",
+      "Kills 61% Carcasses 39%",
       "Hunts Stout Marrow",
       "Hunted by Nothing",
     ];

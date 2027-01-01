@@ -43,8 +43,8 @@ export function speciesStartingWith(count: (carnivore: boolean) => number) {
 }
 
 /**
- * Energy a Species kept from Boids it killed: from the Carcasses of its kills, whether Bitten to
- * Death or drunk dry, and from the Boids it swallowed. Not what it drank from Boids still living.
+ * Energy a Species kept from Boids it killed: from the Carcasses of its kills, and from the Boids it
+ * swallowed.
  */
 export function keptFromKills(meat: MeatTally): number {
   return meat.killKept + meat.swallowKept;
@@ -54,8 +54,7 @@ export function keptFromKills(meat: MeatTally): number {
  * The kill test, for one Random Seed. The default World's carnivore Seed, alone among 40 Spawned
  * herbivores with no Food, starts at 0.99 × its Reproduction Energy. It is true at the first tick,
  * within 1,500, at which both hold: its Energy rose; and its Species' Food Web shows
- * `keptFromKills` > 0. A drink from a Boid it never kills doesn't count, so the carnivore Seed's
- * Feeding style, between drinking and killing, can't pass it without a kill.
+ * `keptFromKills` > 0.
  */
 export function carnivoreGainsFromAKill(randomSeed: number): boolean {
   // In a World with no Food, a carnivore with any herbivore Diet left can't gain Energy any other

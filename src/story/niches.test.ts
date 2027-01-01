@@ -15,7 +15,6 @@ function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
     killKept: 0,
     carcassKept: 0,
     swallowKept: 0,
-    drinkKept: 0,
     kills: 0,
     packKills: 0,
     ...given,
@@ -39,15 +38,13 @@ describe("Niches", () => {
     expect(role({ killKept: 40, foodKept: 30, kills: 4, packKills: 2 })).toBe("pack hunter");
     expect(role({ foodKept: 30, carcassKept: 40, killKept: 30 })).toBe("scavenger");
     expect(role({ foodKept: 30, swallowKept: 40, killKept: 30 })).toBe("swallower");
-    expect(role({ foodKept: 30, drinkKept: 40, killKept: 30 })).toBe("drinker");
   });
 
-  it("a tie goes to the earlier of Food, kills, Carcasses, Swallowing and Drinking", () => {
+  it("a tie goes to the earlier of Food, kills, Carcasses and Swallowing", () => {
     const role = (given: Partial<RecentFoodWeb>) => nicheOf(recent(given), average)?.role;
     expect(role({ foodKept: 50, killKept: 50 })).toBe("grazer");
     expect(role({ killKept: 50, carcassKept: 50 })).toBe("hunter");
     expect(role({ carcassKept: 50, swallowKept: 50 })).toBe("scavenger");
-    expect(role({ swallowKept: 50, drinkKept: 50 })).toBe("swallower");
   });
 
   it("a hunter is a pack hunter only when at least half its kills are shared", () => {
@@ -84,20 +81,17 @@ describe("Niches", () => {
       foodKept: 100,
       killKept: 40,
       carcassKept: 30,
-      swallowKept: 20,
-      drinkKept: 10,
+      swallowKept: 30,
     });
 
     expect(foodSharesOf(mixed)).toEqual({
       food: 0.5,
       kills: 0.2,
       carcasses: 0.15,
-      swallows: 0.1,
-      drinks: 0.05,
+      swallows: 0.15,
     });
     const niche = nicheOf(mixed, average);
-    expect(niche?.swallowedShare).toBe(0.1);
-    expect(niche?.drunkShare).toBe(0.05);
+    expect(niche?.swallowedShare).toBe(0.15);
   });
 
   describe("movement words", () => {
@@ -109,7 +103,6 @@ describe("Niches", () => {
     it("movement words go to Species that live on live Boids, and to no others", () => {
       const ambusher = { ...average, cruiseSpeed: 0.4, staminaRating: 8 };
       expect(nicheOf(recent({ killKept: 1 }), ambusher)?.label).toBe("ambush hunter");
-      expect(nicheOf(recent({ drinkKept: 1 }), ambusher)?.label).toBe("ambush drinker");
       expect(nicheOf(recent({ swallowKept: 1 }), { ...ambusher, mass: 3 })?.label).toBe(
         "large ambush swallower",
       );
@@ -329,7 +322,6 @@ describe("Niches", () => {
             killKept: 5,
             carcassKept: 1,
             swallowKept: 1,
-            drinkKept: 0.5,
             kills: 2,
             packKills: 1,
           },
@@ -346,7 +338,6 @@ describe("Niches", () => {
             killKept: 9,
             carcassKept: 4,
             swallowKept: 4,
-            drinkKept: 3,
             kills: 5,
             packKills: 2,
           },
@@ -355,7 +346,6 @@ describe("Niches", () => {
             killKept: 3,
             carcassKept: 0,
             swallowKept: 3,
-            drinkKept: 0,
             kills: 1,
             packKills: 0,
           },
@@ -371,7 +361,6 @@ describe("Niches", () => {
       killKept: 7,
       carcassKept: 3,
       swallowKept: 6,
-      drinkKept: 2.5,
       kills: 4,
       packKills: 1,
     });

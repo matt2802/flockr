@@ -4,7 +4,6 @@ import {
   CARNIVORE_DIET_THRESHOLD,
   DEFAULT_SEED,
   DIET_CURVE_EXPONENT,
-  FEEDING_STYLE_CURVE_EXPONENT,
   TRAIT_BOUNDS,
 } from "./tunables";
 
@@ -30,7 +29,7 @@ export const TRAIT_NAMES = [
   "sightShape",
   /**
    * The Bite Rating: how much the Boid's Bite does per tick to a Boid it Bites, before the target's
-   * Toughness cuts it and Feeding style splits it into Health taken and Energy drunk (ADR 0013).
+   * Toughness cuts it down to the Health it takes.
    */
   "biteRating",
   /**
@@ -67,11 +66,6 @@ export const TRAIT_NAMES = [
    * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
    */
   "diet",
-  /**
-   * Feeding style: how a Bite splits, after Toughness, between drinking the victim's Energy (0)
-   * and taking its Health (1). Free, outside Power.
-   */
-  "feedingStyle",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
   // like a Flocking Rule weight.
   /**
@@ -227,16 +221,6 @@ export function foodShareOf(diet: number): number {
 /** The share of a Carcass's Energy a Boid of this Diet keeps: all of it for a pure carnivore. */
 export function carcassShareOf(diet: number): number {
   return diet ** DIET_CURVE_EXPONENT;
-}
-
-/** The share of a Bite, once Toughness has cut it, that wounds: all of it at the kill end. */
-export function killShareOf(feedingStyle: number): number {
-  return feedingStyle ** FEEDING_STYLE_CURVE_EXPONENT;
-}
-
-/** The share of a Bite, once Toughness has cut it, that drinks: all of it at the drink end. */
-export function drinkShareOf(feedingStyle: number): number {
-  return (1 - feedingStyle) ** FEEDING_STYLE_CURVE_EXPONENT;
 }
 
 /**

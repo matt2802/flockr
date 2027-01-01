@@ -155,11 +155,9 @@ describe("the default World", () => {
   // x64 (#105) decided it. The bar is a third of forty seeds: as far below the rate as half of ten
   // was below the 70% before, to leave room for seed luck, while a carnivore that kills in a quarter
   // of seeds, about 10 of the 40, falls short of it. A kill is now eaten as a Carcass from the next
-  // Tick, and a gain counts only Energy from Boids it killed, by Bites, by drinking dry or by
-  // Swallowing (`carnivoreGainsFromAKill`), never a drink from a Boid it leaves alive: the carnivore
-  // Seed starts between drinking and killing, and drinks would pass it without a kill. So its rate
-  // isn't like for like with stage 3's 49 of 100. After the stage 4 retune it gains in 20 of the 40
-  // on arm64 and 18 on x64 (#105).
+  // Tick, and a gain counts only Energy from Boids it killed, by Bites or by Swallowing
+  // (`carnivoreGainsFromAKill`). So its rate isn't like for like with stage 3's 49 of 100. After the
+  // stage 4 retune it gained in 20 of the 40 on arm64 and 18 on x64 (#105).
   it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least a third of forty Random Seeds", () => {
     const randomSeeds = Array.from({ length: 40 }, (_, index) => index + 1);
     const gaining = randomSeeds.filter(carnivoreGainsFromAKill);
