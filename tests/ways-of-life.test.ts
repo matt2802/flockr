@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { landscapeConditions, physiqueOf, PLAIN_HERBIVORE_SEED } from "../src/core";
 import type { Niche } from "../src/story";
+import { numbersOf } from "../scripts/args";
 import {
+  judgeLineage,
   judgeViability,
   lineageOf,
   runViability,
@@ -112,11 +114,61 @@ describe("a viability run", () => {
     expect(lineageOf(species, 1).map((s) => s.id)).toEqual([1, 2, 4]);
   });
 
+  // Species 2 descends from 0, the designed one; Species 1 is outside its lineage.
+  const species = (descendantPopulation: number) => [
+    { id: 0, parentSpeciesId: null, population: 0 },
+    { id: 1, parentSpeciesId: null, population: 30 },
+    { id: 2, parentSpeciesId: 0, population: descendantPopulation },
+  ];
+  const storyOf = (id: number, role: Niche["role"]) =>
+    [id, { niche: niche({ role }), label: role }] as const;
+
+  it("a fitting label on a living Species of the lineage makes the way viable", () => {
+    const stories = new Map([storyOf(1, "grazer"), storyOf(2, "hunter")]);
+
+    expect(judgeLineage("solo hunter", species(12), 0, stories)).toEqual({
+      viable: true,
+      lineagePopulation: 12,
+      lineageLabels: ["hunter"],
+    });
+  });
+
+  it("a fitting label outside the lineage doesn't make the way viable", () => {
+    const stories = new Map([storyOf(1, "hunter"), storyOf(2, "grazer")]);
+
+    expect(judgeLineage("solo hunter", species(12), 0, stories).viable).toBe(false);
+  });
+
+  it("a fitting label on an Extinct Species doesn't make the way viable", () => {
+    const stories = new Map([storyOf(0, "hunter"), storyOf(2, "hunter")]);
+
+    expect(judgeLineage("solo hunter", species(0), 0, stories)).toEqual({
+      viable: false,
+      lineagePopulation: 0,
+      lineageLabels: [],
+    });
+  });
+
   it("a short run ends with the lineage counted and its labels read", () => {
     const result = runViability(classic, 1, "solo hunter", 600);
 
     expect(result.lineagePopulation).toBeGreaterThan(0);
     expect(result.lineageLabels.length).toBeGreaterThan(0);
     expect(result.fewestBoids).toBeGreaterThan(0);
+  });
+});
+
+describe("a harness run's number flags", () => {
+  it("reads the comma-separated numbers, or the fallback when the flag is left out", () => {
+    expect(numbersOf(["--seeds", "6,7"], "seeds", [1])).toEqual([6, 7]);
+    expect(numbersOf([], "seeds", [1])).toEqual([1]);
+  });
+
+  it("returns an error for a value that isn't a finite number", () => {
+    expect(numbersOf(["--ticks", "abc"], "ticks", [1])).toEqual({
+      error: '--ticks takes finite numbers, not "abc".',
+    });
+    expect(numbersOf(["--seeds", "1,x"], "seeds", [1])).toHaveProperty("error");
+    expect(numbersOf(["--seeds", "Infinity"], "seeds", [1])).toHaveProperty("error");
   });
 });

@@ -15,8 +15,8 @@ import {
   type SpeciesDefinition,
   type SpeciesSnapshot,
 } from "../src/core";
-import { createStoryTracker, STORY_RULES, type Niche } from "../src/story";
-import type { Condition } from "./balanceBar";
+import { createStoryTracker, STORY_RULES, type Niche, type SpeciesStory } from "../src/story";
+import { ancestryOf, type Condition } from "./balanceBar";
 
 export const WAYS_OF_LIFE = [
   "darter",
@@ -173,10 +173,8 @@ export function lineageOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSpe
   species: readonly Member[],
   rootId: number,
 ): Member[] {
-  const parents = new Map(species.map(({ id, parentSpeciesId }) => [id, parentSpeciesId]));
-  const descends = (id: number | null): boolean =>
-    id !== null && (id === rootId || descends(parents.get(id) ?? null));
-  return species.filter(({ id }) => descends(id));
+  const ancestry = ancestryOf(species);
+  return species.filter((entry) => ancestry(entry).some(({ id }) => id === rootId));
 }
 
 export interface ViabilityRun {
@@ -189,6 +187,23 @@ export interface ViabilityRun {
   readonly lineageLabels: readonly string[];
   /** The fewest Boids at any reading. */
   readonly fewestBoids: number;
+}
+
+/** How the lineage of the designed Species `rootId` ended, and whether that makes `way` viable. */
+export function judgeLineage(
+  way: WayOfLife,
+  species: readonly Pick<SpeciesSnapshot, "id" | "parentSpeciesId" | "population">[],
+  rootId: number,
+  stories: ReadonlyMap<number, Pick<SpeciesStory, "niche" | "label">>,
+): Pick<ViabilityRun, "viable" | "lineagePopulation" | "lineageLabels"> {
+  const living = lineageOf(species, rootId).filter(({ population }) => population > 0);
+  const lived = living.flatMap(({ id }) => stories.get(id) ?? []);
+  const { fits } = WAY_DESIGNS[way];
+  return {
+    viable: lived.some(({ niche }) => niche !== null && fits(niche)),
+    lineagePopulation: living.reduce((total, { population }) => total + population, 0),
+    lineageLabels: lived.map(({ label }) => label),
+  };
 }
 
 export function runViability(
@@ -212,18 +227,12 @@ export function runViability(
     fewestBoids = Math.min(fewestBoids, end.boids.length);
   }
 
-  const stories = tracker.stories();
-  const lineage = lineageOf(end.species, replacedId(conditions.species ?? [], way));
-  const living = lineage.filter(({ population }) => population > 0);
-  const lived = living.flatMap(({ id }) => stories.get(id) ?? []);
-  const { fits } = WAY_DESIGNS[way];
+  const rootId = replacedId(conditions.species ?? [], way);
   return {
     way,
     landscape: landscape.name,
     seed: randomSeed,
-    viable: lived.some(({ niche }) => niche !== null && fits(niche)),
-    lineagePopulation: living.reduce((total, { population }) => total + population, 0),
-    lineageLabels: lived.map(({ label }) => label),
+    ...judgeLineage(way, end.species, rootId, tracker.stories()),
     fewestBoids,
   };
 }

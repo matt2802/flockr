@@ -5,7 +5,7 @@
 // differ from seed to seed, and the harness reports them without judging them. Beside it sit the
 // rest of the success criteria, Power and Runaway Traits among them, reported but not required.
 
-import { CARNIVORE_DIET_THRESHOLD } from "../src/core";
+import { CARNIVORE_DIET_THRESHOLD, type SpeciesSnapshot } from "../src/core";
 import { BAR_NAMES, NICHE_ROLES, type BarName, type Bars, type Niche } from "../src/story";
 import type { Runaway } from "./runaways";
 
@@ -712,18 +712,27 @@ export function familyEndings(species: readonly SpeciesEnding[]): FamilyEnding[]
     .filter((ending) => ending.species.length > 0);
 }
 
-/** Finds the root Species of a Species' Family by following what each Species split from. */
+/** Finds the root Species of a Species' Family. */
 function rootOf(species: readonly SpeciesEnding[]): (entry: SpeciesEnding) => SpeciesEnding {
+  const ancestry = ancestryOf(species);
+  return (entry) => ancestry(entry).at(-1) ?? entry;
+}
+
+/** Finds a Species and those it descends from, by following what each split from: its root last. */
+export function ancestryOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSpeciesId">>(
+  species: readonly Member[],
+): (entry: Member) => Member[] {
   const byId = new Map(species.map((entry) => [entry.id, entry]));
   return (entry) => {
-    let root = entry;
+    const chain = [entry];
     // A Species is always founded after the one it split from, so this never loops.
-    while (root.parentSpeciesId !== null) {
-      const parent = byId.get(root.parentSpeciesId);
+    for (let id = entry.parentSpeciesId; id !== null;) {
+      const parent = byId.get(id);
       if (parent === undefined) break;
-      root = parent;
+      chain.push(parent);
+      id = parent.parentSpeciesId;
     }
-    return root;
+    return chain;
   };
 }
 
