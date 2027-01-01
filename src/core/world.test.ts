@@ -6,6 +6,7 @@ import {
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   SPECIATION_CHECK_TICKS,
+  type Genome,
   type World,
   type WorldSnapshot,
 } from ".";
@@ -83,8 +84,8 @@ describe("World", () => {
       playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });
-    const hunter = {
-      diet: 1,
+    const hunter: Partial<Genome> = {
+      diet: "carnivore",
       smallerAttitude: 3,
       biteRating: ratingOf("biteRating", 2),
       smallFoodAttitude: 0,

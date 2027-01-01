@@ -2,7 +2,7 @@
 // stand out.
 
 import { PLAIN_HERBIVORE_SEED, TRAIT_BOUNDS } from "../core";
-import type { Genome } from "../core";
+import type { Traits } from "../core";
 
 /** The bars, in the order they are always shown. */
 export const BAR_NAMES = ["speed", "bite", "sight", "stamina", "toughness", "size"] as const;
@@ -50,8 +50,8 @@ function sizeBarOf(size: number): number {
     : PLAIN_BAR + (TOP_BAR - PLAIN_BAR) * (Math.log(size / plain) / Math.log(max / plain));
 }
 
-/** The bars of a Genome, or of the average Traits of a Species' Boids. */
-export function barsOf(traits: Genome): Bars {
+/** The bars of a Boid's Traits, or of the average Traits of a Species' Boids. */
+export function barsOf(traits: Traits): Bars {
   return {
     speed: traits.sprintRating,
     bite: traits.biteRating,

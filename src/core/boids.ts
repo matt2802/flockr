@@ -1,5 +1,12 @@
 import { growFloat64, growInt32, growUint8 } from "./buffers";
-import { readGenome, TRAIT_COUNT, TRAIT_INDEX, writeGenome, type Genome } from "./genome";
+import {
+  readGenome,
+  TRAIT_COUNT,
+  TRAIT_INDEX,
+  writeTraits,
+  type Diet,
+  type Genome,
+} from "./genome";
 import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
 import type { MovingBoids } from "./movement";
 import { powerOfTraits, quantityOf, sightConeWidthOf, sightRangeOf } from "./ratings";
@@ -34,8 +41,10 @@ export interface PhysiqueCache {
 export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   count: number;
   species: Int32Array;
-  /** Each Boid's Genome: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
+  /** Each Boid's Traits: TRAIT_COUNT values per Boid, in TRAIT_NAMES order. */
   traits: Float64Array;
+  /** 1 for each carnivore, 0 for each herbivore: its Genome's Diet, which is its Species'. */
+  carnivore: Uint8Array;
   energy: Float64Array;
   // What each Boid's Ratings give, cached per Boid: `PhysiqueCache` says what each holds.
   sprintSpeed: Float64Array;
@@ -78,8 +87,8 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   nextFleeing: Uint8Array;
   healthHealedPerTick: Float64Array;
   /**
-   * The Energy each Boid has eaten and not yet digested, already scaled by its Diet (ADR 0005). It
-   * holds up to the Boid's Gut capacity, in proportion to its Mass.
+   * The Energy each Boid has eaten and not yet digested (ADR 0005). It holds up to the Boid's
+   * Gut capacity, in proportion to its Mass.
    */
   gut: Float64Array;
   /**
@@ -121,6 +130,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     count: 0,
     species: new Int32Array(capacity),
     traits: new Float64Array(capacity * TRAIT_COUNT),
+    carnivore: new Uint8Array(capacity),
     energy: new Float64Array(capacity),
     sprintSpeed: new Float64Array(capacity),
     staminaTicks: new Float64Array(capacity),
@@ -178,8 +188,17 @@ export function addBoid(
   headingRadians: number,
   health?: number,
 ): void {
-  const i = appendBoid(boids, speciesId, energy ?? 0, x, y, headingRadians, 0);
-  writeGenome(boids.traits, i * TRAIT_COUNT, genome);
+  const i = appendBoid(
+    boids,
+    speciesId,
+    genome.diet === "carnivore",
+    energy ?? 0,
+    x,
+    y,
+    headingRadians,
+    0,
+  );
+  writeTraits(boids.traits, i * TRAIT_COUNT, genome);
   deriveFromGenome(boids, i);
   if (energy === undefined) boids.energy[i] = reproductionEnergyOf(boids.mass[i] ?? 0) / 2;
   if (health !== undefined) boids.health[i] = Math.min(health, boids.health[i] ?? 0);
@@ -231,6 +250,7 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
 export function appendBoid(
   boids: BoidBuffers,
   speciesId: number,
+  carnivore: boolean,
   energy: number,
   x: number,
   y: number,
@@ -241,6 +261,7 @@ export function appendBoid(
     const capacity = boids.x.length * 2;
     boids.species = growInt32(boids.species, capacity);
     boids.traits = growFloat64(boids.traits, capacity * TRAIT_COUNT);
+    boids.carnivore = growUint8(boids.carnivore, capacity);
     boids.energy = growFloat64(boids.energy, capacity);
     boids.sprintSpeed = growFloat64(boids.sprintSpeed, capacity);
     boids.staminaTicks = growFloat64(boids.staminaTicks, capacity);
@@ -282,6 +303,7 @@ export function appendBoid(
   }
   const i = boids.count;
   boids.species[i] = speciesId;
+  boids.carnivore[i] = carnivore ? 1 : 0;
   boids.energy[i] = energy;
   // Every Boid starts with nothing in its Gut, a Child included: its parent keeps its own.
   boids.gut[i] = 0;
@@ -314,6 +336,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     if (!keep(i)) continue;
     boids.species[kept] = boids.species[i] ?? 0;
     boids.traits.copyWithin(kept * TRAIT_COUNT, i * TRAIT_COUNT, (i + 1) * TRAIT_COUNT);
+    boids.carnivore[kept] = boids.carnivore[i] ?? 0;
     boids.energy[kept] = boids.energy[i] ?? 0;
     boids.sprintSpeed[kept] = boids.sprintSpeed[i] ?? 0;
     boids.staminaTicks[kept] = boids.staminaTicks[i] ?? 0;
@@ -353,6 +376,11 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
   boids.genomes.length = kept;
 }
 
+/** Boid `index`'s Diet. */
+export function dietOf(boids: Pick<BoidBuffers, "carnivore">, index: number): Diet {
+  return boids.carnivore[index] === 1 ? "carnivore" : "herbivore";
+}
+
 /**
  * Boid `index`'s Genome as the snapshot and Speciation give it out: made the first time it is asked
  * for, then reused for as long as the Boid lives, since its Genome never changes.
@@ -360,7 +388,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
 export function genomeOf(boids: BoidBuffers, index: number): Genome {
   let genome = boids.genomes[index];
   if (genome === undefined) {
-    genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT));
+    genome = Object.freeze(readGenome(boids.traits, index * TRAIT_COUNT, dietOf(boids, index)));
     boids.genomes[index] = genome;
   }
   return genome;

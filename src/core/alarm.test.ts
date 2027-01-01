@@ -22,7 +22,7 @@ const roomy = {
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
   species: [
     { name: "Herd", colour: "#7fd4ff" },
-    { name: "Hunters", colour: "#ff7f7f" },
+    { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 

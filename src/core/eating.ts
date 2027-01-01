@@ -1,7 +1,7 @@
 import type { WorldBounds } from "./bounds";
 import { growFloat64, growInt32 } from "./buffers";
 import type { CarcassSupply } from "./carcasses";
-import { carcassShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, hasRoomFor, type GutStores } from "./gut";
 import { heldTicksOf, mouthfulOf } from "./mass";
 import { tallyFoodKept, tallyMeatKept, type FoodWebTally, type MouthfulTally } from "./tallies";
@@ -94,8 +94,6 @@ export interface MouthfulLedger {
   target: Int32Array;
   /** The Energy each eater asks to take from its target. */
   asked: Float64Array;
-  /** The part of what it takes that each eater keeps, by its Diet. */
-  share: Float64Array;
   /** Per target: the Energy all its eaters ask for together this tick. */
   askedByTarget: Float64Array;
 }
@@ -106,22 +104,20 @@ export function createMouthfulLedger(): MouthfulLedger {
     eater: new Int32Array(MIN_LEDGER_CAPACITY),
     target: new Int32Array(MIN_LEDGER_CAPACITY),
     asked: new Float64Array(MIN_LEDGER_CAPACITY),
-    share: new Float64Array(MIN_LEDGER_CAPACITY),
     askedByTarget: new Float64Array(MIN_LEDGER_CAPACITY),
   };
 }
 
 /**
- * Writes down that Boid `i` takes a Mouthful of something holding `left` Energy, keeping `share` of
- * it by its Diet: as much as `mouthfulAskedOf` allows. Returns where in the ledger it is written,
- * for the caller to write down what it is taken from, or -1 if the Boid takes none.
+ * Writes down that Boid `i` takes a Mouthful of something holding `left` Energy: as much as
+ * `mouthfulAskedOf` allows. Returns where in the ledger it is written, for the caller to write down
+ * what it is taken from, or -1 if the Boid takes none.
  */
 function askForMouthful(
   ledger: MouthfulLedger,
   eaters: MouthfulEaters,
   i: number,
   left: number,
-  share: number,
 ): number {
   const asked = mouthfulAskedOf(eaters, i, left);
   if (!(asked > 0)) return -1;
@@ -130,33 +126,29 @@ function askForMouthful(
     ledger.eater = growInt32(ledger.eater, capacity);
     ledger.target = growInt32(ledger.target, capacity);
     ledger.asked = growFloat64(ledger.asked, capacity);
-    ledger.share = growFloat64(ledger.share, capacity);
   }
   const m = ledger.count++;
   ledger.eater[m] = i;
   ledger.asked[m] = asked;
-  ledger.share[m] = share;
   return m;
 }
 
 /**
- * Boid `i` takes a Mouthful of `taken` Energy, keeping `share` of it by its Diet: what it keeps
- * goes into its Gut, and it is held still for the whole fixed part of its Eating Time plus the
- * share of the rest that `taken` is of a whole Mouthful (`heldTicksOf`; ADR 0005, ADR 0011).
- * `foodRichness` is the Food Richness of the Food it is eating, or 0 for a Carcass. Returns what
- * it kept.
+ * Boid `i` takes a Mouthful of `taken` Energy, which goes into its Gut, and it is held still for
+ * the whole fixed part of its Eating Time plus the share of the rest that `taken` is of a whole
+ * Mouthful (`heldTicksOf`; ADR 0005, ADR 0011). `foodRichness` is the Food Richness of the Food it
+ * is eating, or 0 for a Carcass. Returns what it kept.
  */
 function takeMouthful(
   eaters: MouthfulEaters,
   i: number,
   taken: number,
-  share: number,
   foodRichness: number,
   tally: MouthfulTally,
 ): number {
   tally.mouthfuls++;
   tally.taken += taken;
-  const kept = fillGut(eaters, i, taken * share);
+  const kept = fillGut(eaters, i, taken);
   tally.kept += kept;
   const mass = eaters.mass[i] ?? 0;
   eaters.eatingTicksLeft[i] = heldTicksOf(mass, taken, mouthfulOf(mass));
@@ -167,7 +159,7 @@ function takeMouthful(
 /**
  * The most Energy of a target holding `left` that Boid `i` takes in a Mouthful: a whole Mouthful,
  * in proportion to its Mass, or what is left if that is less. Nothing unless its Gut has room for
- * all of a whole Mouthful, as taken, before its Diet scales it (`hasRoomFor`), so a Sated Boid
+ * all of a whole Mouthful (`hasRoomFor`), so a Sated Boid
  * stops eating, free to flock or flee, until Digestion has made that room (ADR 0005, amended).
  */
 function mouthfulAskedOf(eaters: MouthfulEaters, i: number, left: number): number {
@@ -179,7 +171,7 @@ function mouthfulAskedOf(eaters: MouthfulEaters, i: number, left: number): numbe
 /**
  * Settles every Mouthful written down, then clears the ledger. When a target's eaters ask for more
  * than it holds, what it holds is shared in proportion to what they asked. Each eater's Mouthful
- * goes into its Gut, scaled by its Diet, and holds it still for its Eating Time, or for the part of
+ * goes into its Gut, and holds it still for its Eating Time, or for the part of
  * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
  * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
  * Food (null for Carcasses), `targetSpecies` the Species of Carcasses and `targetKilledBy` the
@@ -202,7 +194,7 @@ function settleMouthfuls(
     // Doubling, like the other ledgers, so a growing Food supply reallocates only now and then.
     ledger.askedByTarget = new Float64Array(Math.max(targetCount, ledger.askedByTarget.length * 2));
   }
-  const { eater, target, asked, share, askedByTarget } = ledger;
+  const { eater, target, asked, askedByTarget } = ledger;
   for (let m = 0; m < ledger.count; m++) askedByTarget[target[m] ?? 0] = 0;
   for (let m = 0; m < ledger.count; m++) {
     const t = target[m] ?? 0;
@@ -218,7 +210,7 @@ function settleMouthfuls(
     const taken = (asked[m] ?? 0) * granted;
     const foodRichness = targetFoodRichness ? (targetFoodRichness[t] ?? 0) : 0;
     const eaterIndex = eater[m] ?? 0;
-    const kept = takeMouthful(eaters, eaterIndex, taken, share[m] ?? 0, foodRichness, tally);
+    const kept = takeMouthful(eaters, eaterIndex, taken, foodRichness, tally);
     const eaterSpecies = eaters.species[eaterIndex] ?? 0;
     if (targetSpecies) {
       const ownKill = targetKilledBy !== null && targetKilledBy[t] === eaterSpecies;
@@ -265,8 +257,6 @@ export interface TargetSource<Supply extends Targets> {
    * target by target, as by Food bands, `nearestReached` also rules out the ones it doesn't chase.
    */
   readonly mayChase: (traits: Float64Array, i: number) => boolean;
-  /** The part of what it takes that a Boid of `diet` keeps: one end of its Diet's curve. */
-  readonly shareOf: (diet: number) => number;
   /**
    * The target that Boid `i` of `eaters` can reach and eats, since it eats one thing at a time: the
    * nearest it touches, the first found if two are as near; -1 if none. Each kind of target says
@@ -288,13 +278,12 @@ export interface TargetSource<Supply extends Targets> {
 }
 
 /**
- * Who eats Carcasses and what they keep of them: a Boid whose Attitude towards Carcasses is to
- * chase, keeping the carnivore end of its Diet's curve. A kill is a Carcass like any other (ADR
- * 0006, amended), so this one rule covers it.
+ * Who eats Carcasses: a Boid whose Attitude towards Carcasses is to chase, which no herbivore's
+ * ever is (`ATTITUDES_HELD_AT_ZERO`). A kill is a Carcass like any other (ADR 0006, amended), so
+ * this one rule covers it.
  */
-export const CARCASS_EATING: Pick<TargetSource<CarcassSupply>, "mayChase" | "shareOf"> = {
+export const CARCASS_EATING: Pick<TargetSource<CarcassSupply>, "mayChase"> = {
   mayChase: (traits, i) => (traits[i * TRAIT_COUNT + TRAIT_INDEX.carcassAttitude] ?? 0) > 0,
-  shareOf: carcassShareOf,
 };
 
 /**
@@ -312,8 +301,8 @@ function mayEat(
 }
 
 /**
- * Every Boid that may eat (`mayEat`) takes a Mouthful of the target it reaches (ADR 0005), keeping
- * its Diet's share of it in its Gut and held still for its Eating Time. A Boid whose Gut has no
+ * Every Boid that may eat (`mayEat`) takes a Mouthful of the target it reaches (ADR 0005) into its
+ * Gut, and is held still for its Eating Time. A Boid whose Gut has no
  * room for a whole Mouthful leaves the target for others. A target lasts until it has all been
  * eaten, and Boids taking more than is left of one share it in proportion to their Mouthfuls, so
  * the order Boids are visited in never changes who gets what. Called in the hot path, so it
@@ -329,14 +318,12 @@ export function eat<Supply extends Targets>(
   web: FoodWebTally,
 ): void {
   if (supply.count === 0) return;
-  const { traits } = eaters;
   const { energy, mouthfuls } = supply;
   for (let i = 0; i < eaters.count; i++) {
     if (!mayEat(eaters, i, source)) continue;
     const target = source.nearestReached(supply, eaters, i, bounds);
     if (target === -1) continue;
-    const share = source.shareOf(traits[i * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
-    const m = askForMouthful(mouthfuls, eaters, i, energy[target] ?? 0, share);
+    const m = askForMouthful(mouthfuls, eaters, i, energy[target] ?? 0);
     if (m !== -1) mouthfuls.target[m] = target;
   }
   if (mouthfuls.count === 0) return;

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CARNIVORE_DIET_THRESHOLD,
-  createWorld,
-  DEFAULT_WORLD,
-  ratingOf,
-  type WorldSnapshot,
-} from ".";
+import { createWorld, DEFAULT_WORLD, ratingOf, type WorldSnapshot } from ".";
 import {
   carnivoreGainsFromAKill,
   isCarnivore,
@@ -34,7 +28,7 @@ const endingOf = oncePerRandomSeed((randomSeed) => {
   const { boids } = world.snapshot();
   return {
     boids: boids.length,
-    carnivores: boids.filter((boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD).length,
+    carnivores: boids.filter((boid) => boid.genome.diet === "carnivore").length,
   };
 });
 
@@ -93,9 +87,7 @@ describe("the default World", () => {
       // The default World's Food Patches and carnivores, with herbivores as small and cheap as a Boid
       // can usefully be in place of its own: easy to catch and worth little, but cheap to keep and
       // quick to breed on little Energy.
-      const hunter = species.find(
-        (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
-      );
+      const hunter = species.find((definition) => definition.seed?.diet === "carnivore");
       if (!hunter) throw new Error("expected the default World to have carnivores");
       const small = {
         name: "Speck",

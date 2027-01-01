@@ -3,7 +3,8 @@ import {
   readGenome,
   TRAIT_COUNT,
   TRAIT_NAMES,
-  writeGenome,
+  writeTraits,
+  type Diet,
   type Genome,
   type TraitName,
   type TraitShares,
@@ -13,7 +14,7 @@ import type { Random } from "./random";
 import { NEWCOMER_JITTER, PLAIN_CARNIVORE_SEED, PLAIN_HERBIVORE_SEED } from "./tunables";
 
 /** What the user picks a new Species' Seed by: near the Plain Seed of a herbivore or a carnivore. */
-export type NewcomerKind = "herbivore" | "carnivore";
+export type NewcomerKind = Diet;
 
 /**
  * A Newcomer's Seed: the Plain Seed of its kind with every Trait jittered by NEWCOMER_JITTER, but
@@ -24,9 +25,9 @@ export function newcomerSeed(kind: NewcomerKind, random: Random): Genome {
   const plain = kind === "carnivore" ? PLAIN_CARNIVORE_SEED : PLAIN_HERBIVORE_SEED;
   const jittered = jitterGenome(plain, newcomerShares(), random);
   const scratch = new Float64Array(TRAIT_COUNT);
-  writeGenome(scratch, 0, jittered);
+  writeTraits(scratch, 0, jittered);
   pullTowardsPower(scratch, 0, 1);
-  return readGenome(scratch, 0);
+  return readGenome(scratch, 0, kind);
 }
 
 /** NEWCOMER_JITTER for every Trait a draw varies, and none for the one it leaves as the Plain Seed has it. */

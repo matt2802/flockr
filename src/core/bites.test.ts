@@ -23,12 +23,13 @@ const roomy = {
   height: 1000,
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Biters", colour: "#ff7f7f" },
+    { name: "Biters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
 // Chases any Boid, whatever its size.
 const HUNTER: Partial<Genome> = {
+  diet: "carnivore",
   smallerAttitude: 5,
   similarAttitude: 5,
   largerAttitude: 5,
@@ -126,7 +127,6 @@ describe("Bites", () => {
       placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1, hungerThreshold: 0 }),
       placed(BITER, 494, 500, {
         ...HUNTER,
-        diet: 1,
         ...bite(1),
         cruiseSpeed: 1,
         hungerThreshold: 0,
@@ -167,7 +167,7 @@ describe("Bites", () => {
   });
 
   it("two Boids Biting one target wound it twice as fast as one", () => {
-    const biter = { ...PACK, diet: 1, ...bite(1) };
+    const biter = { ...PACK, ...bite(1) };
     const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, biter),
@@ -183,7 +183,7 @@ describe("Bites", () => {
   });
 
   it("a tougher Boid loses less Health to the same Bite, with diminishing returns", () => {
-    const biter = placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(3) });
+    const biter = placed(BITER, 494, 500, { ...HUNTER, ...bite(3) });
     const woundAt = (amount: number) =>
       woundsOver([placed(PREY, 500, 500, { ...HARMLESS, ...toughness(amount) }), biter])[0] ?? NaN;
     const [soft, tough, tougher] = [woundAt(0), woundAt(1), woundAt(2)];
@@ -200,11 +200,11 @@ describe("Bites", () => {
     const tough = { ...HARMLESS, ...toughness(2) };
     const [againstWeak] = woundsOver([
       placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
     ]);
     const [againstStrong] = woundsOver([
       placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(3) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(3) }),
     ]);
 
     expect((againstStrong ?? NaN) / (againstWeak ?? NaN)).toBeCloseTo(3, 9);
@@ -213,14 +213,14 @@ describe("Bites", () => {
   it("a very tough grazer: Toughness never makes a Boid immune, even to a Bite weaker than it", () => {
     const [veryTough] = woundsOver([
       placed(PREY, 500, 500, { ...HARMLESS, ...toughness(5) }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(4) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(4) }),
     ]);
 
     expect(veryTough).toBeGreaterThan(0);
   });
 
   it("pack hunters: Bites that each fall short of the target's Toughness add up", () => {
-    const hunter = { ...PACK, diet: 1, ...bite(1.5) };
+    const hunter = { ...PACK, ...bite(1.5) };
     const tough = { ...HARMLESS, ...toughness(2) };
     const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, tough),
@@ -239,7 +239,7 @@ describe("Bites", () => {
   it("several biters overwhelm a tough Boid that a single biter cannot kill", () => {
     // Tough and big, so it heals faster than a lone weak Bite wounds it.
     const fortress = { ...HARMLESS, ...toughness(5), size: 6 };
-    const hunter = { ...PACK, diet: 1, ...bite(0.5) };
+    const hunter = { ...PACK, ...bite(0.5) };
     const survivorsOf = (biters: number) => {
       const world = createWorld({
         ...roomy,
@@ -273,8 +273,8 @@ describe("Bites", () => {
   it("a Bitten Boid Bites its biter back, even when it doesn't chase it", () => {
     // The prey ignores its biter, which it can't even see behind it, and is a herbivore.
     const boids = [
-      placed(PREY, 500, 500, { ...bite(2), diet: 0 }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(PREY, 500, 500, { ...bite(2), diet: "herbivore" }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
     ];
     const [prey, biter] = woundsOver(boids);
 
@@ -283,7 +283,7 @@ describe("Bites", () => {
   });
 
   it("Boids never Bite their own Species", () => {
-    const boids = [placed(PREY, 500, 500, {}), placed(PREY, 494, 500, { ...HUNTER, ...bite(4) })];
+    const boids = [placed(BITER, 500, 500, {}), placed(BITER, 494, 500, { ...HUNTER, ...bite(4) })];
 
     expect(woundsOver(boids)).toEqual([0, 0]);
     expect(energyFromBites(boids)).toEqual([0, 0]);
@@ -293,7 +293,7 @@ describe("Bites", () => {
     // Close behind its prey and chasing it, but a gap away from touching it.
     const [prey, biter] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
-      placed(BITER, 490, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 490, 500, { ...HUNTER, ...bite(1) }),
     ]);
 
     expect(prey).toBe(0);
@@ -303,7 +303,7 @@ describe("Bites", () => {
   it("Boids touching across a wrapping edge Bite", () => {
     const boids = [
       placed(PREY, 2, 500, HARMLESS),
-      placed(BITER, 996, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 996, 500, { ...HUNTER, ...bite(1) }),
     ];
     const [walled] = woundsOver(boids);
     const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 20);
@@ -320,7 +320,7 @@ describe("Death by Bites", () => {
       ...roomy,
       boids: [
         placed(PREY, 500, 500, HARMLESS, justShortOfReproducing(HARMLESS), 3),
-        placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+        placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
       ],
     });
     world.advance(2);
@@ -339,7 +339,7 @@ describe("Death by Bites", () => {
       environment: { carcassFadeTicks },
       boids: [
         placed(PREY, 500, 500, HARMLESS, undefined, 1),
-        placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(2), carcassAttitude: 1 }),
+        placed(BITER, 494, 500, { ...HUNTER, ...bite(2), carcassAttitude: 1 }),
       ],
     });
     world.advance(1);

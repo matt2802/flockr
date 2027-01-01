@@ -4,6 +4,8 @@ Flockr's appeal is a world that changes on its own: red _learns_ to hunt blue, r
 
 A Boid recognises its own Species and nothing else. Its Attitudes towards other Boids respond to visible Cues (the other's relative size, through the size bands, and its Diet), never to Species identity. So "red hunts blue" is never stored anywhere: it is observed behaviour, measured and shown to the user. Predator, Prey, pack hunter and solo hunter are labels for what we observe, not types in the model.
 
+_Amended in ADR 0016: Diet is no longer an evolved Trait. A Boid is a herbivore or a carnivore for good, as its Species' Seed says, and a herbivore never chases a Boid. Whom a carnivore hunts, and how, still evolves through Attitudes that respond to Cues, never to Species._
+
 ## Considered Options
 
 - **Fixed roles** (Predator and Prey as distinct kinds of Boid, or user-declared relationships between Species). Rejected: simpler, but nothing could emerge.

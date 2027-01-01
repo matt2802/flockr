@@ -23,6 +23,11 @@ const bare = {
   ],
   environment: { carcassFadeTicks: QUICK_FADE_TICKS, mutationRate: 0 },
 } as const;
+// The same World, its eaters Scavengers.
+const withScavengers = {
+  ...bare,
+  species: [bare.species[DEAD], { ...bare.species[EATERS], seed: { diet: "carnivore" } }],
+} as const;
 
 function placed(
   speciesId: number,
@@ -146,9 +151,14 @@ describe("Fertile Ground", () => {
   it("gives back only the Energy a Carcass faded away, not the Energy eaten from it", () => {
     // A scavenger beside the Carcass eats from it for a while and is then taken away, so the rest
     // of the Carcass fades.
-    const scavenger: Partial<Genome> = { carcassAttitude: 1, diet: 1, sprintRating: 0, size: 4 };
+    const scavenger: Partial<Genome> = {
+      carcassAttitude: 1,
+      diet: "carnivore",
+      sprintRating: 0,
+      size: 4,
+    };
     const world = createWorld({
-      ...bare,
+      ...withScavengers,
       boids: [placed(DEAD, 500, 500, {}, LAST_GASP), placed(EATERS, 497, 500, scavenger, 30)],
     });
     world.advance(1);
@@ -169,12 +179,12 @@ describe("Fertile Ground", () => {
     // wounds rather than being swallowed by the scavenger.
     const bigScavenger: Partial<Genome> = {
       carcassAttitude: 1,
-      diet: 1,
+      diet: "carnivore",
       sprintRating: 0,
       size: 15,
     };
     const world = createWorld({
-      ...bare,
+      ...withScavengers,
       boids: [
         placed(DEAD, 500, 500, { size: 2 }, LAST_GASP, 0),
         placed(EATERS, 485, 500, bigScavenger, 200),

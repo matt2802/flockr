@@ -3,7 +3,6 @@ import { keepBoids, type BoidBuffers } from "./boids";
 import { growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
 import { CARCASS_EATING, isHeld } from "./eating";
-import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, hasRoomFor } from "./gut";
 import { worthAtDeathOf } from "./mass";
 import { tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
@@ -107,8 +106,7 @@ function sortCandidates(boids: BoidBuffers, candidates: SwallowLedger): void {
 
 /**
  * Settles this tick's Swallows from `contacts` (spec §2). Each one: flags the prey `swallowed`;
- * puts its whole worth, scaled by the carnivore end of the swallower's Diet, into the swallower's
- * Gut with no Eating Time; tallies it.
+ * puts its whole worth into the swallower's Gut with no Eating Time; tallies it.
  *
  * Every candidate is judged on the Boids as they stood before any Swallow, then they go by Mass,
  * never by the order Boids or pairs are visited in: the heaviest swallower takes its heaviest prey
@@ -135,7 +133,7 @@ export function swallowBoids(
   if (candidates.count === 0) return;
   sortCandidates(boids, candidates);
   const { swallower, prey } = candidates;
-  const { traits, species, mass, energy, gut } = boids;
+  const { species, mass, energy, gut } = boids;
   let current = -1;
   let done = false;
   for (let k = 0; k < candidates.count; k++) {
@@ -149,8 +147,7 @@ export function swallowBoids(
     done = true;
     swallowed[p] = 1;
     const worth = worthAtDeathOf(mass[p] ?? 0, energy[p] ?? 0, gut[p] ?? 0);
-    const share = CARCASS_EATING.shareOf(traits[s * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
-    const kept = fillGut(boids, s, worth * share);
+    const kept = fillGut(boids, s, worth);
     tallies.swallowing.taken += worth;
     tallies.swallowing.kept += kept;
     const eater = species[s] ?? 0;

@@ -576,7 +576,8 @@ describe("Speciation", () => {
   });
 
   describe("a new Species and its parent Species", () => {
-    // Chases and Bites Boids its size and smaller, standing still so it stays touching.
+    // A carnivore: chases and Bites Boids its size and smaller, standing still so it stays
+    // touching.
     const CHASER: Partial<Genome> = {
       sprintRating: 0,
       biteRating: 20,
@@ -607,6 +608,7 @@ describe("Speciation", () => {
           ]),
         ],
         0.05,
+        { species: [{ ...coral, seed: { diet: "carnivore" } }] },
       );
       world.advance(SPECIATION_CHECK_TICKS);
       const before = world.snapshot();

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   NEWCOMER_JITTER,
   PLAIN_CARNIVORE_SEED,
@@ -63,8 +62,7 @@ describe("Newcomers", () => {
             `${kind} ${name}, Random Seed ${randomSeed}`,
           ).toBeLessThanOrEqual(reach * NEWCOMER_JITTER * (max - min) + 1e-9);
         }
-        if (kind === "carnivore") expect(seed.diet).toBeGreaterThan(CARNIVORE_DIET_THRESHOLD);
-        else expect(seed.diet).toBeLessThanOrEqual(CARNIVORE_DIET_THRESHOLD);
+        expect(seed.diet).toBe(kind);
       }
     }
   });

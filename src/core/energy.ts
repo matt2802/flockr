@@ -1,4 +1,4 @@
-import { appendBoid, deriveFromGenome, type BoidBuffers } from "./boids";
+import { appendBoid, deriveFromGenome, dietOf, type BoidBuffers } from "./boids";
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT } from "./genome";
 import { TWO_PI } from "./geometry";
@@ -33,16 +33,16 @@ export function spendEnergy(boids: BoidBuffers, environment: Environment): void 
 }
 
 /**
- * Splits every Boid with enough Energy for its Mass, and past its Gestation, into itself and a Child
- * of its Species, sharing the Energy evenly so none is made or lost, banked Energy included. Each
- * Boid's Gestation counts down a tick first; one with Energy enough but Gestation left waits, and is
- * counted in `tally.gestationWaits`. The parent and the Child then each start a gestation time of
- * their own Mass, so a Child born near the threshold to a parent that banked Energy can't reproduce
- * at once. The Child's Genome is its parent's with Mutations at the Environment's mutation rate. It
- * starts where its parent is, facing a random way so the two part. Called in the hot path, so a
- * Child's Genome is written straight into its buffers, with nothing allocated. `born` is told of
- * every Child once it is complete; a Child always belongs to its parent's Species. Each Child is
- * counted in `tally`.
+ * Splits every Boid with enough Energy for its Mass, and past its Gestation, into itself and a
+ * Child of its Species, sharing the Energy evenly so none is made or lost, banked Energy included.
+ * Each Boid's Gestation counts down a tick first; one with Energy enough but Gestation left waits,
+ * and is counted in `tally.gestationWaits`. The parent and the Child then each start a gestation
+ * time of their own Mass, so a Child born near the threshold to a parent that banked Energy can't
+ * reproduce at once. The Child has its parent's Diet, and its Traits with Mutations at the
+ * Environment's mutation rate. It starts where its parent is, facing a random way so the two part.
+ * Called in the hot path, so a Child's Genome is written straight into its buffers, with nothing
+ * allocated. `born` is told of every Child once it is complete; a Child always belongs to its
+ * parent's Species. Each Child is counted in `tally`.
  */
 export function reproduceBoids(
   boids: BoidBuffers,
@@ -67,6 +67,7 @@ export function reproduceBoids(
     const child = appendBoid(
       boids,
       boids.species[i] ?? 0,
+      boids.carnivore[i] === 1,
       shared,
       boids.x[i] ?? 0,
       boids.y[i] ?? 0,
@@ -75,7 +76,14 @@ export function reproduceBoids(
     );
     // Read after appending, which may have replaced the buffer to fit the Child.
     const { traits } = boids;
-    mutateTraits(traits, i * TRAIT_COUNT, child * TRAIT_COUNT, environment.mutationRate, random);
+    mutateTraits(
+      traits,
+      i * TRAIT_COUNT,
+      child * TRAIT_COUNT,
+      dietOf(boids, i),
+      environment.mutationRate,
+      random,
+    );
     // The rest of Mutation: the Child's Power pulled towards 100. Done here, not in `mutateTraits`,
     // because ratings.ts reads genome.ts at load. A rate of zero leaves an exact copy.
     if (environment.mutationRate > 0) {

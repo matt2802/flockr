@@ -6,6 +6,7 @@ import {
   PLAIN_HERBIVORE_SEED,
   TRAIT_BOUNDS,
   type BoidPlacement,
+  type Diet,
   type Genome,
   type InitialConditions,
 } from ".";
@@ -15,16 +16,12 @@ const HERD = 0;
 const OTHERS = 1;
 
 // A roomy walled World where Food never regrows: the Boid and its flockmates as one Species, the
-// Boid it chases or flees as another.
+// Boid it chases or flees as another. Each Species takes its Diet from its Boids.
 const roomy = {
   randomSeed: 1,
   width: 1000,
   height: 1000,
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
-  species: [
-    { name: "Herd", colour: "#7fd4ff" },
-    { name: "Others", colour: "#ff7f7f" },
-  ],
 } as const;
 
 /** Where the Boid starts, heading east. */
@@ -72,8 +69,13 @@ function watched(extra: Partial<Genome>): Genome {
   });
 }
 
-/** A flockmate that cruises east at the Boid's own Sprint speed and steers by nothing. */
-const FLOCKMATE: Genome = herbivore({});
+/**
+ * A flockmate of Diet `diet` that cruises east at the Boid's own Sprint speed and steers by
+ * nothing.
+ */
+function flockmate(diet: Diet): Genome {
+  return herbivore({ diet });
+}
 
 /** Prey the Boid's size that cruises east at half its Sprint speed and steers by nothing. */
 const SIMILAR_PREY: Genome = herbivore({ cruiseSpeed: 0.5 });
@@ -119,7 +121,7 @@ function placements(
       y: START.y + dy + (crowd ? 0 : 400),
       headingRadians: EAST,
       speciesId: HERD,
-      genome: FLOCKMATE,
+      genome: flockmate(genome.diet),
     });
   }
   return boids;
@@ -127,7 +129,15 @@ function placements(
 
 /** Runs the Boids for `ticks` ticks: the Boid's distance from the other at the start and the end, and where it ends. */
 function run(boids: BoidPlacement[], ticks: number, extra: Partial<InitialConditions> = {}) {
-  const world = createWorld({ ...roomy, ...extra, boids });
+  const seedOf = (speciesId: number) => {
+    const diet = boids.find((boid) => boid.speciesId === speciesId)?.genome?.diet;
+    return diet === undefined ? {} : { diet };
+  };
+  const species = [
+    { name: "Herd", colour: "#7fd4ff", seed: seedOf(HERD) },
+    { name: "Others", colour: "#ff7f7f", seed: seedOf(OTHERS) },
+  ];
+  const world = createWorld({ ...roomy, species, ...extra, boids });
   const distance = () => {
     const [self, other] = world.snapshot().boids;
     return Math.hypot((self?.x ?? NaN) - (other?.x ?? NaN), (self?.y ?? NaN) - (other?.y ?? NaN));
@@ -144,9 +154,12 @@ function run(boids: BoidPlacement[], ticks: number, extra: Partial<InitialCondit
   };
 }
 
-/** A chaser of Boids its size with the Confidence response given, a slow cruiser that sprints to chase. */
+/**
+ * A carnivore that chases Boids its size, with the Confidence response given: a slow cruiser that
+ * sprints to chase.
+ */
 function similarChaser(confidenceResponse: number): Genome {
-  return watched({ similarAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+  return watched({ diet: "carnivore", similarAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
 }
 
 /** The distance a chaser closes on Prey its size 40 ahead in 30 ticks, alone or in a crowd. */
@@ -194,7 +207,7 @@ describe("Confidence", () => {
   it("leaves its chase of a smaller Boid alone, whatever its Confidence", () => {
     const smallPrey = herbivore({ size: 1, cruiseSpeed: 0.5 });
     const chaserOf = (confidenceResponse: number) =>
-      watched({ smallerAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+      watched({ diet: "carnivore", smallerAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
     const confident = run(placements(chaserOf(1), smallPrey, [40, 0], false), 30);
     const unmoved = run(placements(chaserOf(0), smallPrey, [40, 0], false), 30);
 
@@ -252,7 +265,7 @@ describe("Confidence", () => {
       // Prey goes.
       const strongest = run(placements(similarChaser(5), SIMILAR_PREY, [40, 0], false), 30);
       const ignoring = run(
-        placements(watched({ cruiseSpeed: 0.5 }), SIMILAR_PREY, [40, 0], false),
+        placements(watched({ diet: "carnivore", cruiseSpeed: 0.5 }), SIMILAR_PREY, [40, 0], false),
         30,
       );
 

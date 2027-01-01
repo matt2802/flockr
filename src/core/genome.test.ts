@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sightOf } from "../../tests/seamHelpers";
 import {
+  ATTITUDES_HELD_AT_ZERO,
   createWorld,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
@@ -216,7 +217,7 @@ describe("Species statistics", () => {
 
   it("give every Trait a Spread of 0 for a Species whose Boids all share one Genome", () => {
     // Values that don't divide back exactly after summing, so only a careful Spread is exactly 0.
-    const shared = { sprintRating: 0.1, size: 3.3, diet: 0.7, herding: 1.1 };
+    const shared = { sprintRating: 0.1, size: 3.3, herding: 1.1 };
     const world = createWorld({
       ...unvaried,
       species: [
@@ -324,7 +325,7 @@ describe("Starting Spread", () => {
     alarmResponse: 1,
     confidenceResponse: 0.5,
     herding: 2,
-    diet: 0.5,
+    diet: "herbivore",
     smallerAttitude: 0,
     similarAttitude: -1,
     largerAttitude: 1,
@@ -341,6 +342,8 @@ describe("Starting Spread", () => {
   function expectSpreadAroundSeed(species: SpeciesSnapshot | undefined): void {
     expect(species?.population).toBe(many);
     for (const name of TRAIT_NAMES) {
+      // An Attitude its Diet can't use is held at 0, so it has no Spread.
+      if (ATTITUDES_HELD_AT_ZERO[seed.diet].includes(name)) continue;
       const range = TRAIT_BOUNDS[name].max - TRAIT_BOUNDS[name].min;
       const spread = species?.traitSpread?.[name] ?? NaN;
       const average = species?.averageTraits?.[name] ?? NaN;
@@ -457,13 +460,13 @@ describe("Starting Spread", () => {
       ...roomy,
       species: [{ name: "Blue", colour: "#7fd4ff", seed }],
       boids: [
-        { x: 100, y: 100, headingRadians: 0, genome: { sprintRating: 15, diet: 0.2 } },
+        { x: 100, y: 100, headingRadians: 0, genome: { sprintRating: 15 } },
         { x: 300, y: 300, headingRadians: 0, genome: seed },
       ],
     });
 
     const [given, asSeed] = world.snapshot().boids;
-    expect(given?.genome).toEqual({ ...seed, sprintRating: 15, diet: 0.2 });
+    expect(given?.genome).toEqual({ ...seed, sprintRating: 15 });
     expect(asSeed?.genome).toEqual(seed);
   });
 });

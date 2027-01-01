@@ -5,7 +5,7 @@
 // differ from seed to seed, and the harness reports them without judging them. Beside it sit the
 // rest of the success criteria, Power and Runaway Traits among them, reported but not required.
 
-import { CARNIVORE_DIET_THRESHOLD, type SpeciesSnapshot, type Tallies } from "../src/core";
+import type { Diet, SpeciesSnapshot, Tallies } from "../src/core";
 import {
   BAR_NAMES,
   NICHE_ROLES,
@@ -26,7 +26,7 @@ export const BALANCE_BAR = {
   dial: [0.5, 1, 2],
   /** The most Boids a seed may average at the end, at every rate of the dial: the hot path's budget (coding standards). */
   mostMeanBoids: 2000,
-  /** Carnivores (by their own Diet) alive at the end, in this many seeds (stage 4 gate, option C). */
+  /** Carnivores alive at the end, in this many seeds (stage 4 gate, option C). */
   seedsWithCarnivores: 4,
   /** Living Species in different Niches, in this many seeds. */
   nichesNeeded: 3,
@@ -84,7 +84,7 @@ export interface EndingAverages {
   /** Its average sprint Rating, from 0 to 20. */
   readonly sprintRating: number;
   readonly mass: number;
-  readonly diet: number;
+  readonly diet: Diet;
   readonly thicketAttitude: number;
   /** Its average Power. */
   readonly power: number;
@@ -329,11 +329,9 @@ function judgeCollapse(label: string, runs: readonly BarRun[]): Condition {
   };
 }
 
-/** Whether a run ended with a carnivore (by its Species' average Diet) alive. */
+/** Whether a run ended with a carnivore alive. */
 function hasCarnivores(run: BarRun): boolean {
-  return run.species.some(
-    (entry) => entry.population > 0 && (entry.averages?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
-  );
+  return run.species.some((entry) => entry.population > 0 && entry.averages?.diet === "carnivore");
 }
 
 /** Whether a run ended with enough living Species in different Niches. */
@@ -534,7 +532,7 @@ function judgeSpecialism(atDefault: readonly BarRun[], defaultRate: number): Con
   const largest = atDefault
     .flatMap((run) => run.species)
     .flatMap(({ population, averages, foodShares }) =>
-      population > 0 && (averages?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD && foodShares !== null
+      population > 0 && averages?.diet === "carnivore" && foodShares !== null
         ? [Math.max(...Object.values(foodShares))]
         : [],
     );
@@ -834,7 +832,7 @@ export function ancestryOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSp
 /** How one seed ended in size, from its established herbivore Species. */
 export interface SizeEnding {
   readonly seed: number;
-  /** The average Masses of its established herbivore Species (Diet at or below the carnivore threshold). */
+  /** The average Masses of its established herbivore Species. */
   readonly herbivoreMasses: readonly number[];
   readonly ending: "split" | "medium" | "other";
 }
@@ -849,9 +847,7 @@ export function sizeEndingsOf(runs: readonly BarRun[], defaultRate: number): rea
     .filter((run) => run.rate === defaultRate)
     .map((run) => {
       const herbivores = run.species.flatMap((entry) =>
-        entry.population > 0 &&
-        entry.averages !== null &&
-        entry.averages.diet <= CARNIVORE_DIET_THRESHOLD
+        entry.population > 0 && entry.averages !== null && entry.averages.diet === "herbivore"
           ? [{ population: entry.population, mass: entry.averages.mass }]
           : [],
       );

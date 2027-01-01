@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome } from ".";
+import { createWorld, type BoidPlacement, type Diet, type Genome } from ".";
 
 const EAST = 0;
 const DEAD = 0;
@@ -14,9 +14,16 @@ const roomy = {
   height: 1000,
   species: [
     { name: "Doomed", colour: "#7fd4ff" },
-    { name: "Scavengers", colour: "#ff7f7f" },
+    { name: "Scavengers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
+
+/** The two Species, with Species `id` of Diet `diet`. */
+function speciesWith(id: number, diet: Diet) {
+  return roomy.species.map((definition, i) =>
+    i === id ? { ...definition, seed: { diet } } : definition,
+  );
+}
 
 function placed(
   speciesId: number,
@@ -40,7 +47,12 @@ function placed(
 
 // Eats Carcasses it touches; slow, so it stays touching the one beside it for the whole run. Of
 // Mass 1, like a default Seed's Boid.
-const SCAVENGER: Partial<Genome> = { carcassAttitude: 1, sprintRating: 0, size: 4 };
+const SCAVENGER: Partial<Genome> = {
+  diet: "carnivore",
+  carcassAttitude: 1,
+  sprintRating: 0,
+  size: 4,
+};
 
 interface Feast {
   /**
@@ -62,6 +74,7 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
   function run(eaterGenome: Partial<Genome>, withEater: boolean) {
     const world = createWorld({
       ...roomy,
+      species: speciesWith(eaterSpecies, eater.diet ?? "carnivore"),
       environment: { movementCost: 0 },
       boids: [
         placed(DEAD, 500, 500, {}, LAST_GASP),
@@ -71,9 +84,9 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
     // The first tick kills the Boid and leaves its Carcass; eating starts on the next.
     world.advance(1 + ticks);
     const { boids, carcasses } = world.snapshot();
-    const eater = boids[0];
+    const survivor = boids[0];
     return {
-      eaterEnergy: (eater?.energy ?? NaN) + (eater?.gut ?? NaN),
+      eaterEnergy: (survivor?.energy ?? NaN) + (survivor?.gut ?? NaN),
       carcassEnergy: carcasses[0]?.energy ?? 0,
     };
   }
@@ -139,7 +152,7 @@ describe("Carcasses", () => {
         environment: { foodRegrowthRate: 0 },
         ...(withFood && { foodPatches: [{ x: 500, y: 500, radius: 0.01 }] }),
         // Deep enough in debt that a tick of Digestion can't save it.
-        boids: [placed(DEAD, 500, 500, { diet: 0 }, -50)],
+        boids: [placed(DEAD, 500, 500, { diet: "herbivore" }, -50)],
       });
       const foodAtStart = world.snapshot().food[0]?.energy ?? 0;
       world.advance(1);
@@ -207,30 +220,23 @@ describe("Carcasses", () => {
     expect(world.snapshot().carcasses[0]?.energy).toBeCloseTo(left * 0.8, 9);
   });
 
-  it("a Boid whose Attitude towards Carcasses is to chase eats one it touches in Mouthfuls, a carnivore keeping all the Energy eaten, a generalist less than half and a herbivore none", () => {
-    const carnivore = feast({ ...SCAVENGER, diet: 1 }, 20);
-    const generalist = feast({ ...SCAVENGER, diet: 0.5 }, 20);
-    const herbivore = feast({ ...SCAVENGER, diet: 0 }, 20);
+  it("a carnivore whose Attitude towards Carcasses is to chase eats one it touches in Mouthfuls, keeping all the Energy eaten, and a herbivore leaves it", () => {
+    const carnivore = feast(SCAVENGER, 20);
+    const herbivore = feast({ ...SCAVENGER, diet: "herbivore" }, 20);
 
-    // Each takes the same Mouthfuls, whatever its Diet.
     expect(carnivore.carcassLoss).toBeGreaterThan(0);
     expect(carnivore.eaterGain).toBeCloseTo(carnivore.carcassLoss, 9);
-    expect(generalist.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
-    expect(generalist.eaterGain).toBeGreaterThan(0);
-    expect(generalist.eaterGain).toBeLessThan(generalist.carcassLoss / 2);
-    expect(herbivore.carcassLoss).toBeCloseTo(carnivore.carcassLoss, 9);
-    expect(herbivore.eaterGain).toBeCloseTo(0, 9);
+    expect(herbivore.carcassLoss).toBe(0);
+    expect(herbivore.eaterGain).toBe(0);
   });
 
   it("sets how fast a Carcass is eaten by the eater's Mass, not its Bite", () => {
-    const plain = feast({ ...SCAVENGER, diet: 1 }, 20);
-    expect(feast({ ...SCAVENGER, diet: 1, biteRating: 20 }, 20).carcassLoss).toBeCloseTo(
+    const plain = feast(SCAVENGER, 20);
+    expect(feast({ ...SCAVENGER, biteRating: 20 }, 20).carcassLoss).toBeCloseTo(
       plain.carcassLoss,
       9,
     );
-    expect(feast({ ...SCAVENGER, diet: 1, size: 8 }, 20).carcassLoss).toBeGreaterThan(
-      plain.carcassLoss,
-    );
+    expect(feast({ ...SCAVENGER, size: 8 }, 20).carcassLoss).toBeGreaterThan(plain.carcassLoss);
   });
 
   it("a Boid eating a Carcass reports a Carcass, with no Food Richness", () => {
@@ -249,12 +255,12 @@ describe("Carcasses", () => {
   });
 
   it("a Boid that ignores or flees Carcasses never eats one", () => {
-    expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: 0 }, 20).carcassLoss).toBe(0);
-    expect(feast({ ...SCAVENGER, diet: 1, carcassAttitude: -1 }, 20).carcassLoss).toBe(0);
+    expect(feast({ ...SCAVENGER, carcassAttitude: 0 }, 20).carcassLoss).toBe(0);
+    expect(feast({ ...SCAVENGER, carcassAttitude: -1 }, 20).carcassLoss).toBe(0);
   });
 
   it("a Boid never eats the Carcass of its own Species", () => {
-    const sameSpecies = feast({ ...SCAVENGER, diet: 1 }, 20, DEAD);
+    const sameSpecies = feast(SCAVENGER, 20, DEAD);
     expect(sameSpecies.carcassLoss).toBe(0);
     expect(sameSpecies.eaterGain).toBe(0);
   });
@@ -263,8 +269,8 @@ describe("Carcasses", () => {
     // Mass 0.25, whose Mouthful is less than a size-2 Carcass holds, and Mass 4, whose Mouthful is
     // more, so capped at all there is. The Boid that leaves it is placed with no Health, so it dies
     // of its wounds rather than being swallowed by the big eater.
-    const small = placed(EATERS, 499, 500, { ...SCAVENGER, diet: 1, size: 2 });
-    const big = placed(EATERS, 503, 500, { ...SCAVENGER, diet: 1, size: 8 });
+    const small = placed(EATERS, 499, 500, { ...SCAVENGER, size: 2 });
+    const big = placed(EATERS, 503, 500, { ...SCAVENGER, size: 8 });
     /**
      * What the Carcass held once it was left, and what each eater gained in the next tick from
      * eating it, counting what is in its Gut, where eating puts Energy before Digestion does.
@@ -317,6 +323,7 @@ describe("Attitude towards Carcasses", () => {
   ) {
     const world = createWorld({
       ...roomy,
+      species: speciesWith(observerSpecies, "carnivore"),
       boids: [
         placed(DEAD, carcassX, carcassY, {}, LAST_GASP),
         placed(observerSpecies, 500, 500, { carcassAttitude }),

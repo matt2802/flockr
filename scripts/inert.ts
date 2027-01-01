@@ -11,12 +11,6 @@ export interface ActivityMeasure {
   readonly unit: string;
   /** Its reading in each run: NaN where a run had nothing to measure, such as no carnivores. */
   readonly readings: readonly number[];
-  /**
-   * True for a measure that stays small while its mechanism is in play, such as the share of Boids
-   * that are generalists, which the Diet curve punishes. It is reported but never flagged: another
-   * measure of the mechanism shows it acting.
-   */
-  readonly smallWhenInPlay?: boolean;
 }
 
 /** The mean, lowest and highest of some readings, leaving out NaN; all NaN if none are left. */
@@ -62,8 +56,7 @@ function nearZeroFor(unit: string): number {
  * of a mechanism not in play.
  */
 export function findInertMeasures(measures: readonly ActivityMeasure[]): ActivityMeasure[] {
-  return measures.filter(({ unit, readings, smallWhenInPlay }) => {
-    if (smallWhenInPlay) return false;
+  return measures.filter(({ unit, readings }) => {
     // With nothing to measure, lowest and highest are NaN, so neither is far enough from zero.
     const { lowest, highest } = summarise(readings);
     const nearZero = nearZeroFor(unit);

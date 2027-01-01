@@ -94,6 +94,7 @@ export const PLAIN_SIGHT_SHAPE =
  * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
  */
 export const DEFAULT_SEED: Genome = {
+  diet: "herbivore",
   sprintRating: 10,
   size: 4,
   sightRating: 10,
@@ -113,7 +114,6 @@ export const DEFAULT_SEED: Genome = {
   alarmResponse: 0.2,
   confidenceResponse: 0.1,
   herding: 1,
-  diet: 0,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -156,7 +156,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   alarmResponse: ALARM_RESPONSE_BOUNDS,
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
-  diet: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
@@ -178,7 +177,7 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   // 90 seconds at normal speed.
   carcassFadeTicks: 5400,
   // Below the Divergence of two groups a quarter of size's range apart and alike in every other
-  // Trait (0.08, ADR 0012), so groups apart in Diet as well as size can split.
+  // Trait (ADR 0012), so groups less far apart in size, but apart in speed too, can split.
   // With many Traits, two-means finds false gaps in small single-peaked Species, and at 0.08 this,
   // not the gap test, kept plain Species from splitting falsely (ADR 0012). That guard was measured
   // at 0.08, with 22 Traits; it was not re-measured at 0.06. The stage 4 retune lowered it from
@@ -224,15 +223,6 @@ export const FOOD_ENERGY_PER_SQUARE_UNIT = 10 / 400;
  * default Food Patches feed (npm run balance counts them).
  */
 export const FOOD_REGROWTH_TICKS = 450;
-
-/**
- * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
- * (1 − diet)^this and Energy from Carcasses by diet^this. Above 1, the two shares add up to less than
- * 1 anywhere between the ends, so a generalist earns less from either source than a specialist
- * does from its own: at 2, a Diet of 0.5 keeps a quarter of each. Pure herbivores and pure
- * carnivores keep everything from their own source whatever its value.
- */
-export const DIET_CURVE_EXPONENT = 2;
 
 /** How far, in World units, a Food reaches from its centre: a Boid touching that eats it. */
 export const FOOD_RADIUS = 1.5;
@@ -418,8 +408,7 @@ export const DIGESTION_MASS_EXPONENT = 0.75;
 /**
  * The Food richness of a Patch painted without one, in a Mass 1 Boid's Mouthfuls: a default
  * Boid eats a default Food in two. Counting richness in Mouthfuls keeps "rich" and "poor" relative to
- * how Boids eat. A Boid's Diet scales what it eats by (1 − diet)^DIET_CURVE_EXPONENT, so a pure
- * carnivore gains none.
+ * how Boids eat.
  */
 export const DEFAULT_FOOD_RICHNESS_MOUTHFULS = 2;
 
@@ -622,7 +611,6 @@ export const SPECIATION_PAUSE_TICKS = 3600;
  */
 export const DIVERGENCE_WEIGHTS: Partial<Record<TraitName, number>> = {
   size: 4,
-  diet: 4,
   sprintRating: 4,
   cruiseSpeed: 4,
 };
@@ -658,12 +646,6 @@ interface FoodPatchInMouthfuls extends Disc {
  * only in what is in the World.
  */
 export const LANDSCAPE_WORLD_SIZE = { width: 1600, height: 900 } as const;
-
-/**
- * The Diet above which a Boid or Species counts as a carnivore, and at or below which as a
- * herbivore: halfway along Diet, where Food and Carcasses feed it equally.
- */
-export const CARNIVORE_DIET_THRESHOLD = 0.5;
 
 /**
  * The herbivores a World starts with when its Food Patches regrow the Food Budget, shared evenly
@@ -711,14 +693,13 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
   (2 - (PLAIN_CARNIVORE_BITE_RATING / 10) ** POWER_PRICE_EXPONENT) ** (1 / POWER_PRICE_EXPONENT);
 
 /**
- * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
- * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases the smaller and
- * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Sight, at
- * the same Power.
+ * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it eats
+ * Carcasses and kills, and chases the smaller and about-its-size bands. It Bites twice as hard as
+ * the plain herbivore, paid for by less Sight, at the same Power.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
-  diet: 1,
+  diet: "carnivore",
   // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
   // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
   // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's

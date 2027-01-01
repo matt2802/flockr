@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
-import type { Genome, TraitName } from "../core";
+import type { TraitName, Traits } from "../core";
 import {
   BAR_NAMES,
   barsOf,
@@ -75,7 +75,7 @@ function fillStyle(value: number, kind: StandoutKind | null): CSSProperties {
  * How `traits` are built at a glance: a word for each standout, or "Unspecialised", then the six
  * bars, each growing right or left from a plain Boid's 10.
  */
-export function PhysiqueBars({ traits }: { readonly traits: Genome }) {
+export function PhysiqueBars({ traits }: { readonly traits: Traits }) {
   const bars = barsOf(traits);
   const standouts = standoutsOf(bars);
   return (

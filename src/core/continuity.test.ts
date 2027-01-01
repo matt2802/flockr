@@ -66,7 +66,7 @@ function worldOf(boids: BoidPlacement[]) {
     environment: { mutationRate: 0 },
     species: [
       { name: "Grazers", colour: "#7fd4ff" },
-      { name: "Hunters", colour: "#ff7f7f" },
+      { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
     ],
     foodPatches: [{ x: 300, y: 300, radius: 80 }],
     boids,

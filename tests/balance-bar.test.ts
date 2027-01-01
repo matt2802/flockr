@@ -12,20 +12,21 @@ import {
   sizeEndingsOf,
   SUCCESS_CRITERIA,
   type BarRun,
+  type EndingAverages,
   type FoundingRecord,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
-import { createWorld, landscapeConditions } from "../src/core";
+import { createWorld, landscapeConditions, type Diet } from "../src/core";
 import { landscape } from "./seamHelpers";
 import type { Bars, Niche, NicheMovement, NicheRole } from "../src/story";
 import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
 const DEFAULT_RATE = 1;
-const AVERAGES = {
+const AVERAGES: EndingAverages = {
   sprintRating: 10,
   mass: 1,
-  diet: 0.1,
+  diet: "herbivore",
   thicketAttitude: 0,
   power: 100,
   cruiseSpeed: 0.9,
@@ -96,24 +97,24 @@ function nicheAs(role: NicheRole, movement: NicheMovement | null = null): Niche 
 }
 
 /** A living Species with the given Diet and Niche. */
-function living(id: number, name: string, diet: number, niche: Niche): SpeciesEnding {
+function living(id: number, name: string, diet: Diet, niche: Niche): SpeciesEnding {
   return { ...created(id, name, 50), averages: { ...AVERAGES, diet }, niche };
 }
 
-const GRAZER = living(0, "Coral", 0.1, nicheAs("grazer"));
-const HUNTER = living(1, "Blue", 0.9, nicheAs("hunter"));
-const SCAVENGER = living(2, "Green", 0.6, nicheAs("scavenger"));
-const SWALLOWER = living(4, "Lime", 0.4, nicheAs("swallower"));
+const GRAZER = living(0, "Coral", "herbivore", nicheAs("grazer"));
+const HUNTER = living(1, "Blue", "carnivore", nicheAs("hunter"));
+const SCAVENGER = living(2, "Green", "carnivore", nicheAs("scavenger"));
+const SWALLOWER = living(4, "Lime", "carnivore", nicheAs("swallower"));
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 /** Another set of 3 Niches with a carnivore. */
 const OTHER_THREE = [GRAZER, HUNTER, SWALLOWER];
-/** 3 Niches, none of them a carnivore: Green and Lime are below the carnivore Diet. */
+/** 3 Niches, none of them a carnivore. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
-  { ...SCAVENGER, averages: { ...AVERAGES, diet: 0.4 } },
-  SWALLOWER,
+  living(5, "Green II", "herbivore", nicheAs("grazer", "ambush")),
+  living(6, "Lime II", "herbivore", nicheAs("grazer", "endurance")),
 ];
-const GRAZERS_ONLY = [GRAZER, living(3, "Coral II", 0.1, nicheAs("grazer"))];
+const GRAZERS_ONLY = [GRAZER, living(3, "Coral II", "herbivore", nicheAs("grazer"))];
 
 /** A living Species named "Species <id>" whose Boids average `power`. */
 function poweredSpecies(id: number, power: number): SpeciesEnding {
@@ -358,28 +359,28 @@ describe("the Balance Bar's conditions", () => {
 
 describe("the balance harness's report of how a seed ended", () => {
   it("lists each surviving Species Family with the averages of each of its surviving Species", () => {
-    const coral = {
+    const coral: EndingAverages = {
       sprintRating: 10.5,
       mass: 0.9,
-      diet: 0.05,
+      diet: "herbivore",
       thicketAttitude: 0.4,
       power: 100,
       cruiseSpeed: 0.9,
       staminaRating: 10,
     };
-    const coralII = {
+    const coralII: EndingAverages = {
       sprintRating: 14.2,
       mass: 0.6,
-      diet: 0.1,
+      diet: "herbivore",
       thicketAttitude: 1.2,
       power: 100,
       cruiseSpeed: 0.9,
       staminaRating: 10,
     };
-    const blueII = {
+    const blueII: EndingAverages = {
       sprintRating: 12.8,
       mass: 1.6,
-      diet: 0.9,
+      diet: "carnivore",
       thicketAttitude: -0.7,
       power: 100,
       cruiseSpeed: 0.9,
@@ -570,8 +571,8 @@ describe("the success criteria, reported", () => {
 });
 
 describe("the swallowers criterion", () => {
-  const grey = living(5, "Grey", 0.9, nicheAs("swallower"));
-  const pink = living(6, "Pink", 0.9, nicheAs("swallower"));
+  const grey = living(5, "Grey", "carnivore", nicheAs("swallower"));
+  const pink = living(6, "Pink", "carnivore", nicheAs("swallower"));
 
   it("names the swallower Species at the default rate, seed by seed", () => {
     const runs = [
@@ -598,8 +599,13 @@ describe("the swallowers criterion", () => {
   });
 });
 
-/** A living Species whose Boids average `mass` and `diet`. */
-function sized(id: number, mass: number, population: number, diet = 0.1): SpeciesEnding {
+/** A living Species whose Boids average `mass`, of the given Diet. */
+function sized(
+  id: number,
+  mass: number,
+  population: number,
+  diet: Diet = "herbivore",
+): SpeciesEnding {
   return { ...created(id, `Species ${id}`, population), averages: { ...AVERAGES, mass, diet } };
 }
 
@@ -632,7 +638,7 @@ describe("the size endings", () => {
   });
 
   it("never count a carnivore Species", () => {
-    const ending = endingOf(sized(0, 1, 50), sized(1, 0.2, 50, 0.9));
+    const ending = endingOf(sized(0, 1, 50), sized(1, 0.2, 50, "carnivore"));
 
     expect(ending?.herbivoreMasses).toEqual([1]);
     expect(ending?.ending).toBe("medium");
@@ -660,7 +666,7 @@ describe("the size endings", () => {
   });
 
   it("report no median herbivore Mass when no herbivore is established", () => {
-    const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.9, 50, 0.9)])], 1, []);
+    const { sizeEndings } = judgeSuccessCriteria([run(1, [sized(0, 0.9, 50, "carnivore")])], 1, []);
 
     expect(sizeEndings.finding).toContain("median herbivore Mass none");
   });
@@ -819,9 +825,9 @@ describe("the foundings criterion", () => {
 
 describe("the movement words criterion", () => {
   const ambusher = (id: number, name: string): SpeciesEnding =>
-    living(id, name, 0.9, nicheAs("hunter", "ambush"));
+    living(id, name, "carnivore", nicheAs("hunter", "ambush"));
   const endurance = (id: number, name: string): SpeciesEnding =>
-    living(id, name, 0.9, nicheAs("hunter", "endurance"));
+    living(id, name, "carnivore", nicheAs("hunter", "endurance"));
 
   it("counts the ambush and endurance Species at the default rate, naming them", () => {
     const runs = [
@@ -829,7 +835,7 @@ describe("the movement words criterion", () => {
       run(2, [GRAZER, HUNTER]),
       run(3, [
         GRAZER,
-        living(1, "Blue", 0.9, nicheAs("swallower", "ambush")),
+        living(1, "Blue", "carnivore", nicheAs("swallower", "ambush")),
         endurance(2, "Blue II"),
       ]),
       // Not at the default rate, so not counted.
@@ -869,7 +875,7 @@ describe("the size endings count", () => {
 });
 
 describe("the roles report", () => {
-  const packHunter = living(5, "Grey", 0.9, nicheAs("pack hunter"));
+  const packHunter = living(5, "Grey", "carnivore", nicheAs("pack hunter"));
   const extinctSwallower: SpeciesEnding = {
     ...SWALLOWER,
     population: 0,
@@ -908,7 +914,7 @@ describe("the roles report", () => {
 
 describe("the shared labels report", () => {
   const withSpeed = (id: number, speed: number, role: NicheRole = "grazer"): SpeciesEnding => ({
-    ...living(id, `Species ${id}`, 0.1, nicheAs(role)),
+    ...living(id, `Species ${id}`, "herbivore", nicheAs(role)),
     bars: { ...PLAIN_BARS, speed },
   });
   const sharedLabelsOf = (runs: readonly BarRun[]) =>
@@ -972,7 +978,7 @@ describe("the shared labels report", () => {
 
 describe("how specialised carnivores are, and how Boids die, reported", () => {
   /** A Species of the given Diet whose largest food share is `largest`, the rest Food or kills. */
-  const eating = (id: number, diet: number, largest: number, population = 50): SpeciesEnding => ({
+  const eating = (id: number, diet: Diet, largest: number, population = 50): SpeciesEnding => ({
     ...created(id, `Species ${id}`, population),
     averages: population > 0 ? { ...AVERAGES, diet } : null,
     foodShares: {
@@ -985,10 +991,10 @@ describe("how specialised carnivores are, and how Boids die, reported", () => {
 
   it("specialism is the mean largest food share of living carnivore Species", () => {
     const lineUp = [
-      eating(0, 0.9, 0.9),
-      eating(1, 0.8, 0.5),
-      eating(2, 0.1, 1),
-      eating(3, 0.9, 1, 0),
+      eating(0, "carnivore", 0.9),
+      eating(1, "carnivore", 0.5),
+      eating(2, "herbivore", 1),
+      eating(3, "carnivore", 1, 0),
     ];
 
     const { specialism } = judgeSuccessCriteria(seedsEnding(lineUp), DEFAULT_RATE, []);

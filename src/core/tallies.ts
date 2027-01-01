@@ -8,7 +8,7 @@ export interface MouthfulTally {
   mouthfuls: number;
   /** The Energy they took from what was eaten. */
   taken: number;
-  /** What went into their eaters' Guts, by their Diet. */
+  /** What went into their eaters' Guts. */
   kept: number;
 }
 
@@ -30,7 +30,7 @@ export interface BiteTally {
 export interface SwallowTally {
   /** The whole worth of the Boids swallowed. */
   taken: number;
-  /** What went into their swallowers' Guts, by their Diet. */
+  /** What went into their swallowers' Guts. */
   kept: number;
 }
 
@@ -159,10 +159,10 @@ export interface Tallies {
   readonly kills: number;
   /** Deaths by Swallowing: every Boid swallowed whole. */
   readonly swallows: number;
-  /** The whole worth of the Boids swallowed, and what their swallowers kept by their Diet. */
+  /** The whole worth of the Boids swallowed, and what their swallowers kept. */
   readonly swallowTaken: number;
   readonly swallowKept: number;
-  /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept by their Diet. */
+  /** Mouthfuls of Food; the Energy they took from it, and what their eaters kept. */
   readonly foodMouthfuls: number;
   readonly foodTaken: number;
   readonly foodKept: number;

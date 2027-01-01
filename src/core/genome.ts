@@ -1,14 +1,16 @@
 import { clamp } from "./geometry";
 import type { Random } from "./random";
-import {
-  CARNIVORE_DIET_THRESHOLD,
-  DEFAULT_SEED,
-  DIET_CURVE_EXPONENT,
-  TRAIT_BOUNDS,
-} from "./tunables";
+import { DEFAULT_SEED, TRAIT_BOUNDS } from "./tunables";
 
 /**
- * Every Trait a Genome holds, in a fixed order. A Genome is a flat record of numbers keyed by
+ * What a Boid lives on, fixed for good (ADR 0016): a herbivore eats Food and never chases a Boid; a
+ * carnivore eats Carcasses, Bites and swallows. It is its Species', and every Child's and founded
+ * Species' is their parent's. Other Boids see it as the Diet Cue.
+ */
+export type Diet = "herbivore" | "carnivore";
+
+/**
+ * Every Trait a Genome holds, in a fixed order. Traits are a flat record of numbers keyed by
  * these names, so that code which treats Traits alike (Species averages, Mutation, Power)
  * can loop over them. Adding a Trait means adding its name here, its bounds in `TRAIT_BOUNDS` and its
  * value in `DEFAULT_SEED`; the compiler then asks for its row on the Species Card.
@@ -60,12 +62,6 @@ export const TRAIT_NAMES = [
    * not a Trait.
    */
   "herding",
-  /**
-   * Where the Boid sits from herbivore (0) to carnivore (1). Other Boids see it as the Diet
-   * Cue. Energy from Food is scaled by `foodShareOf(diet)`, and Energy from Carcasses by
-   * `carcassShareOf(diet)`: a curve that makes a generalist earn less than a specialist.
-   */
-  "diet",
   // Attitudes: negative flees, 0 ignores, positive chases, and the size is how strongly, weighed
   // like a Flocking Rule weight.
   /**
@@ -78,8 +74,7 @@ export const TRAIT_NAMES = [
   /** Attitude towards other Boids much larger than it (a Size band). */
   "largerAttitude",
   /**
-   * Attitude towards other Boids by the Diet Cue, the other's Diet from 0 (herbivore) to 1
-   * (carnivore). Negative flees carnivores.
+   * Attitude towards carnivores, by the Diet Cue, on top of the Size bands'. Negative flees them.
    */
   "dietAttitude",
   /**
@@ -107,8 +102,20 @@ export const TRAIT_NAMES = [
 
 export type TraitName = (typeof TRAIT_NAMES)[number];
 
-/** The full set of Traits a Boid carries. */
-export type Genome = { readonly [Name in TraitName]: number };
+/** A number for every Trait: a Boid's, or its Species' averages or Spreads. */
+export type Traits = { readonly [Name in TraitName]: number };
+
+/** What a Boid is born with and keeps: its Traits, and the Diet it never evolves away from. */
+export type Genome = Traits & { readonly diet: Diet };
+
+/**
+ * The Attitudes each Diet has no use for, held at 0 in every Seed and Child: a herbivore eats no
+ * Carcasses, and a carnivore no Food.
+ */
+export const ATTITUDES_HELD_AT_ZERO: Readonly<Record<Diet, readonly TraitName[]>> = {
+  herbivore: ["carcassAttitude"],
+  carnivore: ["smallFoodAttitude", "richFoodAttitude"],
+};
 
 /** Where each Trait in a Boid's Genome is kept in the core's per-Boid buffer. */
 export const TRAIT_INDEX = Object.fromEntries(TRAIT_NAMES.map((name, index) => [name, index])) as {
@@ -122,33 +129,41 @@ export const TRAIT_COUNT = TRAIT_NAMES.length;
 const TRAIT_MIN = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_BOUNDS[name].min);
 const TRAIT_MAX = Float64Array.from(TRAIT_NAMES, (name) => TRAIT_BOUNDS[name].max);
 const TRAIT_DEFAULT = Float64Array.from(TRAIT_NAMES, (name) => DEFAULT_SEED[name]);
+// ATTITUDES_HELD_AT_ZERO by TRAIT_INDEX, for the same reason.
+const HELD_AT_ZERO: Readonly<Record<Diet, Int32Array>> = {
+  herbivore: Int32Array.from(ATTITUDES_HELD_AT_ZERO.herbivore, (name) => TRAIT_INDEX[name]),
+  carnivore: Int32Array.from(ATTITUDES_HELD_AT_ZERO.carnivore, (name) => TRAIT_INDEX[name]),
+};
 
 /**
  * A full Genome every Boid can live with, from a partial one: Traits it leaves out come from the
- * default Seed, and each Trait is kept inside its bounds. Range and cone width trade off through
- * the Sight Rating and Sight shape, so Sight needs no constraint of its own.
+ * default Seed, as its Diet does, each Trait is kept inside its bounds, and the Attitudes its Diet
+ * can't use are held at 0. Range and cone width trade off through the Sight Rating and Sight shape,
+ * so Sight needs no constraint of its own.
  */
 export function constrainGenome(partial: Partial<Genome>): Genome {
   const traits = new Float64Array(TRAIT_COUNT);
   TRAIT_NAMES.forEach((name, t) => {
     traits[t] = partial[name] ?? NaN;
   });
-  constrainTraits(traits, 0);
-  return readGenome(traits, 0);
+  const diet = partial.diet ?? DEFAULT_SEED.diet;
+  constrainTraits(traits, 0, diet);
+  return readGenome(traits, 0, diet);
 }
 
 /**
- * Writes a Child's Genome into `traits` at `childBase`: the parent's at `parentBase` with a
+ * Writes a Child's Traits into `traits` at `childBase`: the parent's at `parentBase` with a
  * Mutation to every Trait, each a uniformly random change of up to `mutationRate` times the range
- * the Trait can take, then constrained like any Genome. At a rate of zero it is an exact copy,
- * untouched even by the constraints' rounding. This is not the whole of Mutation: the pull towards
- * Power 100 is applied by the caller (`pullTowardsPower`), which this module cannot import. Called in the hot path, so it works on the buffer
- * in place rather than building a Genome.
+ * the Trait can take, then constrained as any Genome of their `diet` is. At a rate of zero it is an
+ * exact copy, untouched even by the constraints' rounding. This is not the whole of Mutation: the
+ * pull towards Power 100 is applied by the caller (`pullTowardsPower`), which this module cannot
+ * import. Called in the hot path, so it works on the buffer in place rather than building a Genome.
  */
 export function mutateTraits(
   traits: Float64Array,
   parentBase: number,
   childBase: number,
+  diet: Diet,
   mutationRate: number,
   random: Random,
 ): void {
@@ -159,7 +174,7 @@ export function mutateTraits(
   for (let t = 0; t < TRAIT_COUNT; t++) {
     traits[childBase + t] = jittered(traits[parentBase + t] ?? 0, t, mutationRate, random);
   }
-  constrainTraits(traits, childBase);
+  constrainTraits(traits, childBase, diet);
 }
 
 /**
@@ -181,7 +196,7 @@ export function jitterGenome(seed: Genome, jitter: TraitShares, random: Random):
     const share = typeof jitter === "number" ? jitter : (jitter[name] ?? 0);
     varied[name] = jittered(seed[name], t, share, random);
   });
-  return constrainGenome(varied);
+  return constrainGenome({ ...varied, diet: seed.diet });
 }
 
 /** `value` of Trait `t` moved by a uniformly random change of up to `share` of the Trait's range. */
@@ -190,48 +205,40 @@ function jittered(value: number, t: number, share: number, random: Random): numb
   return value + (random() * 2 - 1) * share * range;
 }
 
-/** Writes `genome` into `traits` at `base`, in TRAIT_NAMES order. */
-export function writeGenome(traits: Float64Array, base: number, genome: Genome): void {
+/** Writes `genome`'s Traits into `traits` at `base`, in TRAIT_NAMES order. */
+export function writeTraits(traits: Float64Array, base: number, genome: Traits): void {
   for (let t = 0; t < TRAIT_COUNT; t++) {
     const name = TRAIT_NAMES[t];
     if (name !== undefined) traits[base + t] = genome[name];
   }
 }
 
-/** A Genome read from `traits` at `base`. Allocates, so it stays out of the hot path. */
-export function readGenome(traits: Float64Array, base: number): Genome {
-  const genome = { ...DEFAULT_SEED };
+/** Traits read from `values` at `base`. Allocates, so it stays out of the hot path. */
+export function readTraits(values: Float64Array, base: number): Traits {
+  const traits = {} as Record<TraitName, number>;
   for (let t = 0; t < TRAIT_COUNT; t++) {
     const name = TRAIT_NAMES[t];
-    if (name !== undefined) genome[name] = traits[base + t] ?? 0;
+    if (name !== undefined) traits[name] = values[base + t] ?? 0;
   }
-  return genome;
+  return traits;
 }
 
-/** Whether a Boid or Seed of this Diet is a carnivore; at or below the threshold, a herbivore. */
-export function isCarnivore(diet: number): boolean {
-  return diet > CARNIVORE_DIET_THRESHOLD;
-}
-
-/** The share of a Food's Energy a Boid of this Diet keeps: all of it for a pure herbivore. */
-export function foodShareOf(diet: number): number {
-  return (1 - diet) ** DIET_CURVE_EXPONENT;
-}
-
-/** The share of a Carcass's Energy a Boid of this Diet keeps: all of it for a pure carnivore. */
-export function carcassShareOf(diet: number): number {
-  return diet ** DIET_CURVE_EXPONENT;
+/** The Genome of a Boid of `diet` whose Traits are in `traits` at `base`. Allocates. */
+export function readGenome(traits: Float64Array, base: number, diet: Diet): Genome {
+  return { ...readTraits(traits, base), diet };
 }
 
 /**
  * Makes the Traits at `base` ones a Boid can live with: a Trait that isn't a finite number takes
- * its default, and each is kept inside its bounds.
+ * its default, each is kept inside its bounds, and the Attitudes a `diet` can't use are held at 0.
  */
-function constrainTraits(traits: Float64Array, base: number): void {
+function constrainTraits(traits: Float64Array, base: number, diet: Diet): void {
   for (let t = 0; t < TRAIT_COUNT; t++) {
     const value = traits[base + t] ?? NaN;
     traits[base + t] = Number.isFinite(value)
       ? clamp(value, TRAIT_MIN[t] ?? 0, TRAIT_MAX[t] ?? 0)
       : (TRAIT_DEFAULT[t] ?? 0);
   }
+  const held = HELD_AT_ZERO[diet];
+  for (let h = 0; h < held.length; h++) traits[base + (held[h] ?? 0)] = 0;
 }

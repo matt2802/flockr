@@ -1,6 +1,6 @@
 // Each Species' story over the last two minutes, from the snapshots of one World (ADR 0014).
 
-import { CARNIVORE_DIET_THRESHOLD, type Genome, type Tallies, type WorldSnapshot } from "../core";
+import type { Diet, Tallies, Traits, WorldSnapshot } from "../core";
 import { closenessOf } from "./closeness";
 import {
   NICHE_RULES,
@@ -27,6 +27,7 @@ export const STORY_RULES = {
 
 export interface SpeciesStory {
   readonly speciesId: number;
+  readonly diet: Diet;
   /** Null until the Species has eaten. When it stops eating, it keeps its last. */
   readonly niche: Niche | null;
   /** The Niche's label, or a guess from Diet: "likely grazer" or "likely meat eater". */
@@ -38,7 +39,7 @@ export interface SpeciesStory {
   readonly huntedBy: readonly number[];
   readonly trend: "growing" | "shrinking" | "steady";
   /** Its average Traits at the latest reading it had Boids. */
-  readonly traits: Genome;
+  readonly traits: Traits;
 }
 
 /** Follows one World, from the snapshots it is given in the order of their ticks. */
@@ -173,7 +174,7 @@ function livingStories(
   );
 
   const stories = new Map<number, SpeciesStory>();
-  for (const { id, averageTraits } of snapshot.species) {
+  for (const { id, seed, averageTraits } of snapshot.species) {
     // Null only for a Species with no Boids.
     if (averageTraits === null) continue;
     const ate = recent.get(id);
@@ -181,8 +182,9 @@ function livingStories(
     const niche = niches.get(id) ?? before?.niche ?? null;
     stories.set(id, {
       speciesId: id,
+      diet: seed.diet,
       niche,
-      label: niche?.label ?? guessFrom(averageTraits.diet),
+      label: niche?.label ?? guessFrom(seed.diet),
       foodShares: (ate && foodSharesOf(ate)) ?? before?.foodShares ?? null,
       hunts: hunts.filter(({ hunter }) => hunter === id).map(({ prey }) => prey),
       huntedBy: hunts.filter(({ prey }) => prey === id).map(({ hunter }) => hunter),
@@ -193,8 +195,8 @@ function livingStories(
   return stories;
 }
 
-function guessFrom(diet: number): string {
-  return diet > CARNIVORE_DIET_THRESHOLD ? "likely meat eater" : "likely grazer";
+function guessFrom(diet: Diet): string {
+  return diet === "carnivore" ? "likely meat eater" : "likely grazer";
 }
 
 /** The readings since Species `id` was founded or last Spawned after Extinction. */

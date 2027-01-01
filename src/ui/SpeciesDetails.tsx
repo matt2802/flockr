@@ -1,23 +1,14 @@
 import { Fragment, type CSSProperties } from "react";
 import {
+  ATTITUDES_HELD_AT_ZERO,
   physiqueOf,
   TRAIT_NAMES,
-  type Genome,
   type SpeciesSnapshot,
   type TraitName,
+  type Traits,
 } from "../core";
 import { PANEL_GAP } from "./styles";
 import { radiansToDegrees, TICKS_PER_SECOND } from "./units";
-
-/** Diet as how carnivorous it is: "0% carnivore" is a pure herbivore. */
-function formatDiet(value: number): string {
-  return `${(value * 100).toFixed(0)}% carnivore`;
-}
-
-/** A Spread of Diet, in percentage points on the scale from herbivore to carnivore. */
-function formatDietSpread(value: number): string {
-  return `${(value * 100).toFixed(0)}%`;
-}
 
 // Averages this close to zero read as ignoring rather than a faint chase or flee.
 const IGNORE_THRESHOLD = 0.005;
@@ -53,16 +44,16 @@ function formatSpeed(speed: number): string {
   return `${(speed * TICKS_PER_SECOND).toFixed(0)} u/s`;
 }
 
-type Section = "Physical" | "Movement and Drives" | "Flocking" | "Diet and Attitudes";
+type Section = "Physical" | "Movement and Drives" | "Flocking" | "Attitudes";
 
 /**
  * How the Species Card's Advanced part names and shows each Trait, converting the core's World
  * units, ticks and radians for display, and the section it sits under. Keyed by every TraitName, so
  * a new Trait won't compile until it has a row. A Trait whose value reads as a word or a direction
- * ("chase", "carnivore") gets a `formatSpread`, since its Spread is a plain distance; the others
+ * ("chase") gets a `formatSpread`, since its Spread is a plain distance; the others
  * show their Spread in the same units as the value. A Rating shows on its 0–20 scale, with the
  * physical quantity it gives in the row's tooltip (`describe`), read from the Species' average
- * Genome.
+ * Traits.
  */
 const TRAIT_DISPLAY: {
   readonly [Name in TraitName]: {
@@ -70,7 +61,7 @@ const TRAIT_DISPLAY: {
     label: string;
     format: (value: number) => string;
     formatSpread?: (value: number) => string;
-    describe?: (genome: Genome) => string;
+    describe?: (traits: Traits) => string;
   };
 } = {
   sprintRating: {
@@ -78,8 +69,8 @@ const TRAIT_DISPLAY: {
     label: "Sprint",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) =>
-      `Sprint Rating: ${formatSpeed(physiqueOf(genome).sprintSpeed)} when it sprints`,
+    describe: (traits) =>
+      `Sprint Rating: ${formatSpeed(physiqueOf(traits).sprintSpeed)} when it sprints`,
   },
   size: { section: "Physical", label: "Size", format: (value) => `${value.toFixed(1)} u` },
   sightRating: {
@@ -87,8 +78,8 @@ const TRAIT_DISPLAY: {
     label: "Sight",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) => {
-      const { sightRange, sightConeWidthRadians } = physiqueOf(genome);
+    describe: (traits) => {
+      const { sightRange, sightConeWidthRadians } = physiqueOf(traits);
       return (
         `Sight Rating: the area Sight covers, ${sightRange.toFixed(0)} u out across a ` +
         `${radiansToDegrees(sightConeWidthRadians).toFixed(0)}° cone at this Sight shape`
@@ -107,8 +98,8 @@ const TRAIT_DISPLAY: {
     label: "Bite",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) =>
-      `Bite Rating: ${(physiqueOf(genome).bite * TICKS_PER_SECOND).toFixed(0)} Health/s ` +
+    describe: (traits) =>
+      `Bite Rating: ${(physiqueOf(traits).bite * TICKS_PER_SECOND).toFixed(0)} Health/s ` +
       "before the target's Toughness",
   },
   toughnessRating: {
@@ -116,8 +107,8 @@ const TRAIT_DISPLAY: {
     label: "Toughness",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) =>
-      `Toughness Rating: Toughness ${physiqueOf(genome).toughness.toFixed(2)}, which cuts ` +
+    describe: (traits) =>
+      `Toughness Rating: Toughness ${physiqueOf(traits).toughness.toFixed(2)}, which cuts ` +
       "every Bite and adds Mass",
   },
   staminaRating: {
@@ -125,16 +116,16 @@ const TRAIT_DISPLAY: {
     label: "Stamina",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (genome) =>
-      `Stamina Rating: a full pool lasts ${(physiqueOf(genome).staminaTicks / TICKS_PER_SECOND).toFixed(1)} s of sprinting`,
+    describe: (traits) =>
+      `Stamina Rating: a full pool lasts ${(physiqueOf(traits).staminaTicks / TICKS_PER_SECOND).toFixed(1)} s of sprinting`,
   },
   cruiseSpeed: {
     section: "Movement and Drives",
     label: "Cruise speed",
     format: formatPercent,
     formatSpread: formatPercent,
-    describe: (genome) =>
-      `Cruise speed: ${formatSpeed(physiqueOf(genome).sprintSpeed * genome.cruiseSpeed)} when it is not sprinting, as a share of its sprint speed`,
+    describe: (traits) =>
+      `Cruise speed: ${formatSpeed(physiqueOf(traits).sprintSpeed * traits.cruiseSpeed)} when it is not sprinting, as a share of its sprint speed`,
   },
   hungerThreshold: {
     section: "Movement and Drives",
@@ -159,63 +150,57 @@ const TRAIT_DISPLAY: {
       "How much its own Species around it emboldens it towards Boids its size or larger; 0 ignores it",
   },
   herding: { section: "Flocking", label: "Herding", format: (value) => value.toFixed(2) },
-  diet: {
-    section: "Diet and Attitudes",
-    label: "Diet",
-    format: formatDiet,
-    formatSpread: formatDietSpread,
-  },
   // The Attitudes towards other Boids, labelled by what a chase is drawn towards.
   smallerAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Smaller Boids",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   similarAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Boids its size",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   largerAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Larger Boids",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   dietAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Carnivores",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   smallFoodAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Small Food",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   richFoodAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Rich Food",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   carcassAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Carcasses",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   playerAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Player",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },
   thicketAttitude: {
-    section: "Diet and Attitudes",
+    section: "Attitudes",
     label: "Thicket",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
@@ -226,10 +211,12 @@ const cellStyle: CSSProperties = { padding: "1px 0", textAlign: "right" };
 const mutedStyle: CSSProperties = { opacity: 0.6 };
 const sectionStyle: CSSProperties = { textAlign: "left", fontWeight: "normal", paddingTop: 6 };
 
-/** What Trait `name` gives a Boid of `genome`, for a tooltip: its physical quantity, or its value. */
-export function traitTooltip(name: TraitName, genome: Genome): string {
+/**
+ * What Trait `name` gives a Boid of `traits`, for a tooltip: its physical quantity, or its value.
+ */
+export function traitTooltip(name: TraitName, traits: Traits): string {
   const { label, format, describe } = TRAIT_DISPLAY[name];
-  return describe?.(genome) ?? `${label}: ${format(genome[name])}`;
+  return describe?.(traits) ?? `${label}: ${format(traits[name])}`;
 }
 
 const detailsStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: PANEL_GAP };
@@ -248,14 +235,15 @@ function formatTicks(ticks: number): string {
 }
 
 /**
- * What the Species Card shows under Advanced: where the Species split from, its average Traits with
- * their Spread beside its Seed, its average Mass, Power, Health, Energy Capacity and Gut fill, and
- * how far its deepest line has evolved.
+ * What the Species Card shows under Advanced: where the Species split from, its Diet, its average
+ * Traits with their Spread beside its Seed, its average Mass, Power, Health, Energy Capacity and
+ * Gut fill, and how far its deepest line has evolved.
  */
 export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) {
-  const average: Genome | null = species.averageTraits;
-  const spread: Genome | null = species.traitSpread;
-  const { averages } = species;
+  const { averageTraits: average, traitSpread: spread, averages } = species;
+  const { diet } = species.seed;
+  // An Attitude its Diet can't use is always 0, so its row would say nothing.
+  const shownTraits = TRAIT_NAMES.filter((name) => !ATTITUDES_HELD_AT_ZERO[diet].includes(name));
   return (
     <div style={detailsStyle}>
       {parentSpecies && (
@@ -276,6 +264,9 @@ export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) 
           {parentSpecies.name} at {formatTicks(species.foundedTick)}
         </div>
       )}
+      <div title="What its Boids live on, which never changes. Herbivores eat Food and chase no Boid; carnivores eat Carcasses and the Boids they kill or swallow.">
+        Diet: {diet}
+      </div>
       <table style={{ borderCollapse: "collapse", width: "100%" }}>
         <thead>
           <tr style={mutedStyle}>
@@ -291,9 +282,9 @@ export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) 
           </tr>
         </thead>
         <tbody>
-          {TRAIT_NAMES.map((name, index) => {
+          {shownTraits.map((name, index) => {
             const { section, label, format, formatSpread = format, describe } = TRAIT_DISPLAY[name];
-            const previous = TRAIT_NAMES[index - 1];
+            const previous = shownTraits[index - 1];
             const startsSection = !previous || TRAIT_DISPLAY[previous].section !== section;
             return (
               <Fragment key={name}>

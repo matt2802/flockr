@@ -10,7 +10,7 @@ const ROOM_ROUNDING = 1e-9;
 
 /** What eating and Digestion read and change of the Boids: the core's per-Boid buffers. */
 export interface GutStores {
-  /** The Energy each Boid has eaten and not yet digested, already scaled by its Diet. */
+  /** The Energy each Boid has eaten and not yet digested. */
   readonly gut: Float64Array;
   readonly mass: Float64Array;
 }
@@ -22,7 +22,7 @@ export function roomInGut(boids: GutStores, i: number): number {
 
 /**
  * The one rule for what fits (ADR 0005, amended): whether Boid i's Gut has room for all of
- * `taken`, as taken, before its Diet scales it, allowing for rounding. A Mouthful asks it of a
+ * `taken`, allowing for rounding. A Mouthful asks it of a
  * whole Mouthful, a Swallow of the swallowed Boid's whole worth.
  */
 export function hasRoomFor(boids: GutStores, i: number, taken: number): boolean {

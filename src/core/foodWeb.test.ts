@@ -23,8 +23,8 @@ const roomy = {
   environment: { mutationRate: 0 },
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Killers", colour: "#ff7f7f" },
-    { name: "Other killers", colour: "#ffd47f" },
+    { name: "Killers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
+    { name: "Other killers", colour: "#ffd47f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
@@ -36,7 +36,7 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
   herding: 0,
   sprintRating: 0,
-  diet: 1,
+  diet: "carnivore",
   biteRating: ratingOf("biteRating", 2),
 };
 const EATS_KILLS: Partial<Genome> = { carcassAttitude: 1 };
@@ -85,9 +85,11 @@ const doomedPrey = () => placed(PREY, 500, 500, { ...DOOMED, size: 8 }, { health
 
 describe("Food Web tallies", () => {
   it("a Species' Food Web tallies count the Energy its Boids keep from Food", () => {
-    const tallies = webAfter([placed(PREY, 500, 500, { diet: 0, sprintRating: 0 })], 200, [
-      { x: 500, y: 500, radius: 20 },
-    ]);
+    const tallies = webAfter(
+      [placed(PREY, 500, 500, { diet: "herbivore", sprintRating: 0 })],
+      200,
+      [{ x: 500, y: 500, radius: 20 }],
+    );
     const { foodWeb } = tallies;
 
     expect(foodWeb[PREY]?.foodKept).toBeGreaterThan(0);
@@ -149,7 +151,7 @@ describe("Food Web tallies", () => {
     const { foodWeb } = webAfter(
       [
         placed(PREY, 500, 500, { sprintRating: 0 }, { energy: 0 }),
-        placed(KILLERS, 506, 500, { diet: 1, carcassAttitude: 1, sprintRating: 0 }),
+        placed(KILLERS, 506, 500, { diet: "carnivore", carcassAttitude: 1, sprintRating: 0 }),
       ],
       100,
     );
@@ -179,7 +181,7 @@ describe("Food Web tallies", () => {
         doomedPrey(),
         placed(KILLERS, 490, 500, { ...HUNTER, ...MOVES_ON }),
         placed(OTHER_KILLERS, 506, 500, {
-          diet: 1,
+          diet: "carnivore",
           carcassAttitude: 1,
           biteRating: 0,
           sprintRating: 0,

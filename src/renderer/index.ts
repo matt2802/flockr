@@ -12,6 +12,7 @@ import {
   DEFAULT_FOOD_RICHNESS,
   SIGHT_CONE_BOUNDS,
   type BoidSnapshot,
+  type Diet,
   type Landscape,
   type Obstacle,
   type WorldSnapshot,
@@ -57,10 +58,10 @@ const CARCASS_MIN_FRESHNESS = 0.15;
 const WRAPPING_EDGE_ALPHA = 0.35;
 
 // A Boid's Appearance (GLOSSARY), drawn so every Cue another Boid reacts to shows: its size Trait
-// is its radius on screen, Diet turns its outline from a round oval into a spiky star with a long
-// nose, and the nose points along its heading, so approaching and retreating read at a glance.
-// Group size shows as Boids of one tint drawn close together.
-// The outline has this many vertices; vertex 0 is the nose, and the even ones become Diet spikes.
+// is its radius on screen, its outline is a round oval for a herbivore and a spiky star with a long
+// nose for a carnivore, and the nose points along its heading, so approaching and retreating read
+// at a glance. Group size shows as Boids of one tint drawn close together. The outline has this
+// many vertices; vertex 0 is the nose, and the even ones become a carnivore's spikes.
 const OUTLINE_VERTEX_COUNT = 12;
 const OUTLINE_COS = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vertex) =>
   Math.cos((2 * Math.PI * vertex) / OUTLINE_VERTEX_COUNT),
@@ -72,12 +73,11 @@ const OUTLINE_SIN = Float64Array.from({ length: OUTLINE_VERTEX_COUNT }, (_, vert
 // area is about π × size², the disc the core treats as the Boid.
 const OUTLINE_HALF_LENGTH = 1.15;
 const OUTLINE_HALF_WIDTH = 0.85;
-// How far a full carnivore's spikes reach out, its notches pull in and its nose stretches, as
-// multiples of its round outline's reach. Diet scales all three, so the shape shifts smoothly
-// between.
-const DIET_SPIKE_REACH = 0.35;
-const DIET_NOTCH_DEPTH = 0.3;
-const DIET_NOSE_REACH = 0.5;
+// How far a carnivore's spikes reach out, its notches pull in and its nose stretches, as multiples
+// of a herbivore's outline's reach.
+const CARNIVORE_SPIKE_REACH = 0.35;
+const CARNIVORE_NOTCH_DEPTH = 0.3;
+const CARNIVORE_NOSE_REACH = 0.5;
 // Eyes sit this far out from the centre towards the outline's edge, at an angle off the heading
 // that follows Sight cone width: forward-facing for the narrowest cone, wide-set for the widest.
 const EYE_REACH = 0.65;
@@ -559,13 +559,15 @@ function drawEye(eyes: Graphics, x: number, y: number, radius: number): void {
 }
 
 /**
- * How far an outline vertex reaches, as a multiple of the round outline's: Diet pushes the even
- * vertices out into spikes, pulls the odd ones in, and stretches the nose (vertex 0).
+ * How far an outline vertex reaches, as a multiple of the round outline's, which is a herbivore's.
+ * A carnivore's even vertices push out into spikes, its odd ones pull in, and its nose (vertex 0)
+ * stretches.
  */
-function outlineReach(vertex: number, diet: number): number {
-  const spike = vertex % 2 === 0 ? DIET_SPIKE_REACH : -DIET_NOTCH_DEPTH;
-  const nose = vertex === 0 ? DIET_NOSE_REACH : 0;
-  return 1 + diet * (spike + nose);
+function outlineReach(vertex: number, diet: Diet): number {
+  if (diet === "herbivore") return 1;
+  const spike = vertex % 2 === 0 ? CARNIVORE_SPIKE_REACH : -CARNIVORE_NOTCH_DEPTH;
+  const nose = vertex === 0 ? CARNIVORE_NOSE_REACH : 0;
+  return 1 + (spike + nose);
 }
 
 /**

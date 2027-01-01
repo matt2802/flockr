@@ -273,10 +273,11 @@ export function steerBoids(world: SteeringWorld): void {
       offsetSumY += dy;
     }
 
-    // Confidence moves the whole Attitude, Size bands and Diet together, towards Boids about the
-    // Boid's size or larger: alone it chases them less and flees them more, in a crowd the reverse.
-    // Its bound keeps the Confidence response at most 1, so each pull is scaled by 0 to 2 and never
-    // changes sign. At a response of 0, or a half Confidence, the pulls are left exactly as they are.
+    // Confidence moves the whole Attitude, Size bands and Diet Attitude together, towards Boids
+    // about the Boid's size or larger: alone it chases them less and flees them more, in a crowd
+    // the reverse. Its bound keeps the Confidence response at most 1, so each pull is scaled by 0
+    // to 2 and never changes sign. At a response of 0, or a half Confidence, the pulls are left
+    // exactly as they are.
     if (confidenceResponse !== 0) {
       const emboldening = confidenceResponse * (2 * confidenceOf(seen) - 1);
       chaseX += emboldening * chaseBySizeX;

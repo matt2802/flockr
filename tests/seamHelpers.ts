@@ -1,5 +1,4 @@
 import {
-  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   DEFAULT_WORLD,
   landscapeNamed,
@@ -31,14 +30,14 @@ export const species = DEFAULT_WORLD.species ?? [];
 
 /** A Species is a herbivore or a carnivore by its Seed's Diet, never by its name or id. */
 export function isCarnivore(entry: SpeciesSnapshot): boolean {
-  return entry.seed.diet > CARNIVORE_DIET_THRESHOLD;
+  return entry.seed.diet === "carnivore";
 }
 
 /** The default World's Species, each starting with `count(carnivore)` Boids. */
 export function speciesStartingWith(count: (carnivore: boolean) => number) {
   return species.map((definition) => ({
     ...definition,
-    boidCount: count((definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD),
+    boidCount: count(definition.seed?.diet === "carnivore"),
   }));
 }
 
@@ -57,14 +56,11 @@ export function keptFromKills(meat: MeatTally): number {
  * `keptFromKills` > 0.
  */
 export function carnivoreGainsFromAKill(randomSeed: number): boolean {
-  // In a World with no Food, a carnivore with any herbivore Diet left can't gain Energy any other
-  // way than from the Boids it kills. It starts with Energy enough to hunt for the whole time, but
+  // It starts with Energy enough to hunt for the whole time, but
   // not to reproduce. It is placed with its Seed's exact Genome: Spawned with a jittered one, a
   // lighter Boid needs less Energy to reproduce, and could reproduce on its first tick, halving its
   // Energy.
-  const carnivoreId = species.findIndex(
-    (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
-  );
+  const carnivoreId = species.findIndex(({ seed }) => seed?.diet === "carnivore");
   const carnivoreSeed = { ...PLAIN_HERBIVORE_SEED, ...species[carnivoreId]?.seed };
   const { reproductionEnergy } = massLawsOf(carnivoreSeed);
   const world = createWorld({

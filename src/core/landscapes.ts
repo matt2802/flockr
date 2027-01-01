@@ -4,7 +4,6 @@ import { CLASSIC } from "./classic";
 import { foodBudgetShareOf } from "./foodBudget";
 import { RIVERLANDS } from "./riverlands";
 import { createRandom, type Random } from "./random";
-import { isCarnivore } from "./genome";
 import { OASIS } from "./oasis";
 import {
   DEFAULT_SEED,
@@ -102,5 +101,5 @@ function withStartingCounts(
 
 /** Whether a Species' Seed is a carnivore's. */
 function isCarnivorous({ seed }: SpeciesDefinition): boolean {
-  return isCarnivore(seed?.diet ?? DEFAULT_SEED.diet);
+  return (seed?.diet ?? DEFAULT_SEED.diet) === "carnivore";
 }

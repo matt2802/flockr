@@ -3,6 +3,7 @@ import {
   createWorld,
   landscapeConditions,
   landscapeNamed,
+  type Diet,
   type MeatTally,
   type WorldSnapshot,
 } from "../core";
@@ -12,7 +13,7 @@ import { STORY_RULES, createStoryTracker, type SpeciesStory, type StoryTracker }
 /** One Species as a test snapshot shows it: `foodKept` and `meat` are totals since tick 0. */
 interface GivenSpecies {
   readonly population?: number;
-  readonly diet?: number;
+  readonly diet?: Diet;
   readonly mass?: number;
   readonly cruiseSpeed?: number;
   readonly staminaRating?: number;
@@ -40,11 +41,12 @@ function snapshotAt(tick: number, ...given: readonly GivenSpecies[]): WorldSnaps
       })),
     ),
     species: given.map((species, id) => {
-      const { population = 1, diet = 0, mass = 1, cruiseSpeed = 0.9, staminaRating = 10 } = species;
+      const { population = 1, mass = 1, cruiseSpeed = 0.9, staminaRating = 10 } = species;
       return {
         id,
+        seed: { diet: species.diet ?? "herbivore" },
         population,
-        averageTraits: population > 0 ? { diet, cruiseSpeed, staminaRating } : null,
+        averageTraits: population > 0 ? { cruiseSpeed, staminaRating } : null,
         averages: population > 0 ? { mass } : null,
       };
     }),
@@ -108,12 +110,12 @@ describe("the story tracker", () => {
 
   it("reads at once when a Species is Spawned again", () => {
     const tracker = trackerFed(
-      snapshotAt(0, { diet: 0.1 }),
+      snapshotAt(0, { cruiseSpeed: 0.1 }),
       snapshotAt(300, { population: 0 }),
-      snapshotAt(330, { diet: 0.9 }),
+      snapshotAt(330, { cruiseSpeed: 0.9 }),
     );
 
-    expect(storyOf(tracker, 0).traits.diet).toBe(0.9);
+    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.9);
   });
 
   it("does nothing at a tick it has already read", () => {
@@ -170,7 +172,7 @@ describe("the story tracker", () => {
   });
 
   it("guesses from Diet before a first meal", () => {
-    const tracker = trackerFed(snapshotAt(0, { diet: 0.5 }, { diet: 0.51 }));
+    const tracker = trackerFed(snapshotAt(0, { diet: "herbivore" }, { diet: "carnivore" }));
 
     expect(storyOf(tracker, 0)).toMatchObject({
       label: "likely grazer",
@@ -296,18 +298,18 @@ describe("the story tracker", () => {
 
   it("a Species Spawned again is read afresh", () => {
     const tracker = trackerFed(
-      snapshotAt(0, { population: 100, diet: 0.1 }),
-      snapshotAt(300, { population: 50, diet: 0.1 }),
+      snapshotAt(0, { population: 100, cruiseSpeed: 0.1 }),
+      snapshotAt(300, { population: 50, cruiseSpeed: 0.1 }),
       snapshotAt(600, { population: 0 }),
-      snapshotAt(900, { population: 10, diet: 0.9 }),
+      snapshotAt(900, { population: 10, cruiseSpeed: 0.9 }),
     );
     // Its trend is measured from the new Boids, not from those that died out.
     expect(storyOf(tracker, 0).trend).toBe("steady");
-    expect(storyOf(tracker, 0).traits.diet).toBe(0.9);
+    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.9);
 
-    tracker.update(snapshotAt(1_200, { population: 20, diet: 0.8 }));
+    tracker.update(snapshotAt(1_200, { population: 20, cruiseSpeed: 0.8 }));
     expect(storyOf(tracker, 0).trend).toBe("growing");
-    expect(storyOf(tracker, 0).traits.diet).toBe(0.8);
+    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.8);
   });
 
   it("a Species whose Mass goes back and forth over a cut-off keeps its label", () => {

@@ -8,7 +8,13 @@ import {
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createWorld, PLAIN_HERBIVORE_SEED, type Genome, type SpeciesSnapshot } from "../core";
+import {
+  createWorld,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
+  type Genome,
+  type SpeciesSnapshot,
+} from "../core";
 import type { FoodSource, SpeciesStory } from "../story";
 import { SpeciesCard } from "./SpeciesCard";
 
@@ -44,6 +50,7 @@ function speciesWith(overrides: Partial<SpeciesSnapshot> = {}): SpeciesSnapshot 
 function storyWith(overrides: Partial<SpeciesStory> = {}): SpeciesStory {
   return {
     speciesId: 0,
+    diet: "herbivore",
     niche: null,
     label: "likely grazer",
     foodShares: null,
@@ -241,6 +248,21 @@ describe("the Species Card", () => {
     expect(open).toContain('aria-expanded="true"');
     expect(textOf(open)).toContain("Hunger threshold");
     expect(textOf(open)).toContain("Split from Stout Marrow at 10 s");
+  });
+
+  it("shows under Advanced the Species' Diet, and only the Attitudes that Diet can use", () => {
+    const advancedOf = (seed: Genome) =>
+      textOf(markupOf({ species: speciesWith({ seed }), advancedShown: true }));
+    const herbivore = advancedOf(PLAIN_HERBIVORE_SEED);
+    const carnivore = advancedOf(PLAIN_CARNIVORE_SEED);
+
+    expect(herbivore).toContain("Diet: herbivore");
+    expect(herbivore).toContain("Small Food");
+    expect(herbivore).not.toContain("Carcasses");
+    expect(carnivore).toContain("Diet: carnivore");
+    expect(carnivore).toContain("Carcasses");
+    expect(carnivore).not.toContain("Small Food");
+    expect(carnivore).not.toContain("Rich Food");
   });
 
   it("shows a created Species that has never had a Boid", () => {

@@ -1,6 +1,5 @@
 import { growFloat64, growInt32 } from "./buffers";
-import { TRAIT_COUNT, TRAIT_NAMES, type Genome } from "./genome";
-import { DEFAULT_SEED } from "./tunables";
+import { readTraits, TRAIT_COUNT, TRAIT_NAMES, type TraitName, type Traits } from "./genome";
 
 // The quantities in `SpeciesAverages`, in the order the statistics lay them out.
 const AVERAGE_NAMES = [
@@ -121,26 +120,20 @@ export function speciesAveragesOf(
 }
 
 /** Each Trait averaged over the gathered Boids of `speciesId`; null when there were none. */
-export function averageTraitsOf(statistics: TraitStatistics, speciesId: number): Genome | null {
+export function averageTraitsOf(statistics: TraitStatistics, speciesId: number): Traits | null {
   const count = statistics.boidCounts[speciesId] ?? 0;
   if (count === 0) return null;
-  const genome = { ...DEFAULT_SEED };
-  const base = speciesId * TRAIT_COUNT;
-  for (let t = 0; t < TRAIT_COUNT; t++) {
-    const name = TRAIT_NAMES[t];
-    if (name !== undefined) genome[name] = statistics.means[base + t] ?? 0;
-  }
-  return genome;
+  return readTraits(statistics.means, speciesId * TRAIT_COUNT);
 }
 
 /**
  * Each Trait's Spread (standard deviation) over the gathered Boids of `speciesId`; null when there
  * were none.
  */
-export function traitSpreadOf(statistics: TraitStatistics, speciesId: number): Genome | null {
+export function traitSpreadOf(statistics: TraitStatistics, speciesId: number): Traits | null {
   const count = statistics.boidCounts[speciesId] ?? 0;
   if (count === 0) return null;
-  const spread = { ...DEFAULT_SEED };
+  const spread = {} as Record<TraitName, number>;
   const base = speciesId * TRAIT_COUNT;
   for (let t = 0; t < TRAIT_COUNT; t++) {
     const name = TRAIT_NAMES[t];

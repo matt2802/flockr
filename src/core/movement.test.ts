@@ -17,7 +17,7 @@ const QUARRY = 1;
 
 // Two Species, so a Boid of one can chase a Boid of the other.
 const TWO_SPECIES: InitialConditions["species"] = [
-  { name: "Chasers", colour: "#ff7f7f" },
+  { name: "Chasers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   { name: "Quarry", colour: "#7fd4ff" },
 ];
 
@@ -74,6 +74,7 @@ describe("Cruise speed and Sprint speed", () => {
     // speed, so it never falls behind, and sees far ahead, so its quarry stays in Sight.
     const chaser = grown({
       ...INDIFFERENT,
+      diet: "carnivore",
       smallerAttitude: 2,
       biteRating: 0,
       hungerThreshold: 0,
@@ -145,7 +146,7 @@ describe("Cruise speed and Sprint speed", () => {
     });
     // Heads hard for the Carcass a Boid of another Species leaves just ahead of it, starving on
     // the first tick.
-    const scavenger = grown({ ...INDIFFERENT, diet: 1, carcassAttitude: 5 });
+    const scavenger = grown({ ...INDIFFERENT, diet: "carnivore", carcassAttitude: 5 });
     const scavenging = createWorld({
       randomSeed: 1,
       width: 1000,
@@ -232,7 +233,13 @@ describe("Cruise speed and Sprint speed", () => {
     expect(hardestTurn(still)).toBeGreaterThan(0);
 
     // Chasing a smaller Boid of another Species in its Sight, it sprints after it.
-    const chaser = grown({ ...still, ...INDIFFERENT, smallerAttitude: 2, biteRating: 0 });
+    const chaser = grown({
+      ...still,
+      ...INDIFFERENT,
+      diet: "carnivore",
+      smallerAttitude: 2,
+      biteRating: 0,
+    });
     const chase = createWorld({
       randomSeed: 1,
       width: 1000,

@@ -28,7 +28,7 @@ const roomy = {
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
   species: [
     { name: "Grazers", colour: "#7fd4ff" },
-    { name: "Hunters", colour: "#ff7f7f" },
+    { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const satisfies Partial<InitialConditions>;
 
@@ -63,10 +63,8 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
   herding: 0,
   sprintRating: 0,
-  diet: 1,
+  diet: "carnivore",
   biteRating: ratingOf("biteRating", 2),
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
 };
 // Bites nothing back, and is slow, so a hunter behind it stays touching it.
 const DOOMED: Partial<Genome> = { biteRating: 0, sprintRating: 0, size: 8 };
@@ -79,7 +77,7 @@ describe("the order a Tick runs in", () => {
       const world = createWorld({
         ...roomy,
         ...(withFood && { foodPatches: [loneFood] }),
-        boids: [placed(GRAZERS, 500, 500, { diet: 0 }, LAST_GASP)],
+        boids: [placed(GRAZERS, 500, 500, { diet: "herbivore" }, LAST_GASP)],
       });
       world.advance(1);
       return world.snapshot().boids.length === 1;
@@ -112,13 +110,11 @@ describe("the order a Tick runs in", () => {
 
   // Biting comes after eating.
   it("a Bite ends the Eating Time of a Mouthful taken on the same Tick, so its victim can flee on the next", () => {
-    // Bigger than the grazer, so its smaller Attitude makes it chase it. It ignores Food.
+    // Bigger than the grazer, so its smaller Attitude makes it chase it.
     const biter: Partial<Genome> = {
       size: 6,
       sprintRating: 0,
       smallerAttitude: 5,
-      smallFoodAttitude: 0,
-      richFoodAttitude: 0,
     };
     const world = createWorld({
       ...roomy,

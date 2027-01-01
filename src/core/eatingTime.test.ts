@@ -248,17 +248,15 @@ describe("a Bite on an eating Boid", () => {
     ...roomy,
     species: [
       { name: "Grazers", colour: "#7fd4ff" },
-      { name: "Biters", colour: "#ff7f7f" },
+      { name: "Biters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
     ],
   } as const;
   // Bigger than the grazer, so its smaller Attitude makes it chase it, and slow, so it stays touching
-  // the grazer it starts just behind. It ignores Food.
+  // the grazer it starts just behind.
   const BITER: Partial<Genome> = {
     size: 6,
     sprintRating: 0,
     smallerAttitude: 5,
-    smallFoodAttitude: 0,
-    richFoodAttitude: 0,
   };
 
   /**
@@ -317,7 +315,7 @@ describe("Eating Time and hunting", () => {
         width: 2000,
         species: [
           { name: "Grazers", colour: "#7fd4ff" },
-          { name: "Hunters", colour: "#ff8a7a" },
+          { name: "Hunters", colour: "#ff8a7a", seed: { diet: "carnivore" } },
         ],
         foodPatches,
         boids: [
@@ -328,14 +326,12 @@ describe("Eating Time and hunting", () => {
             y: 500,
             headingRadians: EAST,
             speciesId: HUNTERS,
-            // Chases what is smaller than itself, seeing far ahead, and ignores Food.
+            // Chases what is smaller than itself, seeing far ahead.
             genome: {
               sprintRating: ratingOf("sprintRating", 1),
               size: 5,
-              diet: 1,
+              diet: "carnivore",
               smallerAttitude: 5,
-              smallFoodAttitude: 0,
-              richFoodAttitude: 0,
               ...sightOf(100, Math.PI / 2),
             },
           },

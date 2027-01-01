@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Genome, SpeciesSnapshot } from "../core";
+import type { SpeciesSnapshot, Traits } from "../core";
 import { barsOf, FOOD_SOURCES, type FoodSource, type SpeciesStory } from "../story";
 import { PhysiqueBars } from "./PhysiqueBars";
 import { SpeciesDetails } from "./SpeciesDetails";
@@ -60,7 +60,7 @@ function dotStyle(colour: string): CSSProperties {
 }
 
 /** A Boid's shape in its Species' colour, larger for a larger Species. */
-function BoidShape({ colour, traits }: { readonly colour: string; readonly traits: Genome }) {
+function BoidShape({ colour, traits }: { readonly colour: string; readonly traits: Traits }) {
   // The largest size still fits the box, and the smallest can still be made out.
   const r = 3 + barsOf(traits).size * 0.4;
   return (

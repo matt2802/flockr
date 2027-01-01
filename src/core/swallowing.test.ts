@@ -23,9 +23,9 @@ const roomy = {
   height: 1000,
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
   species: [
-    { name: "Whales", colour: "#7f9fff" },
+    { name: "Whales", colour: "#7f9fff", seed: { diet: "carnivore" } },
     { name: "Flies", colour: "#d4ff7f" },
-    { name: "Mids", colour: "#ff7f7f" },
+    { name: "Mids", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
@@ -40,16 +40,14 @@ const STILL: Partial<Genome> = {
   herding: 0,
 };
 
-/** Eats meat and nothing else, and Bites nothing: every Attitude towards Boids 0, Bite 0. */
+/** Eats meat, and Bites nothing: every Attitude towards Boids 0, Bite 0. */
 const WHALE: Genome = {
   ...PLAIN_HERBIVORE_SEED,
   ...STILL,
   size: 5,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   carcassAttitude: 1,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -275,26 +273,41 @@ describe("Swallowing", () => {
   });
 
   it("a Boid held by its Eating Time swallows nothing", () => {
-    const grazing = { ...WHALE, diet: 0.5, smallFoodAttitude: 1, richFoodAttitude: 1 };
-    const world = createWorld({
-      ...roomy,
-      foodPatches: [{ x: 500, y: 500, radius: 0.01 }],
-      boids: [placed(WHALES, 500, grazing), placed(FLIES, 504, FLY)],
-    });
-    world.advance(1);
-    const { boids, tallies } = world.snapshot();
+    // A fly Spawned touching a whale that, with a Carcass beside it, eats from that on the same
+    // Tick.
+    function whenTheFlyArrives(withCarcass: boolean): WorldSnapshot {
+      const [whales, flies, mids] = roomy.species;
+      const world = createWorld({
+        ...roomy,
+        species: [whales, { ...flies, seed: FLY }, mids],
+        boids: [
+          placed(WHALES, 500, WHALE),
+          // Dies of its wounds on the first Tick.
+          ...(withCarcass ? [{ ...placed(MIDS, 492, WHALE), health: 0 }] : []),
+        ],
+      });
+      world.submit({ type: "spawn", tick: 1, speciesId: FLIES, x: 504, y: 500 });
+      world.advance(2);
+      return world.snapshot();
+    }
 
-    expect(boids[0]?.eating).toBe(true);
-    expect(tallies.swallows).toBe(0);
+    const held = whenTheFlyArrives(true);
+    expect(held.boids[0]?.eating).toBe(true);
+    expect(held.tallies.swallows).toBe(0);
+    expect(whenTheFlyArrives(false).tallies.swallows).toBe(1);
   });
 
   describe("on a Tick that also has a Death by wounds", () => {
     const KILLERS = 3;
-    const species = [...roomy.species, { name: "Killers", colour: "#bf7fff" }];
-    /** Chases every Boid and Bites at the kill end; it neither eats meat nor swallows. */
+    const species = [
+      ...roomy.species,
+      { name: "Killers", colour: "#bf7fff", seed: { diet: "carnivore" as const } },
+    ];
+    /** Chases and Bites every Boid; it ignores Carcasses, so it swallows none. */
     const KILLER: Genome = {
       ...PLAIN_HERBIVORE_SEED,
       ...STILL,
+      diet: "carnivore",
       toughnessRating: 0,
       smallerAttitude: 5,
       similarAttitude: 5,
@@ -347,9 +360,12 @@ describe("Swallowing", () => {
   });
 
   it("a swallowed Boid never Bites back", () => {
-    const biting = { ...FLY, largerAttitude: 1, biteRating: 10 };
+    // A carnivore, so that it chases the whale and would Bite it.
+    const biting: Genome = { ...FLY, diet: "carnivore", largerAttitude: 1, biteRating: 10 };
+    const [whales, flies] = roomy.species;
     const world = createWorld({
       ...roomy,
+      species: [whales, { ...flies, seed: { diet: "carnivore" } }],
       boids: [placed(WHALES, 500, WHALE), placed(FLIES, 504, biting)],
     });
     world.advance(1);

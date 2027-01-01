@@ -16,7 +16,7 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome, type Traits } from "./genome";
 import { clamp, hasPositiveDiscs, TWO_PI, type Disc, type KeptBlob } from "./geometry";
 import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
 import { isHeld } from "./eating";
@@ -95,7 +95,7 @@ export interface SpeciesDefinition {
   readonly colour: string;
   /**
    * The Genome its Spawned Boids start from. Traits it leaves out, or all of them when it is
-   * missing, come from the default Seed.
+   * missing, come from the default Seed, and so does its Diet, which is its Species' for good.
    */
   readonly seed?: Partial<Genome>;
   /**
@@ -113,7 +113,8 @@ export interface BoidPlacement {
   /** Defaults to the first Species. */
   readonly speciesId?: number;
   /**
-   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed. Left out
+   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed, and its
+   * Diet can only be its Species'. Left out
    * altogether, the Boid is Spawned like a scattered one: its Species' Seed, jittered.
    */
   readonly genome?: Partial<Genome>;
@@ -274,8 +275,8 @@ export interface BoidSnapshot {
   /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
   /**
-   * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
-   * the Boid's Gut capacity (`massLawsOf`), and Digestion turns it into Energy.
+   * The Energy the Boid has eaten and not yet digested. It holds up to the Boid's Gut capacity
+   * (`massLawsOf`), and Digestion turns it into Energy.
    */
   readonly gut: number;
   /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
@@ -283,7 +284,7 @@ export interface BoidSnapshot {
   /**
    * True while the Boid is Sated: its Gut has no room for a whole Mouthful, whatever it eats, so it
    * takes no Mouthful until Digestion has made room. The same test a Mouthful asks, with no kinds of
-   * target or shares by Diet.
+   * target.
    */
   readonly sated: boolean;
   /**
@@ -353,13 +354,13 @@ export interface SpeciesSnapshot {
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
-  readonly averageTraits: Genome | null;
+  readonly averageTraits: Traits | null;
   /**
    * Each Trait's Spread over the Species' living Boids, the standard deviation of its values: 0 when
    * they all share one Genome, growing as Mutation and selection pull them apart. Null when it has
    * no Boids.
    */
-  readonly traitSpread: Genome | null;
+  readonly traitSpread: Traits | null;
   /**
    * The averages over the Species' living Boids of their Mass, Health, Health fraction, Energy
    * Capacity, Gut fill and Power; null when it has none.
@@ -560,8 +561,12 @@ export function createWorld(conditions: InitialConditions): World {
     if (!registry.has(speciesId)) {
       throw new RangeError(`A Boid was placed in Species ${speciesId}, which the World lacks`);
     }
+    const seed = registry.seedOf(speciesId);
+    if ((placement.genome?.diet ?? seed.diet) !== seed.diet) {
+      throw new RangeError("A placed Boid's Diet is its Species'");
+    }
     const genome = placement.genome
-      ? constrainGenome({ ...registry.seedOf(speciesId), ...placement.genome })
+      ? constrainGenome({ ...seed, ...placement.genome, diet: seed.diet })
       : spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,

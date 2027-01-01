@@ -4,11 +4,11 @@
 // it can be tested.
 
 import {
-  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   landscapeConditions,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  type Diet,
   type Genome,
   type InitialConditions,
   type Landscape,
@@ -133,13 +133,15 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
 // Named and coloured apart from the palette a Line-up draws from.
 const EXTRA_GRAZERS = { name: "Grazers", colour: "#9a9a9a", seed: PLAIN_HERBIVORE_SEED };
 
-const isCarnivorous = (seed: Partial<Genome> | undefined): boolean =>
-  (seed?.diet ?? PLAIN_HERBIVORE_SEED.diet) > CARNIVORE_DIET_THRESHOLD;
+/**
+ * The Diet of a Species with `seed`: a Seed that leaves it out is the default Seed's, a herbivore.
+ */
+const dietOf = (seed: Partial<Genome> | undefined): Diet => seed?.diet ?? PLAIN_HERBIVORE_SEED.diet;
 
-/** The id of the starting Species `way`'s design takes the place of: the one of its kind. */
+/** The id of the starting Species `way`'s design takes the place of: the one of its Diet. */
 function replacedId(species: readonly SpeciesDefinition[], way: WayOfLife): number {
-  const carnivorous = isCarnivorous(WAY_DESIGNS[way].seed);
-  return species.findIndex(({ seed }) => isCarnivorous(seed) === carnivorous);
+  const { diet } = WAY_DESIGNS[way].seed;
+  return species.findIndex(({ seed }) => dietOf(seed) === diet);
 }
 
 /**

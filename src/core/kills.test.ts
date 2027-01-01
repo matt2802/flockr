@@ -9,6 +9,7 @@ import {
   SWALLOW_MASS_RATIO,
   type BoidPlacement,
   type Genome,
+  type SpeciesDefinition,
   type WorldSnapshot,
 } from ".";
 
@@ -24,9 +25,15 @@ const roomy = {
   environment: { mutationRate: 0 },
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Killers", colour: "#ff7f7f" },
+    { name: "Killers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
+
+/** The same two Species, both carnivores, so that the Prey can Bite first too. */
+const BOTH_CARNIVORES = roomy.species.map((definition) => ({
+  ...definition,
+  seed: { diet: "carnivore" as const },
+}));
 
 // Chases any Boid and keeps all the Energy of the Carcasses it eats. Slow, so it stays touching its
 // prey.
@@ -36,7 +43,7 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
   herding: 0,
   sprintRating: 0,
-  diet: 1,
+  diet: "carnivore",
   biteRating: ratingOf("biteRating", 2),
 };
 // Chases Carcasses, so it eats what it kills.
@@ -68,8 +75,12 @@ function placed(
 }
 
 /** A World of `boids` after `ticks` ticks. */
-function after(boids: readonly BoidPlacement[], ticks = 1): WorldSnapshot {
-  const world = createWorld({ ...roomy, boids });
+function after(
+  boids: readonly BoidPlacement[],
+  ticks = 1,
+  species: readonly SpeciesDefinition[] = roomy.species,
+): WorldSnapshot {
+  const world = createWorld({ ...roomy, species, boids });
   world.advance(ticks);
   return world.snapshot();
 }
@@ -157,14 +168,17 @@ describe("A kill leaves a Carcass", () => {
       herding: 0,
       sprintRating: 0,
       biteRating: 0,
-      diet: 1,
+      diet: "carnivore",
       carcassAttitude: 1,
       size: 4 * Math.SQRT2,
     };
     const run = (boids: readonly BoidPlacement[]) => {
       const world = createWorld({
         ...roomy,
-        species: [...roomy.species, { name: "Carrion", colour: "#ffd27f" }],
+        species: [
+          ...roomy.species,
+          { name: "Carrion", colour: "#ffd27f", seed: { diet: "carnivore" } },
+        ],
         boids,
       });
       world.advance(1);
@@ -182,7 +196,7 @@ describe("A kill leaves a Carcass", () => {
     const { mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
     expect(shared.worth).toBeGreaterThan(2 * mouthful);
     expect(shared.worth).toBeLessThan(3 * mouthful);
-    // Eaten to nothing, all of it into their Guts by their Diets, with nothing created or lost.
+    // Eaten to nothing, all of it into their Guts, with nothing created or lost.
     expect(shared.carcasses).toHaveLength(0);
     expect(shared.killer?.carcassKept).toBe(0);
     expect(shared.carrion?.killKept).toBe(0);
@@ -220,27 +234,35 @@ describe("A kill leaves a Carcass", () => {
   });
 
   it("a killer that doesn't chase Carcasses moves on, leaving all its kill was worth in the Carcass", () => {
-    // A herbivore that kills the hunter Biting it, in self-defence.
+    // A Boid that kills the hunter Biting it, in self-defence.
     const hunter = placed(PREY, 494, 500, { ...HUNTER, biteRating: 0 }, undefined, LAST_HEALTH);
-    const grazer = (attitude: Partial<Genome>) =>
+    const defender = (genome: Partial<Genome>) =>
       placed(KILLERS, 500, 500, {
         biteRating: ratingOf("biteRating", 2),
-        diet: 0,
+        diet: "carnivore",
         sprintRating: 0,
-        ...attitude,
+        ...genome,
       });
     const ticks = 5;
-    const fleeing = after([hunter, grazer({ carcassAttitude: -1 })], ticks);
-    const ignoring = after([hunter, grazer(MOVES_ON)], ticks);
-    const chasing = after([hunter, grazer(EATS_KILLS)], ticks);
+    const fleeing = after([hunter, defender({ carcassAttitude: -1 })], ticks, BOTH_CARNIVORES);
+    const ignoring = after([hunter, defender(MOVES_ON)], ticks, BOTH_CARNIVORES);
+    const chasing = after([hunter, defender(EATS_KILLS)], ticks, BOTH_CARNIVORES);
+    // A herbivore can eat no Carcass, so it moves on whatever its Genome asks for.
+    const [hunters, grazers] = [BOTH_CARNIVORES[PREY], { name: "Grazers", colour: "#ff7f7f" }];
+    const herbivore = after(
+      [hunter, defender({ ...EATS_KILLS, diet: "herbivore" })],
+      ticks,
+      hunters ? [hunters, grazers] : [],
+    );
 
-    for (const snapshot of [fleeing, ignoring]) {
+    for (const snapshot of [fleeing, ignoring, herbivore]) {
       expect(snapshot.boids.map((boid) => boid.speciesId)).toEqual([KILLERS]);
       expect(snapshot.boids[0]?.eating).toBe(false);
       expect(snapshot.boids[0]?.gut).toBe(0);
       expect(snapshot.carcasses).toHaveLength(1);
     }
     expect(inCarcasses(fleeing)).toBe(inCarcasses(ignoring));
+    expect(inCarcasses(herbivore)).toBe(inCarcasses(ignoring));
     // One that chases Carcasses eats from it.
     expect(chasing.boids[0]?.eating).toBe(true);
     expect(inCarcasses(chasing)).toBeLessThan(inCarcasses(ignoring));
@@ -250,7 +272,7 @@ describe("A kill leaves a Carcass", () => {
     const fighter = (speciesId: number, x: number, attitude: Partial<Genome>) =>
       placed(speciesId, x, 500, { ...HUNTER, ...attitude }, undefined, LAST_HEALTH);
     const carcassesOf = (attitude: Partial<Genome>) =>
-      after([fighter(PREY, 500, attitude), fighter(KILLERS, 494, attitude)]);
+      after([fighter(PREY, 500, attitude), fighter(KILLERS, 494, attitude)], 1, BOTH_CARNIVORES);
     const eaters = carcassesOf(EATS_KILLS);
     const ignorers = carcassesOf(MOVES_ON);
 

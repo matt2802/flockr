@@ -57,7 +57,7 @@ The **Species** a **Landscape** starts a **World** with: one from each **Plain S
 _Avoid_: Roster
 
 **Plain Seed**:
-One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. The herbivore has every **Rating** at 10, so a **Power** of 100, every **Size band** and the **Diet** **Attitude** at ignore, and a **Herding** of 1. The carnivore is that build except for what it needs to hunt: it chases the smaller and about-its-size bands, ignores larger Boids, has a carnivorous Diet, and tilts towards **Bite**, paid for by a lower Rating elsewhere so that its Power stays within 95 to 105. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
+One of the two **Seeds** every **Landscape** starts its **World** from: the plain herbivore, which is the default Seed, and the plain carnivore, the same build living on meat. The herbivore has every **Rating** at 10, so a **Power** of 100, every **Size band** and the **Diet** **Attitude** at ignore, and a **Herding** of 1. The carnivore is that build except for what it needs to hunt: it chases the smaller and about-its-size bands, ignores larger Boids, is a carnivore by **Diet**, and tilts towards **Bite**, paid for by a lower Rating elsewhere so that its Power stays within 95 to 105. Neither leans towards a **Niche**, so every Niche a World ends with has come from evolution and **Speciation**. A **Newcomer's** Seed is drawn near the Plain Seed of its kind.
 
 **Food Budget**:
 The **Food** **Energy** that every **Landscape's** **Food Patches** regrow per **Tick** between them at a regrowth rate of 1, within a tenth either way: what Classic's regrow. Landscapes differ in where that Food grows and how rich it is, not in how much, so a regrowth rate feeds about as many **Boids** whichever Landscape laid the World out, and a Landscape's starting **Boids** follow from the share of the budget it regrows.
@@ -73,20 +73,20 @@ A named, coloured group of **Boids** that recognise one another as their own kin
 _Avoid_: Type, team, faction, class
 
 **Herbivore** / **Carnivore**:
-The two kinds a **Boid** or a **Seed** falls into by its **Diet**: a carnivore's Diet is above one half, the point where **Food** and **Carcasses** feed it equally, and a herbivore's is at or below it. A **Species** is one or the other by its Seed. Unlike **Predator** and **Prey**, they are read from the Diet **Trait** alone, not from behaviour, wherever the **World** must tell the two apart: a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**, and the kind of a **Newcomer**, whose Seed is drawn near the Plain Seed of that kind.
+The two kinds of **Boid**, set by its **Diet** for good. A herbivore eats **Food**, and never chases another Boid, starts a fight or swallows: it flees or ignores other Boids, and Bites back. A carnivore eats **Carcasses**, Bites and swallows, and eats no Food. A **Species** is one or the other by its **Seed**, and so are all its **Boids**. Unlike **Predator** and **Prey**, they are not read from behaviour. The **World** tells the two apart for a **Landscape's** starting counts and **Line-up**, which takes one Species from each **Plain Seed**, and the kind of a **Newcomer**, whose Seed is drawn near the Plain Seed of that kind.
 
 **Predator** / **Prey**:
 Descriptive roles for **Species** whose observed behaviour amounts to one hunting the other. They are labels read from behaviour, not kinds of **Boid**, and not stored anywhere.
 
 **Scavenger**:
-A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a positive **Attitude** towards Carcasses and a carnivorous **Diet**. A label read from behaviour, not stored anywhere.
+A descriptive role, like **Predator**, for a **Species** whose **Boids** chase **Carcasses** and get their **Energy** from them: a carnivore **Species** with a positive **Attitude** towards Carcasses. A label read from behaviour, not stored anywhere.
 
 **Sight**:
 What a **Boid** can perceive: everything within a range and a forward-facing cone. Anything outside it, including behind the Boid, goes unnoticed. The Boid's Sight **Rating** sets the area Sight covers, and its **Sight shape** splits that area between range and cone width, so a Boid can see far or wide, not both. Range and cone width are derived from the two, not **Traits**. **Thicket** halves the range of a Boid inside it.
 _Avoid_: Perception, vision, FOV
 
 **Appearance**:
-How a **Boid** looks, derived entirely from its **Traits**: herbivores round and friendly, carnivores and scavengers sharp and mean-looking. Every **Cue** another Boid reacts to is visible in its Appearance.
+How a **Boid** looks, derived entirely from its **Genome**: herbivores round and friendly, carnivores and scavengers sharp and mean-looking. Every **Cue** another Boid reacts to is visible in its Appearance.
 _Avoid_: Skin, sprite, look
 
 **Flocking Rule**:
@@ -94,7 +94,7 @@ One of the steering tendencies that make up a **Boid's** behaviour towards its o
 _Avoid_: Force, behaviour
 
 **Food**:
-A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Food bands'** blended Attitude towards that Food is to chase, and what it eats goes into its **Gut** scaled by the herbivore end of its **Diet**. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
+A stationary, non-**Boid** resource that regrows over time in **Food Patches** and is eaten for **Energy**. Each Food grows holding the **Food Richness** of its Patch. A Boid eats the Food it touches in **Mouthfuls** when its **Food bands'** blended Attitude towards that Food is to chase, and all it eats goes into its **Gut**. Only a herbivore eats Food: a carnivore's Attitudes towards it are held at ignore. A Food holds its Energy until it has all been eaten, so it can feed several Mouthfuls and several Boids, who share what is left in proportion to their Mouthfuls.
 _Avoid_: Plants, resources, pellets
 
 **Food Patch**:
@@ -117,7 +117,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and what is eaten goes into the eater's **Gut** scaled by the carnivore end of its **Diet**. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and all that is eaten goes into the eater's **Gut**. Only a carnivore eats Carcasses: a herbivore's Attitude towards them is held at ignore. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
@@ -147,7 +147,7 @@ How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead o
 _Avoid_: Health percent, HP bar
 
 **Gut**:
-Where everything a **Boid** takes in (**Food**, **Carcasses** and Boids it swallows) goes before it becomes **Energy**, holding Energy already scaled by the Boid's **Diet**. Its capacity is in proportion to the Boid's **Mass**. One rule says what fits: a Boid takes a **Mouthful** or a **Swallow** only when its Gut has room for all of it, as taken and before **Diet** scales it, and a Boid with no room for a whole Mouthful is **Sated**.
+Where everything a **Boid** takes in (**Food**, **Carcasses** and Boids it swallows) goes before it becomes **Energy**. Nothing is lost on the way in. Its capacity is in proportion to the Boid's **Mass**. One rule says what fits: a Boid takes a **Mouthful** or a **Swallow** only when its Gut has room for all of it, and a Boid with no room for a whole Mouthful is **Sated**.
 _Avoid_: Stomach, belly, crop
 
 **Gut fill**:
@@ -159,11 +159,11 @@ The steady turning of what is in a **Boid's** **Gut** into **Energy**, at a rate
 _Avoid_: Metabolism, absorption
 
 **Mouthful**:
-How much a **Boid** takes in one go of a **Food** or a **Carcass**: in proportion to its **Mass**, and no more than what is left. It follows the Gut's one rule for what fits: a Boid starts a Mouthful only when its **Gut** has room for all of it, before its **Diet** scales it, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful, nor is a **Swallow**.
+How much a **Boid** takes in one go of a **Food** or a **Carcass**: in proportion to its **Mass**, and no more than what is left. It follows the Gut's one rule for what fits: a Boid starts a Mouthful only when its **Gut** has room for all of it, so a **Sated** Boid stops eating, free to flock or flee, until **Digestion** has made that room. A Boid eats one thing at a time. A **Bite** on a live Boid is not a Mouthful, nor is a **Swallow**.
 _Avoid_: Bite (that wounds a live **Boid**), nibble, portion, chunk
 
 **Sated**:
-A **Boid** is Sated when its **Gut** has no room for a whole **Mouthful**, whatever it eats, allowing for rounding: it takes no Mouthful until **Digestion** has made room. It is one test, with no kinds of target or shares by **Diet**, and the same test as the Gut's one rule for what fits, so a Boid either takes Mouthfuls or is Sated. It costs a generalist a little: it stops with about a fifth of its Gut unused. It reads the Gut alone, whatever filled it: a Gut that **Swallows** have filled leaves a Boid Sated too, even one whose **Attitudes** let it take no Mouthful.
+A **Boid** is Sated when its **Gut** has no room for a whole **Mouthful**, whatever it eats, allowing for rounding: it takes no Mouthful until **Digestion** has made room. It is one test, the same for **Food** and **Carcasses**, and the same test as the Gut's one rule for what fits, so a Boid either takes Mouthfuls or is Sated. It reads the Gut alone, whatever filled it: a Gut that **Swallows** have filled leaves a Boid Sated too, even one whose **Attitudes** let it take no Mouthful.
 _Avoid_: Full (a Gut with no room at all), satiated
 
 **Eating Time**:
@@ -171,11 +171,11 @@ How long a **Mouthful** holds a **Boid** still: a fixed part, the same at any **
 _Avoid_: Handling time, feeding delay, cooldown
 
 **Genome**:
-The full set of **Traits** a **Boid** inherits from its parent.
+The full set of **Traits** a **Boid** inherits from its parent, and its **Diet**, which it inherits unchanged.
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, **Diet**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Stamina**, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers or how fast it cruises, not how strong it is. They are **Herding**, **Sight shape**, the **Attitudes**, **Diet**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
+One heritable value in a **Genome**. It is behavioural (**Herding**, **Sight shape**, an **Attitude**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Stamina**, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers or how fast it cruises, not how strong it is. They are **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
 _Avoid_: Stat, attribute, parameter
 
 **Rating**:
@@ -195,7 +195,7 @@ A **Rating**, and a pool each **Boid** carries. Sprinting drains the pool and cr
 _Avoid_: Fatigue
 
 **Power**:
-The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Diet**, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
+The sum of the prices of a **Boid's** five **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Herding**, **Sight shape**, the **Attitudes**, **Cruise speed**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, how fast it cruises, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Sight shape**:
@@ -214,11 +214,11 @@ The two **Attitudes** a **Boid** has towards **Food**, by the Food's **Food Rich
 _Avoid_: Food preference, taste
 
 **Attitude**:
-A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. A Boid's Attitude towards another Boid is its **Size bands'** blend plus its **Diet** Attitude scaled by the other's Diet Cue. A Boid's Attitude towards a Food is its **Food bands'** blend, by the Food's **Food Richness** in its own **Mouthfuls**. There are also Attitudes towards **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
+A **Trait** that says how a **Boid** responds to something it can see, on a scale from chase through ignore to flee. Attitudes towards other **Boids** respond to their **Cues**, never to their **Species**. A Boid's Attitude towards another Boid is its **Size bands'** blend plus, when the other is a carnivore, its **Diet** Attitude. A herbivore never chases a Boid: a sum above ignore counts as ignore, so a pull towards one Cue can only weaken its flight from another. A Boid's Attitude towards a Food is its **Food bands'** blend, by the Food's **Food Richness** in its own **Mouthfuls**. An Attitude a Boid's Diet can't use is held at ignore and never mutates: a herbivore's towards **Carcasses**, and a carnivore's **Food bands**. There are also Attitudes towards **Carcasses**, **Thicket**, **Hazards**, **Shelter** and the **Player**. The Attitude towards Thicket steers a Boid outside it by the nearest Thicket it sees, and a Boid inside it by the nearest open ground it sees: one that chases Thicket heads in and keeps away from its edge, one that flees it keeps out and heads for open ground. Every **Seed** starts it at ignore, so evolution discovers whether to seek Thicket out or keep out of it.
 _Avoid_: Relationship, disposition, preference
 
 **Cue**:
-A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, which the **Size bands** respond to, its **Diet** Cue (how carnivorous it looks), and, for **Food**, its **Food Richness** in the Boid's own **Mouthfuls**, which the **Food bands** respond to. Whether it is approaching or retreating, and the size of its group, are not Cues.
+A visible property of another **Boid** that **Attitudes** respond to. The Cues are relative size, which the **Size bands** respond to, its **Diet** Cue (whether it is a herbivore or a carnivore), and, for **Food**, its **Food Richness** in the Boid's own **Mouthfuls**, which the **Food bands** respond to. Whether it is approaching or retreating, and the size of its group, are not Cues.
 _Avoid_: Signal, feature, tag
 
 **Reproduction**:
@@ -234,11 +234,11 @@ A **Boid** produced by **Reproduction**, born with a **Gestation** of its own to
 _Avoid_: Offspring
 
 **Diet**:
-A **Trait** on a spectrum from herbivore to carnivore that sets how much **Energy** a **Boid** gets from **Food** versus from eating other **Boids** (the ones it kills or swallows, and **Carcasses**). The split is curved: Energy from Food is scaled by (1 − Diet)^p and Energy from eating Boids (**Carcasses** and **Swallows**) by Diet^p, with p above 1, so a generalist gets less from Food than a herbivore and less from meat than a carnivore, and specialising pays. A pure herbivore loses none of the Energy of its Food to its Diet, and a pure carnivore none of the Energy of the Boids it eats. It is the main factor in whether a **Species** becomes a **Predator**, and it is visible to other **Boids** as a **Cue**.
+What a **Boid** lives on: **herbivore** or **carnivore**, with nothing between. It is part of the **Genome** but not a **Trait**: a **Species** takes it from its **Seed**, every **Child** and every Species founded by **Speciation** has its parent's, and it never mutates (ADR 0016). A herbivore eats **Food**; a carnivore eats other **Boids**, as **Carcasses** and by **Swallowing**. Each keeps all the **Energy** of what it eats. It decides whether a Species can become a **Predator**, and it is visible to other Boids as a **Cue**. Which Boids a carnivore hunts, and how, still evolves. Once every carnivore is **Extinct** none can evolve again, but the user can Spawn more.
 _Avoid_: Food type, carnivory
 
 **Swallowing**:
-A **Boid** that eats meat taking another whole into its **Gut**, by touch: a Boid of another **Species** whose **Mass** is at most a set share of its own goes in, one such taking being a **Swallow**. There is no fight, no **Bite** back and no chase needed, and no **Attitude** towards the smaller Boid is read. The swallowed Boid's whole worth (its meat, its **Energy** and its **Gut**) goes into the swallower's Gut, scaled by the carnivore end of its **Diet**, only if the Gut has room for all of it, and the swallowed Boid dies, leaving no **Carcass**. A Boid in **Eating Time** swallows nothing, and swallows at most one Boid a **Tick**. The heavier swallower gets a Boid two touch. Swallowing is settled before **Bites**, so a swallowed Boid never Bites back, and it sets no **Eating Time**. Flockmates that saw it are alarmed as if it had been Bitten to Death.
+A carnivore whose **Attitude** towards **Carcasses** is to chase taking another **Boid** whole into its **Gut**, by touch: a Boid of another **Species** whose **Mass** is at most a set share of its own goes in, one such taking being a **Swallow**. There is no fight, no **Bite** back and no chase needed, and no **Attitude** towards the smaller Boid is read. The swallowed Boid's whole worth (its meat, its **Energy** and its **Gut**) goes into the swallower's Gut, only if the Gut has room for all of it, and the swallowed Boid dies, leaving no **Carcass**. A Boid in **Eating Time** swallows nothing, and swallows at most one Boid a **Tick**. The heavier swallower gets a Boid two touch. Swallowing is settled before **Bites**, so a swallowed Boid never Bites back, and it sets no **Eating Time**. Flockmates that saw it are alarmed as if it had been Bitten to Death.
 _Avoid_: Engulfing, gulping
 
 **Bite**:
@@ -290,7 +290,7 @@ _Avoid_: Generation
 A small random change to a **Trait** during **Reproduction**. It comes with a pull: after the changes, a **Child's** **Ratings** are scaled together so that its **Power** moves a share of the way back towards 100, keeping what the Boid specialises in and changing only its total. The pull scales with the **Environment's** mutation rate, so at a rate of 0 a Child is an exact copy of its parent. It applies to Children only.
 
 **Divergence**:
-The distance between the average **Traits** of a **Species'** two groups, each Trait's difference measured against its full range, weighted towards the Traits that set a way of life: size, **Diet**, **Sprint speed** and **Cruise speed**. It runs from 0 to 1. Because it measures the gap between two groups, not a Boid's distance from an average, a Species whose Boids change together stays one Species.
+The distance between the average **Traits** of a **Species'** two groups, each Trait's difference measured against its full range, weighted towards the Traits that set a way of life: size, **Sprint speed** and **Cruise speed**. It runs from 0 to 1. Because it measures the gap between two groups, not a Boid's distance from an average, a Species whose Boids change together stays one Species. **Diet** adds nothing to it, as a Species' Boids all share one, nor do the **Attitudes** their Diet holds at ignore.
 _Avoid_: Drift, genetic distance
 
 **Spread**:

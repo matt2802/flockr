@@ -81,7 +81,7 @@ const ALLOWLIST: readonly Allowance[] = [
   },
   {
     text: /\brange\b(?!\s+of\b)/gi,
-    reason: "Sight range and a Trait's range; avoided for a Spread, as in 'the range of Diet'",
+    reason: "Sight range and a Trait's range; avoided for a Spread, as in 'the range of Mass'",
   },
   {
     text: /\bdisplay frames?\b/gi,
@@ -182,7 +182,7 @@ describe("The allowlist", () => {
     ["// Each Food type feeds a Diet.", "Food type", "Diet"],
     ["// Draw the Map's edges.", "Map", "World"],
     ["// Export it to share the Species.", "Export", "Species Code"],
-    ["// The range of Diet among its Boids.", "range", "Spread"],
+    ["// The range of Mass among its Boids.", "range", "Spread"],
     ["// Each frame the World advances.", "frame", "Tick"],
     ["// Hunger is a state.", "state", "Drive"],
     ["// Collapse the window to its title bar.", "window", "Panel"],

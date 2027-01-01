@@ -25,7 +25,7 @@ const roomy = {
   environment: { mutationRate: 0 },
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Hunters", colour: "#ff7f7f" },
+    { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
@@ -36,7 +36,7 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
   herding: 0,
   sprintRating: 0,
-  diet: 1,
+  diet: "carnivore",
   biteRating: ratingOf("biteRating", 2),
   carcassAttitude: 1,
 };
@@ -103,19 +103,19 @@ describe("Tallies", () => {
     expect(carcasses).toHaveLength(1);
   });
 
-  it("count Mouthfuls of Food and Carcasses, a kill's Carcass among them, and the Energy each took and its eaters kept by their Diet", () => {
+  it("count Mouthfuls of Food and Carcasses, a kill's Carcass among them, and the Energy each took and its eaters kept", () => {
     const pile = { x: 300, y: 300, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
     const { tallies } = after(
       [
-        // A generalist on rich Food: it keeps a quarter of what it takes.
-        placed(300, 300, { diet: 0.5 }),
+        // A grazer on rich Food.
+        placed(300, 300),
         // Starves on its first tick beside a scavenger, which eats its Carcass on the next.
         placed(700, 700, {}, { energy: 0.001 }),
         placed(
           706,
           700,
           {
-            diet: 1,
+            diet: "carnivore",
             smallFoodAttitude: 0,
             richFoodAttitude: 0,
             carcassAttitude: 1,
@@ -135,7 +135,7 @@ describe("Tallies", () => {
     );
     expect(tallies.foodMouthfuls).toBe(1);
     expect(tallies.foodTaken).toBeGreaterThan(0);
-    expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken / 4, 9);
+    expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken, 9);
     expect(tallies.carcassMouthfuls).toBe(2);
     expect(tallies.carcassKept).toBeCloseTo(tallies.carcassTaken, 9);
   });

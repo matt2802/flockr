@@ -33,7 +33,6 @@
 
 import { fileURLToPath } from "node:url";
 import {
-  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   landscapeConditions,
   landscapeNamed,
@@ -41,6 +40,7 @@ import {
   massLawsOf,
   physiqueOf,
   TRAIT_NAMES,
+  type Diet,
   type Environment,
   type Landscape,
   type Tallies,
@@ -94,8 +94,8 @@ interface RunResult extends BarRun {
   /** Per checkpoint, per Species. */
   readonly populations: readonly (readonly number[])[];
   /**
-   * Per checkpoint, how many Boids are herbivores and carnivores by their own Diet (above 0.5 is a
-   * carnivore), whichever Species they belong to: Speciation can found either from either.
+   * Per checkpoint, how many Boids are herbivores and carnivores, whichever Species they belong to:
+   * Speciation founds more of both.
    */
   readonly herbivores: readonly number[];
   readonly carnivores: readonly number[];
@@ -114,8 +114,8 @@ interface RunResult extends BarRun {
 }
 
 /**
- * Totals over the activity samples of a run, for herbivores and carnivores by their own Diet. A
- * sample is a snapshot; each Boid in it adds to the counts and sums of its side.
+ * Totals over the activity samples of a run, for herbivores and carnivores. A sample is a snapshot;
+ * each Boid in it adds to the counts and sums of its side.
  */
 interface ActivitySums {
   readonly boids: Pair;
@@ -130,8 +130,6 @@ interface ActivitySums {
   /** Boids with less than their whole Health. */
   readonly wounded: Pair;
   readonly toughness: Pair;
-  /** Boids with a Diet between GENERALIST_DIET.min and .max. */
-  readonly generalists: number;
   /** Herbivores eating rich and poor Food, by its Food Richness, and the sum of their sizes. */
   readonly eatingRich: number;
   readonly eatingPoor: number;
@@ -157,8 +155,7 @@ interface Founding extends FoundingRecord {
   /** Its largest population at any population sample, and at the end of the run. */
   readonly peak: number;
   readonly end: number;
-  /** Its average Diet at the end of the run, or null if it is Extinct. */
-  readonly diet: number | null;
+  readonly diet: Diet;
 }
 
 // Classic is the default: the Landscape the default World is.
@@ -174,7 +171,6 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
   mutation: undefined,
   threshold: undefined,
   traits: [
-    "diet",
     "smallFoodAttitude",
     "richFoodAttitude",
     "biteRating",
@@ -251,9 +247,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     populations.push(snapshot.species.map((species) => species.population));
     boidCounts.push(snapshot.boids.length);
     checkpointTicks.push(tick);
-    const carnivoreCount = snapshot.boids.filter(
-      (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
-    ).length;
+    const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet === "carnivore").length;
     carnivores.push(carnivoreCount);
     herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
@@ -298,7 +292,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     boidCounts,
     checkpointTicks,
     species: end.species.map(
-      ({ id, name, parentSpeciesId, population, averageTraits, averages }) => ({
+      ({ id, name, seed, parentSpeciesId, population, averageTraits, averages }) => ({
         id,
         name,
         parentSpeciesId,
@@ -309,7 +303,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
             : {
                 sprintRating: averageTraits.sprintRating,
                 mass: averages.mass,
-                diet: averageTraits.diet,
+                diet: seed.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
                 power: averages.power,
                 cruiseSpeed: averageTraits.cruiseSpeed,
@@ -342,7 +336,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       ),
       peak: Math.max(species.population, ...species.populationHistory),
       end: species.population,
-      diet: species.averageTraits?.diet ?? null,
+      diet: species.seed.diet,
     })),
     deaths: deathsOf(end.tallies),
     kills: killsOf(end.tallies),
@@ -350,9 +344,6 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     samples,
   };
 }
-
-// Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
-const GENERALIST_DIET = { min: 0.2, max: 0.8 };
 
 function emptySums(): ActivitySums {
   return {
@@ -364,7 +355,6 @@ function emptySums(): ActivitySums {
     eating: [0, 0],
     wounded: [0, 0],
     toughness: [0, 0],
-    generalists: 0,
     eatingRich: 0,
     eatingPoor: 0,
     sizeEatingRich: 0,
@@ -398,7 +388,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   const mutable = sums as { -readonly [K in keyof ActivitySums]: ActivitySums[K] };
   for (const boid of snapshot.boids) {
     const { genome } = boid;
-    const c = genome.diet > CARNIVORE_DIET_THRESHOLD ? 1 : 0;
+    const c = genome.diet === "carnivore" ? 1 : 0;
     const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
@@ -413,9 +403,6 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     if (hasChaseAttitude(genome)) {
       sums.chasers[c]++;
       if (boid.hunger < genome.hungerThreshold) sums.fedPastThreshold[c]++;
-    }
-    if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
-      mutable.generalists++;
     }
     if (boid.eatingWhat?.type !== "food" || c === 1) continue;
     if (boid.eatingWhat.richness >= richFrom) {
@@ -492,18 +479,17 @@ function printReport(results: readonly RunResult[], options: Options): void {
           `Swallowing ${swallows} (= Swallows)`,
       );
       for (const founding of run.foundings) {
-        const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
         const later =
           founding.populationLater === null ? "run ended first" : founding.populationLater;
         console.log(
           `  ${founding.name} from ${founding.parent} at tick ${founding.foundedTick}: ` +
             `founded with ${founding.foundingPopulation}, ${FOUNDING_LATER_MINUTES} minutes later ${later}, ` +
-            `peak ${founding.peak}, end ${founding.end}, ${diet}`,
+            `peak ${founding.peak}, end ${founding.end}, ${founding.diet}`,
         );
       }
     }
     // Speciation adds Species that differ from run to run, so the means are taken over the Species
-    // every run starts with, matched by name, and over herbivores and carnivores by their own Diet.
+    // every run starts with, matched by name, and over herbivores and carnivores.
     // Founded Species are listed run by run above.
     console.log("mean over seeds");
     const meanRow = (label: string, series: (run: RunResult) => readonly number[]): void => {
@@ -640,7 +626,7 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
           averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
-            `${formatValue(sprintRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
+            `${formatValue(sprintRating)} / ${formatValue(mass)} / ${diet}` +
             ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}` +
             ` / ${formatValue(cruiseSpeed)} / ${formatValue(staminaRating)}`,
         );
@@ -708,18 +694,6 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Gestation", "Boids waiting with Energy enough to reproduce", "% Boid-ticks", (r) =>
     percent(r.tallies.gestationWaits, r.tallies.boidTicks),
   );
-  add("Diet curve", "Energy eaten lost to Diet", "% of taken", (r) => {
-    const t = r.tallies;
-    const taken = t.foodTaken + t.carcassTaken;
-    return 100 - percent(t.foodKept + t.carcassKept, taken);
-  });
-  measures.push({
-    mechanism: "Diet curve",
-    name: "generalist Boids",
-    unit: "% Boids",
-    readings: runs.map((r) => percent(r.samples.generalists, both(r.samples.boids))),
-    smallWhenInPlay: true,
-  });
   add("Gut, Digestion", "herbivore Gut fill", "% capacity", (r) =>
     sampled(r, herbivores, "gutFill"),
   );

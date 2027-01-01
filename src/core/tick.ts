@@ -124,10 +124,10 @@ function swallowsBitesAndKills(world: TickWorld): void {
 
 /**
  * Boids digest, spend their Upkeep and heal, spend or refill their Stamina, and those whose Energy
- * has run out starve. It comes after Biting, so a Boid whose last Health went the same Tick has died of its wounds already.
- * Digestion comes after every kind of eating, so that what a Boid ate this Tick
- * starts turning into Energy at once, and before spending, so that it can save a Boid on its last
- * legs. Stamina is spent with Energy, for the same tick's sprint.
+ * has run out starve. It comes after Biting, so a Boid whose last Health went the same Tick has
+ * died of its wounds already. Digestion comes after every kind of eating, so that what a Boid ate
+ * this Tick starts turning into Energy at once, and before spending, so that it can save a Boid on
+ * its last legs. Stamina is spent with Energy, for the same tick's sprint.
  */
 function digestionSpendingAndStarving(world: TickWorld): void {
   const { boids, carcasses, tallies } = world;

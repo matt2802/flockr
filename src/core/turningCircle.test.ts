@@ -26,11 +26,9 @@ const CHASER: Partial<Genome> = {
   hungerThreshold: 0,
   size: CHASER_SIZE,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   dietAttitude: 5,
   biteRating: 0,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
   playerAttitude: 0,
   ...sightOf(50, 2 * Math.PI),
 };
@@ -38,11 +36,9 @@ const CHASER: Partial<Genome> = {
 const QUARRY: Partial<Genome> = {
   cruiseSpeed: 1,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   dietAttitude: -5,
   biteRating: 0,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
   playerAttitude: 0,
   ...sightOf(50, 2 * Math.PI),
 };
@@ -71,8 +67,8 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
     // Moving is free, so the chase can't wear out either of them.
     environment: { movementCost: 0 },
     species: [
-      { name: "Chasers", colour: "#ff7f7f" },
-      { name: "Quarry", colour: "#7fd4ff" },
+      { name: "Chasers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
+      { name: "Quarry", colour: "#7fd4ff", seed: { diet: "carnivore" } },
     ],
     boids: [
       { x: 488, y: 500, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
