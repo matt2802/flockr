@@ -49,7 +49,7 @@ Measured over 5 Landscapes × 5 Random Seeds, 10 minutes, 1× Food regrowth:
 Measured in the balance harness, on all 5 Landscapes × Random Seeds 1–5.
 
 1. **The Balance Bar passes on every Landscape,** with one change: the 3 Species in different Niches must include at least one meat eater (Claude's call), since telling grazers apart would otherwise let a World pass on grazers alone.
-2. **Each of the seven is viable.** A designed Species for one way of life **takes the place of a starting Species of its kind**, with its starting count. It is viable when, after 10 minutes, its lineage is alive and one of its Species has that way's label, in at least **13 of 25 Worlds**, or **12 for herd grazers** (user) **and pack hunters** (Claude's call, to match). A tank grazer also has ordinary grazers beside it, at half its count: with only tanks to eat, hunters starve.
+2. **Each of the seven is viable.** A designed Species for one way of life **takes the place of a starting Species of its kind**, with its starting count. It is viable when, after 10 minutes, its lineage is alive and one of its Species has that way's label, in at least **13 of 25 Worlds**, or **12 for herd grazers** (user) **and pack hunters** (Claude's call, to match). A tank grazer also has ordinary grazers added beside it, at half its count (300 tanks and 150 grazers on Classic): with only tanks to eat, hunters starve.
 3. **No World ends or passes through 0 Boids in 30 minutes,** from its ordinary Line-up, over Random Seeds 1 and 2 of each Landscape (Claude's call).
 4. **Reported, not gated:** Worlds that fall below 20 Boids or empty in the viability runs; how many of each label evolve unaided at 10 and 30 minutes; the share of a meat eater's Energy from its largest food source (today 54%); starvation's share of Deaths (today 72%); pack kills as a share of kills.
 
@@ -62,7 +62,7 @@ If one of the seven can't be made viable, the builder brings the user the choice
 ### 1. Plant eater or meat eater, for life (user)
 
 - A Species is one **kind**, plant eater or meat eater, and every Child has its parent's. Diet is no longer a Trait: it doesn't mutate, and nothing lies between. In trials it barely moved anyway: none of 132 Species crossed over in 10 minutes.
-- **A plant eater never chases a Boid.** It flees or ignores, and Bites back. It doesn't swallow.
+- **A plant eater never chases a Boid.** It flees or ignores, and Bites back. It doesn't swallow. Its Attitudes to Boids add up as today, and a sum above 0 counts as 0, as in the trials. So a pull towards one Cue can weaken its fear of another, but never make it chase.
 - **A meat eater** eats Carcasses, Bites and swallows. It doesn't eat Food.
 - **The curve that scales Energy by Diet goes:** each kind keeps all the Energy of what it eats.
 - **The kind is still a Cue.** The Diet Attitude stays, as the Attitude towards meat eaters.
@@ -81,12 +81,13 @@ When two Boids touch and a meat eater is hunting, both Bite. A Bite takes Health
 ### 3. Enough is enough (user, replacing a Trait)
 
 - **A meat eater stops hunting when it is Sated, or already has the Energy to reproduce.** It then chases no Boid and no Carcass, and its touch starts no fight. It still Bites back at a meat eater that is hunting it.
+- **It may still eat what it touches** (Claude's call, as in the trials): a Carcass Mouthful or a Swallow, when its Gut has room. Only seeking and fighting stop.
 - This replaces the Hunger threshold. Plant eaters have no such limit: applying it to them cut darters from 17 to 11.
 - Stopping only when Sated made overhunting worse, so both halves are needed.
 
 ### 4. Swallowing
 
-- Only a meat eater swallows, and only a Boid up to a fifth of its Mass, as today.
+- Only a meat eater swallows. The other conditions stay as today: the prey is at most a fifth of its Mass, its Gut has room for all of it, it isn't held by Eating Time, and its Carcass Attitude is above 0.
 
 ### 5. A starving Boid weakens before it dies (user)
 
@@ -118,20 +119,23 @@ When two Boids touch and a meat eater is hunting, both Bite. A Bite takes Health
 
 ### 8. Labels
 
-| Label           | When                                                                    |
-| --------------- | ----------------------------------------------------------------------- |
-| **darter**      | a grazer whose average Sprint Rating is clearly above a plain Boid's    |
-| **herd grazer** | a grazer whose Boids keep close together, by today's herding cut-off    |
-| **tank grazer** | a grazer whose Mass or Toughness Rating is clearly above a plain Boid's |
-| **grazer**      | none of these                                                           |
-| **pack hunter** | a hunter, at least 45% of whose kills are pack kills                    |
-| **solo hunter** | any other hunter (Claude's call, to match the list)                     |
+Read in this order; the first that fits names a grazer.
+
+| Label           | When                                                                 |
+| --------------- | -------------------------------------------------------------------- |
+| **herd grazer** | a grazer whose Boids keep close together, by today's herding cut-off |
+| **darter**      | a grazer the Species Card calls Fast                                 |
+| **tank grazer** | a grazer the Species Card calls Large or Tough                       |
+| **grazer**      | none of these                                                        |
+| **pack hunter** | a hunter, at least 45% of whose kills are pack kills                 |
+| **solo hunter** | any other hunter (Claude's call, to match the list)                  |
 
 - **A pack kill** (user) is one made with the hunter's pack about it, whoever was Biting: at least two of the Species, the killer included, within 25 units of the prey when it dies. **Swallows count by the same rule.** Over whole runs, 23 of 25 pack Species passed 45%, against 2 of 25 plain hunters.
-- When several grazer labels fit, the strongest names the Species (Claude's call), compared on the Species Card's 0–20 bars: Speed for a darter, the higher of Size and Toughness for a tank grazer. How closely a herd grazer's Boids keep together is put on the same scale, with its cut-off level with the bars' cut-off and three times its cut-off at 20. A tie goes to the earlier in the table.
+- **Darter and tank need no cut-offs of their own** (Claude's call): they use the line at which a bar already earns its word on the card, 12.5 on the 0–20 scale, where a plain Boid is 10. So the label and the card always agree. A Species that is both takes the one whose bar is higher, and darter on a tie.
+- **Herding comes first** (Claude's call), because evolution works against it, so a grazer that keeps it has settled into it. A tough herd is then a herd grazer and not a tank.
 - "Herding" is dropped from grazers' labels, and the size word from tank grazers, where the role already says it. **"Ambush" and "endurance" go,** since they were read from Cruise speed and Stamina.
 - Labels hold near a cut-off as they do today.
-- **The darter and tank cut-offs are set once, then frozen** (Claude's call), from the grazers that evolve under the new rules before the retune. A way of life that isn't viable is fixed in the sim, never by loosening its label.
+- **The label rules don't move in the retune** (Claude's call). A way of life that isn't viable is fixed in the sim, never by loosening its label.
 
 ## Approaches
 
@@ -196,8 +200,14 @@ In ordinary Worlds, those three cuts took Worlds with meat eaters alive from 50 
 1. **Measure:** the viability test, the 30-minute run and the new reports in the harness. They read today's labels at first.
 2. **Take away,** one task each: drinking and Feeding style; Diet as a Trait; Sight shape, Cruise speed, Stamina and the Player Attitude.
 3. **Rules,** one task each: the Bite back and the size fade; enough is enough, with the Hunger threshold going; starving; Health, meat and fading.
-4. **Labels:** pack kills, the grazer labels, solo hunter, and the Balance Bar's change. Then the cut-offs are set and frozen.
+4. **Labels:** pack kills, the grazer labels, solo hunter, and the Balance Bar's change.
 5. **The retune, last and once,** against the three gated measures. Its first targets are herd grazers, packs in Archipelago (0 of 5: they turn into swallowers), and meat eaters' survival after the Trait cuts.
+
+**What the retune may move** (Claude's call):
+
+- **Freely:** the numbers in §5 and §6, the Bite back share (between 0.5 and 1), the ratios of the size fade, the fixed Cruise speeds, Food's amounts and the Speciation threshold.
+- **Within 30 to 60 seconds:** the Carcass fading default, which the user asked to shorten.
+- **Not at all:** the kinds, the list of Traits, the label rules, the pack kill rule, the Swallow ratio and the viability targets. If these look wrong, bring the user the choice.
 
 It goes up as one PR.
 
