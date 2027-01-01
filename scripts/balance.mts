@@ -366,13 +366,19 @@ function emptySums(): ActivitySums {
   };
 }
 
-/** Whether a Genome has any chase Attitude: towards Boids, Food or Carcasses, the pulls Hunger fades. */
+/**
+ * Whether a Genome has any chase Attitude: towards Boids, Food or Carcasses, the pulls Hunger fades.
+ * A herbivore never chases a Boid, whatever its Attitudes towards them (ADR 0016).
+ */
 function hasChaseAttitude(genome: WorldSnapshot["boids"][number]["genome"]): boolean {
+  const chasesBoids =
+    genome.diet === "carnivore" &&
+    (genome.smallerAttitude > 0 ||
+      genome.similarAttitude > 0 ||
+      genome.largerAttitude > 0 ||
+      genome.dietAttitude > 0);
   return (
-    genome.smallerAttitude > 0 ||
-    genome.similarAttitude > 0 ||
-    genome.largerAttitude > 0 ||
-    genome.dietAttitude > 0 ||
+    chasesBoids ||
     genome.smallFoodAttitude > 0 ||
     genome.richFoodAttitude > 0 ||
     genome.carcassAttitude > 0

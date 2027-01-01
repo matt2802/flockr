@@ -114,8 +114,8 @@ export interface BoidPlacement {
   readonly speciesId?: number;
   /**
    * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed, and its
-   * Diet can only be its Species'. Left out
-   * altogether, the Boid is Spawned like a scattered one: its Species' Seed, jittered.
+   * Diet can only be its Species'. Left out altogether, the Boid is Spawned like a scattered one:
+   * its Species' Seed, jittered.
    */
   readonly genome?: Partial<Genome>;
   /**

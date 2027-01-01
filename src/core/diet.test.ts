@@ -223,6 +223,25 @@ describe("a Boid's Diet", () => {
     for (const { genome, speciesId } of children) expect(genome.diet).toBe(dietOf(speciesId));
   });
 
+  it("a carnivore stays one when a Boid before it is removed, and so does its Child", () => {
+    const doomed = placed(GRAZERS, 100, 100);
+    const hunter = placed(HUNTERS, 500, 500, CHASES_ALL);
+    const hunt = createWorld({ ...roomy, boids: [doomed, hunter, placed(OTHERS, 505, 500)] });
+    hunt.submit({ type: "removeBoids", tick: 0, x: 100, y: 100, radius: 20 });
+    hunt.advance(2);
+    const afterwards = hunt.snapshot();
+    expect(afterwards.boids.map(({ speciesId }) => speciesId)).toEqual([HUNTERS, OTHERS]);
+    expect(afterwards.tallies.bites).toBeGreaterThan(0);
+
+    const parent = placed(HUNTERS, 500, 500, {}, 1000);
+    const reproducing = createWorld({ ...roomy, boids: [doomed, parent] });
+    reproducing.submit({ type: "removeBoids", tick: 0, x: 100, y: 100, radius: 20 });
+    reproducing.advance(2);
+    const family = reproducing.snapshot().boids;
+    expect(family.map(({ lineageDepth }) => lineageDepth)).toContain(1);
+    for (const { genome } of family) expect(genome.diet).toBe("carnivore");
+  });
+
   it("a placed Boid can't have another Diet than its Species'", () => {
     const carnivorePlacedInAHerbivoreSpecies = {
       ...roomy,

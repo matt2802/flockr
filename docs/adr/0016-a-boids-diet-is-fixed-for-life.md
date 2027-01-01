@@ -1,6 +1,6 @@
 # A Boid's Diet is fixed for life
 
-_Reopens two decisions: ADR 0001's rejection of fixed roles, in part, and ADR 0003's Diet curve._
+_Reopens two decisions: ADR 0001's rejection of fixed roles, in part, and ADR 0003's Diet curve. Amends ADR 0005, whose Gut took in what Diet had scaled._
 
 Diet was a Trait from 0, herbivore, to 1, carnivore, that mutated like any other. ADR 0001 made it one so that hunting could evolve from grazing, and ADR 0003 curved it so that a Boid between the two earned less than either.
 

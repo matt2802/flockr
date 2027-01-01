@@ -265,6 +265,25 @@ describe("the Species Card", () => {
     expect(carnivore).not.toContain("Rich Food");
   });
 
+  it("never says a herbivore chases Boids: a pull towards them only weakens its flight", () => {
+    const drawnToBoids = {
+      smallerAttitude: 0.4,
+      similarAttitude: 0.4,
+      largerAttitude: 0.4,
+      dietAttitude: 0.4,
+    };
+    const advancedOf = (plain: Genome) => {
+      const seed = { ...plain, ...drawnToBoids };
+      const species = speciesWith({ seed, averageTraits: seed });
+      return textOf(markupOf({ species, advancedShown: true }));
+    };
+    for (const row of ["Smaller Boids", "Boids its size", "Larger Boids", "Carnivores"]) {
+      expect(advancedOf(PLAIN_HERBIVORE_SEED)).toContain(`${row} flees less 0.40`);
+      expect(advancedOf(PLAIN_CARNIVORE_SEED)).toContain(`${row} chase 0.40`);
+    }
+    expect(advancedOf(PLAIN_HERBIVORE_SEED)).toContain("Small Food chase 1.00");
+  });
+
   it("shows a created Species that has never had a Boid", () => {
     const text = cardText({
       species: speciesWith({ population: 0, averageTraits: null, seed: FAST_AND_FRAGILE }),

@@ -56,10 +56,9 @@ export function keptFromKills(meat: MeatTally): number {
  * `keptFromKills` > 0.
  */
 export function carnivoreGainsFromAKill(randomSeed: number): boolean {
-  // It starts with Energy enough to hunt for the whole time, but
-  // not to reproduce. It is placed with its Seed's exact Genome: Spawned with a jittered one, a
-  // lighter Boid needs less Energy to reproduce, and could reproduce on its first tick, halving its
-  // Energy.
+  // It starts with Energy enough to hunt for the whole time, but not to reproduce. It is placed with
+  // its Seed's exact Genome: Spawned with a jittered one, a lighter Boid needs less Energy to
+  // reproduce, and could reproduce on its first tick, halving its Energy.
   const carnivoreId = species.findIndex(({ seed }) => seed?.diet === "carnivore");
   const carnivoreSeed = { ...PLAIN_HERBIVORE_SEED, ...species[carnivoreId]?.seed };
   const { reproductionEnergy } = massLawsOf(carnivoreSeed);

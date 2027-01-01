@@ -21,9 +21,9 @@ export function roomInGut(boids: GutStores, i: number): number {
 }
 
 /**
- * The one rule for what fits (ADR 0005, amended): whether Boid i's Gut has room for all of
- * `taken`, allowing for rounding. A Mouthful asks it of a
- * whole Mouthful, a Swallow of the swallowed Boid's whole worth.
+ * The one rule for what fits (ADR 0005, amended): whether Boid i's Gut has room for all of `taken`,
+ * allowing for rounding. A Mouthful asks it of a whole Mouthful, a Swallow of the swallowed Boid's
+ * whole worth.
  */
 export function hasRoomFor(boids: GutStores, i: number, taken: number): boolean {
   return taken <= roomInGut(boids, i) * (1 + ROOM_ROUNDING);

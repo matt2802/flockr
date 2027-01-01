@@ -159,8 +159,8 @@ function takeMouthful(
 /**
  * The most Energy of a target holding `left` that Boid `i` takes in a Mouthful: a whole Mouthful,
  * in proportion to its Mass, or what is left if that is less. Nothing unless its Gut has room for
- * all of a whole Mouthful (`hasRoomFor`), so a Sated Boid
- * stops eating, free to flock or flee, until Digestion has made that room (ADR 0005, amended).
+ * all of a whole Mouthful (`hasRoomFor`), so a Sated Boid stops eating, free to flock or flee, until
+ * Digestion has made that room (ADR 0005, amended).
  */
 function mouthfulAskedOf(eaters: MouthfulEaters, i: number, left: number): number {
   const mouthful = mouthfulOf(eaters.mass[i] ?? 0);
@@ -171,12 +171,12 @@ function mouthfulAskedOf(eaters: MouthfulEaters, i: number, left: number): numbe
 /**
  * Settles every Mouthful written down, then clears the ledger. When a target's eaters ask for more
  * than it holds, what it holds is shared in proportion to what they asked. Each eater's Mouthful
- * goes into its Gut, and holds it still for its Eating Time, or for the part of
- * it that its Mouthful is of a whole one. `targetEnergy` holds the targets' Energy, the first
- * `targetCount` of which can be eaten, and `targetFoodRichness` their Food Richness when they are
- * Food (null for Carcasses), `targetSpecies` the Species of Carcasses and `targetKilledBy` the
- * Species that killed them (both null for Food). Each is written down in `tally`, and what it kept
- * in the eater's row of `web`: as eating its kill if its Species killed the Carcass.
+ * goes into its Gut, and holds it still for its Eating Time, or for the part of it that its Mouthful
+ * is of a whole one. `targetEnergy` holds the targets' Energy, the first `targetCount` of which can
+ * be eaten, and `targetFoodRichness` their Food Richness when they are Food (null for Carcasses),
+ * `targetSpecies` the Species of Carcasses and `targetKilledBy` the Species that killed them (both
+ * null for Food). Each is written down in `tally`, and what it kept in the eater's row of `web`: as
+ * eating its kill if its Species killed the Carcass.
  */
 function settleMouthfuls(
   ledger: MouthfulLedger,
@@ -302,12 +302,11 @@ function mayEat(
 
 /**
  * Every Boid that may eat (`mayEat`) takes a Mouthful of the target it reaches (ADR 0005) into its
- * Gut, and is held still for its Eating Time. A Boid whose Gut has no
- * room for a whole Mouthful leaves the target for others. A target lasts until it has all been
- * eaten, and Boids taking more than is left of one share it in proportion to their Mouthfuls, so
- * the order Boids are visited in never changes who gets what. Called in the hot path, so it
- * allocates nothing once its buffers have grown to fit. Each Mouthful is written down in `tally`, and
- * what its eater kept in `web`.
+ * Gut, and is held still for its Eating Time. A Boid whose Gut has no room for a whole Mouthful
+ * leaves the target for others. A target lasts until it has all been eaten, and Boids taking more
+ * than is left of one share it in proportion to their Mouthfuls, so the order Boids are visited in
+ * never changes who gets what. Called in the hot path, so it allocates nothing once its buffers have
+ * grown to fit. Each Mouthful is written down in `tally`, and what its eater kept in `web`.
  */
 export function eat<Supply extends Targets>(
   supply: Supply,

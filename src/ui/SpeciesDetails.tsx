@@ -19,6 +19,14 @@ function formatAttitude(value: number): string {
   return `${value > 0 ? "chase" : "flee"} ${Math.abs(value).toFixed(2)}`;
 }
 
+/**
+ * A herbivore's Attitude towards Boids. It never chases one, so a value above 0 only weakens its
+ * flight from another Cue (ADR 0016): "flees less 0.40".
+ */
+function formatHerbivoreAttitudeToBoids(value: number): string {
+  return value >= IGNORE_THRESHOLD ? `flees less ${value.toFixed(2)}` : formatAttitude(value);
+}
+
 /** A Spread of an Attitude: how far apart the Boids sit on the chase–flee scale. */
 function formatAttitudeSpread(value: number): string {
   return value.toFixed(2);
@@ -51,9 +59,9 @@ type Section = "Physical" | "Movement and Drives" | "Flocking" | "Attitudes";
  * units, ticks and radians for display, and the section it sits under. Keyed by every TraitName, so
  * a new Trait won't compile until it has a row. A Trait whose value reads as a word or a direction
  * ("chase") gets a `formatSpread`, since its Spread is a plain distance; the others
- * show their Spread in the same units as the value. A Rating shows on its 0–20 scale, with the
- * physical quantity it gives in the row's tooltip (`describe`), read from the Species' average
- * Traits.
+ * show their Spread in the same units as the value. One that means something else to a herbivore gets
+ * a `formatForHerbivore`. A Rating shows on its 0–20 scale, with the physical quantity it gives in
+ * the row's tooltip (`describe`), read from the Species' average Traits.
  */
 const TRAIT_DISPLAY: {
   readonly [Name in TraitName]: {
@@ -61,6 +69,7 @@ const TRAIT_DISPLAY: {
     label: string;
     format: (value: number) => string;
     formatSpread?: (value: number) => string;
+    formatForHerbivore?: (value: number) => string;
     describe?: (traits: Traits) => string;
   };
 } = {
@@ -155,24 +164,28 @@ const TRAIT_DISPLAY: {
     section: "Attitudes",
     label: "Smaller Boids",
     format: formatAttitude,
+    formatForHerbivore: formatHerbivoreAttitudeToBoids,
     formatSpread: formatAttitudeSpread,
   },
   similarAttitude: {
     section: "Attitudes",
     label: "Boids its size",
     format: formatAttitude,
+    formatForHerbivore: formatHerbivoreAttitudeToBoids,
     formatSpread: formatAttitudeSpread,
   },
   largerAttitude: {
     section: "Attitudes",
     label: "Larger Boids",
     format: formatAttitude,
+    formatForHerbivore: formatHerbivoreAttitudeToBoids,
     formatSpread: formatAttitudeSpread,
   },
   dietAttitude: {
     section: "Attitudes",
     label: "Carnivores",
     format: formatAttitude,
+    formatForHerbivore: formatHerbivoreAttitudeToBoids,
     formatSpread: formatAttitudeSpread,
   },
   smallFoodAttitude: {
@@ -283,7 +296,9 @@ export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) 
         </thead>
         <tbody>
           {shownTraits.map((name, index) => {
-            const { section, label, format, formatSpread = format, describe } = TRAIT_DISPLAY[name];
+            const display = TRAIT_DISPLAY[name];
+            const { section, label, formatSpread = display.format, describe } = display;
+            const format = (diet === "herbivore" && display.formatForHerbivore) || display.format;
             const previous = shownTraits[index - 1];
             const startsSection = !previous || TRAIT_DISPLAY[previous].section !== section;
             return (

@@ -21,7 +21,7 @@ function population(snapshot: WorldSnapshot, carnivores: boolean): number {
 const CARNIVORE_SEEDS = [1, 2, 3, 4, 5];
 const SEEDS_KEEPING_CARNIVORES = 4;
 
-/** How many Boids, and how many carnivores by their own Diet, the default World has after 20,000 ticks. */
+/** How many Boids, and how many carnivores, the default World has after 20,000 ticks. */
 const endingOf = oncePerRandomSeed((randomSeed) => {
   const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
   world.advance(20_000);
@@ -59,10 +59,10 @@ describe("the default World", () => {
     },
   );
 
-  // Carnivore survival, the Balance Bar's condition: carnivores, by their own Diet, alive at the end
-  // in at least 4 of 5 Random Seeds. One seed's ending is chaotic, and the core is not bit-identical
-  // from arm64 to x64 (#105), so it is judged across the seeds, never on one. One World a test, so
-  // that no test runs past the timeout on CI.
+  // Carnivore survival, the Balance Bar's condition: carnivores alive at the end in at least 4 of 5
+  // Random Seeds. One seed's ending is chaotic, and the core is not bit-identical from arm64 to x64
+  // (#105), so it is judged across the seeds, never on one. One World a test, so that no test runs
+  // past the timeout on CI.
   it.each(CARNIVORE_SEEDS)("keeps its Boids for 20,000 ticks, at Random Seed %i", (randomSeed) => {
     expect(endingOf(randomSeed).boids).toBeGreaterThan(0);
   });
