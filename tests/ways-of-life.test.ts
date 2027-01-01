@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { landscapeConditions, physiqueOf, PLAIN_HERBIVORE_SEED } from "../src/core";
-import type { Niche } from "../src/story";
+import { createWorld, landscapeConditions, physiqueOf, PLAIN_HERBIVORE_SEED } from "../src/core";
+import { STORY_RULES, type Niche } from "../src/story";
 import { numbersOf } from "../scripts/args";
+import { countsOf } from "../scripts/countsOf";
 import {
   judgeLineage,
   judgeViability,
@@ -150,11 +151,17 @@ describe("a viability run", () => {
   });
 
   it("a short run ends with the lineage counted and its labels read", () => {
-    const result = runViability(classic, 1, "solo hunter", 600);
+    const result = runViability(classic, 1, "solo hunter", 2 * STORY_RULES.readingTicks);
 
     expect(result.lineagePopulation).toBeGreaterThan(0);
     expect(result.lineageLabels.length).toBeGreaterThan(0);
-    expect(result.fewestBoids).toBeGreaterThan(0);
+    const world = createWorld(viabilityConditions(classic, 1, "solo hunter"));
+    const counts = [world.snapshot().boids.length];
+    for (let reading = 0; reading < 2; reading++) {
+      world.advance(STORY_RULES.readingTicks);
+      counts.push(world.snapshot().boids.length);
+    }
+    expect(result.fewestBoids).toBe(Math.min(...counts));
   });
 });
 
@@ -170,5 +177,24 @@ describe("a harness run's number flags", () => {
     });
     expect(numbersOf(["--seeds", "1,x"], "seeds", [1])).toHaveProperty("error");
     expect(numbersOf(["--seeds", "Infinity"], "seeds", [1])).toHaveProperty("error");
+  });
+
+  it("returns an error for an empty part, and for a value that must be positive and isn't", () => {
+    for (const value of ["", "1,", ",1", " "]) {
+      expect(numbersOf(["--seeds", value], "seeds", [1]), value).toHaveProperty("error");
+    }
+    for (const value of ["0", "-5"]) {
+      expect(numbersOf(["--ticks", value], "ticks", [1], { positive: true })).toEqual({
+        error: `--ticks takes positive numbers, not "${value}".`,
+      });
+    }
+    expect(numbersOf(["--seeds", "0"], "seeds", [1])).toEqual([0]);
+  });
+});
+
+describe("a harness report's label counts", () => {
+  it("counts each label, the commonest first", () => {
+    expect(countsOf(["hunter", "grazer", "grazer"])).toBe("grazer 2, hunter 1");
+    expect(countsOf([])).toBe("");
   });
 });

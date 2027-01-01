@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 import type { Landscape } from "../src/core";
 import { landscapesOf, numbersOf } from "./args";
 import { runChildren } from "./childRuns";
-// ".js" names longRun.ts: a bare "./longRun" could resolve to this script.
-import { judgeLongRuns, LONG_RUN, runLong, type LongRun } from "./longRun.js";
+import { countsOf } from "./countsOf";
+import { judgeLongRuns, LONG_RUN, runLong, type LongRun } from "./longRuns";
 
 interface Options {
   readonly landscapes: readonly Landscape[];
@@ -41,16 +41,9 @@ function runAll({ landscapes, seeds }: Options): Promise<LongRun[]> {
 }
 
 /** How many Species had each label at `tick`, over all the runs, the commonest first. */
-function labelCounts(runs: readonly LongRun[], tick: number): string {
-  const counts = new Map<string, number>();
+function speciesByLabel(runs: readonly LongRun[], tick: number): string {
   const readings = runs.flatMap((run) => run.labels.filter((reading) => reading.tick === tick));
-  for (const label of readings.flatMap((reading) => reading.labels)) {
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return [...counts]
-    .sort(([, a], [, b]) => b - a)
-    .map(([label, count]) => `${label} ${count}`)
-    .join(", ");
+  return countsOf(readings.flatMap((reading) => reading.labels));
 }
 
 /** Prints what the runs found; true when the long run failed. */
@@ -63,7 +56,7 @@ function printReport(runs: readonly LongRun[]): boolean {
   console.log(`  fewest Boids in each World: ${fewest}`);
   for (const tick of LONG_RUN.labelTicks) {
     // Ticks in a minute at normal speed, 60 ticks a second.
-    console.log(`  Species by label at ${tick / 3_600} minutes: ${labelCounts(runs, tick)}`);
+    console.log(`  Species by label at ${tick / 3_600} minutes: ${speciesByLabel(runs, tick)}`);
   }
   return condition.verdict === "fail";
 }

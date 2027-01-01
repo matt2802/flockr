@@ -539,7 +539,7 @@ function judgeSpecialism(atDefault: readonly BarRun[], defaultRate: number): Con
         : [],
     );
   if (largest.length === 0) {
-    return { label, verdict: "not checked", finding: "no carnivore Species has eaten" };
+    return { label, verdict: "not checked", finding: "no living carnivore Species has eaten" };
   }
   const mean = largest.reduce((total, share) => total + share, 0) / largest.length;
   return {

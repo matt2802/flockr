@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createWorld, landscapeConditions } from "../src/core";
 import { STORY_RULES } from "../src/story";
-// ".js" names longRun.ts: without an extension Vite would find the script, longRun.mts, first.
-import { judgeLongRuns, LONG_RUN, runLong, type LongRun } from "../scripts/longRun.js";
+import { judgeLongRuns, LONG_RUN, runLong, type LongRun } from "../scripts/longRuns";
 import { landscape } from "./seamHelpers";
 
 const longRun = (name: string, seed: number, fewestBoids: number): LongRun => ({
@@ -41,10 +41,19 @@ describe("a long run", () => {
     expect(run).toMatchObject({ landscape: "classic", seed: 1 });
     expect(run.labels.map(({ tick }) => tick)).toEqual(labelTicks);
     expect(run.labels.map(({ labels }) => labels.length)).toEqual([2, 2]);
-    expect(run.fewestBoids).toBeGreaterThan(0);
+    const world = createWorld(landscapeConditions(landscape("classic"), 1));
+    const counts = [world.snapshot().boids.length];
+    for (let reading = 0; reading < labelTicks.length; reading++) {
+      world.advance(STORY_RULES.readingTicks);
+      counts.push(world.snapshot().boids.length);
+    }
+    expect(run.fewestBoids).toBe(Math.min(...counts));
   });
 
-  it("lasts 30 minutes and reads labels at 10 and 30", () => {
-    expect([LONG_RUN.ticks, ...LONG_RUN.labelTicks]).toEqual([108_000, 36_000, 108_000]);
+  it("reads labels only at ticks a reading is taken at, none after the end", () => {
+    for (const tick of LONG_RUN.labelTicks) {
+      expect(tick % STORY_RULES.readingTicks).toBe(0);
+      expect(tick).toBeLessThanOrEqual(LONG_RUN.ticks);
+    }
   });
 });

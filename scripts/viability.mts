@@ -19,6 +19,7 @@ import type { Landscape } from "../src/core";
 import { flagOf, landscapesOf, numbersOf } from "./args";
 import { BALANCE_BAR } from "./balanceBar";
 import { runChildren } from "./childRuns";
+import { countsOf } from "./countsOf";
 import {
   judgeViability,
   runViability,
@@ -53,7 +54,7 @@ function parseOptions(argv: readonly string[]): Options | { readonly error: stri
 
   const seeds = numbersOf(argv, "seeds", BALANCE_BAR.randomSeeds);
   if ("error" in seeds) return seeds;
-  const ticks = numbersOf(argv, "ticks", [BALANCE_BAR.ticks]);
+  const ticks = numbersOf(argv, "ticks", [BALANCE_BAR.ticks], { positive: true });
   if ("error" in ticks) return ticks;
 
   return {
@@ -79,17 +80,13 @@ function runAll({ ways, landscapes, seeds, ticks }: Options): Promise<ViabilityR
 }
 
 /** How many Worlds each label ended in, the commonest first. */
-function labelCounts(runs: readonly ViabilityRun[]): string {
-  const counts = new Map<string, number>();
-  for (const { lineageLabels } of runs) {
+function worldsByLabel(runs: readonly ViabilityRun[]): string {
+  return countsOf(
     // A lineage with two Species of one label counts that World once.
-    const labels = lineageLabels.length === 0 ? ["lineage died out"] : new Set(lineageLabels);
-    for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return [...counts]
-    .sort(([, a], [, b]) => b - a)
-    .map(([label, count]) => `${label} ${count}`)
-    .join(", ");
+    runs.flatMap(({ lineageLabels }) =>
+      lineageLabels.length === 0 ? ["lineage died out"] : [...new Set(lineageLabels)],
+    ),
+  );
 }
 
 /** The Worlds among `runs` whose Boids fell low, or "none". */
@@ -118,7 +115,7 @@ function printReport(runs: readonly ViabilityRun[], { landscapes }: Options): bo
       [
         `${condition.verdict.toUpperCase()}  ${condition.label}: ${condition.finding}`,
         `  per Landscape: ${perLandscape.join(", ")}`,
-        `  lineages ended as (Worlds): ${labelCounts(ofWay)}`,
+        `  lineages ended as (Worlds): ${worldsByLabel(ofWay)}`,
         `  Worlds that emptied: ${worldsNamed(emptied)}`,
         `  Worlds that fell below ${FEW_BOIDS} Boids (fewest): ${worldsNamed(low)}`,
       ].join("\n"),
