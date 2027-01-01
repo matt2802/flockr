@@ -13,7 +13,8 @@
 // that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
 // Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
 // Species, the swallower and drinker Species, how many Species ended in each role, and the pairs of
-// Species that share a label though their bars are far apart. Niches come from the story module's
+// Species that share a label though their bars are far apart, carnivores' largest food share,
+// starvation's share of Deaths and pack kills' share of kills. Niches come from the story module's
 // tracker, which the UI reads too, so both share one set of rules. They take their readings at
 // different ticks, so a Species near a cut-off can occasionally be labelled differently by each.
 // It exits non-zero when the bar fails.
@@ -49,11 +50,13 @@ import {
 import { STORY_RULES, barsOf, createStoryTracker, type Niche } from "../src/story";
 import {
   BALANCE_BAR,
+  deathsOf,
   deepestFallOf,
   familyEndings,
   sizeEndingsOf,
   judgeBalanceBar,
   judgeSuccessCriteria,
+  killsOf,
   nichesAtEnd,
   populationAfter,
   SUCCESS_CRITERIA,
@@ -315,6 +318,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
         // An Extinct Species keeps its last story, but ended the run in no Niche.
         niche: population > 0 ? (stories.get(id)?.niche ?? null) : null,
         bars: averageTraits === null ? null : barsOf(averageTraits),
+        foodShares: population > 0 ? (stories.get(id)?.foodShares ?? null) : null,
       }),
     ),
     speciesNames: end.species.map((species) => species.name),
@@ -340,6 +344,8 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       end: species.population,
       diet: species.averageTraits?.diet ?? null,
     })),
+    deaths: deathsOf(end.tallies),
+    kills: killsOf(end.tallies),
     tallies: end.tallies,
     samples,
   };
@@ -605,6 +611,9 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.foundings);
   line(success.movement);
   line(success.deepestFall);
+  line(success.specialism);
+  line(success.starvation);
+  line(success.packKills);
   return bar.overall === "fail";
 }
 

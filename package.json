@@ -12,6 +12,7 @@
     "test": "vitest run",
     "balance": "tsx scripts/balance.mts",
     "viability": "tsx scripts/viability.mts",
+    "long-run": "tsx scripts/longRun.mts",
     "test:fast": "vitest run --exclude src/core/defaultWorld.test.ts --exclude 'src/**/*.scenario.test.ts'"
   },
   "devDependencies": {

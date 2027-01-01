@@ -14,9 +14,11 @@ import {
   type Landscape,
   type SpeciesDefinition,
   type SpeciesSnapshot,
+  type WorldSnapshot,
 } from "../src/core";
-import { createStoryTracker, STORY_RULES, type Niche, type SpeciesStory } from "../src/story";
+import type { Niche, SpeciesStory } from "../src/story";
 import { ancestryOf, type Condition } from "./balanceBar";
+import { followRun } from "./followRun";
 
 export const WAYS_OF_LIFE = [
   "darter",
@@ -213,26 +215,21 @@ export function runViability(
   ticks: number,
 ): ViabilityRun {
   const conditions = viabilityConditions(landscape, randomSeed, way);
-  const world = createWorld(conditions);
-  const tracker = createStoryTracker();
-  let end = world.snapshot();
-  tracker.update(end);
-  let fewestBoids = end.boids.length;
-  for (let tick = 0; tick < ticks;) {
-    const untilReading = Math.min(STORY_RULES.readingTicks, ticks - tick);
-    world.advance(untilReading);
-    tick += untilReading;
-    end = world.snapshot();
-    tracker.update(end);
-    fewestBoids = Math.min(fewestBoids, end.boids.length);
-  }
+  let end!: WorldSnapshot;
+  let stories!: ReadonlyMap<number, SpeciesStory>;
+  let fewestBoids = Infinity;
+  followRun(createWorld(conditions), ticks, (snapshot, tracker) => {
+    end = snapshot;
+    stories = tracker.stories();
+    fewestBoids = Math.min(fewestBoids, snapshot.boids.length);
+  });
 
   const rootId = replacedId(conditions.species ?? [], way);
   return {
     way,
     landscape: landscape.name,
     seed: randomSeed,
-    ...judgeLineage(way, end.species, rootId, tracker.stories()),
+    ...judgeLineage(way, end.species, rootId, stories),
     fewestBoids,
   };
 }

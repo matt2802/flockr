@@ -5,8 +5,15 @@
 // differ from seed to seed, and the harness reports them without judging them. Beside it sit the
 // rest of the success criteria, Power and Runaway Traits among them, reported but not required.
 
-import { CARNIVORE_DIET_THRESHOLD, type SpeciesSnapshot } from "../src/core";
-import { BAR_NAMES, NICHE_ROLES, type BarName, type Bars, type Niche } from "../src/story";
+import { CARNIVORE_DIET_THRESHOLD, type SpeciesSnapshot, type Tallies } from "../src/core";
+import {
+  BAR_NAMES,
+  NICHE_ROLES,
+  type BarName,
+  type Bars,
+  type FoodSource,
+  type Niche,
+} from "../src/story";
 import type { Runaway } from "./runaways";
 
 /** What the Balance Bar asks, and of how many runs: every number in it, in one place. */
@@ -108,6 +115,8 @@ export interface SpeciesEnding {
   readonly niche: Niche | null;
   /** The bars of its average Traits, or null when it has no Boids. */
   readonly bars: Bars | null;
+  /** The shares of the Energy it gained lately from each food source; null when it has no Boids or has kept nothing. */
+  readonly foodShares: Readonly<Record<FoodSource, number>> | null;
 }
 
 /** What the bar reads of one harness run. Plain data: it crosses from a child process as JSON. */
@@ -123,6 +132,34 @@ export interface BarRun {
   readonly species: readonly SpeciesEnding[];
   /** Each Species founded by Speciation during the run, in the order founded. */
   readonly foundings: readonly FoundingRecord[];
+  /** Deaths over the run, by cause. */
+  readonly deaths: Deaths;
+  /** Kills over the run, as the Food Web counts them, and those of them made by a pack. */
+  readonly kills: Kills;
+}
+
+interface Deaths {
+  readonly wounds: number;
+  readonly starvation: number;
+  readonly swallowed: number;
+}
+
+interface Kills {
+  readonly all: number;
+  readonly pack: number;
+}
+
+export function deathsOf({ kills, starvations, swallows }: Tallies): Deaths {
+  return { wounds: kills, starvation: starvations, swallowed: swallows };
+}
+
+/** Kills summed over every Species' Food Web row, each Swallow and each Boid drunk dry among them. */
+export function killsOf({ foodWeb }: Tallies): Kills {
+  const meat = foodWeb.flatMap((row) => row.meat);
+  return {
+    all: meat.reduce((total, eaten) => total + eaten.kills, 0),
+    pack: meat.reduce((total, eaten) => total + eaten.packKills, 0),
+  };
 }
 
 /**
@@ -368,6 +405,12 @@ export interface SuccessReport {
   readonly movement: Condition;
   /** Reported only: the deepest fall in each World's Boid count, judged over every rate. */
   readonly deepestFall: Condition;
+  /** Reported only: how much of their Energy carnivore Species get from their largest food source. */
+  readonly specialism: Condition;
+  /** Reported only: starvation's share of Deaths. */
+  readonly starvation: Condition;
+  /** Reported only: pack kills as a share of kills. */
+  readonly packKills: Condition;
 }
 
 /**
@@ -468,6 +511,64 @@ export function judgeSuccessCriteria(
     foundings: judgeFoundings(atDefault, defaultRate),
     movement: judgeMovement(atDefault, defaultRate),
     deepestFall: judgeDeepestFall(runs, defaultRate),
+    specialism: judgeSpecialism(atDefault, defaultRate),
+    starvation: judgeShare(
+      `starvation's share of Deaths, at ${defaultRate}×`,
+      atDefault,
+      "Deaths",
+      ({ deaths }) => [deaths.starvation, deaths.wounds + deaths.starvation + deaths.swallowed],
+    ),
+    packKills: judgeShare(
+      `pack kills' share of kills, at ${defaultRate}×`,
+      atDefault,
+      "kills",
+      ({ kills }) => [kills.pack, kills.all],
+    ),
+  };
+}
+
+/** The mean, over the living carnivore Species of the runs at the default rate, of each one's largest food share. */
+function judgeSpecialism(atDefault: readonly BarRun[], defaultRate: number): Condition {
+  const label = `mean largest food share of living carnivore Species, at ${defaultRate}×`;
+  if (atDefault.length === 0) return notCheckedAtDefault(label);
+  const largest = atDefault
+    .flatMap((run) => run.species)
+    .flatMap(({ population, averages, foodShares }) =>
+      population > 0 && (averages?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD && foodShares !== null
+        ? [Math.max(...Object.values(foodShares))]
+        : [],
+    );
+  if (largest.length === 0) {
+    return { label, verdict: "not checked", finding: "no carnivore Species has eaten" };
+  }
+  const mean = largest.reduce((total, share) => total + share, 0) / largest.length;
+  return {
+    label,
+    verdict: "reported",
+    finding: `${Math.round(100 * mean)}% over ${largest.length} carnivore Species`,
+  };
+}
+
+/** One part of a whole as a share, both summed over the runs at the default rate. */
+function judgeShare(
+  label: string,
+  atDefault: readonly BarRun[],
+  wholeName: string,
+  countsOf: (run: BarRun) => readonly [part: number, whole: number],
+): Condition {
+  if (atDefault.length === 0) return notCheckedAtDefault(label);
+  let part = 0;
+  let whole = 0;
+  for (const run of atDefault) {
+    const [runPart, runWhole] = countsOf(run);
+    part += runPart;
+    whole += runWhole;
+  }
+  if (whole === 0) return { label, verdict: "not checked", finding: `no ${wholeName}` };
+  return {
+    label,
+    verdict: "reported",
+    finding: `${Math.round((100 * part) / whole)}% of ${whole} ${wholeName}`,
   };
 }
 

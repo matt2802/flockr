@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  deathsOf,
   deepestFallOf,
   familiesAlive,
   familyEndings,
   judgeBalanceBar,
   judgeSuccessCriteria,
+  killsOf,
   nichesAtEnd,
   populationAfter,
   sizeEndingsOf,
@@ -13,6 +15,8 @@ import {
   type FoundingRecord,
   type SpeciesEnding,
 } from "../scripts/balanceBar";
+import { createWorld, landscapeConditions } from "../src/core";
+import { landscape } from "./seamHelpers";
 import type { Bars, Niche, NicheMovement, NicheRole } from "../src/story";
 import type { Runaway } from "../scripts/runaways";
 
@@ -40,6 +44,7 @@ function created(id: number, name: string, population: number): SpeciesEnding {
     averages: population > 0 ? AVERAGES : null,
     niche: null,
     bars: population > 0 ? PLAIN_BARS : null,
+    foodShares: null,
   };
 }
 
@@ -72,6 +77,8 @@ function run(
     checkpointTicks: [0, 3000],
     species,
     foundings,
+    deaths: { wounds: 0, starvation: 0, swallowed: 0 },
+    kills: { all: 0, pack: 0 },
   };
 }
 
@@ -388,6 +395,7 @@ describe("the balance harness's report of how a seed ended", () => {
         averages: coral,
         niche: null,
         bars: PLAIN_BARS,
+        foodShares: null,
       },
       {
         id: 1,
@@ -397,6 +405,7 @@ describe("the balance harness's report of how a seed ended", () => {
         averages: null,
         niche: null,
         bars: null,
+        foodShares: null,
       },
       {
         id: 2,
@@ -406,6 +415,7 @@ describe("the balance harness's report of how a seed ended", () => {
         averages: coralII,
         niche: null,
         bars: PLAIN_BARS,
+        foodShares: null,
       },
       {
         id: 3,
@@ -415,6 +425,7 @@ describe("the balance harness's report of how a seed ended", () => {
         averages: blueII,
         niche: null,
         bars: PLAIN_BARS,
+        foodShares: null,
       },
       {
         id: 4,
@@ -424,6 +435,7 @@ describe("the balance harness's report of how a seed ended", () => {
         averages: null,
         niche: null,
         bars: null,
+        foodShares: null,
       },
     ];
 
@@ -951,5 +963,89 @@ describe("the shared labels report", () => {
 
   it("is not checked without runs at the default rate", () => {
     expect(sharedLabelsOf([run(1, THREE_NICHES, 2)]).verdict).toBe("not checked");
+  });
+});
+
+describe("how specialised carnivores are, and how Boids die, reported", () => {
+  /** A Species of the given Diet whose largest food share is `largest`, the rest Food or kills. */
+  const eating = (id: number, diet: number, largest: number, population = 50): SpeciesEnding => ({
+    ...created(id, `Species ${id}`, population),
+    averages: population > 0 ? { ...AVERAGES, diet } : null,
+    foodShares: {
+      food: 1 - largest,
+      kills: largest,
+      carcasses: 0,
+      swallows: 0,
+      drinks: 0,
+    },
+  });
+
+  it("specialism is the mean largest food share of living carnivore Species", () => {
+    const lineUp = [
+      eating(0, 0.9, 0.9),
+      eating(1, 0.8, 0.5),
+      eating(2, 0.1, 1),
+      eating(3, 0.9, 1, 0),
+    ];
+
+    const { specialism } = judgeSuccessCriteria(seedsEnding(lineUp), DEFAULT_RATE, []);
+
+    expect(specialism.verdict).toBe("reported");
+    expect(specialism.finding).toBe("70% over 2 carnivore Species");
+  });
+
+  it("starvation and pack kills are shares of all Deaths and all kills", () => {
+    const runs = [
+      {
+        ...run(1, BOTH_ALIVE),
+        deaths: { wounds: 20, starvation: 50, swallowed: 10 },
+        kills: { all: 30, pack: 10 },
+      },
+      {
+        ...run(2, BOTH_ALIVE),
+        deaths: { wounds: 10, starvation: 10, swallowed: 0 },
+        kills: { all: 10, pack: 0 },
+      },
+    ];
+
+    const report = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
+
+    expect(report.starvation.finding).toBe("60% of 100 Deaths");
+    expect(report.packKills.finding).toBe("25% of 40 kills");
+  });
+
+  it("with no carnivores, Deaths or kills there is nothing to report a share of", () => {
+    const report = judgeSuccessCriteria(seedsEnding(CORAL_ALONE), DEFAULT_RATE, []);
+
+    expect([report.specialism, report.starvation, report.packKills].map((c) => c.verdict)).toEqual([
+      "not checked",
+      "not checked",
+      "not checked",
+    ]);
+  });
+
+  it("a World's Deaths are counted by cause, and its kills summed over every Species' Food Web", () => {
+    const meat = (speciesId: number, kills: number, packKills: number) => ({
+      speciesId,
+      kills,
+      packKills,
+      killKept: 0,
+      carcassKept: 0,
+      swallowKept: 0,
+      drinkKept: 0,
+    });
+    const tallies = {
+      ...createWorld(landscapeConditions(landscape("classic"), 1)).snapshot().tallies,
+      kills: 3,
+      starvations: 4,
+      swallows: 5,
+      foodWeb: [
+        { speciesId: 0, foodKept: 0, meat: [meat(1, 2, 1)] },
+        { speciesId: 1, foodKept: 0, meat: [meat(0, 6, 3), meat(1, 1, 0)] },
+      ],
+    };
+
+    expect(deathsOf(tallies)).toEqual({ wounds: 3, starvation: 4, swallowed: 5 });
+    expect(killsOf(tallies)).toEqual({ all: 9, pack: 4 });
   });
 });

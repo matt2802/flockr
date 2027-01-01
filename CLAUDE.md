@@ -24,4 +24,5 @@ Work goes through the superpowers skills: brainstorming, then a spec, then a pla
 - `npm run typecheck`, `npm run lint`, `npm run format:check`.
 - `npm run balance`: the headless balance harness. See the header of `scripts/balance.mts` for its flags.
 - `npm run viability`: whether each way of life is viable, in the harness. See the header of `scripts/viability.mts` for its flags.
+- `npm run long-run`: whether every Landscape keeps its Boids for 30 minutes, in the harness. See the header of `scripts/longRun.mts` for its flags.
 - `npm run dev`: the app in a browser.

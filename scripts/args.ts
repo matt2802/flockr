@@ -1,5 +1,7 @@
 // The flags of the harness scripts, apart from the scripts so that it can be tested.
 
+import { landscapeNamed, LANDSCAPES, type Landscape } from "../src/core";
+
 /** The value after `--name` in `argv`, or undefined when the flag is left out. */
 export function flagOf(argv: readonly string[], name: string): string | undefined {
   const index = argv.indexOf(`--${name}`);
@@ -21,4 +23,16 @@ export function numbersOf(
   return numbers.every(Number.isFinite)
     ? numbers
     : { error: `--${name} takes finite numbers, not "${value}".` };
+}
+
+/** The Landscape `--landscape` names, every Landscape when it is left out, or an error when none is called that. */
+export function landscapesOf(
+  argv: readonly string[],
+): readonly Landscape[] | { readonly error: string } {
+  const name = flagOf(argv, "landscape");
+  if (name === undefined) return LANDSCAPES;
+  const landscape = landscapeNamed(name);
+  if (landscape !== undefined) return [landscape];
+  const names = LANDSCAPES.map((known) => known.name).join(", ");
+  return { error: `No Landscape is called "${name}". Landscapes: ${names}.` };
 }

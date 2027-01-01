@@ -15,8 +15,8 @@
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
 import { fileURLToPath } from "node:url";
-import { landscapeNamed, LANDSCAPES, type Landscape } from "../src/core";
-import { flagOf, numbersOf } from "./args";
+import type { Landscape } from "../src/core";
+import { flagOf, landscapesOf, numbersOf } from "./args";
 import { BALANCE_BAR } from "./balanceBar";
 import { runChildren } from "./childRuns";
 import {
@@ -48,12 +48,8 @@ function parseOptions(argv: readonly string[]): Options | { readonly error: stri
     };
   }
 
-  const name = flagOf(argv, "landscape");
-  const landscape = name === undefined ? undefined : landscapeNamed(name);
-  if (name !== undefined && landscape === undefined) {
-    const names = LANDSCAPES.map((known) => known.name).join(", ");
-    return { error: `No Landscape is called "${name}". Landscapes: ${names}.` };
-  }
+  const landscapes = landscapesOf(argv);
+  if ("error" in landscapes) return landscapes;
 
   const seeds = numbersOf(argv, "seeds", BALANCE_BAR.randomSeeds);
   if ("error" in seeds) return seeds;
@@ -62,7 +58,7 @@ function parseOptions(argv: readonly string[]): Options | { readonly error: stri
 
   return {
     ways: WAYS_OF_LIFE.filter((way) => asked?.includes(way) ?? true),
-    landscapes: landscape === undefined ? LANDSCAPES : [landscape],
+    landscapes,
     seeds,
     ticks: ticks[0] ?? BALANCE_BAR.ticks,
     single: argv.includes("--single"),
