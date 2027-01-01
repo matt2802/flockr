@@ -66,9 +66,7 @@ export interface FoodWebRow {
   carcassKept: Float64Array;
   /** Energy kept from Swallowing, by the Species swallowed. */
   swallowKept: Float64Array;
-  /**
-   * Kills the Species took part in, by the Species killed, each Swallow a lone kill.
-   */
+  /** Kills the Species took part in, by the Species killed. */
   kills: Float64Array;
   /**
    * Of those kills, the pack kills: two or more of its Boids, whether or not they Bit, were within
