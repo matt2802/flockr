@@ -7,7 +7,7 @@ ADR 0014 named every Species living on Food a grazer. The [seven ways of life](.
 ## Decision
 
 - **A grazer is named by the first role that fits**: herd grazer (its Boids keep close together), darter (fast), tank grazer (large or tough), and otherwise grazer.
-- **Bars and labels share one line.** A darter or a tank grazer is a Species whose bar stands out enough to earn its word on the Species Card (12.5 of 20), so the two have no cut-offs of their own, and the label and the card always agree at a first reading. A Species that is both takes the higher bar's role, and darter on a tie.
+- **Bars and labels share one line.** A darter or a tank grazer is a Species whose bar stands out enough to earn its word on the Species Card (12.5 of 20), so the two have no cut-offs of their own, and the label and the card agree at a first reading, unless three other bars stand out further and the card leaves the word out. A Species that is both takes the higher bar's role, and darter on a tie.
 - **Herding comes first**, because evolution works against it, so a grazer that keeps it has settled into it. A tough herd is a herd grazer and not a tank.
 - **A label drops the word its role already says**: "herding" from every grazer's, and the size from a tank grazer's.
 - **A hunter is a pack hunter when at least 45% of its kills are pack kills**, and otherwise a solo hunter. Over whole runs, 23 of 25 pack Species passed 45%, against 2 of 25 plain hunters.
