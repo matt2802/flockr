@@ -1,6 +1,7 @@
 // Each Species' story over the last two minutes, from the snapshots of one World (ADR 0014).
 
 import type { Diet, Tallies, Traits, WorldSnapshot } from "../core";
+import { barsOf } from "./bars";
 import { closenessOf } from "./closeness";
 import {
   NICHE_RULES,
@@ -138,13 +139,14 @@ function livingNiches(
   held: ReadonlyMap<number, Niche>,
 ): Map<number, Niche> {
   const niches = new Map<number, Niche>();
-  for (const { id, averages } of snapshot.species) {
+  for (const { id, averages, averageTraits } of snapshot.species) {
     const ate = recent.get(id);
-    // Null only for a Species with no Boids.
-    if (averages === null || ate === undefined) continue;
+    // The averages are null only for a Species with no Boids.
+    if (averages === null || averageTraits === null || ate === undefined) continue;
     const before = held.get(id) ?? null;
     const closeness = averageCloseness(readings, id);
-    const read = nicheOf(ate, { mass: averages.mass, closeness }, before);
+    const bars = barsOf(averageTraits);
+    const read = nicheOf(ate, { mass: averages.mass, closeness, bars }, before);
     const niche = read ?? before;
     if (niche !== null) niches.set(id, niche);
   }

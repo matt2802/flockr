@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createWorld, landscapeConditions, physiqueOf, PLAIN_HERBIVORE_SEED } from "../src/core";
-import { STORY_RULES, type Niche } from "../src/story";
+import { NICHE_ROLES, STORY_RULES, type Niche } from "../src/story";
 import { numbersOf } from "../scripts/args";
 import { countsOf } from "../scripts/countsOf";
 import {
@@ -66,21 +66,6 @@ describe("the viability test's designed Species", () => {
       expect(power, way).toBeLessThan(115);
     }
   });
-
-  it("a herd grazer must herd and a tank grazer be large, and any grazer is a darter", () => {
-    const fits = (way: WayOfLife, parts: Partial<Niche>) => WAY_DESIGNS[way].fits(niche(parts));
-
-    expect([fits("herd grazer", { herding: true }), fits("herd grazer", {})]).toEqual([
-      true,
-      false,
-    ]);
-    expect([fits("tank grazer", { size: "large" }), fits("tank grazer", {})]).toEqual([
-      true,
-      false,
-    ]);
-    expect([fits("darter", {}), fits("darter", { role: "hunter" })]).toEqual([true, false]);
-    expect(fits("solo hunter", { role: "pack hunter" })).toBe(false);
-  });
 });
 
 describe("the viability test's judgement", () => {
@@ -123,23 +108,33 @@ describe("a viability run", () => {
     [id, { niche: niche({ role }), label: role }] as const;
 
   it("a fitting label on a living Species of the lineage makes the way viable", () => {
-    const stories = new Map([storyOf(1, "grazer"), storyOf(2, "hunter")]);
+    const stories = new Map([storyOf(1, "grazer"), storyOf(2, "solo hunter")]);
 
     expect(judgeLineage("solo hunter", species(12), 0, stories)).toEqual({
       viable: true,
       lineagePopulation: 12,
-      lineageLabels: ["hunter"],
+      lineageLabels: ["solo hunter"],
     });
   });
 
+  it("each way of life needs its own role, and no other does", () => {
+    const viable = (way: WayOfLife, role: Niche["role"]) =>
+      judgeLineage(way, species(12), 0, new Map([storyOf(2, role)])).viable;
+
+    for (const way of WAYS_OF_LIFE) {
+      for (const role of NICHE_ROLES)
+        expect(viable(way, role), `${way}, ${role}`).toBe(way === role);
+    }
+  });
+
   it("a fitting label outside the lineage doesn't make the way viable", () => {
-    const stories = new Map([storyOf(1, "hunter"), storyOf(2, "grazer")]);
+    const stories = new Map([storyOf(1, "solo hunter"), storyOf(2, "grazer")]);
 
     expect(judgeLineage("solo hunter", species(12), 0, stories).viable).toBe(false);
   });
 
   it("a fitting label on an Extinct Species doesn't make the way viable", () => {
-    const stories = new Map([storyOf(0, "hunter"), storyOf(2, "hunter")]);
+    const stories = new Map([storyOf(0, "solo hunter"), storyOf(2, "solo hunter")]);
 
     expect(judgeLineage("solo hunter", species(0), 0, stories)).toEqual({
       viable: false,

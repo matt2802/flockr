@@ -2,13 +2,14 @@
 // never stored in the World (ADR 0014).
 
 import type { Tallies } from "../core";
+import { STANDOUT_RULES, type Bars } from "./bars";
 
 /** Every number the Niche rules use: the cut-offs of the words, and the stretch and distance they are read over. */
 export const NICHE_RULES = {
   /** How far back the recent Food Web reaches: two minutes at normal speed. */
   windowTicks: 7_200,
   /** The share of a hunter's kills that are pack kills that makes it a pack hunter. */
-  packShare: 0.5,
+  packShare: 0.45,
   /** Average Mass below which a Species is small, and above which it is large (a Mass-1 Boid is the default Seed's size). */
   smallMass: 0.5,
   largeMass: 2,
@@ -22,9 +23,9 @@ export const NICHE_RULES = {
    */
   herdingCloseness: 1.4,
   /**
-   * How far past a size or herding cut-off, as a share of it, an average must be before the word
-   * changes. Without it and holdPoints, a Species near a cut-off changed its label at
-   * almost every reading.
+   * How far past a size, herding or standout cut-off, as a share of it, an average must be before the
+   * word changes; and how far a darter's other bar must pass a tank's, or a tank's a darter's. Without
+   * it and holdPoints, a Species near a cut-off changed its label at almost every reading.
    */
   holdShare: 0.1,
   /**
@@ -51,9 +52,24 @@ export type FoodSource = "food" | "kills" | "carcasses" | "swallows";
 /** Every food source, in the order that settles a tie for the largest. */
 export const FOOD_SOURCES: readonly FoodSource[] = ["food", "kills", "carcasses", "swallows"];
 
+/** The roles of a Species living on Food, in the order the first that fits names it. */
+const GRAZER_ROLES = ["herd grazer", "darter", "tank grazer", "grazer"] as const;
+type GrazerRole = (typeof GRAZER_ROLES)[number];
+
 /** Every role, in the order they are reported. */
-export const NICHE_ROLES = ["grazer", "hunter", "pack hunter", "scavenger", "swallower"] as const;
+export const NICHE_ROLES = [
+  ...GRAZER_ROLES,
+  "solo hunter",
+  "pack hunter",
+  "scavenger",
+  "swallower",
+] as const;
 export type NicheRole = (typeof NICHE_ROLES)[number];
+
+/** Whether `role` is one of the grazers'; every other role lives on meat. */
+export function isGrazerRole(role: NicheRole): role is GrazerRole {
+  return (GRAZER_ROLES as readonly NicheRole[]).includes(role);
+}
 
 export interface Niche {
   readonly role: NicheRole;
@@ -64,8 +80,9 @@ export interface Niche {
   /** The share of what it kept that came from Swallowing. */
   readonly swallowedShare: number;
   /**
-   * "[small|large] [herding] role", e.g. "large herding grazer" or "small swallower": two Species
-   * share a Niche when their labels match.
+   * "[small|large] [herding] role", e.g. "large herding scavenger" or "small darter", leaving out a
+   * word the role already says: no grazer's has "herding", and a tank grazer's has no size. Two
+   * Species share a Niche when their labels match.
    */
   readonly label: string;
 }
@@ -135,8 +152,11 @@ export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> 
 
 /** The food source each role lives on. */
 const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
+  "herd grazer": "food",
+  darter: "food",
+  "tank grazer": "food",
   grazer: "food",
-  hunter: "kills",
+  "solo hunter": "kills",
   "pack hunter": "kills",
   scavenger: "carcasses",
   swallower: "swallows",
@@ -149,6 +169,8 @@ const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
 function roleOf(
   shares: Record<FoodSource, number>,
   recent: RecentFoodWeb,
+  { bars }: NicheAverages,
+  herding: boolean,
   held: NicheRole | null,
 ): NicheRole {
   const largest = FOOD_SOURCES.reduce((best, source) =>
@@ -158,11 +180,11 @@ function roleOf(
   const clearlyLeads = shares[largest] - shares[heldSource] >= NICHE_RULES.holdPoints;
   switch (clearlyLeads ? largest : heldSource) {
     case "food":
-      return "grazer";
+      return grazerRoleOf(bars, herding, held);
     case "kills":
       return recent.kills > 0 && recent.packKills / recent.kills >= packShareFor(held)
         ? "pack hunter"
-        : "hunter";
+        : "solo hunter";
     case "carcasses":
       return "scavenger";
     case "swallows":
@@ -173,8 +195,36 @@ function roleOf(
 /** The pack share that makes a hunter a pack hunter: further off for one `held` as either. */
 function packShareFor(held: NicheRole | null): number {
   const { packShare, holdPoints } = NICHE_RULES;
-  if (held === "hunter") return packShare + holdPoints;
+  if (held === "solo hunter") return packShare + holdPoints;
   return held === "pack hunter" ? packShare - holdPoints : packShare;
+}
+
+/**
+ * The first role that fits a Species living on Food: herd grazer when it is herding, then darter or
+ * tank grazer when the bar for it stands out, and plain grazer otherwise. A tank's bar is the higher
+ * of size and Toughness.
+ */
+function grazerRoleOf(bars: Bars, herding: boolean, held: NicheRole | null): GrazerRole {
+  if (herding) return "herd grazer";
+  const fits = (role: GrazerRole, bar: number) =>
+    bar >= heldCutOff(STANDOUT_RULES.strength, held && held === role);
+  const tankBar = Math.max(bars.size, bars.toughness);
+  const darter = fits("darter", bars.speed);
+  const tank = fits("tank grazer", tankBar);
+  if (darter && tank) return darterOrTank(bars.speed, tankBar, held);
+  if (darter) return "darter";
+  return tank ? "tank grazer" : "grazer";
+}
+
+/**
+ * The role of a Species that is both: the higher bar's, darter on a tie. One `held` as either stays
+ * until the other's bar is clearly higher than its own.
+ */
+function darterOrTank(speed: number, tankBar: number, held: NicheRole | null): GrazerRole {
+  const margin = 1 + NICHE_RULES.holdShare;
+  if (held === "darter") return tankBar > speed * margin ? "tank grazer" : "darter";
+  if (held === "tank grazer") return speed > tankBar * margin ? "darter" : "tank grazer";
+  return speed >= tankBar ? "darter" : "tank grazer";
 }
 
 /**
@@ -198,6 +248,8 @@ function sizeOf(mass: number, held: Niche | null): Niche["size"] {
 export interface NicheAverages {
   readonly mass: number;
   readonly closeness: number;
+  /** The bars of its average Traits, as its Species Card shows them. */
+  readonly bars: Bars;
 }
 
 /**
@@ -212,16 +264,22 @@ export function nicheOf(
 ): Niche | null {
   const shares = foodSharesOf(recent);
   if (shares === null) return null;
-  const role = roleOf(shares, recent, held && held.role);
   const size = sizeOf(averages.mass, held);
   const herding =
     averages.closeness >= heldCutOff(NICHE_RULES.herdingCloseness, held && held.herding);
+  const role = roleOf(shares, recent, averages, herding, held && held.role);
   return {
     role,
     size,
     herding,
     closeness: averages.closeness,
     swallowedShare: shares.swallows,
-    label: [size, herding ? "herding" : null, role].filter(Boolean).join(" "),
+    label: [
+      role === "tank grazer" ? null : size,
+      herding && !isGrazerRole(role) ? "herding" : null,
+      role,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }

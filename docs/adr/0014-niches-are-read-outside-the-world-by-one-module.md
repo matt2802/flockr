@@ -1,12 +1,14 @@
 # Niches are read outside the World, by one module
 
+_Amended by ADR 0019: the grazers are told apart, and a hunter is a solo or a pack hunter._
+
 Only the balance harness read Niches, at the end of a run, by rules in its own scripts. The Species Card now needs them live ([the Species at a glance spec](../superpowers/specs/2026-12-30-species-at-a-glance-design.md)), and the user wants to balance the World on what the UI shows. If the two read Niches by different rules, a label on screen and a label in the harness could disagree about the same Species, and neither could be trusted to tune the other.
 
 So Niches are read by a fourth module, **`story`**, beside core, renderer and ui. It reads the core's snapshots from outside the World, and the UI and the harness both take their labels from it, so they share one set of rules.
 
 - **It is pure, as the core is** (ADR 0002): a function of the snapshots it is given, with time counted in ticks. It imports only from the core's public entry point.
 - **The core and the renderer never import it.** The World doesn't know its own Niches, and no Boid acts on one.
-- **A Species' largest food source decides its role**: Food, kills, Carcasses, Swallowing or Drinking, a tie going to the earlier. The roles had asked for set shares of what a Species ate, and called whatever missed them an omnivore. A largest source always exists, so every Species that has eaten has a role that says what it mostly lives on.
+- **A Species' largest food source decides its role**: Food, kills, Carcasses or Swallowing (and Drinking, until the drinker role went with Feeding style), a tie going to the earlier. The roles had asked for set shares of what a Species ate, and called whatever missed them an omnivore. A largest source always exists, so every Species that has eaten has a role that says what it mostly lives on.
 - **A label holds near a cut-off.** Read afresh each time, a Species near one changed its label at almost every reading. So a word changes only when its Species is clearly past the cut-off, and a role only when another food source clearly leads. A Species Spawned again after Extinction starts afresh.
 
 ## Considered Options

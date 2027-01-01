@@ -9,6 +9,7 @@ import type { Diet, SpeciesSnapshot, Tallies } from "../src/core";
 import {
   BAR_NAMES,
   NICHE_ROLES,
+  isGrazerRole,
   type BarName,
   type Bars,
   type FoodSource,
@@ -28,7 +29,7 @@ export const BALANCE_BAR = {
   mostMeanBoids: 2000,
   /** Carnivores alive at the end, in this many seeds (stage 4 gate, option C). */
   seedsWithCarnivores: 4,
-  /** Living Species in different Niches, in this many seeds. */
+  /** Living Species in different Niches, one of them a carnivore's, in this many seeds. */
   nichesNeeded: 3,
   seedsWithNiches: 4,
   /** No one set of Niches may end more than this many seeds. */
@@ -216,7 +217,7 @@ export interface BarJudgement {
   readonly crowding: Condition;
   /** Carnivores alive at the end, in enough of the seeds. */
   readonly carnivores: Condition;
-  /** Enough living Species in different Niches, in enough of the seeds. */
+  /** Enough living Species in different Niches, a carnivore among them, in enough of the seeds. */
   readonly niches: Condition;
   /** No one set of Niches ending too many of the seeds. */
   readonly differentEndings: Condition;
@@ -254,7 +255,7 @@ export function judgeBalanceBar(runs: readonly BarRun[], defaultRate: number): B
       hasCarnivores,
     ),
     niches: judgeSeeds(
-      `${nichesNeeded} Species in different Niches ${seedsLabel(seedsWithNiches)}`,
+      `${nichesNeeded} Species in different Niches, a carnivore among them, ${seedsLabel(seedsWithNiches)}`,
       atDefault,
       seedsWithNiches,
       hasNiches,
@@ -330,9 +331,16 @@ function hasCarnivores(run: BarRun): boolean {
   return run.species.some((entry) => entry.population > 0 && entry.averages?.diet === "carnivore");
 }
 
-/** Whether a run ended with enough living Species in different Niches. */
+/**
+ * Whether a run ended with enough living Species in different Niches, at least one of them a
+ * carnivore's: grazers alone, told apart, don't pass.
+ */
 function hasNiches(run: BarRun): boolean {
-  return distinctLabels(nichesAtEnd(run.species)).length >= nichesNeeded;
+  const niches = nichesAtEnd(run.species);
+  return (
+    distinctLabels(niches).length >= nichesNeeded &&
+    niches.some(({ niche }) => !isGrazerRole(niche.role))
+  );
 }
 
 /**

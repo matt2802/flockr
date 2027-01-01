@@ -20,8 +20,11 @@ export interface Standout {
 const PLAIN_BAR = 10;
 const TOP_BAR = 2 * PLAIN_BAR;
 
-/** The bar values at which a standout, and then its stronger word, begin, and how many words are given. */
-const STANDOUT_RULES = {
+/**
+ * The bar values at which a standout, and then its stronger word, begin, and how many words are
+ * given. The Niche rules name a darter and a tank grazer at the same `strength` (ADR 0019).
+ */
+export const STANDOUT_RULES = {
   strength: 12.5,
   weakness: 7.5,
   strongStrength: 16,

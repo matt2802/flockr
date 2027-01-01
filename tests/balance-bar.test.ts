@@ -99,13 +99,13 @@ function living(id: number, name: string, diet: Diet, niche: Niche): SpeciesEndi
 }
 
 const GRAZER = living(0, "Coral", "herbivore", nicheAs("grazer"));
-const HUNTER = living(1, "Blue", "carnivore", nicheAs("hunter"));
+const HUNTER = living(1, "Blue", "carnivore", nicheAs("solo hunter"));
 const SCAVENGER = living(2, "Green", "carnivore", nicheAs("scavenger"));
 const SWALLOWER = living(4, "Lime", "carnivore", nicheAs("swallower"));
 const THREE_NICHES = [GRAZER, HUNTER, SCAVENGER];
 /** Another set of 3 Niches with a carnivore. */
 const OTHER_THREE = [GRAZER, HUNTER, SWALLOWER];
-/** 3 Niches, none of them a carnivore. */
+/** 3 Niches, none of them a carnivore's. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
   living(5, "Green II", "herbivore", nicheAs("grazer", "small")),
@@ -134,7 +134,7 @@ describe("the Balance Bar's carnivore and Niche conditions, the gate", () => {
     expect(judgeBalanceBar(four, DEFAULT_RATE).carnivores.verdict).toBe("pass");
   });
 
-  it("fails the bar when carnivores live in only 3 of 5 seeds at 1×, though the rest passes", () => {
+  it("fails the bar when carnivores live in only 3 of 5 seeds at 1×, and the Niches with them", () => {
     const lineUps = [THREE_NICHES, THREE_NICHES, OTHER_THREE];
     const runs = [
       ...fiveSeeds([created(0, "Coral", 100)], 0.5),
@@ -146,11 +146,13 @@ describe("the Balance Bar's carnivore and Niche conditions, the gate", () => {
 
     expect(bar.carnivores.verdict).toBe("fail");
     expect(bar.carnivores.finding).toBe("in 3 of 5 seeds");
+    // The two seeds without a carnivore have no carnivore's Niche either.
+    expect(bar.niches.finding).toBe("in 3 of 5 seeds");
     expect(
       [bar.collapse, bar.dial, bar.crowding, bar.niches, bar.differentEndings].map(
         (c) => c.verdict,
       ),
-    ).toEqual(["pass", "pass", "pass", "pass", "pass"]);
+    ).toEqual(["pass", "pass", "pass", "fail", "pass"]);
     expect(bar.overall).toBe("fail");
   });
 
@@ -158,6 +160,19 @@ describe("the Balance Bar's carnivore and Niche conditions, the gate", () => {
     const four = seedsEnding(THREE_NICHES, THREE_NICHES, OTHER_THREE, OTHER_THREE, GRAZERS_ONLY);
 
     expect(judgeBalanceBar(four, DEFAULT_RATE).niches.verdict).toBe("pass");
+  });
+
+  it("three Species in different Niches must include a carnivore", () => {
+    const nichesVerdict = (roles: readonly NicheRole[]) => {
+      const lineUp = roles.map((role, id) =>
+        living(id, role, role === "scavenger" ? "carnivore" : "herbivore", nicheAs(role)),
+      );
+      return judgeBalanceBar(fiveSeeds(lineUp), DEFAULT_RATE).niches.verdict;
+    };
+
+    expect(nichesVerdict(["darter", "herd grazer", "tank grazer"])).toBe("fail");
+    expect(nichesVerdict(["darter", "herd grazer", "grazer", "tank grazer"])).toBe("fail");
+    expect(nichesVerdict(["darter", "herd grazer", "scavenger"])).toBe("pass");
   });
 
   it("fails it when no 3 Species in different Niches live in 4 of 5", () => {
@@ -345,7 +360,9 @@ describe("the Balance Bar's conditions", () => {
     );
 
     expect(carnivores.label).toBe("carnivores alive in 4 of 5 seeds, at 2×");
-    expect(niches.label).toBe("3 Species in different Niches in 4 of 5 seeds, at 2×");
+    expect(niches.label).toBe(
+      "3 Species in different Niches, a carnivore among them, in 4 of 5 seeds, at 2×",
+    );
     expect(differentEndings.label).toBe(
       "no one set of Niches ending more than 3 of 5 seeds, at 2×",
     );
@@ -556,7 +573,7 @@ describe("the success criteria, reported", () => {
       nichesAtEnd([GRAZER, silent, HUNTER]).map(({ name, niche }) => [name, niche.label]),
     ).toEqual([
       ["Coral", "grazer"],
-      ["Blue", "hunter"],
+      ["Blue", "solo hunter"],
     ]);
   });
 });
@@ -847,7 +864,8 @@ describe("the roles report", () => {
     expect(roles).toEqual({
       label: "living Species in each role, at 1×",
       verdict: "reported",
-      finding: "2 grazer, 0 hunter, 1 pack hunter, 0 scavenger, 0 swallower",
+      finding:
+        "0 herd grazer, 0 darter, 0 tank grazer, 2 grazer, 0 solo hunter, 1 pack hunter, 0 scavenger, 0 swallower",
     });
   });
 
@@ -858,8 +876,8 @@ describe("the roles report", () => {
 
     expect(roles.label).toBe("living Species in each role, at 0.5×, 2×");
     expect(roles.finding).toBe(
-      "at 0.5×, 3 grazer, 0 hunter, 0 pack hunter, 0 scavenger, 0 swallower; " +
-        "at 2×, 1 grazer, 1 hunter, 0 pack hunter, 1 scavenger, 0 swallower",
+      "at 0.5×, 0 herd grazer, 0 darter, 0 tank grazer, 3 grazer, 0 solo hunter, 0 pack hunter, 0 scavenger, 0 swallower; " +
+        "at 2×, 0 herd grazer, 0 darter, 0 tank grazer, 1 grazer, 1 solo hunter, 0 pack hunter, 1 scavenger, 0 swallower",
     );
   });
 

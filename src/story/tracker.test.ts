@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  PLAIN_HERBIVORE_SEED,
   landscapeConditions,
   landscapeNamed,
   type Diet,
@@ -16,6 +17,8 @@ interface GivenSpecies {
   readonly diet?: Diet;
   readonly mass?: number;
   readonly herding?: number;
+  /** Its average sprint Rating; every other average Trait is a plain Boid's. */
+  readonly sprintRating?: number;
   /** Its Boids all stand in one spot, rather than out of one another's herding range. */
   readonly together?: boolean;
   readonly foodKept?: number;
@@ -40,12 +43,12 @@ function snapshotAt(tick: number, ...given: readonly GivenSpecies[]): WorldSnaps
       })),
     ),
     species: given.map((species, id) => {
-      const { population = 1, mass = 1, herding = 1 } = species;
+      const { population = 1, mass = 1, herding = 1, sprintRating = 10 } = species;
       return {
         id,
         seed: { diet: species.diet ?? "herbivore" },
         population,
-        averageTraits: population > 0 ? { herding } : null,
+        averageTraits: population > 0 ? { ...PLAIN_HERBIVORE_SEED, herding, sprintRating } : null,
         averages: population > 0 ? { mass } : null,
       };
     }),
@@ -140,7 +143,7 @@ describe("the story tracker", () => {
       );
     }
 
-    expect(storyOf(tracker, 0).niche?.role).toBe("hunter");
+    expect(storyOf(tracker, 0).niche?.role).toBe("solo hunter");
     expect(storyOf(tracker, 0).foodShares?.food).toBe(0);
   });
 
@@ -194,8 +197,8 @@ describe("the story tracker", () => {
       snapshotAt(600 + windowTicks, eaten, {}),
     );
 
-    expect(storyOf(tracker, 0).label).toBe("hunter");
-    expect(storyOf(tracker, 0).niche?.role).toBe("hunter");
+    expect(storyOf(tracker, 0).label).toBe("solo hunter");
+    expect(storyOf(tracker, 0).niche?.role).toBe("solo hunter");
     expect(storyOf(tracker, 0).foodShares?.kills).toBe(0.9);
     expect(storyOf(tracker, 0).hunts).toEqual([]);
   });
@@ -287,7 +290,7 @@ describe("the story tracker", () => {
     const hunted = { mass: 3, meat: [{ speciesId: 2, killKept: 50 }] };
     const tracker = trackerFed(snapshotAt(0, {}, {}, {}), snapshotAt(300, eater, hunted, {}));
     const last = storyOf(tracker, 1);
-    expect(last).toMatchObject({ label: "large hunter", hunts: [2], huntedBy: [0] });
+    expect(last).toMatchObject({ label: "large solo hunter", hunts: [2], huntedBy: [0] });
 
     tracker.update(snapshotAt(600, eater, { ...hunted, population: 0 }, {}));
     tracker.update(snapshotAt(900 + windowTicks, eater, { ...hunted, population: 0 }, {}));
@@ -416,7 +419,7 @@ describe("the story tracker", () => {
       snapshotAt(600, apart),
     );
     expect(storyOf(mostly, 0).niche?.closeness).toBe(2);
-    expect(storyOf(mostly, 0).label).toBe("herding grazer");
+    expect(storyOf(mostly, 0).label).toBe("herd grazer");
 
     const founded = trackerFed(
       snapshotAt(0, {}),
@@ -426,11 +429,20 @@ describe("the story tracker", () => {
     expect(storyOf(founded, 1).niche?.closeness).toBe(3);
   });
 
+  it("reads a darter from the bars of the average Traits at the latest reading", () => {
+    const tracker = trackerFed(
+      snapshotAt(0, {}),
+      snapshotAt(300, { foodKept: 1, sprintRating: 14 }),
+    );
+
+    expect(storyOf(tracker, 0).label).toBe("darter");
+  });
+
   it("reads size from the averages at the latest reading", () => {
     const meat = [{ speciesId: 1, killKept: 10, kills: 1 }];
     const tracker = trackerFed(snapshotAt(0, {}, {}), snapshotAt(300, { meat, mass: 3 }, {}));
 
-    expect(storyOf(tracker, 0).label).toBe("large hunter");
+    expect(storyOf(tracker, 0).label).toBe("large solo hunter");
   });
 
   it("labels every living Species of a real World", () => {

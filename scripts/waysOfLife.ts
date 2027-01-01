@@ -16,7 +16,7 @@ import {
   type SpeciesSnapshot,
   type WorldSnapshot,
 } from "../src/core";
-import type { Niche, SpeciesStory } from "../src/story";
+import type { NicheRole, SpeciesStory } from "../src/story";
 import { ancestryOf, type Condition } from "./balanceBar";
 import { followRun } from "./followRun";
 
@@ -28,13 +28,11 @@ export const WAYS_OF_LIFE = [
   "swallower",
   "pack hunter",
   "solo hunter",
-] as const;
+] as const satisfies readonly NicheRole[];
 export type WayOfLife = (typeof WAYS_OF_LIFE)[number];
 
 export interface WayDesign {
   readonly seed: Genome;
-  /** Whether a Niche is this way of life. */
-  readonly fits: (niche: Niche) => boolean;
   /** Worlds needed of 25. */
   readonly needed: number;
 }
@@ -63,7 +61,6 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
       alarmResponse: 1,
       herding: 0.3,
     },
-    fits: (niche) => niche.role === "grazer",
     needed: 13,
   },
   "herd grazer": {
@@ -75,12 +72,10 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
       alarmResponse: 0.4,
       confidenceResponse: 0.8,
     },
-    fits: (niche) => niche.role === "grazer" && niche.herding,
     needed: 12,
   },
   "tank grazer": {
     seed: { ...PLAIN_HERBIVORE_SEED, ...ratings(7, 9, 11, 14), size: 8, herding: 0.5 },
-    fits: (niche) => niche.role === "grazer" && niche.size === "large",
     needed: 13,
   },
   scavenger: {
@@ -93,7 +88,6 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
       similarAttitude: 0,
       largerAttitude: -1,
     },
-    fits: (niche) => niche.role === "scavenger",
     needed: 13,
   },
   swallower: {
@@ -106,7 +100,6 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
       largerAttitude: 0,
       carcassAttitude: 0.5,
     },
-    fits: (niche) => niche.role === "swallower",
     needed: 13,
   },
   "pack hunter": {
@@ -120,12 +113,10 @@ export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
       similarAttitude: 1,
       largerAttitude: 1.5,
     },
-    fits: (niche) => niche.role === "pack hunter",
     needed: 12,
   },
   "solo hunter": {
     seed: PLAIN_CARNIVORE_SEED,
-    fits: (niche) => niche.role === "hunter",
     needed: 13,
   },
 };
@@ -196,9 +187,8 @@ export function judgeLineage(
 ): Pick<ViabilityRun, "viable" | "lineagePopulation" | "lineageLabels"> {
   const living = lineageOf(species, rootId).filter(({ population }) => population > 0);
   const lived = living.flatMap(({ id }) => stories.get(id) ?? []);
-  const { fits } = WAY_DESIGNS[way];
   return {
-    viable: lived.some(({ niche }) => niche !== null && fits(niche)),
+    viable: lived.some(({ niche }) => niche?.role === way),
     lineagePopulation: living.reduce((total, { population }) => total + population, 0),
     lineageLabels: lived.map(({ label }) => label),
   };
