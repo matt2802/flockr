@@ -170,17 +170,18 @@ describe("Hunger", () => {
   });
 
   it("never weakens a flight", () => {
-    // A herbivore that flees a carnivore beside it, with the Energy given.
-    function flight(energyShare: number) {
+    // A herbivore that meets a carnivore just ahead of it, in its Sight, with the Energy and the
+    // Diet Attitude given: where it ends, how far from the carnivore, and whether it sprinted.
+    function meeting(energyShare: number, dietAttitude: number) {
       const genome: Genome = {
         ...PLAIN_HERBIVORE_SEED,
         ...UNMOVED,
         hungerThreshold: 0.9,
-        dietAttitude: -2,
+        dietAttitude,
         toughnessRating: 0,
       };
       const hunter: BoidPlacement = {
-        x: 450,
+        x: 530,
         y: 500,
         headingRadians: EAST,
         speciesId: HUNTERS,
@@ -195,14 +196,24 @@ describe("Hunger", () => {
         energy: energyShare * reproductionEnergyOf(genome),
       };
       const world = createWorld({ ...roomy, boids: [grazer, hunter] });
-      world.advance(30);
-      return world.snapshot().boids[0];
+      let sprinted = false;
+      for (let t = 0; t < 30; t++) {
+        world.advance(1);
+        sprinted ||= world.snapshot().boids[0]?.sprinting === true;
+      }
+      const [self, other] = world.snapshot().boids;
+      if (!self || !other) throw new Error("a Boid died");
+      const distance = Math.hypot(self.x - other.x, self.y - other.y);
+      return { x: self.x, y: self.y, distance, sprinted };
     }
-    const fed = flight(0.99);
-    const hungry = flight(0.2);
+    const fed = meeting(0.99, -2);
+    const hungry = meeting(0.2, -2);
+    const unafraid = meeting(0.99, 0);
 
-    expect(fed?.x).toBeCloseTo(hungry?.x ?? NaN, 9);
-    expect(fed?.y).toBeCloseTo(hungry?.y ?? NaN, 9);
-    expect(fed?.x).toBeGreaterThan(500);
+    expect(fed.x).toBeCloseTo(hungry.x, 9);
+    expect(fed.y).toBeCloseTo(hungry.y, 9);
+    // It did flee: it sprinted, and ended well clear of where one that ignores carnivores does.
+    expect(fed.sprinted).toBe(true);
+    expect(fed.distance).toBeGreaterThan(unafraid.distance + 20);
   });
 });

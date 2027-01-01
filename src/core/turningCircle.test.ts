@@ -38,10 +38,12 @@ const QUARRY: Partial<Genome> = {
 };
 
 /**
- * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`, starting right
- * on its tail in an open, wrapping World where nothing else can make either of them turn.
+ * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`. They start out
+ * of touch, the quarry to the chaser's right and heading off at an angle to it, so each sees the
+ * other and has to turn: the chaser onto its quarry, and the quarry away. They are in an open,
+ * wrapping World where nothing else can make either of them turn.
  */
-function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
+function ticksCaught(quarry: Partial<Genome>, randomSeed: number, ticks = 300): number {
   const side = 1000;
   // As much Energy as a Boid can have short of reproducing, so both live the whole chase as they are:
   // a small quarry has little, so the chase is kept short enough for it.
@@ -54,7 +56,7 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
   // The shorter way round along one axis of the wrapping World.
   const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
   const world = createWorld({
-    randomSeed: 1,
+    randomSeed,
     width: side,
     height: side,
     wraparound: true,
@@ -65,8 +67,14 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
       { name: "Quarry", colour: "#7fd4ff", seed: { diet: "carnivore" } },
     ],
     boids: [
-      { x: 488, y: 500, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
-      { x: 500, y: 500, headingRadians: EAST, speciesId: 1, ...fed({ ...QUARRY, ...quarry }) },
+      { x: 500, y: 480, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
+      {
+        x: 500,
+        y: 500,
+        headingRadians: Math.PI / 4,
+        speciesId: 1,
+        ...fed({ ...QUARRY, ...quarry }),
+      },
     ],
   });
   let caught = 0;
@@ -81,14 +89,17 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
 }
 
 describe("the Turning Circle", () => {
-  it("lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed", () => {
-    // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
-    expect(ticksCaught({ sprintRating: speed(1.2), size: 2 })).toBeLessThan(100);
-    // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
-    expect(ticksCaught({ sprintRating: speed(CHASER_SPEED), size: CHASER_SIZE })).toBeGreaterThan(
-      350,
-    );
-  });
+  it.each([1, 2, 3])(
+    "lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed, at Random Seed %i",
+    (randomSeed) => {
+      // The light quarry turns away inside the chaser's Turning Circle, so the chaser, though
+      // faster, swings wide and never touches it.
+      expect(ticksCaught({ sprintRating: speed(1.2), size: 2 }, randomSeed)).toBe(0);
+      // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
+      const even = { sprintRating: speed(CHASER_SPEED), size: CHASER_SIZE };
+      expect(ticksCaught(even, randomSeed)).toBeGreaterThan(100);
+    },
+  );
 
   it("is wider for a tougher Boid of the same size", () => {
     const tender = hardestTurn({ size: 4, toughnessRating: 0 });
