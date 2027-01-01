@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardestTurn, sightOf } from "../../tests/seamHelpers";
+import { LAST_GASP, hardestTurn, sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
   CRUISE_SPEED,
@@ -154,7 +154,7 @@ describe("Cruise speed and Sprint speed", () => {
       species: TWO_SPECIES,
       boids: [
         { x: 500, y: 500, headingRadians: EAST, speciesId: CHASERS, genome: scavenger },
-        { x: 540, y: 500, headingRadians: EAST, speciesId: QUARRY, energy: 0.001, health: 1e-12 },
+        { x: 540, y: 500, headingRadians: EAST, speciesId: QUARRY, ...LAST_GASP },
       ],
     });
 

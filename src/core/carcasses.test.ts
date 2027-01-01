@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import { createWorld, ENVIRONMENT_BOUNDS, type BoidPlacement, type Diet, type Genome } from ".";
 
 const EAST = 0;
 const DEAD = 0;
 const EATERS = 1;
-// So little Energy and Health that the Boid starves on the first tick, whatever its Traits cost.
-const LAST_GASP = [0.001, 1e-12] as const;
-
 // A roomy walled World with two Species, so a Boid of one can eat a Carcass of the other.
 const roomy = {
   randomSeed: 1,
@@ -77,7 +75,7 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
       species: speciesWith(eaterSpecies, eater.diet ?? "carnivore"),
       environment: { movementCost: 0 },
       boids: [
-        placed(DEAD, 500, 500, {}, ...LAST_GASP),
+        { ...placed(DEAD, 500, 500, {}), ...LAST_GASP },
         ...(withEater ? [placed(eaterSpecies, 497, 500, eaterGenome)] : []),
       ],
     });
@@ -104,8 +102,8 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(DEAD, 200, 500, { size: 4 }, ...LAST_GASP),
-        placed(DEAD, 800, 500, { size: 8 }, ...LAST_GASP),
+        { ...placed(DEAD, 200, 500, { size: 4 }), ...LAST_GASP },
+        { ...placed(DEAD, 800, 500, { size: 8 }), ...LAST_GASP },
       ],
     });
     world.advance(1);
@@ -131,9 +129,9 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(DEAD, 200, 500, { size: 4 }, ...LAST_GASP),
-        placed(DEAD, 500, 500, { size: 4 }, 0, LAST_GASP[1]),
-        placed(DEAD, 800, 500, { size: 4 }, -50, LAST_GASP[1]),
+        { ...placed(DEAD, 200, 500, { size: 4 }), ...LAST_GASP },
+        { ...placed(DEAD, 500, 500, { size: 4 }, 0), health: LAST_GASP.health },
+        { ...placed(DEAD, 800, 500, { size: 4 }, -50), health: LAST_GASP.health },
       ],
     });
     world.advance(1);
@@ -152,7 +150,9 @@ describe("Carcasses", () => {
         // So fast, with moving so dear, that a tick of Digestion can't save it.
         environment: { foodRegrowthRate: 0, movementCost: ENVIRONMENT_BOUNDS.movementCost.max },
         ...(withFood && { foodPatches: [{ x: 500, y: 500, radius: 0.01 }] }),
-        boids: [placed(DEAD, 500, 500, { diet: "herbivore", sprintRating: 20 }, ...LAST_GASP)],
+        boids: [
+          { ...placed(DEAD, 500, 500, { diet: "herbivore", sprintRating: 20 }), ...LAST_GASP },
+        ],
       });
       const foodAtStart = world.snapshot().food[0]?.energy ?? 0;
       world.advance(1);
@@ -179,7 +179,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { carcassFadeTicks },
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
     });
     world.advance(1);
     const left = world.snapshot().carcasses[0]?.energy ?? NaN;
@@ -193,7 +193,10 @@ describe("Carcasses", () => {
   });
 
   it("fades by default over its Environment's Carcass fade time, lasting a while", () => {
-    const world = createWorld({ ...roomy, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
+    const world = createWorld({
+      ...roomy,
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
+    });
     world.advance(1);
     const { carcassFadeTicks } = world.snapshot().environment;
     // Coarse, so that tuning the default doesn't break it: long enough for scavengers to find.
@@ -209,7 +212,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { carcassFadeTicks: 1000 },
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
     });
     world.submit({ type: "setEnvironment", tick: 101, environment: { carcassFadeTicks: 2000 } });
     world.advance(1);
@@ -243,7 +246,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { movementCost: 0 },
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP), placed(EATERS, 497, 500, SCAVENGER)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }, placed(EATERS, 497, 500, SCAVENGER)],
     });
     // The first tick kills the Boid and leaves its Carcass; the eater takes a Mouthful on the next.
     world.advance(1);
@@ -325,7 +328,7 @@ describe("Attitude towards Carcasses", () => {
       ...roomy,
       species: speciesWith(observerSpecies, "carnivore"),
       boids: [
-        placed(DEAD, carcassX, carcassY, {}, ...LAST_GASP),
+        { ...placed(DEAD, carcassX, carcassY, {}), ...LAST_GASP },
         placed(observerSpecies, 500, 500, { carcassAttitude }),
       ],
     });

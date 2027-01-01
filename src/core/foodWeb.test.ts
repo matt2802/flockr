@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   DEFAULT_WORLD,
@@ -150,7 +151,7 @@ describe("Food Web tallies", () => {
   it("Carcass Mouthfuls are tallied against the Species whose Carcass it was", () => {
     const { foodWeb } = webAfter(
       [
-        placed(PREY, 500, 500, { sprintRating: 0 }, { energy: 0, health: 1e-12 }),
+        placed(PREY, 500, 500, { sprintRating: 0 }, { ...LAST_GASP }),
         placed(KILLERS, 506, 500, { diet: "carnivore", carcassAttitude: 1, sprintRating: 0 }),
       ],
       100,

@@ -26,6 +26,12 @@ export function landscape(name: string): Landscape {
   return found;
 }
 
+/**
+ * So little Energy and Health that a Boid placed with them starves on its first Tick, whatever its
+ * Traits cost. Both are above 0: a Boid placed with no Health dies of its wounds instead.
+ */
+export const LAST_GASP = { energy: 0.001, health: 1e-12 } as const;
+
 /** The default World's Species. */
 export const species = DEFAULT_WORLD.species ?? [];
 

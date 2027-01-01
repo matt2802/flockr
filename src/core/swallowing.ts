@@ -4,7 +4,7 @@ import { growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
 import { CARCASS_EATING, isHeld } from "./eating";
 import { fillGut, hasRoomFor } from "./gut";
-import { worthAtDeathOf } from "./mass";
+import { worthOfBoid } from "./mass";
 import { tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 import { SWALLOW_MASS_RATIO } from "./tunables";
@@ -49,12 +49,7 @@ function considerSwallow(
   if (!((boids.health[prey] ?? 0) > 0)) return;
   const preyMass = mass[prey] ?? 0;
   if (preyMass > SWALLOW_MASS_RATIO * (mass[swallower] ?? 0)) return;
-  const worth = worthAtDeathOf(
-    preyMass,
-    boids.energy[prey] ?? 0,
-    boids.gut[prey] ?? 0,
-    boids.burnt[prey] ?? 0,
-  );
+  const worth = worthOfBoid(boids, prey);
   if (!hasRoomFor(boids, swallower, worth)) return;
   if (candidates.count === candidates.swallower.length) {
     const capacity = candidates.count * 2;
@@ -138,7 +133,7 @@ export function swallowBoids(
   if (candidates.count === 0) return;
   sortCandidates(boids, candidates);
   const { swallower, prey } = candidates;
-  const { species, mass, energy, gut, burnt } = boids;
+  const { species } = boids;
   let current = -1;
   let done = false;
   for (let k = 0; k < candidates.count; k++) {
@@ -151,7 +146,7 @@ export function swallowBoids(
     if (done || swallowed[s] === 1 || swallowed[p] === 1) continue;
     done = true;
     swallowed[p] = 1;
-    const worth = worthAtDeathOf(mass[p] ?? 0, energy[p] ?? 0, gut[p] ?? 0, burnt[p] ?? 0);
+    const worth = worthOfBoid(boids, p);
     const kept = fillGut(boids, s, worth);
     tallies.swallowing.taken += worth;
     tallies.swallowing.kept += kept;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ratingForPower } from "../../tests/seamHelpers";
+import { LAST_GASP, ratingForPower } from "../../tests/seamHelpers";
 import {
   CARCASS_ENERGY_PER_MASS,
   createWorld,
@@ -23,9 +23,6 @@ const EAST = 0;
 
 // A roomy walled World, so a Boid in its middle meets no Wall for a while.
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
-
-/** So little Energy and Health that the Boid starves on its first Tick, whatever its Traits cost. */
-const LAST_GASP = { energy: 0.001, health: 1e-12 } as const;
 
 function boidAt(x: number, y: number, genome?: Partial<Genome>): BoidPlacement {
   return { x, y, headingRadians: EAST, ...(genome && { genome }) };

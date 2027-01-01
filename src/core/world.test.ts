@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   FOUNDING_MINIMUM,
@@ -126,7 +127,7 @@ describe("World", () => {
             genome: divergentGrazer,
             energy: 2 * reproductionEnergy,
           })),
-          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001, health: 1e-12 },
+          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, ...LAST_GASP },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
           // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
           { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS, genome: hunter },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sightOf } from "../../tests/seamHelpers";
+import { LAST_GASP, sightOf } from "../../tests/seamHelpers";
 import {
   BITE_BACK_SHARE,
   createWorld,
@@ -85,7 +85,7 @@ describe("Tallies", () => {
         // Ready to reproduce on its first tick, but not again for a long while.
         placed(200, 200, {}, { energy: reproductionEnergy + 1 }),
         // Starves on its first tick.
-        placed(800, 200, {}, { energy: 0.001, health: 1e-12 }),
+        placed(800, 200, {}, { ...LAST_GASP }),
         // Bitten to Death on its first tick.
         placed(500, 500, { biteRating: 0, sprintRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
@@ -111,7 +111,7 @@ describe("Tallies", () => {
         // A grazer on rich Food.
         placed(300, 300),
         // Starves on its first tick beside a scavenger, which eats its Carcass on the next.
-        placed(700, 700, {}, { energy: 0.001, health: 1e-12 }),
+        placed(700, 700, {}, { ...LAST_GASP }),
         placed(
           706,
           700,
@@ -233,18 +233,8 @@ describe("Tallies", () => {
       ...roomy,
       environment: { ...roomy.environment, carcassFadeTicks: 300 },
       boids: [
-        placed(
-          200,
-          500,
-          { smallFoodAttitude: 0, richFoodAttitude: 0 },
-          { energy: 0.001, health: 1e-12 },
-        ),
-        placed(
-          800,
-          500,
-          { smallFoodAttitude: 0, richFoodAttitude: 0 },
-          { energy: 0.001, health: 1e-12 },
-        ),
+        placed(200, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { ...LAST_GASP }),
+        placed(800, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { ...LAST_GASP }),
       ],
     });
     world.advance(1);

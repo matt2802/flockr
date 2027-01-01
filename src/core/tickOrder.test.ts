@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   ENVIRONMENT_BOUNDS,
@@ -14,8 +15,6 @@ import {
 const EAST = 0;
 const GRAZERS = 0;
 const HUNTERS = 1;
-// So little Energy and Health that the Boid starves on the first tick, whatever its Traits cost.
-const LAST_GASP = [0.001, 1e-12] as const;
 // One Bite from Death.
 const LAST_HEALTH = 0.5;
 
@@ -77,7 +76,7 @@ describe("the order a Tick runs in", () => {
       const world = createWorld({
         ...roomy,
         ...(withFood && { foodPatches: [loneFood] }),
-        boids: [placed(GRAZERS, 500, 500, { diet: "herbivore" }, ...LAST_GASP)],
+        boids: [{ ...placed(GRAZERS, 500, 500, { diet: "herbivore" }), ...LAST_GASP }],
       });
       world.advance(1);
       return world.snapshot().boids.length === 1;
@@ -93,7 +92,7 @@ describe("the order a Tick runs in", () => {
       const world = createWorld({
         ...roomy,
         environment: { ...roomy.environment, carcassFadeTicks },
-        boids: [placed(GRAZERS, 500, 500, {}, ...LAST_GASP)],
+        boids: [{ ...placed(GRAZERS, 500, 500, {}), ...LAST_GASP }],
       });
       world.advance(1);
       const { boids, carcasses } = world.snapshot();
@@ -179,17 +178,29 @@ describe("the order a Tick runs in", () => {
         boids: [placed(GRAZERS, 500, 500, DOOMED, 0, health), placed(HUNTERS, 490, 500, eatsKills)],
       });
     // What the hunter's one Bite takes from it in a Tick, and then the Health its Upkeep burns.
-    const whole = beside();
-    const wholeHealth = whole.snapshot().boids[0]?.health ?? NaN;
-    whole.advance(1);
-    const wound = whole.snapshot().tallies.wounds;
-    const burnt = wholeHealth - wound - (whole.snapshot().boids[0]?.health ?? NaN);
+    let wound = NaN;
+    let burnt = NaN;
+    beforeAll(() => {
+      const whole = beside();
+      const wholeHealth = whole.snapshot().boids[0]?.health ?? NaN;
+      whole.advance(1);
+      wound = whole.snapshot().tallies.wounds;
+      burnt = wholeHealth - wound - (whole.snapshot().boids[0]?.health ?? NaN);
+    });
 
     it.each([
-      { by: "of its wounds, if the Bite takes the last of it", health: 0.5 * wound, kills: 1 },
-      { by: "of starvation, if the Bite leaves it some", health: wound + 0.5 * burnt, kills: 0 },
-    ])("dies once, $by, and leaves one Carcass", ({ health, kills }) => {
-      const world = beside(health);
+      {
+        by: "of its wounds, if the Bite takes the last of it",
+        healthOf: () => 0.5 * wound,
+        kills: 1,
+      },
+      {
+        by: "of starvation, if the Bite leaves it some",
+        healthOf: () => wound + 0.5 * burnt,
+        kills: 0,
+      },
+    ])("dies once, $by, and leaves one Carcass", ({ healthOf, kills }) => {
+      const world = beside(healthOf());
       world.advance(1);
       const after = world.snapshot();
 

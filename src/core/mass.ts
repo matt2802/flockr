@@ -270,6 +270,27 @@ export function worthAtDeathOf(
   return meat + Math.max(0, gut) + Math.max(0, energyLeft);
 }
 
+/** The buffers that say what a Boid is worth when it dies. */
+interface WorthBuffers {
+  readonly mass: Float64Array;
+  readonly energy: Float64Array;
+  readonly gut: Float64Array;
+  readonly burnt: Float64Array;
+}
+
+/**
+ * What Boid `i` is worth if it dies as it stands (`worthAtDeathOf`). A Death and a Swallow both
+ * read it here, so a Swallow's check for room in the Gut and what it then takes can't disagree.
+ */
+export function worthOfBoid(boids: WorthBuffers, i: number): number {
+  return worthAtDeathOf(
+    boids.mass[i] ?? 0,
+    boids.energy[i] ?? 0,
+    boids.gut[i] ?? 0,
+    boids.burnt[i] ?? 0,
+  );
+}
+
 /**
  * The laws through Mass the hot path keeps per Boid, worked out once when a Boid is added, since
  * its Genome never changes. A law is cached when it is read for every Boid every tick and costs

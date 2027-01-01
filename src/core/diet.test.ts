@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   PLAIN_CARNIVORE_SEED,
@@ -36,9 +37,6 @@ const CHASES_ALL: Partial<Genome> = {
   largerAttitude: 5,
   dietAttitude: 5,
 };
-
-/** So little Energy and Health that the Boid starves on its first Tick. */
-const LAST_GASP = { energy: 0, health: 1e-12 } as const;
 
 function placed(
   speciesId: number,

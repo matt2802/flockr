@@ -2,7 +2,7 @@ import { recordBittenToDeath, type BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
 import { leaveCarcass, NO_KILLERS, type CarcassSupply } from "./carcasses";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
-import { worthAtDeathOf } from "./mass";
+import { worthOfBoid } from "./mass";
 import { tallyKill, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 
@@ -113,12 +113,7 @@ function settleDeaths(
       // one Tick in SPECIATION_CHECK_TICKS.
       recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, boids.species[i] ?? 0);
     }
-    const worth = worthAtDeathOf(
-      boids.mass[i] ?? 0,
-      boids.energy[i] ?? 0,
-      boids.gut[i] ?? 0,
-      boids.burnt[i] ?? 0,
-    );
+    const worth = worthOfBoid(boids, i);
     const killedBy =
       bites === null ? NO_KILLERS : tallyKillsOf(i, bites, boids.species, tallies.foodWeb);
     leaveCarcass(

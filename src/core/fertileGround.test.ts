@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { sightOf } from "../../tests/seamHelpers";
+import { LAST_GASP, sightOf } from "../../tests/seamHelpers";
 import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
 
 const EAST = 0;
 const DEAD = 0;
 const EATERS = 1;
-// So little Energy and Health that the Boid starves on the first tick, whatever its Traits cost.
-const LAST_GASP = [0.001, 1e-12] as const;
 // The quickest Carcasses can fade, so a test needn't wait long for one to go.
 const QUICK_FADE_TICKS = 300;
 // Long enough for any Fertile Ground to grow all it holds at the default Food regrowth rate.
@@ -56,7 +54,10 @@ function foodEnergyOf(snapshot: WorldSnapshot): number {
 
 describe("Fertile Ground", () => {
   it("grows Food holding exactly the Energy a Carcass faded away, on the spot where it lay", () => {
-    const world = createWorld({ ...bare, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
+    const world = createWorld({
+      ...bare,
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
+    });
     world.advance(1);
     const carcass = world.snapshot().carcasses[0];
     expect(carcass).toBeDefined();
@@ -82,7 +83,7 @@ describe("Fertile Ground", () => {
     const world = createWorld({
       ...bare,
       obstacles: [{ x: 520, y: 500, radius: 12 }],
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
     });
     world.advance(1);
     const faded = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
@@ -103,7 +104,7 @@ describe("Fertile Ground", () => {
       const world = createWorld({
         ...bare,
         environment: { ...bare.environment, foodRegrowthRate },
-        boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+        boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
       });
       world.advance(1 + QUICK_FADE_TICKS + GROWING_TICKS / 8);
       return world.snapshot().food;
@@ -116,7 +117,7 @@ describe("Fertile Ground", () => {
     const world = createWorld({
       ...bare,
       environment: { ...bare.environment, foodRegrowthRate: 0 },
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
     });
     world.advance(1);
     const faded = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
@@ -125,7 +126,10 @@ describe("Fertile Ground", () => {
   });
 
   it("left wholly under an Obstacle, grows nothing and goes, as a painted Patch grows no Food there", () => {
-    const world = createWorld({ ...bare, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
+    const world = createWorld({
+      ...bare,
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
+    });
     // Placed over the Carcass before it fades away, and far wider than the ground it leaves.
     world.submit({ type: "placeObstacle", tick: 10, x: 500, y: 500, radius: 100 });
     world.advance(1 + QUICK_FADE_TICKS);
@@ -159,7 +163,10 @@ describe("Fertile Ground", () => {
     };
     const world = createWorld({
       ...withScavengers,
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP), placed(EATERS, 497, 500, scavenger, 30)],
+      boids: [
+        { ...placed(DEAD, 500, 500, {}), ...LAST_GASP },
+        placed(EATERS, 497, 500, scavenger, 30),
+      ],
     });
     world.advance(1);
     const atDeath = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
@@ -216,7 +223,7 @@ describe("Fertile Ground", () => {
     const world = createWorld({
       ...bare,
       species: [bare.species[DEAD], { ...bare.species[EATERS], seed: grazer }],
-      boids: [placed(DEAD, 500, 500, { size: 2 }, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, { size: 2 }), ...LAST_GASP }],
     });
     const grown = 1 + QUICK_FADE_TICKS + GROWING_TICKS;
     world.submit({ type: "spawn", tick: grown, speciesId: EATERS, x: 500, y: 500 });
@@ -234,7 +241,10 @@ describe("Fertile Ground", () => {
   });
 
   it("stays while its Food is uneaten", () => {
-    const world = createWorld({ ...bare, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
+    const world = createWorld({
+      ...bare,
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
+    });
     world.advance(1 + QUICK_FADE_TICKS);
     const fresh = world.snapshot().fertileGround[0];
     expect(fresh?.energy).toBeCloseTo(fresh?.energyFaded ?? NaN, 9);
@@ -248,7 +258,7 @@ describe("Fertile Ground", () => {
     const world = createWorld({
       ...bare,
       foodPatches: [{ x: 500, y: 500, radius: 60 }],
-      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
     });
     world.advance(1);
     const faded = world.snapshot().carcasses[0]?.energyAtDeath ?? NaN;
@@ -273,7 +283,10 @@ describe("Fertile Ground", () => {
       ...bare,
       foodPatches: [{ x: 500, y: 500, radius: 60 }],
     };
-    const world = createWorld({ ...conditions, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
+    const world = createWorld({
+      ...conditions,
+      boids: [{ ...placed(DEAD, 500, 500, {}), ...LAST_GASP }],
+    });
     const before = world.snapshot();
 
     world.advance(1 + QUICK_FADE_TICKS + GROWING_TICKS);
