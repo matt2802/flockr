@@ -1,6 +1,6 @@
 # Bites take Health, and a kill is eaten
 
-_Reopened by ADR 0013, which let Bites take Energy, by Feeding style. ADR 0015 supersedes it: a Bite only wounds, as here._
+_Reopened by ADR 0013, which let Bites take Energy, by Feeding style. ADR 0015 supersedes it: a Bite only wounds, as here. ADR 0018 amends it: a Bite back is weaker than a hunting Bite, and a Bite fades on a Boid far smaller than the biter._
 
 A Bite used to drain Energy straight from its victim, so one pool did three jobs at once: it was a Boid's food store, what Bites wore down, and the carnivore's reward. A well-fed Boid was hard to kill and a starving one died to one weak Bite, and a carnivore fed by Biting without ever needing to kill. Toughness came off the total of all the Bites on a Boid in a tick, so a pack, or one big enough Bite, always got past it, and the first units of Toughness bought little. In long runs Blue's Bite climbed to about 7.7 while Coral's Toughness stayed near 1. So Bites now take **Health**, a pool of their own, and a carnivore feeds by killing and then eating what it killed. This refines ADR 0001 (how a kill succeeds) and ADR 0005 (what goes into the Gut), in the same spirit of general laws through Mass as ADR 0003.
 

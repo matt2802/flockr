@@ -418,6 +418,19 @@ export const HEALTH_PER_MASS = 35;
 export const TOUGHNESS_HALVING_BITES = 2;
 
 /**
+ * The share of its strength a Bite lands with when its biter isn't hunting the Boid it Bites, and so
+ * only Bites back (ADR 0018). In full, neither packs nor lone hunters lived on tough herds.
+ */
+export const BITE_BACK_SHARE = 0.75;
+
+/**
+ * A Bite lands in full up to `fullTo` times its target's Mass, and not at all from `noneFrom`,
+ * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom` is
+ * where Swallowing takes over, the inverse of SWALLOW_MASS_RATIO.
+ */
+export const BITE_SIZE_FADE = { fullTo: 3, noneFrom: 5 } as const;
+
+/**
  * The Health a wounded Boid heals each tick, per unit of Mass raised to HEALING_MASS_EXPONENT
  * (ADR 0006): a small share of HEALTH_PER_MASS, so healing from nothing to whole takes far longer
  * than a hunt, and a Boid that gets away from a hunter is still weak if caught again soon.

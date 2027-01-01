@@ -1,9 +1,14 @@
+import { smoothstep } from "./geometry";
 import { maxHealthOf } from "./mass";
-import { HEALING_ENERGY_PER_HEALTH, TOUGHNESS_HALVING_BITES } from "./tunables";
+import { BITE_SIZE_FADE, HEALING_ENERGY_PER_HEALTH, TOUGHNESS_HALVING_BITES } from "./tunables";
 
 // Bites take Health, a pool of its own beside Energy, and Toughness cuts every Bite by the same
 // fraction (ADR 0006). Maximum Health and healing are laws through Mass; healing is paid for from
 // Energy.
+
+// The fade's two ends as logs, so it is judged by how many times heavier the biter is.
+const LOG_FULL_TO = Math.log(BITE_SIZE_FADE.fullTo);
+const LOG_NONE_FROM = Math.log(BITE_SIZE_FADE.noneFrom);
 
 /**
  * The Health a Bite of strength `bite` takes from a Boid of `toughness`. Toughness always helps,
@@ -11,6 +16,15 @@ import { HEALING_ENERGY_PER_HEALTH, TOUGHNESS_HALVING_BITES } from "./tunables";
  */
 export function woundOf(bite: number, toughness: number): number {
   return (bite * TOUGHNESS_HALVING_BITES) / (TOUGHNESS_HALVING_BITES + toughness);
+}
+
+/**
+ * The share of its strength a Bite from a Boid of `biterMass` lands with on one of `targetMass`: 1
+ * until the biter is far heavier, 0 once it is heavier still (BITE_SIZE_FADE). A heavier target is
+ * always Bitten in full.
+ */
+export function biteSizeShareOf(biterMass: number, targetMass: number): number {
+  return 1 - smoothstep(LOG_FULL_TO, LOG_NONE_FROM, Math.log(biterMass / targetMass));
 }
 
 /** What healing reads and changes of the Boids: the core's per-Boid buffers. */

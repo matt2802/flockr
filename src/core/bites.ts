@@ -2,8 +2,9 @@ import { attitudeTowardsBoid, type CueSource } from "./attitudes";
 import { growFloat64, growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
 import { endEatingTime, type EatingTimes } from "./eating";
-import { woundOf } from "./health";
+import { biteSizeShareOf, woundOf } from "./health";
 import type { BiteTally } from "./tallies";
+import { BITE_BACK_SHARE } from "./tunables";
 
 // Room for a few Bites a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
@@ -20,6 +21,8 @@ export interface BitingBoids extends CueSource, EatingTimes {
   /** Each Boid's Bite and Toughness, as its Ratings give them (`PhysiqueCache`). */
   readonly bite: Float64Array;
   readonly toughness: Float64Array;
+  /** How far the biter outweighs its target sets how much of its Bite lands. */
+  readonly mass: Float64Array;
   /** What a Bite takes (ADR 0006). */
   readonly health: Float64Array;
   /** 1 for each Boid Bitten this tick, cleared when the next tick's Biting starts. */
@@ -94,12 +97,32 @@ export function recordBittenToDeath(
 }
 
 /**
- * Writes down that `biter` Bites `target` this tick, if its Bite has any strength, with the Health
- * it takes once the target's Toughness has cut it.
+ * Whether Boid `i` is hunting the Boid `j` it touches: its Attitude towards it is to chase, which
+ * only a carnivore's ever is (`attitudeTowardsBoid`).
  */
-function recordBite(ledger: BiteLedger, boids: BitingBoids, biter: number, target: number): void {
-  const bite = boids.bite[biter] ?? 0;
-  if (!(bite > 0)) return;
+function isHunting(boids: BitingBoids, i: number, j: number): boolean {
+  return attitudeTowardsBoid(boids, i, j) > 0;
+}
+
+/**
+ * Writes down that `biter` Bites `target` this tick, with the Health it takes once the target's
+ * Toughness has cut it, and says whether it did. A `hunting` biter Bites in full and another only
+ * Bites back, and either hardly hits a Boid far smaller than itself. A Bite left with no strength is
+ * not made.
+ */
+function recordBite(
+  ledger: BiteLedger,
+  boids: BitingBoids,
+  tally: BiteTally,
+  biter: number,
+  target: number,
+  hunting: boolean,
+): boolean {
+  const strength =
+    (boids.bite[biter] ?? 0) *
+    (hunting ? 1 : BITE_BACK_SHARE) *
+    biteSizeShareOf(boids.mass[biter] ?? 0, boids.mass[target] ?? 0);
+  if (!(strength > 0)) return false;
   if (ledger.count === ledger.biter.length) {
     const capacity = ledger.count * 2;
     ledger.biter = growInt32(ledger.biter, capacity);
@@ -108,8 +131,10 @@ function recordBite(ledger: BiteLedger, boids: BitingBoids, biter: number, targe
   }
   ledger.biter[ledger.count] = biter;
   ledger.target[ledger.count] = target;
-  ledger.wound[ledger.count] = woundOf(bite, boids.toughness[target] ?? 0);
+  ledger.wound[ledger.count] = woundOf(strength, boids.toughness[target] ?? 0);
   ledger.count++;
+  tally.strength += strength;
+  return true;
 }
 
 /**
@@ -119,13 +144,12 @@ function recordBite(ledger: BiteLedger, boids: BitingBoids, biter: number, targe
  * its Carcass for its killers (`settleDeaths`).
  */
 function settleBites(ledger: BiteLedger, boids: BitingBoids, tally: BiteTally): void {
-  const { biter, target, wound } = ledger;
-  const { bite: bites, health, bitten } = boids;
+  const { target, wound } = ledger;
+  const { health, bitten } = boids;
   for (let b = 0; b < ledger.count; b++) {
     const t = target[b] ?? 0;
     health[t] = (health[t] ?? 0) - (wound[b] ?? 0);
     bitten[t] = 1;
-    tally.strength += bites[biter[b] ?? 0] ?? 0;
     tally.wounds += wound[b] ?? 0;
   }
   tally.bites += ledger.count;
@@ -133,14 +157,15 @@ function settleBites(ledger: BiteLedger, boids: BitingBoids, tally: BiteTally): 
 
 /**
  * Every Bite between Boids this tick, from the pairs touching (`findContacts`). Two Boids of
- * different Species that touch fight when either's Attitude towards the other is to chase: each
- * Bites the other, so a Boid that is Bitten always Bites back with whatever Bite it has. A Bite
- * takes Health and moves no Energy (ADR 0006). A Boid never Bites its own Species. Contact needs
- * no Sight: a Boid feels what touches it from behind. A Boid swallowed this tick fights no one, so
- * it never Bites back. Any Bite on an eating Boid ends its Eating Time at once, even one its
- * Toughness all but absorbs, so it can flee; a Bite never holds its biter. Leaves this tick's Bites
- * written down in `ledger`, and counts them in `tally`. Flags every Boid Bitten this tick, after
- * clearing last tick's flags and its record of Boids Bitten to Death.
+ * different Species that touch fight when either is hunting the other: each Bites the other, the
+ * one hunting in full and one that isn't only back (`recordBite`), so a Boid that is Bitten Bites
+ * back with whatever Bite it has, unless it is far the heavier. A Bite takes Health and moves no
+ * Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid feels what
+ * touches it from behind. A Boid swallowed this tick fights no one, so it never Bites back. Any
+ * Bite on an eating Boid ends its Eating Time at once, even one its Toughness all but absorbs, so
+ * it can flee; a Bite never holds its biter. Leaves this tick's Bites written down in `ledger`, and
+ * counts them in `tally`. Flags every Boid Bitten this tick, after clearing last tick's flags and
+ * its record of Boids Bitten to Death.
  */
 export function biteBoids(
   boids: BitingBoids,
@@ -148,7 +173,7 @@ export function biteBoids(
   ledger: BiteLedger,
   tally: BiteTally,
 ): void {
-  const { bite: bites, swallowed } = boids;
+  const { swallowed } = boids;
   ledger.count = 0;
   ledger.bittenToDeathCount = 0;
   boids.bitten.fill(0, 0, boids.count);
@@ -157,15 +182,14 @@ export function biteBoids(
     const i = lower[p] ?? 0;
     const j = higher[p] ?? 0;
     if (swallowed[i] === 1 || swallowed[j] === 1) continue;
-    if (attitudeTowardsBoid(boids, i, j) <= 0 && attitudeTowardsBoid(boids, j, i) <= 0) continue;
-    // Each Bite's strength: the Health it takes each tick from a target of no Toughness.
-    const biteOfI = bites[i] ?? 0;
-    const biteOfJ = bites[j] ?? 0;
-    recordBite(ledger, boids, i, j);
-    recordBite(ledger, boids, j, i);
+    const iHunts = isHunting(boids, i, j);
+    const jHunts = isHunting(boids, j, i);
+    if (!iHunts && !jHunts) continue;
+    const iBites = recordBite(ledger, boids, tally, i, j, iHunts);
+    const jBites = recordBite(ledger, boids, tally, j, i, jHunts);
     // Ending it twice is the same as once, so the order pairs are visited in can't matter.
-    if (biteOfI > 0 && endEatingTime(boids, j)) tally.mealsInterrupted++;
-    if (biteOfJ > 0 && endEatingTime(boids, i)) tally.mealsInterrupted++;
+    if (iBites && endEatingTime(boids, j)) tally.mealsInterrupted++;
+    if (jBites && endEatingTime(boids, i)) tally.mealsInterrupted++;
   }
   settleBites(ledger, boids, tally);
 }
