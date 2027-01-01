@@ -223,7 +223,7 @@ A **Boid** with enough **Energy**, and past its **Gestation**, splitting off a *
 _Avoid_: Breeding, spawning
 
 **Gestation**:
-The time after **Reproduction** in which a **Boid** cannot reproduce again, for the parent and for its **Child** alike. It grows with the Boid's **Mass**, but more slowly than it. It is no **Trait**: Mass sets it, and a well-fed Boid has the Energy to reproduce again as its Gestation ends. Meanwhile it goes on digesting up to its **Energy Capacity**, so a well-fed Boid banks Energy, and stops looking for **Food** once it has enough, though it still eats what it touches.
+The time after **Reproduction** in which a **Boid** cannot reproduce again, for the parent and for its **Child** alike. It grows with the Boid's **Mass**, but more slowly than it. It is no **Trait**: Mass sets it, and a well-fed Boid has the Energy to reproduce again as its Gestation ends. Meanwhile it goes on digesting up to its **Energy Capacity**, so a well-fed Boid banks Energy. A well-fed carnivore has **had enough** and stops hunting, though it still eats what it touches.
 _Avoid_: Cooldown, pregnancy
 
 **Child**:

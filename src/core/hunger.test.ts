@@ -133,6 +133,21 @@ function spawnBy(world: World, speciesId: number, dx: number, dy: number): void 
   world.submit({ type: "spawn", tick: world.snapshot().tick, speciesId, x: x + dx, y: y + dy });
 }
 
+/**
+ * Takes away the Child of a hunter in Gestation, which would otherwise swallow what is meant for its
+ * parent. It is a tick's move behind its parent by then.
+ */
+function removeChild(world: World): void {
+  world.advance(1);
+  const child = world
+    .snapshot()
+    .boids.find((boid) => boid.speciesId === HUNTERS && boid.lineageDepth > 0);
+  if (!child) return;
+  const { x, y } = child;
+  world.submit({ type: "removeBoids", tick: world.snapshot().tick, x, y, radius: 1 });
+  world.advance(1);
+}
+
 /** How far the hunter turns on the next tick, and whether it sprints. */
 function nextMoveOf(world: World) {
   const before = hunterIn(world).headingRadians;
@@ -276,14 +291,18 @@ describe("Hunger", () => {
         health: 0,
       };
       const onCarcass = worldWith(holding, [giant]);
+      // Its own Gut, not the World's tallies: the Child of the one in Gestation eats too.
+      const gutBeforeCarcass = hunterIn(onCarcass).gut;
       onCarcass.advance(1);
-      expect(onCarcass.snapshot().tallies.carcassMouthfuls).toBeGreaterThan(0);
+      expect(hunterIn(onCarcass).gut).toBeGreaterThan(gutBeforeCarcass);
 
       const onSmallBoid = worldWith(holding);
-      const swallowsBefore = onSmallBoid.snapshot().tallies.swallows;
+      removeChild(onSmallBoid);
+      expect(onSmallBoid.snapshot().boids.map((boid) => boid.speciesId)).toEqual([HUNTERS]);
+      const gutBeforeSwallow = hunterIn(onSmallBoid).gut;
       spawnBy(onSmallBoid, FLIES, 3, 0);
       onSmallBoid.advance(1);
-      expect(onSmallBoid.snapshot().tallies.swallows).toBe(swallowsBefore + 1);
+      expect(hunterIn(onSmallBoid).gut).toBeGreaterThan(gutBeforeSwallow);
     },
   );
 

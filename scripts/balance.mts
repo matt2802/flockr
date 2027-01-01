@@ -379,6 +379,8 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     sums.toughness[c] += physiqueOf(genome).toughness;
     if (boid.sprinting) sums.sprinting[c]++;
     sums.alarm[c] += boid.alarm;
+    // The rule of `hasHadEnough` (src/core/drives.ts), which is core-internal, read from the
+    // snapshot: keep the two in step.
     if (c === 1 && (boid.sated || boid.hunger === 0)) mutable.hadEnough++;
     if (boid.eatingWhat?.type !== "food" || c === 1) continue;
     if (boid.eatingWhat.richness >= richFrom) {
