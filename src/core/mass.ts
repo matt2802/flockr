@@ -255,12 +255,19 @@ export function healthHealedPerTickOf(mass: number): number {
 
 /**
  * The Energy a Boid of `mass` that dies with `energyLeft` and `gut` in its Gut is worth: its meat,
- * in proportion to its Mass, plus what was in its Gut (a full Gut makes a richer meal), plus
- * whatever Energy it had left, which is nothing after starvation but may be plenty after Death by
- * wounds (ADR 0006). The same for every Death.
+ * in proportion to its Mass, less the Energy it has `burnt` from its Health while starving and not
+ * healed back (ADR 0018), plus what was in its Gut (a full Gut makes a richer meal), plus whatever
+ * Energy it had left, which is nothing after starvation but may be plenty after Death by wounds
+ * (ADR 0006). The same for every Death.
  */
-export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): number {
-  return mass * CARCASS_ENERGY_PER_MASS + Math.max(0, gut) + Math.max(0, energyLeft);
+export function worthAtDeathOf(
+  mass: number,
+  energyLeft: number,
+  gut: number,
+  burnt: number,
+): number {
+  const meat = Math.max(0, mass * CARCASS_ENERGY_PER_MASS - burnt);
+  return meat + Math.max(0, gut) + Math.max(0, energyLeft);
 }
 
 /**

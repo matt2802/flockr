@@ -88,10 +88,15 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
    */
   gut: Float64Array;
   /**
-   * What Bites have left of each Boid's Health, up to its maximum in proportion to its Mass
-   * (ADR 0006). It dies of its wounds at 0.
+   * What Bites and starving have left of each Boid's Health, up to its maximum in proportion to its
+   * Mass (ADR 0006, ADR 0018). It dies at 0.
    */
   health: Float64Array;
+  /**
+   * The Energy each Boid got by burning its Health while it starved and hasn't healed back: 0 at
+   * birth. What it is worth at Death is short by this (ADR 0018).
+   */
+  burnt: Float64Array;
   // Each Boid's Eating Time (ADR 0005), which only the eating module changes: `EatingTimes` says
   // what these hold, and other mechanics ask it whether a Boid is held.
   eatingTicksLeft: Float64Array;
@@ -150,6 +155,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     gut: new Float64Array(capacity),
     digestionEnergyPerTick: new Float64Array(capacity),
     health: new Float64Array(capacity),
+    burnt: new Float64Array(capacity),
     healthHealedPerTick: new Float64Array(capacity),
     eatingTicksLeft: new Float64Array(capacity),
     eatingFoodRichness: new Float64Array(capacity),
@@ -169,8 +175,9 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
 
 /**
  * Adds a Boid with `genome`, after every Boid already there. With no `energy` it starts as a Spawned
- * Boid does: like a Child of its Mass, with half what its Reproduction needs. With no `health` it
- * starts whole, as every Spawned Boid does; it never starts with more Health than when whole.
+ * Boid does: like a Child of its Mass, with half what its Reproduction needs. It never starts owing
+ * Energy: below 0 counts as none. With no `health` it starts whole, as every Spawned Boid does; it
+ * never starts with more Health than when whole.
  */
 export function addBoid(
   boids: BoidBuffers,
@@ -186,7 +193,7 @@ export function addBoid(
     boids,
     speciesId,
     genome.diet === "carnivore",
-    energy ?? 0,
+    Math.max(0, energy ?? 0),
     x,
     y,
     headingRadians,
@@ -274,6 +281,7 @@ export function appendBoid(
     boids.gut = growFloat64(boids.gut, capacity);
     boids.digestionEnergyPerTick = growFloat64(boids.digestionEnergyPerTick, capacity);
     boids.health = growFloat64(boids.health, capacity);
+    boids.burnt = growFloat64(boids.burnt, capacity);
     boids.healthHealedPerTick = growFloat64(boids.healthHealedPerTick, capacity);
     boids.eatingTicksLeft = growFloat64(boids.eatingTicksLeft, capacity);
     boids.eatingFoodRichness = growFloat64(boids.eatingFoodRichness, capacity);
@@ -294,6 +302,8 @@ export function appendBoid(
   boids.energy[i] = energy;
   // Every Boid starts with nothing in its Gut, a Child included: its parent keeps its own.
   boids.gut[i] = 0;
+  // Nor has it burnt any Health: a Child's parent keeps what it has burnt too.
+  boids.burnt[i] = 0;
   boids.eatingTicksLeft[i] = 0;
   boids.eatingFoodRichness[i] = 0;
   boids.stoodStill[i] = 0;
@@ -345,6 +355,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.gut[kept] = boids.gut[i] ?? 0;
     boids.digestionEnergyPerTick[kept] = boids.digestionEnergyPerTick[i] ?? 0;
     boids.health[kept] = boids.health[i] ?? 0;
+    boids.burnt[kept] = boids.burnt[i] ?? 0;
     boids.healthHealedPerTick[kept] = boids.healthHealedPerTick[i] ?? 0;
     boids.eatingTicksLeft[kept] = boids.eatingTicksLeft[i] ?? 0;
     boids.eatingFoodRichness[kept] = boids.eatingFoodRichness[i] ?? 0;

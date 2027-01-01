@@ -299,7 +299,7 @@ export function steerBoids(world: SteeringWorld): void {
     }
 
     // Only the pull of other Boids, chasing or fleeing, or Alarm makes a Boid sprint, and only while
-    // it has the Stamina for it and isn't eating.
+    // it has the Energy and the Stamina for it and isn't eating.
     const fleePulls = fleeX * fleeX + fleeY * fleeY >= SPRINT_PULL_LEVEL_SQUARED;
     const alarmSprints = alarmDrive >= ALARM_SPRINT_LEVEL;
     const sprints =

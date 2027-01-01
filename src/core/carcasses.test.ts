@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Diet, type Genome } from ".";
+import { createWorld, ENVIRONMENT_BOUNDS, type BoidPlacement, type Diet, type Genome } from ".";
 
 const EAST = 0;
 const DEAD = 0;
 const EATERS = 1;
-// Enough Energy to die on the first tick, whatever the Boid's Traits cost.
-const LAST_GASP = 0.001;
+// So little Energy and Health that the Boid starves on the first tick, whatever its Traits cost.
+const LAST_GASP = [0.001, 1e-12] as const;
 
 // A roomy walled World with two Species, so a Boid of one can eat a Carcass of the other.
 const roomy = {
@@ -77,7 +77,7 @@ function feast(eater: Partial<Genome>, ticks: number, eaterSpecies = EATERS): Fe
       species: speciesWith(eaterSpecies, eater.diet ?? "carnivore"),
       environment: { movementCost: 0 },
       boids: [
-        placed(DEAD, 500, 500, {}, LAST_GASP),
+        placed(DEAD, 500, 500, {}, ...LAST_GASP),
         ...(withEater ? [placed(eaterSpecies, 497, 500, eaterGenome)] : []),
       ],
     });
@@ -104,8 +104,8 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(DEAD, 200, 500, { size: 4 }, LAST_GASP),
-        placed(DEAD, 800, 500, { size: 8 }, LAST_GASP),
+        placed(DEAD, 200, 500, { size: 4 }, ...LAST_GASP),
+        placed(DEAD, 800, 500, { size: 8 }, ...LAST_GASP),
       ],
     });
     world.advance(1);
@@ -124,16 +124,16 @@ describe("Carcasses", () => {
     expect(big?.energy).toBeCloseTo(4 * (small?.energy ?? NaN), 9);
   });
 
-  // A Carcass also holds whatever Energy its Boid had left, but Death comes only once a Boid's
-  // Energy has run out, so through the seam that part is always nothing. This pins down that it
-  // adds nothing, and that nothing comes off for a Boid that died owing Energy.
-  it("a Boid dies with no Energy left over, so its Carcass holds its Mass's worth alone", () => {
+  // A Carcass also holds whatever Energy its Boid had left, but a Boid starves only once its Energy
+  // has run out, so after starvation that part is always nothing. This pins down that it adds
+  // nothing, and that nothing comes off for a Boid placed owing Energy.
+  it("a Boid starves with no Energy left over, so its Carcass holds its Mass's worth alone", () => {
     const world = createWorld({
       ...roomy,
       boids: [
-        placed(DEAD, 200, 500, { size: 4 }, LAST_GASP),
-        placed(DEAD, 500, 500, { size: 4 }, 0),
-        placed(DEAD, 800, 500, { size: 4 }, -50),
+        placed(DEAD, 200, 500, { size: 4 }, ...LAST_GASP),
+        placed(DEAD, 500, 500, { size: 4 }, 0, LAST_GASP[1]),
+        placed(DEAD, 800, 500, { size: 4 }, -50, LAST_GASP[1]),
       ],
     });
     world.advance(1);
@@ -149,10 +149,10 @@ describe("Carcasses", () => {
     function deathOnFood(withFood: boolean) {
       const world = createWorld({
         ...roomy,
-        environment: { foodRegrowthRate: 0 },
+        // So fast, with moving so dear, that a tick of Digestion can't save it.
+        environment: { foodRegrowthRate: 0, movementCost: ENVIRONMENT_BOUNDS.movementCost.max },
         ...(withFood && { foodPatches: [{ x: 500, y: 500, radius: 0.01 }] }),
-        // Deep enough in debt that a tick of Digestion can't save it.
-        boids: [placed(DEAD, 500, 500, { diet: "herbivore" }, -50)],
+        boids: [placed(DEAD, 500, 500, { diet: "herbivore", sprintRating: 20 }, ...LAST_GASP)],
       });
       const foodAtStart = world.snapshot().food[0]?.energy ?? 0;
       world.advance(1);
@@ -179,7 +179,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { carcassFadeTicks },
-      boids: [placed(DEAD, 500, 500, {}, LAST_GASP)],
+      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
     });
     world.advance(1);
     const left = world.snapshot().carcasses[0]?.energy ?? NaN;
@@ -193,7 +193,7 @@ describe("Carcasses", () => {
   });
 
   it("fades by default over its Environment's Carcass fade time, lasting a while", () => {
-    const world = createWorld({ ...roomy, boids: [placed(DEAD, 500, 500, {}, LAST_GASP)] });
+    const world = createWorld({ ...roomy, boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)] });
     world.advance(1);
     const { carcassFadeTicks } = world.snapshot().environment;
     // Coarse, so that tuning the default doesn't break it: long enough for scavengers to find.
@@ -209,7 +209,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { carcassFadeTicks: 1000 },
-      boids: [placed(DEAD, 500, 500, {}, LAST_GASP)],
+      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP)],
     });
     world.submit({ type: "setEnvironment", tick: 101, environment: { carcassFadeTicks: 2000 } });
     world.advance(1);
@@ -243,7 +243,7 @@ describe("Carcasses", () => {
     const world = createWorld({
       ...roomy,
       environment: { movementCost: 0 },
-      boids: [placed(DEAD, 500, 500, {}, LAST_GASP), placed(EATERS, 497, 500, SCAVENGER)],
+      boids: [placed(DEAD, 500, 500, {}, ...LAST_GASP), placed(EATERS, 497, 500, SCAVENGER)],
     });
     // The first tick kills the Boid and leaves its Carcass; the eater takes a Mouthful on the next.
     world.advance(1);
@@ -279,7 +279,7 @@ describe("Carcasses", () => {
       const world = createWorld({
         ...roomy,
         environment: { movementCost: 0 },
-        boids: [placed(DEAD, 500, 500, { size: 2 }, LAST_GASP, 0), ...eaters],
+        boids: [placed(DEAD, 500, 500, { size: 2 }, 0, 0), ...eaters],
       });
       world.advance(1);
       const held = world.snapshot().carcasses[0]?.energy ?? NaN;
@@ -325,7 +325,7 @@ describe("Attitude towards Carcasses", () => {
       ...roomy,
       species: speciesWith(observerSpecies, "carnivore"),
       boids: [
-        placed(DEAD, carcassX, carcassY, {}, LAST_GASP),
+        placed(DEAD, carcassX, carcassY, {}, ...LAST_GASP),
         placed(observerSpecies, 500, 500, { carcassAttitude }),
       ],
     });

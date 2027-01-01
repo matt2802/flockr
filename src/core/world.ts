@@ -124,9 +124,10 @@ export interface BoidPlacement {
    */
   readonly genome?: Partial<Genome>;
   /**
-   * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
-   * tick. It may be more than the Boid's Energy Capacity, letting a test give it a long run of
-   * Reproductions, but such a Boid gains nothing until it is back under its capacity.
+   * The Energy it starts with; a Spawned Boid's by default. At zero or below it starts with none,
+   * and lives on its Health until it eats. It may be more than the Boid's Energy Capacity, letting a
+   * test give it a long run of Reproductions, but such a Boid gains nothing until it is back under
+   * its capacity.
    */
   readonly energy?: number;
   /**
@@ -278,7 +279,7 @@ export interface BoidSnapshot {
    * Boid is charged for its Stamina (ADR 0010, ADR 0017).
    */
   readonly power: number;
-  /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
+  /** The Boid's store of Energy. Living and moving spend it; at zero they cost it Health instead. */
   readonly energy: number;
   /**
    * The Energy the Boid has eaten and not yet digested. It holds up to the Boid's Gut capacity
@@ -294,12 +295,12 @@ export interface BoidSnapshot {
    */
   readonly sated: boolean;
   /**
-   * What Bites have left of the Boid's Health, up to its maximum when whole
-   * (`massLawsOf`). It dies of its wounds when this reaches zero, and heals over time,
-   * paying for it from its Energy.
+   * What Bites have left of the Boid's Health, up to its maximum when whole (`massLawsOf`), less
+   * what it has burnt to pay its Upkeep while it had no Energy. It dies when this reaches zero, and
+   * heals over time, paying for it from its Energy.
    */
   readonly health: number;
-  /** How whole the Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
+  /** How whole the Boid is, from 0 (dead) to 1 (unhurt). */
   readonly healthFraction: number;
   /**
    * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a

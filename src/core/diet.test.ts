@@ -37,6 +37,9 @@ const CHASES_ALL: Partial<Genome> = {
   dietAttitude: 5,
 };
 
+/** So little Energy and Health that the Boid starves on its first Tick. */
+const LAST_GASP = { energy: 0, health: 1e-12 } as const;
+
 function placed(
   speciesId: number,
   x: number,
@@ -161,7 +164,10 @@ describe("a Boid's Diet", () => {
   describe("what it eats", () => {
     // Standing where a Boid of another Species starves on the first Tick.
     const overACarcass = (speciesId: number, genome: Partial<Genome> = {}) =>
-      after([placed(speciesId, 500, 500, genome), placed(OTHERS, 500, 500, {}, 0)], 5);
+      after(
+        [placed(speciesId, 500, 500, genome), { ...placed(OTHERS, 500, 500), ...LAST_GASP }],
+        5,
+      );
 
     it("a herbivore given a Carcass Attitude leaves a Carcass it stands on", () => {
       const grazer = overACarcass(GRAZERS, { carcassAttitude: 5 });
@@ -262,7 +268,10 @@ describe("a Boid's Diet", () => {
   });
 
   it("an Extinct carnivore Species Spawned again has carnivore Boids", () => {
-    const world = createWorld({ ...roomy, boids: [placed(HUNTERS, 500, 500, {}, 0)] });
+    const world = createWorld({
+      ...roomy,
+      boids: [{ ...placed(HUNTERS, 500, 500), ...LAST_GASP }],
+    });
     world.advance(1);
     expect(world.snapshot().species[HUNTERS]?.extinct).toBe(true);
     world.submit({ type: "spawn", tick: 1, speciesId: HUNTERS, x: 500, y: 500, count: 3 });

@@ -132,9 +132,12 @@ describe("A kill leaves a Carcass", () => {
     // it is killed, not swallowed: Mass grows with the square of size.
     const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
     const preySize = killerGenome.size * Math.sqrt(1.05 * SWALLOW_MASS_RATIO);
-    const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 0.001, LAST_HEALTH);
+    // So little Health that the killer's Bite, nearly faded to nothing on a Boid so much smaller,
+    // still kills it.
+    const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 0.001, 0.001);
     const world = createWorld({ ...roomy, boids: [prey, placed(KILLERS, 494, 500, killerGenome)] });
     world.advance(1);
+    expect(world.snapshot().tallies.kills).toBe(1);
     const killer = () => world.snapshot().boids[0];
     expect(world.snapshot().carcasses).toHaveLength(1);
     const { eatingTicks, mouthful } = massLawsOf(killer()?.genome ?? PLAIN_HERBIVORE_SEED);

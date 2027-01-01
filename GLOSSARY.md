@@ -117,7 +117,7 @@ A user-placed zone that hides the **Boids** inside it from **Sight**, except at 
 _Avoid_: Cover, safe zone
 
 **Carcass**:
-The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and all that is eaten goes into the eater's **Gut**. Only a carnivore eats Carcasses: a herbivore's Attitude towards them is held at ignore. A Boid never eats the Carcass of its own **Species**.
+The remains a **Boid** leaves on **Death**. A dead Boid is worth **Energy** in proportion to its **Mass**, plus whatever Energy it had left and what was in its **Gut**, less the Energy it got by burning **Health** while **Starving** and hasn't healed back. Every Death but a Swallow leaves its whole worth as a Carcass: a kill is no longer eaten on the killing **Tick**, and its killers, touching it, eat it from the next Tick like any Carcass. (A Boid that was swallowed leaves none.) A Carcass remembers which Species killed it, if any: the one whose **Bites** took the most **Health** on the killing **Tick**. A Carcass fades over time, at the pace the **Environment** sets, and the Energy it loses by fading is not lost: once it has faded away, it leaves **Fertile Ground** holding all of that Energy where it lay. It is eaten in **Mouthfuls**, like **Food**, and all that is eaten goes into the eater's **Gut**. Only a carnivore eats Carcasses: a herbivore's Attitude towards them is held at ignore. A Boid never eats the Carcass of its own **Species**.
 _Avoid_: Corpse, body
 
 **Fertile Ground**:
@@ -127,23 +127,27 @@ _Avoid_: Compost, decay
 ### Evolution
 
 **Energy**:
-The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and running out is starvation, one of the ways to **Death**. A **Bite** never takes it.
+The store a **Boid** lives on, held up to its **Energy Capacity**. Living, moving and healing **Health** spend it (more for a heavier Boid, and moving far more at speed), **Digestion** of what it has eaten gains it, reaching enough for its **Mass** triggers **Reproduction**, and a Boid that runs out of it is **Starving**. A **Bite** never takes it.
 _Avoid_: HP, fitness
 
 **Upkeep**:
-The **Energy** a **Boid** spends each **Tick** living and moving, before healing. Living has two parts: one grows as **Mass** to a power below 1, and the other, a share set by the Boid's **Power**, is the same at any Mass; moving grows with Mass and the square of speed. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of Mass 1, the default **Seed's** size with no **Toughness** and a Power of 100, so they stay in step however living and moving costs are tuned.
+The **Energy** a **Boid** spends each **Tick** living and moving, before healing. What its Energy can't pay, a **Starving** Boid pays from its **Health**. Living has two parts: one grows as **Mass** to a power below 1, and the other, a share set by the Boid's **Power**, is the same at any Mass; moving grows with Mass and the square of speed. The foraging rates (**Digestion**, **Mouthfuls**, the **Gut** and **Food Richness**) are set as multiples of the Upkeep of a Boid of Mass 1, the default **Seed's** size with no **Toughness** and a Power of 100, so they stay in step however living and moving costs are tuned.
 _Avoid_: Drain, metabolism, burn
+
+**Starving**:
+How a **Boid** lives once its **Energy** has run out. It pays its **Upkeep** by burning **Health**, at a set Energy for each unit, and can neither sprint nor heal. It is over as soon as the Boid has Energy again, from **Digestion** of what it eats; if its Health reaches 0 first, it dies of starvation (**Death**). The Energy it got by burning Health is gone from what it is worth when it dies, until healing builds that back.
+_Avoid_: Famished
 
 **Energy Capacity**:
 The most **Energy** a **Boid** can hold, growing with its **Mass** as **Reproduction**'s Energy does, and always above what Reproduction needs. **Digestion** pauses while a Boid is at it, and what it has eaten waits in its **Gut**. Under **Gestation** a Boid with enough Energy to reproduce must wait, and goes on digesting up to its Energy Capacity, so the Capacity binds and a well-fed Boid banks Energy. A bigger Boid holds more Energy, and a full store lasts it longer: the part of living cost that grows with Mass grows as Reproduction's Energy does, but **Power's** share is the same at any size, so it weighs more on a small Boid's store than on a big one's; a **Sated** Boid stops eating because its Gut has no room for a whole **Mouthful**.
 _Avoid_: Max energy, reserve, stomach
 
 **Health**:
-How much **Bites** can take from a **Boid** before it dies of its wounds: a pool of its own, separate from **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
+How much a **Boid** can lose before it dies, to **Bites** or by **Starving**: a pool of its own, beside **Energy**, up to a maximum in proportion to its **Mass**, so it is not a **Trait**. Bites take it, and a Boid with no Energy burns it to pay its **Upkeep**, so a Starving Boid is easier to kill. It heals at a rate that grows with Mass but more slowly than it, paid for from Energy, so a Boid with no Energy to spare can't heal. The user can see it, but it is not a **Cue**.
 _Avoid_: HP, hit points, life
 
 **Health fraction**:
-How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead of its wounds) to 1 (unwounded), so Boids of different **Mass** compare.
+How whole a **Boid** is: its **Health** as a part of its maximum, from 0 (dead) to 1 (unhurt), so Boids of different **Mass** compare.
 _Avoid_: Health percent, HP bar
 
 **Gut**:
@@ -191,7 +195,7 @@ The speed a **Boid** moves at when it is not sprinting: a share of its **Sprint 
 _Avoid_: Walking speed
 
 **Stamina**:
-A pool each **Boid** carries, the same size for all, so it is no **Trait**. Sprinting drains the pool and cruising refills it. A Boid whose pool runs dry cruises, a tired Boid, until the pool is back to a share of full, so it does not flicker between the two. Every Boid pays the same share of **Power** for it.
+A pool each **Boid** carries, the same size for all, so it is no **Trait**. Sprinting drains the pool and cruising refills it, and a **Starving** Boid can't sprint however full its pool is. A Boid whose pool runs dry cruises, a tired Boid, until the pool is back to a share of full, so it does not flicker between the two. Every Boid pays the same share of **Power** for it.
 _Avoid_: Fatigue
 
 **Power**:
@@ -309,7 +313,7 @@ A **Species** that was created rather than founded, its root Species, together w
 _Avoid_: Clade, lineage (that is **Lineage Depth**), tree
 
 **Death**:
-A **Boid** leaving the **World**, in one of three ways. Of its wounds, when **Bites** bring its **Health** to 0. Of starvation, when its **Energy** runs out. Or swallowed, when a bigger Boid takes it whole (**Swallowing**), leaving no **Carcass**. Wounds and starvation are separate, and running out of one never drains the other. (A Boid touching the **Player** in **Hunt** dies too.)
+A **Boid** leaving the **World**, in one of three ways. Of its wounds, when **Bites** bring its **Health** to 0. Of starvation, when a **Starving** Boid burns the last of its Health to pay its **Upkeep**. Or swallowed, when a bigger Boid takes it whole (**Swallowing**), leaving no **Carcass**. Wounds and starvation both end at no Health, and whichever took the last of it is the cause: a Boid that starves has no killer, even if it was Bitten on that **Tick**. (A Boid touching the **Player** in **Hunt** dies too.)
 
 **Extinct**:
 The state of a **Species** with no living **Boids**. It stays known, keeping its last **Genome** and its **Seed**, and either can be used to **Spawn** it again.

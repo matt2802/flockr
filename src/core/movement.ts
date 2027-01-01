@@ -21,6 +21,8 @@ export interface MovingBoids extends EatingTimes {
   readonly stamina: Float64Array;
   /** 1 for each Boid whose Stamina ran dry and hasn't yet refilled STAMINA_RECOVERED_SHARE of it. */
   readonly tired: Uint8Array;
+  /** Each Boid's store of Energy: with none it can't sprint (ADR 0018). */
+  readonly energy: Float64Array;
   /** 1 for each Boid that sprints this tick, as steering chose. */
   readonly sprinting: Uint8Array;
   /** The most each Boid can turn in one tick while it sprints. */
@@ -43,9 +45,9 @@ export function maxTurnOf(boids: MovingBoids, i: number): number {
     : (boids.cruiseMaxTurnRadiansPerTick[i] ?? 0);
 }
 
-/** Whether Boid i has Stamina to sprint: some left, and not tired. */
+/** Whether Boid i can sprint: it has Energy, and Stamina left, and isn't tired. */
 export function maySprint(boids: MovingBoids, i: number): boolean {
-  return (boids.stamina[i] ?? 0) > 0 && boids.tired[i] !== 1;
+  return (boids.energy[i] ?? 0) > 0 && (boids.stamina[i] ?? 0) > 0 && boids.tired[i] !== 1;
 }
 
 /** Drains a sprinting Boid's pool by one tick, refills any other's by 1 / STAMINA_REFILL_MULTIPLE up to full, marks it tired at empty and rested at STAMINA_RECOVERED_SHARE. */

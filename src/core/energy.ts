@@ -2,7 +2,7 @@ import { appendBoid, deriveFromGenome, dietOf, type BoidBuffers } from "./boids"
 import type { Environment } from "./environment";
 import { mutateTraits, TRAIT_COUNT } from "./genome";
 import { TWO_PI } from "./geometry";
-import { heal } from "./health";
+import { burnHealth, heal } from "./health";
 import { gestationTicksOf, reproductionEnergyOf, upkeepEnergyPerTickOf } from "./mass";
 import { speedMovedOf } from "./movement";
 import type { Random } from "./random";
@@ -12,8 +12,9 @@ import { DEFAULT_ENVIRONMENT, POWER_PULL_AT_DEFAULT_MUTATION } from "./tunables"
 
 /**
  * Charges every Boid its Upkeep and heals every wounded Boid that can pay for it. A Boid whose
- * Energy this runs out has starved, and dies when Deaths by starvation are next settled
- * (`settleDeaths`). Moving is charged at the speed the Boid chose this tick, sprint or cruise
+ * Energy this runs out is starving: it burns Health for the rest (`burnHealth`) and heals nothing,
+ * and if that takes the last of its Health it dies when Deaths by starvation are next settled
+ * (`settleStarvations`). Moving is charged at the speed the Boid chose this tick, sprint or cruise
  * (`speedMovedOf`), before Thicket slows it, so Thicket never makes moving cheaper; a Boid its
  * Eating Time held still pays nothing for moving (ADR 0005).
  */
@@ -28,7 +29,13 @@ export function spendEnergy(boids: BoidBuffers, environment: Environment): void 
       speed,
       movementCost,
     );
-    energy[i] = heal(boids, i, (energy[i] ?? 0) - upkeep);
+    const left = (energy[i] ?? 0) - upkeep;
+    if (left > 0) {
+      energy[i] = heal(boids, i, left);
+    } else {
+      energy[i] = 0;
+      burnHealth(boids, i, -left);
+    }
   }
 }
 

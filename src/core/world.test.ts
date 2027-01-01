@@ -70,7 +70,7 @@ describe("World", () => {
     //   most of all, with Energy to reproduce at once. Their Divergence from the rest is many times
     //   the low Speciation threshold, with a gap far wider than the starting Spread, so they split
     //   off as a new Species at the first split check.
-    // - a Grazer with almost no Energy, which starves on tick 0 and leaves a Carcass.
+    // - a Grazer with almost no Energy or Health, which starves on tick 0 and leaves a Carcass.
     // - a Hunter touching a smaller Grazer: its size Attitude makes it chase, so it Bites on tick 0.
     // The low threshold also lets lineages split later, which the replay covers but the test doesn't
     // count on.
@@ -126,7 +126,7 @@ describe("World", () => {
             genome: divergentGrazer,
             energy: 2 * reproductionEnergy,
           })),
-          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
+          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001, health: 1e-12 },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
           // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
           { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS, genome: hunter },

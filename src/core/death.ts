@@ -7,9 +7,10 @@ import { tallyKill, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 
 /**
- * Why a Boid died: of its wounds, its Health brought to 0 by Bites; of starvation, its Energy run
- * out; or swallowed whole (Swallowing). Wounds and starvation stay separate (ADR 0006). A new way
- * to die, such as Hunt, is a new cause here.
+ * Why a Boid died: of its wounds, its Health brought to 0 by Bites; of starvation, its Health
+ * brought to 0 by burning it once its Energy had run out (ADR 0018); or swallowed whole
+ * (Swallowing). Whichever takes the last of its Health is the cause. A new way to die, such as Hunt,
+ * is a new cause here.
  */
 export type DeathCause = "wounds" | "starvation" | "swallowed";
 
@@ -27,7 +28,7 @@ export function settleDeathsByWounds(
   tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
-  settleDeaths(boids, "wounds", boids.health, bites, carcasses, tallies, species);
+  settleDeaths(boids, "wounds", bites, carcasses, tallies, species);
 }
 
 /**
@@ -71,8 +72,9 @@ function tallyKillsOf(
 }
 
 /**
- * Settles every Death by starvation this tick: each Boid whose Energy has run out. It has no
- * killer. Those that died of their wounds this tick are gone already.
+ * Settles every Death by starvation this tick: each Boid that burnt the last of its Health to pay
+ * its Upkeep. It has no killer, even if it was Bitten this tick (ADR 0015). Those that died of their
+ * wounds this tick are gone already, so any Boid now without Health starved.
  */
 export function settleStarvations(
   boids: BoidBuffers,
@@ -80,13 +82,13 @@ export function settleStarvations(
   tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
   species: Pick<TickSpecies, "died">,
 ): void {
-  settleDeaths(boids, "starvation", boids.energy, null, carcasses, tallies, species);
+  settleDeaths(boids, "starvation", null, carcasses, tallies, species);
 }
 
 /**
  * Settles every Death of `cause` this tick, by one rule for wounds and starvation alike (ADR 0006);
  * a swallowed Boid leaves no Carcass, so Swallows are settled apart (`settleSwallows`). Each Boid
- * whose `store` for that cause has run out leaves all it was worth, its meat, Energy left and Gut
+ * whose Health has run out leaves all it was worth, its meat, Energy left and Gut
  * (`worthAtDeathOf`), as its Carcass. `bites`, this tick's for a Death by wounds and null for any
  * other, find the Species that killed it (`tallyKillsOf`), which the Carcass remembers. Carcasses
  * are indexed at the start of each Tick, so its killers eat it from the next. The dead Boid is
@@ -95,7 +97,6 @@ export function settleStarvations(
 function settleDeaths(
   boids: BoidBuffers,
   cause: Exclude<DeathCause, "swallowed">,
-  store: Float64Array,
   bites: BiteLedger | null,
   carcasses: CarcassSupply,
   tallies: Pick<RunningTallies, "deaths" | "foodWeb">,
@@ -103,7 +104,7 @@ function settleDeaths(
 ): void {
   let deaths = 0;
   for (let i = 0; i < boids.count; i++) {
-    if ((store[i] ?? 0) > 0) continue;
+    if ((boids.health[i] ?? 0) > 0) continue;
     deaths++;
     species.died(boids.species[i] ?? 0);
     if (bites !== null && boids.bitten[i] === 1) {
@@ -112,7 +113,12 @@ function settleDeaths(
       // one Tick in SPECIATION_CHECK_TICKS.
       recordBittenToDeath(bites, boids.x[i] ?? 0, boids.y[i] ?? 0, boids.species[i] ?? 0);
     }
-    const worth = worthAtDeathOf(boids.mass[i] ?? 0, boids.energy[i] ?? 0, boids.gut[i] ?? 0);
+    const worth = worthAtDeathOf(
+      boids.mass[i] ?? 0,
+      boids.energy[i] ?? 0,
+      boids.gut[i] ?? 0,
+      boids.burnt[i] ?? 0,
+    );
     const killedBy =
       bites === null ? NO_KILLERS : tallyKillsOf(i, bites, boids.species, tallies.foodWeb);
     leaveCarcass(
@@ -128,5 +134,5 @@ function settleDeaths(
   if (deaths === 0) return;
   tallies.deaths[cause] += deaths;
   // Deaths are rare next to ticks, so the closure that compacts the buffers is made only then.
-  keepBoids(boids, (i) => (store[i] ?? 0) > 0);
+  keepBoids(boids, (i) => (boids.health[i] ?? 0) > 0);
 }

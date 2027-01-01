@@ -216,8 +216,9 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
 /**
  * The meat of a dead Boid: the Energy it is worth per unit of its Mass, on top of what was in its
- * Gut and whatever Energy it had left (ADR 0006). A Boid of Mass 1 is worth at
- * least 40, as it was when a Carcass's worth was set by size.
+ * Gut and whatever Energy it had left (ADR 0006), and less what it burnt of its Health while it
+ * starved (ADR 0018). A whole Boid of Mass 1 is worth at least 40, as it was when a Carcass's worth
+ * was set by size.
  */
 export const CARCASS_ENERGY_PER_MASS = 40;
 
@@ -448,6 +449,13 @@ export const HEALING_MASS_EXPONENT = 0.75;
  * over half the Energy its Reproduction needs.
  */
 export const HEALING_ENERGY_PER_HEALTH = 1;
+
+/**
+ * The Energy a starving Boid gets from each unit of Health it burns to pay its Upkeep (ADR 0018),
+ * which its Carcass is then short of. Less than HEALING_ENERGY_PER_HEALTH, so burning Health and
+ * healing it back is a loss, and low enough that a Boid starved from whole still leaves meat.
+ */
+export const STARVING_ENERGY_PER_HEALTH = 0.5;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;

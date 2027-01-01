@@ -154,7 +154,7 @@ describe("Cruise speed and Sprint speed", () => {
       species: TWO_SPECIES,
       boids: [
         { x: 500, y: 500, headingRadians: EAST, speciesId: CHASERS, genome: scavenger },
-        { x: 540, y: 500, headingRadians: EAST, speciesId: QUARRY, energy: 0.001 },
+        { x: 540, y: 500, headingRadians: EAST, speciesId: QUARRY, energy: 0.001, health: 1e-12 },
       ],
     });
 

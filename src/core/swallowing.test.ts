@@ -4,6 +4,7 @@ import {
   createWorld,
   massLawsOf,
   PLAIN_HERBIVORE_SEED,
+  STARVING_ENERGY_PER_HEALTH,
   SWALLOW_MASS_RATIO,
   type BoidPlacement,
   type Genome,
@@ -110,6 +111,64 @@ describe("Swallowing", () => {
     expect(meat?.swallowKept).toBeGreaterThan(0);
     expect(meat?.kills).toBe(1);
     expect(meat?.packKills).toBe(0);
+  });
+
+  it("a starving Boid swallowed is worth what its Carcass would have been", () => {
+    const ticksStarving = 100;
+    const world = createWorld({
+      ...roomy,
+      species: [{ ...roomy.species[WHALES], seed: WHALE }, roomy.species[FLIES]],
+      boids: [placed(FLIES, 500, FLY, 0)],
+    });
+    world.advance(ticksStarving);
+    const [fly] = world.snapshot().boids;
+    const healthBurnt = massLawsOf(FLY).maxHealth - (fly?.health ?? NaN);
+    expect(healthBurnt).toBeGreaterThan(0);
+
+    world.submit({
+      type: "spawn",
+      tick: ticksStarving,
+      speciesId: WHALES,
+      x: fly?.x ?? NaN,
+      y: fly?.y ?? NaN,
+    });
+    world.advance(1);
+    const { tallies } = world.snapshot();
+    const burnt = healthBurnt * STARVING_ENERGY_PER_HEALTH;
+    expect(tallies.swallows).toBe(1);
+    expect(tallies.swallowTaken).toBeCloseTo(massOf(FLY) * CARCASS_ENERGY_PER_MASS - burnt, 9);
+  });
+
+  it("a starving Boid fits a Gut by what it is worth now, less what it has burnt", () => {
+    // The first fly leaves the whale's Gut too full for the second by a few Energy, which Digestion
+    // and the Health the second burns then make up between them.
+    const { gutCapacity } = massLawsOf(WHALE);
+    const meat = massOf(FLY) * CARCASS_ENERGY_PER_MASS;
+    const tooMuch = 4;
+    const world = createWorld({
+      ...roomy,
+      boids: [
+        placed(WHALES, 500, WHALE),
+        placed(FLIES, 500, FLY, gutCapacity - 2 * meat + tooMuch, 497),
+        placed(FLIES, 500, FLY, 0, 503),
+      ],
+    });
+
+    let ticksWaited = 0;
+    while (world.snapshot().tallies.swallows < 2 && ticksWaited < 200) {
+      const { boids, tallies } = world.snapshot();
+      const whale = boids.find((boid) => boid.speciesId === WHALES);
+      const starving = boids.find((boid) => boid.speciesId === FLIES && boid.energy === 0);
+      const healthBurnt = massLawsOf(FLY).maxHealth - (starving?.health ?? NaN);
+      const worth = meat - healthBurnt * STARVING_ENERGY_PER_HEALTH;
+      const fits = worth <= gutCapacity - (whale?.gut ?? NaN);
+      world.advance(1);
+      if (tallies.swallows === 0) continue;
+      expect(world.snapshot().tallies.swallows).toBe(fits ? 2 : 1);
+      if (!fits) ticksWaited++;
+    }
+    expect(world.snapshot().tallies.swallows).toBe(2);
+    expect(ticksWaited).toBeGreaterThan(5);
   });
 
   it("shows in the Food Web snapshot a Species whose only meat is from Swallows", () => {

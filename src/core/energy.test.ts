@@ -1,20 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { ratingForPower } from "../../tests/seamHelpers";
 import {
+  CARCASS_ENERGY_PER_MASS,
   createWorld,
+  ENVIRONMENT_BOUNDS,
   massLawsOf,
   physiqueOf,
+  PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
+  STARVING_ENERGY_PER_HEALTH,
+  TRAIT_BOUNDS,
   type BoidPlacement,
+  type BoidSnapshot,
+  type CarcassSnapshot,
   type Genome,
   type InitialConditions,
+  type World,
 } from ".";
 
 const EAST = 0;
 
 // A roomy walled World, so a Boid in its middle meets no Wall for a while.
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
+
+/** So little Energy and Health that the Boid starves on its first Tick, whatever its Traits cost. */
+const LAST_GASP = { energy: 0.001, health: 1e-12 } as const;
 
 function boidAt(x: number, y: number, genome?: Partial<Genome>): BoidPlacement {
   return { x, y, headingRadians: EAST, ...(genome && { genome }) };
@@ -189,32 +200,343 @@ describe("Energy", () => {
   });
 });
 
-describe("Death", () => {
-  it("removes a Boid when its Energy runs out, and leaves the rest", () => {
-    // Learn the Upkeep per tick of a default Boid from the World itself. With no Mutation, both
-    // Worlds' Boids take the default Seed exactly, rather than each its own starting jitter.
-    const unvaried = { ...roomy, environment: { mutationRate: 0 } };
-    const [perTick = NaN] = spentOver({ ...unvaried, boids: [boidAt(500, 500)] }, 1);
+// No Mutation, so that a Spawned Boid and a Child have their Species' Seed exactly, and no Food but
+// what a test gives.
+const barren = {
+  ...roomy,
+  environment: {
+    mutationRate: 0,
+    foodRegrowthRate: 0,
+    // So slow a fade that every Carcass is still there to read at the end.
+    carcassFadeTicks: ENVIRONMENT_BOUNDS.carcassFadeTicks.max,
+  },
+  species: [
+    { name: "Blue", colour: "#7fd4ff", seed: PLAIN_HERBIVORE_SEED },
+    { name: "Coral", colour: "#ff8a7a", seed: PLAIN_CARNIVORE_SEED },
+  ],
+} as const satisfies Partial<InitialConditions>;
+
+/** The Energy a cruising Boid of `genome` pays in one Tick, learnt from a fed one in a World. */
+function upkeepOf(genome: Genome): number {
+  return spentOver({ ...barren, boids: [boidAt(500, 500, genome)] }, 1)[0] ?? NaN;
+}
+
+/** The Energy a Boid of `genome` leaves as its Carcass when it starves from whole, never Bitten. */
+function starvedCarcassOf(genome: Genome): number {
+  const { mass, maxHealth } = massLawsOf(genome);
+  return mass * CARCASS_ENERGY_PER_MASS - maxHealth * STARVING_ENERGY_PER_HEALTH;
+}
+
+/**
+ * The meat in the `carcass` of a Boid killed by Bites: all it holds, less the Energy and the Gut the
+ * Boid had `before` the Tick that killed it.
+ */
+function meatIn(carcass: CarcassSnapshot | undefined, before: BoidSnapshot | undefined): number {
+  return (carcass?.energyAtDeath ?? NaN) - (before?.energy ?? NaN) - (before?.gut ?? NaN);
+}
+
+describe("Starving", () => {
+  const upkeep = upkeepOf(PLAIN_HERBIVORE_SEED);
+  const burntPerTick = upkeep / STARVING_ENERGY_PER_HEALTH;
+  const { mass, maxHealth } = massLawsOf(PLAIN_HERBIVORE_SEED);
+  /** The Ticks a whole Boid lives with no Energy. */
+  const ticksToStarve = Math.ceil(maxHealth / burntPerTick);
+
+  it("a Boid with no Energy pays its Upkeep from its Health", () => {
     const world = createWorld({
-      ...unvaried,
-      boids: [boidAt(200, 200), { ...boidAt(500, 500), energy: perTick * 2.5 }],
+      ...barren,
+      boids: [
+        { ...boidAt(300, 300, PLAIN_HERBIVORE_SEED), energy: 0 },
+        // Has Energy for half its Upkeep, so only the rest comes from its Health.
+        { ...boidAt(700, 700, PLAIN_HERBIVORE_SEED), energy: upkeep / 2 },
+      ],
     });
-
-    world.advance(2);
-    expect(world.snapshot().boids).toHaveLength(2);
-
     world.advance(1);
-    const survivors = world.snapshot().boids;
-    expect(survivors).toHaveLength(1);
-    expect(survivors[0]?.x).toBeLessThan(400);
+    const [starving, runningOut] = world.snapshot().boids;
+
+    expect(starving?.energy).toBe(0);
+    expect(maxHealth - (starving?.health ?? NaN)).toBeCloseTo(burntPerTick, 9);
+    expect(runningOut?.energy).toBe(0);
+    expect(maxHealth - (runningOut?.health ?? NaN)).toBeCloseTo(burntPerTick / 2, 9);
   });
 
-  it("comes on the first tick to a Boid placed with no Energy", () => {
-    const world = createWorld({ ...roomy, boids: [{ ...boidAt(500, 500), energy: 0 }] });
+  it("a Boid placed owing Energy starts with none", () => {
+    const world = createWorld({
+      ...barren,
+      boids: [{ ...boidAt(500, 500, PLAIN_HERBIVORE_SEED), energy: -50 }],
+    });
+    expect(world.snapshot().boids[0]?.energy).toBe(0);
+    world.advance(1);
+    expect(maxHealth - (world.snapshot().boids[0]?.health ?? NaN)).toBeCloseTo(burntPerTick, 9);
+  });
+
+  it("it doesn't sprint from what it flees until it has Energy again", () => {
+    /** Whether a herbivore that flees the carnivore just ahead of it sprints on its first Tick. */
+    function sprints(energy: number): boolean | undefined {
+      const world = createWorld({
+        ...barren,
+        boids: [
+          { ...boidAt(500, 500, { ...PLAIN_HERBIVORE_SEED, dietAttitude: -5 }), energy },
+          { ...boidAt(520, 505, { ...PLAIN_CARNIVORE_SEED, biteRating: 0 }), speciesId: 1 },
+        ],
+      });
+      world.advance(1);
+      return world.snapshot().boids.find(({ speciesId }) => speciesId === 0)?.sprinting;
+    }
+
+    expect(sprints(0)).toBe(false);
+    expect(sprints(10)).toBe(true);
+  });
+
+  it("it doesn't heal while it has no Energy: each Tick costs it a whole Upkeep of Health", () => {
+    // Wounded as well, so there is always Health to heal.
+    const world = createWorld({
+      ...barren,
+      boids: [{ ...boidAt(500, 500, PLAIN_HERBIVORE_SEED), energy: 0, health: maxHealth / 2 }],
+    });
+    let health = maxHealth / 2;
+    for (let tick = 0; tick < 20; tick++) {
+      world.advance(1);
+      const now = world.snapshot().boids[0]?.health ?? NaN;
+      expect(health - now).toBeCloseTo(burntPerTick, 9);
+      health = now;
+    }
+  });
+
+  it("it dies of starvation at Health 0, its Carcass short by what it burnt, and the rest live on", () => {
+    const world = createWorld({
+      ...barren,
+      boids: [
+        boidAt(200, 200, PLAIN_HERBIVORE_SEED),
+        { ...boidAt(500, 500, PLAIN_HERBIVORE_SEED), energy: 0 },
+      ],
+    });
+
+    world.advance(ticksToStarve - 1);
+    expect(world.snapshot().boids).toHaveLength(2);
+    expect(world.snapshot().tallies.starvations).toBe(0);
 
     world.advance(1);
+    const { boids, tallies, carcasses } = world.snapshot();
+    expect(boids).toHaveLength(1);
+    expect(boids[0]?.energy).toBeGreaterThan(0);
+    expect(tallies.starvations).toBe(1);
+    expect(tallies.kills).toBe(0);
+    expect(carcasses).toHaveLength(1);
+    expect(carcasses[0]?.energyAtDeath).toBeCloseTo(starvedCarcassOf(PLAIN_HERBIVORE_SEED), 9);
+  });
 
-    expect(world.snapshot().boids).toEqual([]);
+  it("only what it burnt is gone from its Carcass, not what Bites took", () => {
+    // Placed short of Health, as if Bites had already wounded it.
+    const health = 1.5 * burntPerTick;
+    const world = createWorld({
+      ...barren,
+      boids: [{ ...boidAt(500, 500, PLAIN_HERBIVORE_SEED), energy: 0, health }],
+    });
+    world.advance(2);
+    const { carcasses } = world.snapshot();
+
+    // It burns only the Health it has left on its last Tick, less than a whole Upkeep of it.
+    expect(carcasses[0]?.energyAtDeath).toBeCloseTo(
+      mass * CARCASS_ENERGY_PER_MASS - health * STARVING_ENERGY_PER_HEALTH,
+      9,
+    );
+  });
+
+  /** Grows Food fast all round the World's first Boid, and returns the Food Patch it grows in. */
+  function growMeadow(world: World): { x: number; y: number; radius: number } {
+    const { tick, boids } = world.snapshot();
+    const meadow = { x: boids[0]?.x ?? NaN, y: boids[0]?.y ?? NaN, radius: 100 };
+    world.submit({ type: "paintFoodPatch", tick, ...meadow });
+    const { max } = ENVIRONMENT_BOUNDS.foodRegrowthRate;
+    world.submit({ type: "setEnvironment", tick, environment: { foodRegrowthRate: max } });
+    return meadow;
+  }
+
+  it("a Boid that starved, ate and healed whole leaves a whole Carcass", () => {
+    /**
+     * The meat of the Carcass a grazer placed with `energy` leaves, killed by a pack Spawned on it
+     * once it is fed and whole.
+     */
+    function meatOnceWhole(energy: number): number {
+      const grazer = { ...PLAIN_HERBIVORE_SEED, sprintRating: 0 };
+      const killer: Partial<Genome> = { similarAttitude: 5, sprintRating: 0, biteRating: 20 };
+      const world = createWorld({
+        ...barren,
+        species: [
+          barren.species[0],
+          { ...barren.species[1], seed: { ...PLAIN_CARNIVORE_SEED, ...killer } },
+        ],
+        boids: [{ ...boidAt(500, 500, grazer), energy }],
+      });
+      const alive = () => world.snapshot().boids.find(({ speciesId }) => speciesId === 0);
+
+      world.advance(50);
+      expect(alive()?.healthFraction === 1).toBe(energy > 0);
+      const meadow = growMeadow(world);
+      for (let tick = 0; tick < 1_000 && !(tick > 200 && alive()?.healthFraction === 1); tick++) {
+        world.advance(1);
+      }
+      let before = alive();
+      expect(before?.healthFraction).toBe(1);
+
+      const { tick } = world.snapshot();
+      const { x = NaN, y = NaN } = before ?? {};
+      world.submit({ type: "eraseFoodPatches", tick, ...meadow });
+      world.submit({ type: "spawn", tick, speciesId: 1, x, y, count: 5 });
+      for (let waits = 0; waits < 200; waits++) {
+        world.advance(1);
+        const [carcass] = world.snapshot().carcasses;
+        if (carcass) return meatIn(carcass, before);
+        before = alive();
+      }
+      throw new Error("the pack never killed the grazer");
+    }
+
+    const neverStarved = meatOnceWhole(5);
+    expect(neverStarved).toBeCloseTo(mass * CARCASS_ENERGY_PER_MASS, 9);
+    expect(meatOnceWhole(0)).toBeCloseTo(neverStarved, 9);
+  });
+
+  it("a Child starts with nothing burnt, and its parent keeps what it has burnt", () => {
+    // As big as can be, so it takes longer to heal than to digest enough to reproduce. Once it has
+    // burnt most of its Health, it swallows what small Boids are Spawned on it.
+    const parent: Genome = {
+      ...PLAIN_CARNIVORE_SEED,
+      size: TRAIT_BOUNDS.size.max,
+      sprintRating: 0,
+      biteRating: 0,
+      smallerAttitude: 0,
+    };
+    const prey: Genome = { ...PLAIN_HERBIVORE_SEED, size: 5, sprintRating: 0 };
+    // Hunts it, is too heavy for it to swallow, and eats no Carcass.
+    const killer: Genome = {
+      ...PLAIN_CARNIVORE_SEED,
+      size: 8,
+      sprintRating: 0,
+      biteRating: 20,
+      largerAttitude: 5,
+      carcassAttitude: 0,
+    };
+    const { mass, maxHealth, gutCapacity, healthHealedPerTick } = massLawsOf(parent);
+    const preyLaws = massLawsOf(prey);
+    const preyWorth = preyLaws.mass * CARCASS_ENERGY_PER_MASS + preyLaws.reproductionEnergy / 2;
+    const world = createWorld({
+      ...barren,
+      species: [
+        { ...barren.species[0], seed: prey },
+        { ...barren.species[1], seed: parent },
+        { name: "Green", colour: "#7fff7f", seed: killer },
+      ],
+      boids: [{ ...boidAt(500, 500, parent), speciesId: 1, energy: 0 }],
+    });
+    const big = () => world.snapshot().boids.filter(({ speciesId }) => speciesId === 1);
+    const advanceUntil = (done: () => boolean) => {
+      for (let ticks = 0; ticks < 20_000 && !done(); ticks++) world.advance(1);
+      expect(done()).toBe(true);
+    };
+
+    advanceUntil(() => (big()[0]?.health ?? NaN) < maxHealth / 10);
+    // It fills its Gut, and again once that is half digested.
+    for (const share of [1, 0.5]) {
+      advanceUntil(() => (big()[0]?.gut ?? NaN) <= (1 - share) * gutCapacity);
+      const { x = NaN, y = NaN } = big()[0] ?? {};
+      const count = Math.floor((share * gutCapacity) / preyWorth);
+      world.submit({ type: "spawn", tick: world.snapshot().tick, speciesId: 0, x, y, count });
+      world.advance(count);
+    }
+    advanceUntil(() => big().length === 2);
+    const [parentAfter, child] = big();
+    expect(parentAfter?.healthFraction).toBeLessThan(0.95);
+    expect(child?.healthFraction).toBe(1);
+
+    // A pack Spawned on the two kills both before the parent can heal far. Nothing has Bitten it
+    // until now, so all the Health it lacks is burnt.
+    const bornTick = world.snapshot().tick;
+    const { x = NaN, y = NaN } = parentAfter ?? {};
+    world.submit({ type: "spawn", tick: bornTick, speciesId: 2, x, y, count: 40 });
+    const burntAtBirth = (maxHealth - (parentAfter?.health ?? NaN)) * STARVING_ENERGY_PER_HEALTH;
+    // How each stood before the Tick that killed it. More wounded than its Child, the parent is
+    // killed no later, so its Carcass comes first.
+    let [parentBefore, childBefore] = big();
+    let healedTicks = 0;
+    advanceUntil(() => {
+      const alive = big();
+      if (alive.length === 2) {
+        parentBefore = alive[0];
+        healedTicks = world.snapshot().tick - bornTick;
+      }
+      childBefore = alive.at(-1) ?? childBefore;
+      return alive.length === 0;
+    });
+    const [parentCarcass, childCarcass] = world
+      .snapshot()
+      .carcasses.filter(({ speciesId }) => speciesId === 1);
+    const meat = mass * CARCASS_ENERGY_PER_MASS;
+    const healedBack = healedTicks * healthHealedPerTick * STARVING_ENERGY_PER_HEALTH;
+    expect(meatIn(parentCarcass, parentBefore)).toBeCloseTo(meat - burntAtBirth + healedBack, 9);
+    expect(meatIn(childCarcass, childBefore)).toBeCloseTo(meat, 9);
+  });
+
+  it("a Boid Spawned after another has starved starts with nothing burnt", () => {
+    const world = createWorld({
+      ...barren,
+      boids: [{ ...boidAt(200, 200, PLAIN_HERBIVORE_SEED), energy: 0 }],
+    });
+    world.submit({ type: "spawn", tick: ticksToStarve, speciesId: 0, x: 600, y: 600 });
+    world.advance(ticksToStarve);
+    expect(world.snapshot().boids).toHaveLength(0);
+    world.advance(
+      ticksToStarve + Math.ceil(massLawsOf(PLAIN_HERBIVORE_SEED).reproductionEnergy / upkeep),
+    );
+
+    const { boids, carcasses } = world.snapshot();
+    expect(boids).toHaveLength(0);
+    expect(carcasses).toHaveLength(2);
+    expect(carcasses[1]?.energyAtDeath).toBeCloseTo(starvedCarcassOf(PLAIN_HERBIVORE_SEED), 9);
+  });
+
+  it("what a Boid has burnt stays its own when one placed before it is removed", () => {
+    // The first lives on a little Energy and then starves, so the two never have as much burnt.
+    const lastTicks = 10;
+    const world = createWorld({
+      ...barren,
+      boids: [
+        {
+          ...boidAt(200, 200, PLAIN_HERBIVORE_SEED),
+          energy: 20.5 * upkeep,
+          health: lastTicks * burntPerTick,
+        },
+        { ...boidAt(600, 600, PLAIN_HERBIVORE_SEED), energy: 0 },
+      ],
+    });
+    world.advance(ticksToStarve - 1);
+    expect(world.snapshot().boids).toHaveLength(1);
+    expect(world.snapshot().tallies.starvations).toBe(1);
+
+    world.advance(1);
+    const { carcasses } = world.snapshot();
+    expect(carcasses).toHaveLength(2);
+    expect(carcasses[1]?.energyAtDeath).toBeCloseTo(starvedCarcassOf(PLAIN_HERBIVORE_SEED), 9);
+  });
+
+  it("what a Boid has burnt is kept, and counted, however many Boids join the World", () => {
+    const world = createWorld({
+      ...barren,
+      boids: [{ ...boidAt(200, 200, PLAIN_HERBIVORE_SEED), energy: 0 }],
+    });
+    world.submit({ type: "spawn", tick: 50, speciesId: 0, x: 600, y: 600, count: 40, radius: 99 });
+    // The Spawned Boids have half of what Reproduction needs to live on before they starve too.
+    world.advance(
+      50 + ticksToStarve + Math.ceil(massLawsOf(PLAIN_HERBIVORE_SEED).reproductionEnergy / upkeep),
+    );
+
+    const { boids, carcasses } = world.snapshot();
+    expect(boids).toHaveLength(0);
+    expect(carcasses).toHaveLength(41);
+    for (const { energyAtDeath } of carcasses) {
+      expect(energyAtDeath).toBeCloseTo(starvedCarcassOf(PLAIN_HERBIVORE_SEED), 9);
+    }
   });
 });
 
@@ -230,7 +552,7 @@ describe("Extinct", () => {
       species,
       boids: [
         { ...boidAt(200, 200), speciesId: 0 },
-        { ...boidAt(500, 500), speciesId: 1, energy: 0.001 },
+        { ...boidAt(500, 500), speciesId: 1, ...LAST_GASP },
       ],
     });
     expect(world.snapshot().species.map((entry) => entry.extinct)).toEqual([false, false]);
@@ -247,7 +569,7 @@ describe("Extinct", () => {
     const world = createWorld({
       ...roomy,
       species,
-      boids: [{ ...boidAt(500, 500), energy: 0.001 }],
+      boids: [{ ...boidAt(500, 500), ...LAST_GASP }],
     });
     world.submit({ type: "spawn", tick: 5, speciesId: 0, x: 300, y: 300 });
 

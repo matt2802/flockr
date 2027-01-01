@@ -13,7 +13,7 @@ describe("the population history", () => {
       boids: [
         { x: 200, y: 200, headingRadians: 0, speciesId: 0 },
         // Starves on the first tick.
-        { x: 300, y: 300, headingRadians: 0, speciesId: 0, energy: 0.001 },
+        { x: 300, y: 300, headingRadians: 0, speciesId: 0, energy: 0.001, health: 1e-12 },
       ],
     });
     const interval = world.snapshot().populationSampleIntervalTicks;

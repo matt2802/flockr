@@ -14,8 +14,8 @@ import {
 const EAST = 0;
 const GRAZERS = 0;
 const HUNTERS = 1;
-// Enough Energy to die on the first tick, whatever the Boid's Traits cost.
-const LAST_GASP = 0.001;
+// So little Energy and Health that the Boid starves on the first tick, whatever its Traits cost.
+const LAST_GASP = [0.001, 1e-12] as const;
 // One Bite from Death.
 const LAST_HEALTH = 0.5;
 
@@ -77,7 +77,7 @@ describe("the order a Tick runs in", () => {
       const world = createWorld({
         ...roomy,
         ...(withFood && { foodPatches: [loneFood] }),
-        boids: [placed(GRAZERS, 500, 500, { diet: "herbivore" }, LAST_GASP)],
+        boids: [placed(GRAZERS, 500, 500, { diet: "herbivore" }, ...LAST_GASP)],
       });
       world.advance(1);
       return world.snapshot().boids.length === 1;
@@ -93,7 +93,7 @@ describe("the order a Tick runs in", () => {
       const world = createWorld({
         ...roomy,
         environment: { ...roomy.environment, carcassFadeTicks },
-        boids: [placed(GRAZERS, 500, 500, {}, LAST_GASP)],
+        boids: [placed(GRAZERS, 500, 500, {}, ...LAST_GASP)],
       });
       world.advance(1);
       const { boids, carcasses } = world.snapshot();
@@ -168,5 +168,44 @@ describe("the order a Tick runs in", () => {
     const eaten = tallies.foodWeb[HUNTERS]?.meat.find((meat) => meat.speciesId === GRAZERS);
     expect(eaten?.killKept).toBeGreaterThan(0);
     expect(eaten?.carcassKept).toBe(0);
+  });
+
+  // Deaths by wounds are settled before Upkeep, and a Boid they took is gone by then.
+  describe("a Boid Bitten with no Energy, on the Tick its Health runs out", () => {
+    const eatsKills = { ...HUNTER, carcassAttitude: 1 };
+    const beside = (health?: number) =>
+      createWorld({
+        ...roomy,
+        boids: [placed(GRAZERS, 500, 500, DOOMED, 0, health), placed(HUNTERS, 490, 500, eatsKills)],
+      });
+    // What the hunter's one Bite takes from it in a Tick, and then the Health its Upkeep burns.
+    const whole = beside();
+    const wholeHealth = whole.snapshot().boids[0]?.health ?? NaN;
+    whole.advance(1);
+    const wound = whole.snapshot().tallies.wounds;
+    const burnt = wholeHealth - wound - (whole.snapshot().boids[0]?.health ?? NaN);
+
+    it.each([
+      { by: "of its wounds, if the Bite takes the last of it", health: 0.5 * wound, kills: 1 },
+      { by: "of starvation, if the Bite leaves it some", health: wound + 0.5 * burnt, kills: 0 },
+    ])("dies once, $by, and leaves one Carcass", ({ health, kills }) => {
+      const world = beside(health);
+      world.advance(1);
+      const after = world.snapshot();
+
+      expect(after.boids.map((boid) => boid.speciesId)).toEqual([HUNTERS]);
+      expect(after.tallies.bites).toBeGreaterThan(0);
+      expect(after.tallies.kills).toBe(kills);
+      expect(after.tallies.starvations).toBe(1 - kills);
+      expect(after.carcasses).toHaveLength(1);
+
+      // Starved, it has no killer, so the hunter's Mouthful counts as a Carcass, not as its kill.
+      world.advance(1);
+      const { foodWeb } = world.snapshot().tallies;
+      const eaten = foodWeb[HUNTERS]?.meat.find((meat) => meat.speciesId === GRAZERS);
+      expect(eaten?.kills).toBe(kills);
+      expect((eaten?.killKept ?? NaN) > 0).toBe(kills === 1);
+      expect((eaten?.carcassKept ?? NaN) > 0).toBe(kills === 0);
+    });
   });
 });

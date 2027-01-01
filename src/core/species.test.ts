@@ -210,7 +210,7 @@ describe("Species averages", () => {
         { x: 190, y: 200, headingRadians: 0, genome: SMALL, health: 1 },
         { x: 210, y: 200, headingRadians: 0, genome: BIG },
         { x: 200, y: 210, headingRadians: 0, genome: BIG, energy: 30 },
-        { x: 350, y: 350, headingRadians: 0, speciesId: 1, energy: 0.001 },
+        { x: 350, y: 350, headingRadians: 0, speciesId: 1, energy: 0.001, health: 1e-12 },
       ],
     });
     world.advance(20);

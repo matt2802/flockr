@@ -149,8 +149,8 @@ export interface Tallies {
   /** Boid-ticks in which a Boid with Energy enough to reproduce waited on Gestation. */
   readonly gestationWaits: number;
   /**
-   * Deaths by starvation: every Boid that died with its Energy run out but Health left, whether
-   * spending used it up or it was placed with none.
+   * Deaths by starvation: every Boid that, its Energy run out, burnt the last of its Health to pay
+   * its Upkeep.
    */
   readonly starvations: number;
   /**

@@ -294,7 +294,7 @@ export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) 
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
-        title="What Bites have left of the Species' Boids' Health on average, and how whole that leaves them. Health when whole grows with Mass; a wounded Boid heals over time, paying for it from its Energy, and dies at 0."
+        title="What Bites and starving have left of the Species' Boids' Health on average, and how whole that leaves them. Health when whole grows with Mass; a wounded Boid heals over time, paying for it from its Energy, and dies at 0."
       >
         <span>Average Health</span>
         <span>
