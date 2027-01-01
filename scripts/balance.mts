@@ -30,8 +30,6 @@
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
-import { execFile } from "node:child_process";
-import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
   CARNIVORE_DIET_THRESHOLD,
@@ -63,6 +61,7 @@ import {
   type Condition,
   type FoundingRecord,
 } from "./balanceBar";
+import { runChildren } from "./childRuns";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -423,41 +422,21 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   }
 }
 
-/** Runs one (seed, rate) in a child process, so that runs share the machine's cores. */
-function runInChild(seed: number, rate: number, options: Options): Promise<RunResult> {
-  const args = [
-    "tsx",
-    fileURLToPath(import.meta.url),
-    "--single",
-    ...["--landscape", options.landscape.name],
-    ...["--seeds", String(seed), "--rates", String(rate)],
-    ...["--ticks", String(options.ticks), "--every", String(options.every)],
-    ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
-    ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
-    ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
-  ];
-  return new Promise((resolve, reject) => {
-    execFile("npx", args, { maxBuffer: 1 << 24 }, (error, stdout) => {
-      if (error) reject(error);
-      else resolve(JSON.parse(stdout) as RunResult);
-    });
-  });
-}
-
-async function runAll(options: Options): Promise<RunResult[]> {
+/** Runs every (rate, seed) in a child process of its own. */
+function runAll(options: Options): Promise<RunResult[]> {
   const jobs = options.rates.flatMap((rate) => options.seeds.map((seed) => ({ seed, rate })));
-  const results = new Array<RunResult>(jobs.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < jobs.length) {
-      const index = next++;
-      const job = jobs[index];
-      if (job) results[index] = await runInChild(job.seed, job.rate, options);
-    }
-  };
-  const workers = Math.max(1, Math.min(jobs.length, availableParallelism() - 1));
-  await Promise.all(Array.from({ length: workers }, worker));
-  return results;
+  return runChildren(
+    fileURLToPath(import.meta.url),
+    jobs.map(({ seed, rate }) => [
+      "--single",
+      ...["--landscape", options.landscape.name],
+      ...["--seeds", String(seed), "--rates", String(rate)],
+      ...["--ticks", String(options.ticks), "--every", String(options.every)],
+      ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
+      ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
+      ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
+    ]),
+  );
 }
 
 const COLUMN = 6;

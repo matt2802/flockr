@@ -23,4 +23,5 @@ Work goes through the superpowers skills: brainstorming, then a spec, then a pla
 - `npm test`: the full suite, as CI runs it. Run it before a merge.
 - `npm run typecheck`, `npm run lint`, `npm run format:check`.
 - `npm run balance`: the headless balance harness. See the header of `scripts/balance.mts` for its flags.
+- `npm run viability`: whether each way of life is viable, in the harness. See the header of `scripts/viability.mts` for its flags.
 - `npm run dev`: the app in a browser.
