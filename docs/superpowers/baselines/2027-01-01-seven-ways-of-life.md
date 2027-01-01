@@ -73,3 +73,38 @@ The reported measures (spec, Success 4) from `npm run balance -- --landscape <na
 | Riverlands  | 54% (17 Species)                                    | 80% of 23,324                | 5% of 7,188                |
 
 Pooled over the five, the largest food share is 54% over 74 carnivore Species, starvation about 75% of Deaths and pack kills about 4% of kills. The spec quotes 72% for starvation; compare later runs with the figures here, which are measured as the harness now measures them. Kills are counted as the Food Web counts them, so each Swallow and each Boid drunk dry is a lone kill.
+
+## All the rules, before the retune
+
+`npm run viability` at 2e1a0df, with every rule and label of this redesign in and no number tuned: all seven ways on every Landscape and Random Seeds 1–5, 36,000 ticks, 175 runs, on arm64. "Trial" is the spec's count from the throwaway trials, before the four Trait cuts.
+
+**Six of the seven pass.** Herd grazers fail.
+
+| Way         | Needed | Viable   | Classic | Archipelago | Canyons | Oasis | Riverlands | Verdict | Before | Trial |
+| ----------- | ------ | -------- | ------- | ----------- | ------- | ----- | ---------- | ------- | ------ | ----- |
+| darter      | 13     | 24 of 25 | 4       | 5           | 5       | 5     | 5          | PASS    | 25     | 16    |
+| herd grazer | 12     | 8 of 25  | 2       | 3           | 2       | 1     | 0          | FAIL    | 19     | 12    |
+| tank grazer | 13     | 22 of 25 | 5       | 2           | 5       | 5     | 5          | PASS    | 24     | 21    |
+| scavenger   | 13     | 20 of 25 | 5       | 0           | 5       | 5     | 5          | PASS    | 14     | 19    |
+| swallower   | 13     | 18 of 25 | 3       | 4           | 3       | 4     | 4          | PASS    | 19     | 23    |
+| pack hunter | 12     | 20 of 25 | 4       | 1           | 5       | 5     | 5          | PASS    | 0      | 12    |
+| solo hunter | 13     | 15 of 25 | 4       | 1           | 3       | 5     | 2          | PASS    | 5      | 22    |
+
+Before, a darter was any grazer, so its two counts don't compare.
+
+One World emptied: solo hunters in Archipelago at Random Seed 4. Three more fell below 20 Boids, all in Archipelago: tank grazers at Random Seed 4 (12), and solo hunters at Random Seeds 3 (13) and 5 (12).
+
+### Why Archipelago empties
+
+Archipelago from its ordinary Line-up, 36,000 ticks, Random Seeds 1–15, on the rules at 1bbe7b0. The labels and the pack kill rule added since don't change how a World runs.
+
+In the trials a carnivore's Food Attitudes could drift above 0, and it then wasted time eating Food that gave it nothing. Diet now holds those Attitudes at 0 (ADR 0016), so carnivores lost that brake: they multiply, eat nearly everything and starve. With the waste put back in a scratch copy, no World emptied or lost its carnivores. The rule stays (user): a carnivore never eats Food, and a herbivore never eats Carcasses. So the retune slows carnivores with numbers instead.
+
+| One change                           | Emptied | No carnivores at the end |
+| ------------------------------------ | ------- | ------------------------ |
+| none                                 | 3 of 15 | 7 of 15                  |
+| `BITE_BACK_SHARE` 0.75 to 1          | 0       | 0                        |
+| `CARCASS_ENERGY_PER_MASS` 55 to 45   | 0       | 2                        |
+| `HEALTH_PER_MASS` 15 to 20           | 1       | 1                        |
+| `carcassFadeTicks` 2,700 to 1,800    | 1       | 5                        |
+| carnivore `CRUISE_SPEED` 0.6 to 0.75 | 1       | 7                        |
