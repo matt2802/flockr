@@ -420,6 +420,7 @@ describe("How hard a Bite lands", () => {
       ]);
 
     for (const targetHeavierBy of [hunting, back]) {
+      expect(targetHeavierBy(1)).toBeGreaterThan(0);
       expect(targetHeavierBy(4)).toBeCloseTo(targetHeavierBy(1));
     }
   });

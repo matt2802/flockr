@@ -2,6 +2,8 @@
 
 _Supersedes ADR 0013. Restores the rule of ADR 0006 that a Bite moves no Energy._
 
+_ADR 0018 amends it: not every Bite wounds in full, since a Bite back is weaker than a hunting Bite and a Bite fades on a Boid far smaller than the biter._
+
 ADR 0013 split each Bite by a Trait, Feeding style, between taking Health and drinking Energy, so that mosquitoes and whales could evolve. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) drop the drinker as a way to live: drinkers lasted beside hunters in at most 2 of 25 Worlds, and needed the most special rules of any way of life.
 
 ## Decision

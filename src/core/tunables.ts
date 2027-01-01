@@ -425,8 +425,9 @@ export const BITE_BACK_SHARE = 0.75;
 
 /**
  * A Bite lands in full up to `fullTo` times its target's Mass, and not at all from `noneFrom`,
- * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom` is
- * where Swallowing takes over, the inverse of SWALLOW_MASS_RATIO.
+ * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom`
+ * starts where Swallowing does, but is a number of its own: the retune may move it while
+ * SWALLOW_MASS_RATIO stays.
  */
 export const BITE_SIZE_FADE = { fullTo: 3, noneFrom: 5 } as const;
 
