@@ -66,7 +66,7 @@ If one of the seven can't be made viable, the builder brings the user the choice
 - **A meat eater** eats Carcasses, Bites and swallows. It doesn't eat Food.
 - **The curve that scales Energy by Diet goes:** each kind keeps all the Energy of what it eats.
 - **The kind is still a Cue.** The Diet Attitude stays, as the Attitude towards meat eaters.
-- **Each kind holds at 0 the Attitudes it can't use** (Claude's call, untested): a plant eater its Carcass Attitude, a meat eater its two Food Attitudes. They don't mutate, or count towards splitting a Species.
+- **Each kind holds at 0 the Attitudes it can't use** (user): a plant eater its Carcass Attitude, a meat eater its two Food Attitudes. They don't mutate, or count towards splitting a Species.
 - Which Boids a meat eater hunts, and how, still evolves.
 - Once every meat eater is Extinct, none can evolve again; the user can Spawn more.
 

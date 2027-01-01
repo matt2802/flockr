@@ -310,13 +310,14 @@ export function worthOfBoid(boids: WorthBuffers, i: number): number {
  *
  * The rest are worked out from the cached Mass where they are read. Most are one multiplication
  * (Gut capacity, the Mouthful, the Energy it is worth at Death), which costs about what reading a
- * buffer does, and every cached buffer has to be grown and copied as Boids are added and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
- * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
- * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
- * shows the cost matters. Eating Time and gestation time are powers but are read once per Mouthful
- * or Reproduction, not every tick, and Thicket's slowing is read only for the Boids in Thicket.
- * Either way a law gives the same number cached or not, since both are worked out by the same law
- * from the same Mass.
+ * buffer does, and every cached buffer has to be grown and copied as Boids are added and die.
+ * Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a power of
+ * Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each with
+ * anything in its Gut), yet they are not cached, so they break the rule above until a profile shows
+ * the cost matters. Eating Time and gestation time are powers but are read once per Mouthful or
+ * Reproduction, not every tick, and Thicket's slowing is read only for the Boids in Thicket. Either
+ * way a law gives the same number cached or not, since both are worked out by the same law from the
+ * same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;

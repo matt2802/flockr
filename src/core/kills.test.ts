@@ -128,10 +128,18 @@ describe("A kill leaves a Carcass", () => {
 
   it("a killer's Mouthful of its kill keeps the whole fixed part of Eating Time", () => {
     // A small Boid, worth a little over one Mouthful of its big killer, so the killer's second
-    // Mouthful of it is cut short by what is left. Its Mass is just over SWALLOW_MASS_RATIO of the
-    // killer's, so it is killed, not swallowed: Mass grows with the square of size.
+    // Mouthful of it is cut short by what is left.
     const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
-    const preySize = killerGenome.size * Math.sqrt(1.05 * SWALLOW_MASS_RATIO);
+    const killerLaws = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      ...killerGenome,
+      toughnessRating: 0,
+    });
+    // Meat for 1.2 of the killer's Mouthfuls: Mass grows with the square of size, and a Boid of
+    // size 4 is of Mass 1. Heavier than it could swallow, so it is killed.
+    const preyMass = (1.2 * killerLaws.mouthful) / CARCASS_ENERGY_PER_MASS;
+    expect(preyMass).toBeGreaterThan(SWALLOW_MASS_RATIO * killerLaws.mass);
+    const preySize = 4 * Math.sqrt(preyMass);
     // So little Health that the killer's Bite, nearly faded to nothing on a Boid so much smaller,
     // still kills it.
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 0.001, 0.001);
