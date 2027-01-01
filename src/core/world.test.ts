@@ -81,7 +81,6 @@ describe("World", () => {
       size: 12,
       toughnessRating: ratingOf("toughnessRating", 1),
       herding: 5,
-      playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });
     const hunter: Partial<Genome> = {

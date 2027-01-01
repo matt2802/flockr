@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   CONFIDENCE_HALF_COUNT,
   createWorld,
+  physiqueOf,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  ratingOf,
   TRAIT_BOUNDS,
   type BoidPlacement,
   type Diet,
@@ -28,20 +30,20 @@ const roomy = {
 const START = { x: 300, y: 500 };
 
 /**
- * Ten flockmates beside and behind the Boid, all in its all-round Sight, beyond SEPARATION_RANGE
- * of it and of each other, so none pushes it.
+ * Ten flockmates to either side of the Boid, beyond SEPARATION_RANGE of it and of each other, so
+ * none pushes it. They start far enough ahead to stay in its Sight while it sprints past them.
  */
 const FLOCKMATE_OFFSETS: readonly (readonly [number, number])[] = [
-  [-5, 30],
-  [-25, 17],
-  [-25, -17],
-  [-5, -30],
-  [0, 50],
-  [-26, 42],
-  [-45, 22],
-  [-45, -22],
-  [-26, -42],
-  [0, -50],
+  [5, 30],
+  [5, -30],
+  [30, 30],
+  [30, -30],
+  [5, 55],
+  [5, -55],
+  [30, 55],
+  [30, -55],
+  [-20, 45],
+  [-20, -45],
 ];
 
 /**
@@ -51,7 +53,6 @@ const FLOCKMATE_OFFSETS: readonly (readonly [number, number])[] = [
 function herbivore(extra: Partial<Genome>): Genome {
   return {
     ...PLAIN_HERBIVORE_SEED,
-    cruiseSpeed: 1,
     hungerThreshold: 0,
     alarmResponse: 0,
     confidenceResponse: 0,
@@ -60,31 +61,29 @@ function herbivore(extra: Partial<Genome>): Genome {
   };
 }
 
-/** The Boid whose Confidence a test watches: it sees all round, as far as it can. */
+/** The Boid whose Confidence a test watches: it sees as far as it can. */
 function watched(extra: Partial<Genome>): Genome {
   return herbivore({
     sightRating: TRAIT_BOUNDS.sightRating.max,
-    sightShape: TRAIT_BOUNDS.sightShape.max,
     ...extra,
   });
 }
 
-/**
- * A flockmate of Diet `diet` that cruises east at the Boid's own Sprint speed and steers by
- * nothing.
- */
+/** A flockmate of Diet `diet` that cruises east as fast as the Boid does and steers by nothing. */
 function flockmate(diet: Diet): Genome {
   return herbivore({ diet });
 }
 
-/** Prey the Boid's size that cruises east at half its Sprint speed and steers by nothing. */
-const SIMILAR_PREY: Genome = herbivore({ cruiseSpeed: 0.5 });
+// A Sprint speed half the plain Boid's, so that a chaser sprinting after it catches up.
+const SLOW_SPRINT = ratingOf("sprintRating", physiqueOf(PLAIN_HERBIVORE_SEED).sprintSpeed / 2);
 
-/** A carnivore twice the Boid's size that stands still and chases nothing. */
+/** Prey the Boid's size that cruises east, slower than the Boid, and steers by nothing. */
+const SIMILAR_PREY: Genome = herbivore({ sprintRating: SLOW_SPRINT });
+
+/** A carnivore twice the Boid's size that all but stands still and chases nothing. */
 const LARGER_CARNIVORE: Genome = {
   ...PLAIN_CARNIVORE_SEED,
   size: 2 * PLAIN_HERBIVORE_SEED.size,
-  cruiseSpeed: 0,
   sprintRating: 0,
   smallerAttitude: 0,
   similarAttitude: 0,
@@ -155,11 +154,11 @@ function run(boids: BoidPlacement[], ticks: number, extra: Partial<InitialCondit
 }
 
 /**
- * A carnivore that chases Boids its size, with the Confidence response given: a slow cruiser that
- * sprints to chase.
+ * A carnivore that chases Boids its size, with the Confidence response given: it
+ * cruises slowly and sprints to chase.
  */
 function similarChaser(confidenceResponse: number): Genome {
-  return watched({ diet: "carnivore", similarAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+  return watched({ diet: "carnivore", similarAttitude: 1, confidenceResponse });
 }
 
 /** The distance a chaser closes on Prey its size 40 ahead in 30 ticks, alone or in a crowd. */
@@ -205,9 +204,9 @@ describe("Confidence", () => {
   });
 
   it("leaves its chase of a smaller Boid alone, whatever its Confidence", () => {
-    const smallPrey = herbivore({ size: 1, cruiseSpeed: 0.5 });
+    const smallPrey = herbivore({ size: 1, sprintRating: SLOW_SPRINT });
     const chaserOf = (confidenceResponse: number) =>
-      watched({ diet: "carnivore", smallerAttitude: 1, cruiseSpeed: 0.5, confidenceResponse });
+      watched({ diet: "carnivore", smallerAttitude: 1, confidenceResponse });
     const confident = run(placements(chaserOf(1), smallPrey, [40, 0], false), 30);
     const unmoved = run(placements(chaserOf(0), smallPrey, [40, 0], false), 30);
 
@@ -265,7 +264,7 @@ describe("Confidence", () => {
       // Prey goes.
       const strongest = run(placements(similarChaser(5), SIMILAR_PREY, [40, 0], false), 30);
       const ignoring = run(
-        placements(watched({ diet: "carnivore", cruiseSpeed: 0.5 }), SIMILAR_PREY, [40, 0], false),
+        placements(watched({ diet: "carnivore" }), SIMILAR_PREY, [40, 0], false),
         30,
       );
 

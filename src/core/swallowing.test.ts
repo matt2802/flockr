@@ -29,11 +29,9 @@ const roomy = {
   ],
 } as const;
 
-// Stands still, so Boids placed touching stay touching, and moves as Boids did before Movement and
-// Drives.
+// All but stands still, so Boids placed touching stay touching, and steers by no drive.
 const STILL: Partial<Genome> = {
   sprintRating: 0,
-  cruiseSpeed: 0,
   hungerThreshold: 0,
   confidenceResponse: 0,
   alarmResponse: 0,
@@ -74,11 +72,20 @@ function placed(speciesId: number, x: number, genome: Genome, energy = 1, y = 50
   return { x, y, headingRadians: EAST, speciesId, genome, energy };
 }
 
-/** The Boids in `snapshot`, sorted by where they are, so placement order can't show. */
+/**
+ * The Boids in `snapshot`, sorted by where they are, so placement order can't show. Their exact
+ * places are left out: each Boid's wander is drawn in placement order, so they shift a little.
+ */
 function byPosition(snapshot: WorldSnapshot) {
-  return snapshot.boids
-    .map(({ speciesId, x, y, energy, gut, health }) => ({ speciesId, x, y, energy, gut, health }))
-    .sort((a, b) => a.x - b.x || a.y - b.y);
+  return [...snapshot.boids]
+    .sort((a, b) => a.x - b.x || a.y - b.y)
+    .map(({ speciesId, genome, energy, gut, health }) => ({
+      speciesId,
+      size: genome.size,
+      energy,
+      gut,
+      health,
+    }));
 }
 
 describe("Swallowing", () => {

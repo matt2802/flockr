@@ -114,16 +114,12 @@ describe("Newcomers", () => {
     expect(seed).toEqual(PLAIN_HERBIVORE_SEED);
   });
 
-  it("a Newcomer's Power is 100", () => {
+  it("a Newcomer's Power is 100, whatever its shape", () => {
     for (const kind of ["herbivore", "carnivore"] as const) {
-      const seeds = seedsOfNewcomers(
-        1,
-        Array.from({ length: 50 }, () => kind),
-      );
+      const seeds = Array.from({ length: 20 }, (_, index) => seedOf(kind, index + 1));
 
-      expect(seeds).toHaveLength(50);
-      for (const seed of seeds) expect(Math.abs(physiqueOf(seed).power - 100)).toBeLessThan(0.5);
-      expect(new Set(seeds.map((seed) => seed.sprintRating)).size).toBeGreaterThan(1);
+      for (const seed of seeds) expect(physiqueOf(seed).power).toBeCloseTo(100, 5);
+      expect(new Set(seeds.map((seed) => seed.sprintRating)).size).toBe(seeds.length);
     }
   });
 });

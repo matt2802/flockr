@@ -53,7 +53,12 @@ import {
   traitSpreadOf,
   type SpeciesAverages,
 } from "./traitStatistics";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_JITTER_IN_MUTATIONS } from "./tunables";
+import {
+  DEFAULT_ENVIRONMENT,
+  DEFAULT_SPECIES,
+  STAMINA_TICKS,
+  STARTING_JITTER_IN_MUTATIONS,
+} from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 export type { Thicket } from "./thicket";
@@ -264,13 +269,14 @@ export interface BoidSnapshot {
   readonly headingRadians: number;
   readonly genome: Genome;
   /**
-   * How far the Boid sees from where it is: the range its Sight Rating and Sight shape give, cut
-   * while it is in Thicket.
+   * How far the Boid sees from where it is, across a cone of SIGHT_CONE_RADIANS: the range its
+   * Sight Rating gives, cut while it is in Thicket.
    */
   readonly sightRange: number;
-  /** The full width of the Boid's Sight cone, from its Sight shape, whatever the ground. */
-  readonly sightConeWidthRadians: number;
-  /** The Boid's Power: the sum of its Ratings' prices, 100 for a plain Boid (ADR 0010). */
+  /**
+   * The Boid's Power, 100 for a plain Boid: the sum of its Ratings' prices, and the share every
+   * Boid is charged for its Stamina (ADR 0010, ADR 0017).
+   */
   readonly power: number;
   /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
   readonly energy: number;
@@ -782,7 +788,6 @@ export function createWorld(conditions: InitialConditions): World {
           isInThicket(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0),
           boids.sightRange[i] ?? 0,
         ),
-        sightConeWidthRadians: boids.sightConeWidthRadians[i] ?? 0,
         power,
         energy: boids.energy[i] ?? 0,
         gut,
@@ -797,7 +802,7 @@ export function createWorld(conditions: InitialConditions): World {
         sprinting: boids.sprinting[i] === 1,
         alarm: boids.alarm[i] ?? 0,
         hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),
-        stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
+        stamina: (boids.stamina[i] ?? 0) / STAMINA_TICKS,
       };
     }
     const snapshotSpecies = registry.species.map((entry, id): SpeciesSnapshot => {

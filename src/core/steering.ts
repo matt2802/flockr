@@ -19,6 +19,7 @@ import {
   findFoodInSight,
   findNearestInSight,
   seesPoint,
+  SIGHT_CONE_MIN_COSINE,
   type Sighting,
   type Viewer,
 } from "./sight";
@@ -32,6 +33,7 @@ import {
   ALIGNMENT_PER_HERDING,
   COHESION_PER_HERDING,
   OBSTACLE_CLEARANCE,
+  PLAYER_ATTITUDE,
   SEPARATION_RANGE,
   SEPARATION_WEIGHT,
   SPRINT_PULL_LEVEL,
@@ -148,7 +150,6 @@ export function steerBoids(world: SteeringWorld): void {
     forwardY: forwardYs,
     traits,
     sightRange: sightRanges,
-    sightConeWidthRadians: sightConeWidths,
     sprinting,
     alarm: alarms,
     fleeing,
@@ -185,14 +186,11 @@ export function steerBoids(world: SteeringWorld): void {
     if (inThicket) inThicketCount++;
     const sightRange = sightRangeWhere(inThicket, wholeSightRange);
     const sightRangeSquared = sightRange * sightRange;
-    // Another Boid is inside the Sight cone when the angle to it is at most half the cone width.
-    const sightConeMinCosine = Math.cos((sightConeWidths[i] ?? 0) / 2);
     viewer.x = x;
     viewer.y = y;
     viewer.forwardX = forwardX;
     viewer.forwardY = forwardY;
     viewer.sightRange = sightRange;
-    viewer.sightConeMinCosine = sightConeMinCosine;
     viewer.species = speciesId;
 
     let seen = 0;
@@ -230,7 +228,7 @@ export function steerBoids(world: SteeringWorld): void {
       const ownSpecies = speciesIds[j] === speciesId;
       if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
       const distance = Math.sqrt(distanceSquared);
-      if ((dx * forwardX + dy * forwardY) / distance < sightConeMinCosine) continue;
+      if ((dx * forwardX + dy * forwardY) / distance < SIGHT_CONE_MIN_COSINE) continue;
 
       if (!ownSpecies) {
         // Another Species: a Boid recognises only its own, so it responds to this one's Cues.
@@ -387,13 +385,8 @@ export function steerBoids(world: SteeringWorld): void {
           pull(desire, carcassAttitude, sighting);
         }
       }
-      const playerAttitude = traits[traitBase + TRAIT_INDEX.playerAttitude] ?? 0;
-      if (
-        player.present &&
-        playerAttitude !== 0 &&
-        seesPoint(viewer, player.x, player.y, bounds, sighting)
-      ) {
-        pull(desire, playerAttitude, sighting);
+      if (player.present && seesPoint(viewer, player.x, player.y, bounds, sighting)) {
+        pull(desire, PLAYER_ATTITUDE, sighting);
       }
       const thicketAttitude = traits[traitBase + TRAIT_INDEX.thicketAttitude] ?? 0;
       if (thicketAttitude !== 0 && thickets.shapes.length > 0) {

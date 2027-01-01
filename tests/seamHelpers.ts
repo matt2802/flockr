@@ -4,9 +4,10 @@ import {
   landscapeNamed,
   massLawsOf,
   physiqueOf,
+  PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
-  SIGHT_CONE_BOUNDS,
+  SIGHT_CONE_RADIANS,
   type Genome,
   type MeatTally,
   type RatingName,
@@ -124,20 +125,10 @@ export function oncePerRandomSeed<T>(run: (randomSeed: number) => T): (randomSee
   };
 }
 
-/**
- * The Sight Rating and Sight shape that give Sight reaching `range` World units across a cone
- * `coneWidthRadians` wide, as near as their bounds allow: Sight Rating sets the area it covers,
- * range² × cone width / 2, and Sight shape the cone.
- */
-export function sightOf(
-  range: number,
-  coneWidthRadians: number,
-): Pick<Genome, "sightRating" | "sightShape"> {
-  const { min, max } = SIGHT_CONE_BOUNDS;
-  return {
-    sightRating: ratingOf("sightRating", (range * range * coneWidthRadians) / 2),
-    sightShape: (coneWidthRadians - min) / (max - min),
-  };
+/** The Sight Rating that gives Sight reaching `range` World units, as near as its bounds allow. */
+export function sightOf(range: number): Pick<Genome, "sightRating"> {
+  // A Sight Rating sets the area Sight covers.
+  return { sightRating: ratingOf("sightRating", (range * range * SIGHT_CONE_RADIANS) / 2) };
 }
 
 /**
@@ -161,23 +152,29 @@ export function ratingForPower(genome: Partial<Genome>, name: RatingName, power:
 }
 
 /**
- * How far a lone Boid grown from `genome` turns in `ticks` ticks while fleeing hard from a Player
- * just ahead of it, so that it wants to turn right round and turns as sharply as it can: its
- * heading with the Player there minus its heading without one. It draws the same wander either
- * way, so the difference is the steering alone. The Player never makes a Boid sprint, so it turns
- * at its Cruise speed.
+ * How far a Boid grown from `genome` turns in a tick while fleeing hard from a carnivore of another
+ * Species just ahead of it, so that it wants to turn right round and turns as sharply as it can:
+ * its heading with the carnivore there minus its heading with it far out of Sight. It draws the
+ * same wander either way, so the difference is the steering alone. Fleeing, it sprints, so it turns
+ * at its Sprint speed.
  */
-export function hardestTurn(genome: Partial<Genome>, ticks = 1): number {
-  const heading = (withPlayer: boolean) => {
+export function hardestTurn(genome: Partial<Genome>): number {
+  const headingWithCarnivoreAt = (x: number, y: number) => {
     const world = createWorld({
       randomSeed: 1,
       width: 400,
       height: 400,
-      boids: [{ x: 200, y: 200, headingRadians: 0, genome: { ...genome, playerAttitude: -5 } }],
+      species: [
+        { name: "Fleers", colour: "#7fd4ff", seed: genome },
+        { name: "Feared", colour: "#ff7f7f", seed: PLAIN_CARNIVORE_SEED },
+      ],
+      boids: [
+        { x: 200, y: 200, headingRadians: 0, genome: { ...genome, dietAttitude: -5 } },
+        { x, y, headingRadians: 0, speciesId: 1, genome: PLAIN_CARNIVORE_SEED },
+      ],
     });
-    if (withPlayer) world.submit({ type: "movePlayer", tick: 0, x: 220, y: 199 });
-    world.advance(ticks);
+    world.advance(1);
     return world.snapshot().boids[0]?.headingRadians ?? NaN;
   };
-  return Math.abs(heading(true) - heading(false));
+  return Math.abs(headingWithCarnivoreAt(220, 199) - headingWithCarnivoreAt(350, 350));
 }

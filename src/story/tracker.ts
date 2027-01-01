@@ -138,18 +138,13 @@ function livingNiches(
   held: ReadonlyMap<number, Niche>,
 ): Map<number, Niche> {
   const niches = new Map<number, Niche>();
-  for (const { id, averageTraits, averages } of snapshot.species) {
+  for (const { id, averages } of snapshot.species) {
     const ate = recent.get(id);
-    // The averages are null only for a Species with no Boids.
-    if (averageTraits === null || averages === null || ate === undefined) continue;
+    // Null only for a Species with no Boids.
+    if (averages === null || ate === undefined) continue;
     const before = held.get(id) ?? null;
-    const { cruiseSpeed, staminaRating } = averageTraits;
     const closeness = averageCloseness(readings, id);
-    const read = nicheOf(
-      ate,
-      { mass: averages.mass, closeness, cruiseSpeed, staminaRating },
-      before,
-    );
+    const read = nicheOf(ate, { mass: averages.mass, closeness }, before);
     const niche = read ?? before;
     if (niche !== null) niches.set(id, niche);
   }

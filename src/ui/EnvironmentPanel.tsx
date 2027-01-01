@@ -43,7 +43,7 @@ const ENVIRONMENT_DISPLAY: {
   },
   speciationThreshold: {
     label: "Speciation threshold",
-    hint: "How far apart a Species' two most distinct groups must be, as a share of each Trait's range, with size, sprint and cruise speed counting most, before the smaller becomes a new Species. Lower splits Species more often, and very low lets small Species split on gaps that aren't really there, founding a churn of tiny Species that soon die out; 100% never splits.",
+    hint: "How far apart a Species' two most distinct groups must be, as a share of each Trait's range, with size and sprint speed counting most, before the smaller becomes a new Species. Lower splits Species more often, and very low lets small Species split on gaps that aren't really there, founding a churn of tiny Species that soon die out; 100% never splits.",
     step: 0.01,
     format: (value) => (value >= 1 ? "never" : `${(value * 100).toFixed(0)}%`),
   },

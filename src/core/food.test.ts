@@ -257,8 +257,8 @@ describe("Food bands", () => {
   const plainMouthful = plainLaws.mouthful / plainLaws.mass;
   const crumb = 0.5 * plainMouthful;
   const bush = 10 * plainMouthful;
-  // Sees far enough for the bush, in a cone wide enough for both.
-  const farSight: Partial<Genome> = { sightRating: 20, sightShape: 0.2 };
+  // Sees far enough for the bush.
+  const farSight: Partial<Genome> = { sightRating: 20 };
 
   /** Where a lone Boid with `genome` ends up after `ticks`, among the given Food Patches. */
   function boidAmong(genome: Partial<Genome>, foodPatches: FoodPatch[], ticks: number) {
@@ -306,13 +306,13 @@ describe("Food bands", () => {
   }
 
   it("heads for rich Food over nearer small Food when it flees small Food and chases rich Food", () => {
-    // A single crumb 40 units ahead and a little to the right, and a single bush 80 units ahead
+    // A single crumb 40 units ahead and a little to the right, and a single bush 70 units ahead
     // and further right. Fleeing the crumb turns the Boid away from the bush, so only heading for
     // the bush past the nearer crumb takes it there. A plain speed covers 1.5 units a tick, so it
     // takes 40 ticks to close most of the way.
     const crumbTowards = Math.PI / 9;
     const crumbAt = { x: 500 + 40 * Math.cos(crumbTowards), y: 500 + 40 * Math.sin(crumbTowards) };
-    const bushAt = { x: 500 + 80 * Math.SQRT1_2, y: 500 + 80 * Math.SQRT1_2 };
+    const bushAt = { x: 500 + 70 * Math.SQRT1_2, y: 500 + 70 * Math.SQRT1_2 };
     const patches: FoodPatch[] = [
       { ...crumbAt, radius: 2, richness: crumb },
       { ...bushAt, radius: 2, richness: bush },
@@ -320,16 +320,15 @@ describe("Food bands", () => {
     const distanceTo = (at: { x: number; y: number }, to: { x: number; y: number }) =>
       Math.hypot(at.x - to.x, at.y - to.y);
 
-    // Both cruise at their full Sprint speed, as every Boid moved before cruising.
     const banded = boidAmong(
-      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 2 },
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 2 },
       patches,
       40,
     );
     expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(banded, crumbAt));
     // Fleeing the crumb alone doesn't take it there: the bush draws it.
     const fleeingOnly = boidAmong(
-      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 0 },
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 0 },
       patches,
       40,
     );

@@ -22,26 +22,8 @@ export const NICHE_RULES = {
    */
   herdingCloseness: 1.4,
   /**
-   * A Species living on live Boids that averages a Cruise speed below this (a share of its Sprint
-   * speed), and a Stamina Rating below a plain Boid's, is an ambusher. The lower of 0.5 and the slowest baseline
-   * hunter's cruise less 0.1, rounded down to 0.05: the 17 hunters ran from 0.81 to 0.98, so no
-   * baseline hunter is an ambusher. Fixed on 2026-12-29 against the stage 3 baseline; see
-   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
-   */
-  ambusherCruiseSpeed: 0.5,
-  /** A plain Boid's Stamina Rating, the default Seed's: an ambusher's average is below it (fixed by the spec). */
-  ambusherStaminaRating: 10,
-  /**
-   * A Species living on live Boids that averages a Stamina Rating above this (a plain Boid's is 10)
-   * has the endurance word. The higher of 13 and the deepest baseline hunter's Stamina Rating plus 1,
-   * rounded up to 0.5: the 17 hunters ran from 4.5 to 11.0, so no baseline hunter is an endurance
-   * hunter. Fixed on 2026-12-29 against the stage 3 baseline; see
-   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
-   */
-  enduranceStaminaRating: 13,
-  /**
-   * How far past a size, herding or movement cut-off, as a share of it, an average must be before
-   * the word changes. Without it and holdPoints, a Species near a cut-off changed its label at
+   * How far past a size or herding cut-off, as a share of it, an average must be before the word
+   * changes. Without it and holdPoints, a Species near a cut-off changed its label at
    * almost every reading.
    */
   holdShare: 0.1,
@@ -73,22 +55,17 @@ export const FOOD_SOURCES: readonly FoodSource[] = ["food", "kills", "carcasses"
 export const NICHE_ROLES = ["grazer", "hunter", "pack hunter", "scavenger", "swallower"] as const;
 export type NicheRole = (typeof NICHE_ROLES)[number];
 
-/** How a Species living on live Boids moves, when it moves unlike a plain Boid. */
-export type NicheMovement = "ambush" | "endurance";
-
 export interface Niche {
   readonly role: NicheRole;
   readonly size: "small" | "large" | null;
   readonly herding: boolean;
   /** The average others of its own Species near each of its Boids that the herding reading came from. */
   readonly closeness: number;
-  /** "ambush" for a slow cruiser that tires quickly, "endurance" for a deep Stamina pool; null otherwise, and for grazers and scavengers. */
-  readonly movement: NicheMovement | null;
   /** The share of what it kept that came from Swallowing. */
   readonly swallowedShare: number;
   /**
-   * "[small|large] [herding] [ambush|endurance] role", e.g. "large herding grazer" or "ambush
-   * swallower": two Species share a Niche when their labels match.
+   * "[small|large] [herding] role", e.g. "large herding grazer" or "small swallower": two Species
+   * share a Niche when their labels match.
    */
   readonly label: string;
 }
@@ -217,32 +194,10 @@ function sizeOf(mass: number, held: Niche | null): Niche["size"] {
   return mass > heldCutOff(largeMass, held && held.size === "large") ? "large" : null;
 }
 
-/** How a Species living on live Boids moves, from its average Cruise speed and Stamina Rating; null for a grazer or scavenger. */
-function movementOf(
-  role: NicheRole,
-  averages: Pick<NicheAverages, "cruiseSpeed" | "staminaRating">,
-  held: Niche | null,
-): NicheMovement | null {
-  if (role === "grazer" || role === "scavenger") return null;
-  const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
-  // A held grazer or scavenger counts as read without a movement word, so it must be clearly past a cut-off to gain one.
-  const wasNoAmbusher = held && held.movement !== "ambush";
-  if (
-    averages.cruiseSpeed < heldCutOff(ambusherCruiseSpeed, wasNoAmbusher) &&
-    averages.staminaRating < heldCutOff(ambusherStaminaRating, wasNoAmbusher)
-  ) {
-    return "ambush";
-  }
-  const enduranceCutOff = heldCutOff(enduranceStaminaRating, held && held.movement === "endurance");
-  return averages.staminaRating > enduranceCutOff ? "endurance" : null;
-}
-
 /** What a Niche is read from besides the Food Web: a Species' averages over its living Boids. */
 export interface NicheAverages {
   readonly mass: number;
   readonly closeness: number;
-  readonly cruiseSpeed: number;
-  readonly staminaRating: number;
 }
 
 /**
@@ -261,14 +216,12 @@ export function nicheOf(
   const size = sizeOf(averages.mass, held);
   const herding =
     averages.closeness >= heldCutOff(NICHE_RULES.herdingCloseness, held && held.herding);
-  const movement = movementOf(role, averages, held);
   return {
     role,
     size,
     herding,
     closeness: averages.closeness,
-    movement,
     swallowedShare: shares.swallows,
-    label: [size, herding ? "herding" : null, movement, role].filter(Boolean).join(" "),
+    label: [size, herding ? "herding" : null, role].filter(Boolean).join(" "),
   };
 }

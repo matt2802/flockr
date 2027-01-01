@@ -15,8 +15,7 @@ interface GivenSpecies {
   readonly population?: number;
   readonly diet?: Diet;
   readonly mass?: number;
-  readonly cruiseSpeed?: number;
-  readonly staminaRating?: number;
+  readonly herding?: number;
   /** Its Boids all stand in one spot, rather than out of one another's herding range. */
   readonly together?: boolean;
   readonly foodKept?: number;
@@ -41,12 +40,12 @@ function snapshotAt(tick: number, ...given: readonly GivenSpecies[]): WorldSnaps
       })),
     ),
     species: given.map((species, id) => {
-      const { population = 1, mass = 1, cruiseSpeed = 0.9, staminaRating = 10 } = species;
+      const { population = 1, mass = 1, herding = 1 } = species;
       return {
         id,
         seed: { diet: species.diet ?? "herbivore" },
         population,
-        averageTraits: population > 0 ? { cruiseSpeed, staminaRating } : null,
+        averageTraits: population > 0 ? { herding } : null,
         averages: population > 0 ? { mass } : null,
       };
     }),
@@ -110,12 +109,12 @@ describe("the story tracker", () => {
 
   it("reads at once when a Species is Spawned again", () => {
     const tracker = trackerFed(
-      snapshotAt(0, { cruiseSpeed: 0.1 }),
+      snapshotAt(0, { herding: 1 }),
       snapshotAt(300, { population: 0 }),
-      snapshotAt(330, { cruiseSpeed: 0.9 }),
+      snapshotAt(330, { herding: 3 }),
     );
 
-    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.9);
+    expect(storyOf(tracker, 0).traits.herding).toBe(3);
   });
 
   it("does nothing at a tick it has already read", () => {
@@ -298,18 +297,18 @@ describe("the story tracker", () => {
 
   it("a Species Spawned again is read afresh", () => {
     const tracker = trackerFed(
-      snapshotAt(0, { population: 100, cruiseSpeed: 0.1 }),
-      snapshotAt(300, { population: 50, cruiseSpeed: 0.1 }),
+      snapshotAt(0, { population: 100, herding: 1 }),
+      snapshotAt(300, { population: 50, herding: 1 }),
       snapshotAt(600, { population: 0 }),
-      snapshotAt(900, { population: 10, cruiseSpeed: 0.9 }),
+      snapshotAt(900, { population: 10, herding: 3 }),
     );
     // Its trend is measured from the new Boids, not from those that died out.
     expect(storyOf(tracker, 0).trend).toBe("steady");
-    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.9);
+    expect(storyOf(tracker, 0).traits.herding).toBe(3);
 
-    tracker.update(snapshotAt(1_200, { population: 20, cruiseSpeed: 0.8 }));
+    tracker.update(snapshotAt(1_200, { population: 20, herding: 4 }));
     expect(storyOf(tracker, 0).trend).toBe("growing");
-    expect(storyOf(tracker, 0).traits.cruiseSpeed).toBe(0.8);
+    expect(storyOf(tracker, 0).traits.herding).toBe(4);
   });
 
   it("a Species whose Mass goes back and forth over a cut-off keeps its label", () => {
@@ -427,14 +426,11 @@ describe("the story tracker", () => {
     expect(storyOf(founded, 1).niche?.closeness).toBe(3);
   });
 
-  it("reads size and movement from the averages at the latest reading", () => {
+  it("reads size from the averages at the latest reading", () => {
     const meat = [{ speciesId: 1, killKept: 10, kills: 1 }];
-    const tracker = trackerFed(
-      snapshotAt(0, {}, {}),
-      snapshotAt(300, { meat, mass: 3, cruiseSpeed: 0.3, staminaRating: 5 }, {}),
-    );
+    const tracker = trackerFed(snapshotAt(0, {}, {}), snapshotAt(300, { meat, mass: 3 }, {}));
 
-    expect(storyOf(tracker, 0).label).toBe("large ambush hunter");
+    expect(storyOf(tracker, 0).label).toBe("large hunter");
   });
 
   it("labels every living Species of a real World", () => {

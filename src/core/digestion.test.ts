@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { ratingForPower } from "../../tests/seamHelpers";
 import {
   createWorld,
+  CRUISE_SPEED,
   FOOD_RICHNESS_BOUNDS,
   massLawsOf,
+  physiqueOf,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   TRAIT_BOUNDS,
@@ -21,23 +24,18 @@ const roomy = {
 } as const;
 
 // Mass 0.25 and 4: a sixteenfold difference. Slow, so each turns tightly enough to keep finding
-// the Food of a small Patch. Each cruises at its full Sprint speed, as every Boid moved before
-// cruising.
+// the Food of a small Patch.
 const SLOW_SPEED_RATING = ratingOf("sprintRating", 0.5);
 const SMALL: Partial<Genome> = {
   size: 2,
   toughnessRating: 0,
   sprintRating: SLOW_SPEED_RATING,
-  cruiseSpeed: 1,
 };
 const BIG: Partial<Genome> = {
   size: 8,
   toughnessRating: 0,
   sprintRating: SLOW_SPEED_RATING,
-  cruiseSpeed: 1,
 };
-// Sight all round: every Sight shape at its widest.
-const ALL_ROUND = 1;
 
 /** A small, poor Food Patch round the middle of the World: about a dozen Food. */
 const smallPatch = { x: 500, y: 500, radius: 40, richness: 10 };
@@ -52,12 +50,13 @@ describe("the Gut", () => {
         boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy: 1 }],
       });
       expect(world.snapshot().food).toHaveLength(12);
-      world.advance(400);
+      world.advance(500);
       expect(world.snapshot().boids).toHaveLength(1);
       return world.snapshot().food.length;
     }
 
-    expect(foodLeftAfter(BIG)).toBe(0);
+    // Each sees the whole Patch from anywhere in it, so the big one finds the last of its Food.
+    expect(foodLeftAfter({ ...BIG, sightRating: 20 })).toBe(0);
     // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third. Its
     // Sight and Bite at the top of their Ratings make it pay enough Power to live that it doesn't
     // reproduce while this runs, and change nothing of its Gut.
@@ -96,7 +95,6 @@ describe("Sated", () => {
       size: 1.5,
       toughnessRating: 0,
       sprintRating: 0,
-      sightShape: ALL_ROUND,
     };
     const scavenger = { ...tiny, diet: "carnivore", carcassAttitude: 1 } as const;
     const foodWorld = createWorld({
@@ -192,15 +190,15 @@ describe("Digestion", () => {
   });
 
   it("takes a Mouthful only when its Gut has room for a whole one, so a sated Boid stops eating until it has digested one", () => {
-    // A tiny, slow Boid on a pile of the richest Food, where it eats far faster than it digests and
-    // no Mouthful ever finds a Food too small for it. It sees all round, so it circles back to the
-    // pile once it has room again. It starts hungry, and is followed only until it reproduces, so it
-    // eats alone.
-    const tiny = { size: 1.5, toughnessRating: 0, sprintRating: 0, sightShape: ALL_ROUND };
+    // A tiny, slow Boid at the start of a row of the richest Food, where it eats far faster than it
+    // digests and no Mouthful ever finds a Food too small for it. The row runs on ahead of it, so
+    // it is still on Food once it has room again. It starts hungry, and is followed only until it
+    // reproduces, so it eats alone.
+    const tiny = { size: 1.5, toughnessRating: 0, sprintRating: 0 };
     const world = createWorld({
       ...roomy,
-      foodPatches: Array.from({ length: 5 }, () => ({
-        x: 500,
+      foodPatches: Array.from({ length: 40 }, (_, k) => ({
+        x: 500 + 3 * k,
         y: 500,
         radius: 0.01,
         richness: FOOD_RICHNESS_BOUNDS.max,
@@ -280,10 +278,14 @@ describe("the foraging design quantities", () => {
 
   it("are scaled from the Upkeep the World charges a Boid of Mass 1, whatever shape Upkeep takes", () => {
     // The default Seed's size and speed with no Toughness: Mass 1, the Boid the foraging rates are
-    // scaled from. The Power its Toughness Rating gave is made up in Bite, which adds no Mass, so its
-    // Power is a plain Boid's 100. It cruises at its full Sprint speed, the speed those rates are
-    // scaled at.
-    const massOne = { toughnessRating: 0, biteRating: 10 * 2 ** (2 / 3), cruiseSpeed: 1 };
+    // scaled from. Those rates are scaled at a plain Boid's Sprint speed, so it is fast enough to
+    // cruise at that. Its Bite, which adds no Mass, makes its Power up to a plain Boid's 100.
+    const { sprintSpeed } = physiqueOf(PLAIN_HERBIVORE_SEED);
+    const unarmed = {
+      toughnessRating: 0,
+      sprintRating: ratingOf("sprintRating", sprintSpeed / CRUISE_SPEED.herbivore),
+    };
+    const massOne = { ...unarmed, biteRating: ratingForPower(unarmed, "biteRating", 100) };
     expect(massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...massOne }).mass).toBe(1);
     const world = createWorld({
       ...roomy,

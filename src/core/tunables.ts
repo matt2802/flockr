@@ -1,31 +1,30 @@
 import type { Environment } from "./environment";
-import type { Genome, TraitName } from "./genome";
+import type { Diet, Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { Thicket } from "./thicket";
 import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
+ * The width of every Boid's forward-facing Sight cone: it sees ahead and well round to both sides,
+ * but not behind it (ADR 0017).
+ */
+export const SIGHT_CONE_RADIANS = (4 / 3) * Math.PI; // 240 degrees
+
+/**
  * A plain Boid's physical quantities, the quantities at Rating 10: speed and Sight range are in
- * World units (per tick for speed), cone width in radians, Bite in Health per Bite before
- * Toughness. The default Seed's Ratings, all at 10, give these.
+ * World units (per tick for speed), Bite in Health per Bite before Toughness. The default Seed's
+ * Ratings, all at 10, give these.
  */
 export const PLAIN_PHYSIQUE = {
   sprintSpeed: 1.5,
-  // Ticks of sprinting a plain Boid's full Stamina pool lasts: a second and a half at normal
-  // speed, a burst rather than a run. At three seconds 15 of 17 hunters shed Stamina below a
-  // plain Boid's for its Power, and carnivores died out at 2× Food regrowth in most seeds of
-  // Archipelago and Canyons (the stage 3 retune).
-  staminaTicks: 90,
   sightRange: 50,
-  sightConeWidthRadians: (Math.PI * 4) / 3,
   bite: 1,
   toughness: 1,
 } as const;
 
 /** The area, in square World units, a plain Boid's Sight spans (range² × cone width / 2). */
-export const PLAIN_SIGHT_AREA =
-  (PLAIN_PHYSIQUE.sightRange ** 2 * PLAIN_PHYSIQUE.sightConeWidthRadians) / 2;
+export const PLAIN_SIGHT_AREA = (PLAIN_PHYSIQUE.sightRange ** 2 * SIGHT_CONE_RADIANS) / 2;
 
 /** The lowest and highest a Rating can be. */
 export const RATING_BOUNDS = { min: 0, max: 20 } as const;
@@ -40,12 +39,6 @@ export const RATING_SCALES = {
     atZero: 0.2 * PLAIN_PHYSIQUE.sprintSpeed,
     atTen: PLAIN_PHYSIQUE.sprintSpeed,
     atTwenty: 2 * PLAIN_PHYSIQUE.sprintSpeed,
-  },
-  // Relative to a plain Boid's Stamina pool: a quarter of it at 0, three times it at 20.
-  staminaRating: {
-    atZero: 0.25 * PLAIN_PHYSIQUE.staminaTicks,
-    atTen: PLAIN_PHYSIQUE.staminaTicks,
-    atTwenty: 3 * PLAIN_PHYSIQUE.staminaTicks,
   },
   // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
   sightRating: {
@@ -75,41 +68,30 @@ export const POWER_PULL_AT_DEFAULT_MUTATION = 0.1;
 /** The Power of a plain Boid, every Rating at 10: the Power the Ratings' prices are scaled to. */
 export const PLAIN_POWER = 100;
 
-/** The lowest and highest Sight shape: 0 sees narrow and far, 1 wide and near. */
-export const SIGHT_SHAPE_BOUNDS = { min: 0, max: 1 } as const;
-
-/** The narrowest and widest Sight cone, in radians. */
-export const SIGHT_CONE_BOUNDS = { min: Math.PI / 6, max: Math.PI * 2 } as const;
-
-/** The shortest and longest Sight range, in World units, whatever the Sight Rating and shape. */
-export const SIGHT_RANGE_BOUNDS = { min: 10, max: 150 } as const;
-
-/** The Sight shape that gives a plain Boid's cone width. */
-export const PLAIN_SIGHT_SHAPE =
-  (PLAIN_PHYSIQUE.sightConeWidthRadians - SIGHT_CONE_BOUNDS.min) /
-  (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
+/**
+ * The Power every Boid is charged for its Stamina, which is the same for all: a fifth of a plain
+ * Boid's, what its Stamina cost when that was a Rating. The four Ratings share the rest, so they
+ * trade off as they did (ADR 0017).
+ */
+export const STAMINA_POWER = PLAIN_POWER / 5;
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out:
- * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
+ * a plain Boid, every Rating at 10 (Power 100).
  */
 export const DEFAULT_SEED: Genome = {
   diet: "herbivore",
   sprintRating: 10,
   size: 4,
   sightRating: 10,
-  sightShape: PLAIN_SIGHT_SHAPE,
   // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
   biteRating: 10,
   // Some Toughness from the start, so that its first units already count against Bites (ADR 0006).
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
   toughnessRating: 10,
-  staminaRating: 10,
-  // The Movement and Drives Traits start near their neutral values, not on them, so every
-  // mechanism is In Play and evolution can move them. Neutral is cruise speed 1, Hunger threshold
-  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them but its Cruise speed.
-  cruiseSpeed: 0.9,
+  // The Drives' Traits start near their neutral value, 0, not on it, so every mechanism is In Play
+  // and evolution can move them. PLAIN_CARNIVORE_SEED inherits them.
   hungerThreshold: 0.1,
   alarmResponse: 0.2,
   confidenceResponse: 0.1,
@@ -124,13 +106,17 @@ export const DEFAULT_SEED: Genome = {
   smallFoodAttitude: 1,
   richFoodAttitude: 1,
   carcassAttitude: 0,
-  // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
-  playerAttitude: -2,
   // Boids start indifferent to Thicket, so evolution discovers whether to seek it out.
   thicketAttitude: 0,
 };
 
-/** The bounds of every Attitude, from chasing hard to fleeing hard. */
+/**
+ * How every Boid responds to the Player it sees, on the Attitudes' scale (ATTITUDE_BOUNDS): it
+ * flees, as Scare mode suggests, as hard as a plain Boid did when this was a Trait (ADR 0017).
+ */
+export const PLAYER_ATTITUDE = -2;
+
+/** The bounds of every Attitude, from fleeing hard to chasing hard. */
 const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The bounds of the Alarm response: 0 ignores Alarm, 2 doubles what it adds to a flight. */
@@ -147,11 +133,8 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   sprintRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
   sightRating: RATING_BOUNDS,
-  sightShape: SIGHT_SHAPE_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
-  staminaRating: RATING_BOUNDS,
-  cruiseSpeed: { min: 0, max: 1 },
   hungerThreshold: { min: 0, max: 1 },
   alarmResponse: ALARM_RESPONSE_BOUNDS,
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
@@ -163,7 +146,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   smallFoodAttitude: ATTITUDE_BOUNDS,
   richFoodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
-  playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
 };
 
@@ -282,7 +264,7 @@ export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.3;
 /**
  * A Mass-1 Boid's gestation time, as a multiple of the ticks it takes to go from the Energy a
  * parent keeps (half its Reproduction Energy) to its Energy Capacity, digesting flat out while
- * cruising at the plain herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
+ * cruising at a herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
  * that rate reaches its capacity before its gestation ends and banks there, and one netting too
  * little to make up the other half of its Reproduction Energy within its gestation never waits on
  * it. The stage 4 retune raised it from 1 so that Energy Capacity binds; at 2 and over, fewer
@@ -458,7 +440,22 @@ export const HEALING_ENERGY_PER_HEALTH = 1;
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 
-/** How many times longer a Stamina pool takes to refill, cruising, than it lasts sprinting: so a deeper pool is slower to fill but never worse. */
+/**
+ * The speed a Boid cruises at, when it isn't sprinting, as a share of its Sprint speed. Moving
+ * costs speed², so a carnivore, which cruises slower, saves Energy for the chase. These are the
+ * speeds the plain herbivore and carnivore started at when Cruise speed was a Trait (ADR 0017).
+ */
+export const CRUISE_SPEED: Readonly<Record<Diet, number>> = { herbivore: 0.9, carnivore: 0.6 };
+
+/**
+ * The ticks of sprinting a full Stamina pool lasts: a second and a half at normal speed, a burst
+ * rather than a run. At three seconds 15 of 17 hunters shed Stamina for its Power, when it was a
+ * Rating, and carnivores died out at 2× Food regrowth in most seeds of Archipelago and Canyons (the
+ * stage 3 retune).
+ */
+export const STAMINA_TICKS = 90;
+
+/** How many times longer a Stamina pool takes to refill, cruising, than it lasts sprinting. */
 export const STAMINA_REFILL_MULTIPLE = 3;
 /** The share of a full pool a Boid whose Stamina ran dry must refill before it sprints again, so it doesn't flicker between the two, and a tired hunter gives up the chase. */
 export const STAMINA_RECOVERED_SHARE = 0.5;
@@ -612,7 +609,6 @@ export const SPECIATION_PAUSE_TICKS = 3600;
 export const DIVERGENCE_WEIGHTS: Partial<Record<TraitName, number>> = {
   size: 4,
   sprintRating: 4,
-  cruiseSpeed: 4,
 };
 
 /** The Species a World starts with when it is given none. */
@@ -700,11 +696,6 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
   diet: "carnivore",
-  // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
-  // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
-  // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
-  // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
-  cruiseSpeed: 0.6,
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,

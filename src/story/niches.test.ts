@@ -21,9 +21,7 @@ function recent(given: Partial<RecentFoodWeb> = {}): RecentFoodWeb {
   };
 }
 
-// A plain Boid's cruise speed and Stamina Rating, which give no movement word.
-const PLAIN_MOVEMENT = { cruiseSpeed: 0.9, staminaRating: 10 };
-const average = { mass: 1, closeness: 0, ...PLAIN_MOVEMENT };
+const average: NicheAverages = { mass: 1, closeness: 0 };
 
 describe("Niches", () => {
   it("a Species that kept nothing has no Niche and no food shares", () => {
@@ -94,86 +92,10 @@ describe("Niches", () => {
     expect(niche?.swallowedShare).toBe(0.15);
   });
 
-  describe("movement words", () => {
-    const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
-    const lone = recent({ killKept: 100, kills: 10 });
-    const pack = recent({ killKept: 100, kills: 10, packKills: 8 });
-    const slow = ambusherCruiseSpeed * 0.6;
-
-    it("movement words go to Species that live on live Boids, and to no others", () => {
-      const ambusher = { ...average, cruiseSpeed: 0.4, staminaRating: 8 };
-      expect(nicheOf(recent({ killKept: 1 }), ambusher)?.label).toBe("ambush hunter");
-      expect(nicheOf(recent({ swallowKept: 1 }), { ...ambusher, mass: 3 })?.label).toBe(
-        "large ambush swallower",
-      );
-      expect(nicheOf(recent({ foodKept: 1 }), ambusher)?.label).toBe("grazer");
-      expect(nicheOf(recent({ carcassKept: 1 }), ambusher)?.label).toBe("scavenger");
-    });
-
-    it("a hunter that cruises slowly and tires quickly is an ambush hunter", () => {
-      const niche = nicheOf(lone, {
-        ...average,
-        mass: 2.5,
-        cruiseSpeed: slow,
-        staminaRating: ambusherStaminaRating - 2,
-      });
-
-      expect(niche?.movement).toBe("ambush");
-      expect(niche?.label).toBe("large ambush hunter");
-    });
-
-    it("a hunter that cruises slowly with a Stamina Rating above a plain Boid's is no ambush hunter", () => {
-      const niche = nicheOf(lone, {
-        ...average,
-        cruiseSpeed: slow,
-        staminaRating: ambusherStaminaRating + 1,
-      });
-
-      expect(niche?.movement).toBeNull();
-      expect(niche?.label).toBe("hunter");
-    });
-
-    it("a hunter cruising at exactly the ambush cut-off is no ambush hunter", () => {
-      const niche = nicheOf(lone, {
-        ...average,
-        cruiseSpeed: ambusherCruiseSpeed,
-        staminaRating: ambusherStaminaRating - 2,
-      });
-
-      expect(niche?.movement).toBeNull();
-    });
-
-    it("a pack hunter with a deep Stamina pool is an endurance pack hunter", () => {
-      const niche = nicheOf(pack, {
-        ...average,
-        closeness: NICHE_RULES.herdingCloseness,
-        staminaRating: enduranceStaminaRating + 2,
-      });
-
-      expect(niche?.movement).toBe("endurance");
-      expect(niche?.label).toBe("herding endurance pack hunter");
-    });
-
-    it("a hunter with a Stamina Rating of exactly the endurance cut-off is no endurance hunter", () => {
-      const niche = nicheOf(lone, { ...average, staminaRating: enduranceStaminaRating });
-
-      expect(niche?.movement).toBeNull();
-    });
-
-    it("a grazer or scavenger with a deep Stamina pool has no movement word", () => {
-      const deep = { ...average, staminaRating: enduranceStaminaRating + 2 };
-
-      expect(nicheOf(recent({ foodKept: 100 }), deep)?.label).toBe("grazer");
-      expect(nicheOf(recent({ carcassKept: 100 }), deep)?.label).toBe("scavenger");
-    });
-  });
-
   describe("near a cut-off", () => {
     const { holdShare, holdPoints, smallMass, largeMass, herdingCloseness, packShare } =
       NICHE_RULES;
-    const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
     const food = recent({ foodKept: 100 });
-    const kills = recent({ killKept: 100, kills: 10 });
 
     // Just inside and just past the margin on each side of a cut-off.
     const upTo = (cutOff: number) => cutOff * (1 + holdShare) * 0.999;
@@ -222,58 +144,6 @@ describe("Niches", () => {
       expect(then(food, {}, { closeness: wellAbove(herdingCloseness) })?.herding).toBe(true);
       expect(then(food, herding, { closeness: downTo(herdingCloseness) })?.herding).toBe(true);
       expect(then(food, herding, { closeness: wellBelow(herdingCloseness) })?.herding).toBe(false);
-    });
-
-    it("a hunter gains or loses the endurance word only when its Stamina Rating is clearly past the cut-off", () => {
-      const cutOff = enduranceStaminaRating;
-      const deep = { staminaRating: cutOff * 1.4 };
-      expect(then(kills, {}, { staminaRating: upTo(cutOff) })?.movement).toBeNull();
-      expect(then(kills, {}, { staminaRating: wellAbove(cutOff) })?.movement).toBe("endurance");
-      expect(then(kills, deep, { staminaRating: downTo(cutOff) })?.movement).toBe("endurance");
-      expect(then(kills, deep, { staminaRating: wellBelow(cutOff) })?.movement).toBeNull();
-    });
-
-    it("a hunter gains the ambush word only when both its averages are clearly past their cut-offs", () => {
-      const cruiseSpeed = wellBelow(ambusherCruiseSpeed);
-      const staminaRating = wellBelow(ambusherStaminaRating);
-      expect(then(kills, {}, { cruiseSpeed, staminaRating })?.movement).toBe("ambush");
-      expect(
-        then(kills, {}, { cruiseSpeed: downTo(ambusherCruiseSpeed), staminaRating })?.movement,
-      ).toBeNull();
-      expect(
-        then(kills, {}, { cruiseSpeed, staminaRating: downTo(ambusherStaminaRating) })?.movement,
-      ).toBeNull();
-    });
-
-    it("a hunter loses the ambush word once either of its averages is clearly past its cut-off", () => {
-      const ambusher = {
-        cruiseSpeed: ambusherCruiseSpeed / 2,
-        staminaRating: ambusherStaminaRating / 2,
-      };
-      const cruiseSpeed = upTo(ambusherCruiseSpeed);
-      const staminaRating = upTo(ambusherStaminaRating);
-      expect(then(kills, ambusher, { cruiseSpeed, staminaRating })?.movement).toBe("ambush");
-      expect(
-        then(kills, ambusher, { cruiseSpeed: wellAbove(ambusherCruiseSpeed), staminaRating })
-          ?.movement,
-      ).toBeNull();
-      expect(
-        then(kills, ambusher, { cruiseSpeed, staminaRating: wellAbove(ambusherStaminaRating) })
-          ?.movement,
-      ).toBeNull();
-    });
-
-    it("a scavenger turned hunter must be clearly past the ambush cut-off to gain the word", () => {
-      const scavenger = nicheOf(recent({ carcassKept: 100 }), average);
-      const hunterAt = (cruiseSpeed: number, staminaRating: number) =>
-        nicheOf(kills, { ...average, cruiseSpeed, staminaRating }, scavenger);
-
-      const justPast = hunterAt(downTo(ambusherCruiseSpeed), downTo(ambusherStaminaRating));
-      expect(justPast?.role).toBe("hunter");
-      expect(justPast?.movement).toBeNull();
-      expect(
-        hunterAt(wellBelow(ambusherCruiseSpeed), wellBelow(ambusherStaminaRating))?.movement,
-      ).toBe("ambush");
     });
 
     it("a role changes only when another food source clearly leads its own", () => {

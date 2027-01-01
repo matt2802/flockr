@@ -1,11 +1,11 @@
-// The six bars that show a Species' build against a plain Boid's, and the words for the ones that
+// The five bars that show a Species' build against a plain Boid's, and the words for the ones that
 // stand out.
 
 import { PLAIN_HERBIVORE_SEED, TRAIT_BOUNDS } from "../core";
 import type { Traits } from "../core";
 
 /** The bars, in the order they are always shown. */
-export const BAR_NAMES = ["speed", "bite", "sight", "stamina", "toughness", "size"] as const;
+export const BAR_NAMES = ["speed", "bite", "sight", "toughness", "size"] as const;
 export type BarName = (typeof BAR_NAMES)[number];
 /** Each bar from 0 to 20, where a plain Boid's is 10. */
 export type Bars = Readonly<Record<BarName, number>>;
@@ -33,7 +33,6 @@ const WORDS: Readonly<Record<BarName, Record<StandoutKind, readonly [string, str
   speed: { strength: ["Fast", "Very fast"], weakness: ["Slow", "Very slow"] },
   bite: { strength: ["Strong bite", "Ferocious bite"], weakness: ["Weak bite", "Feeble bite"] },
   sight: { strength: ["Keen-eyed", "Eagle-eyed"], weakness: ["Short-sighted", "Nearly blind"] },
-  stamina: { strength: ["Enduring", "Tireless"], weakness: ["Tires quickly", "Always tired"] },
   toughness: { strength: ["Tough", "Very tough"], weakness: ["Fragile", "Very fragile"] },
   size: { strength: ["Large", "Huge"], weakness: ["Small", "Tiny"] },
 };
@@ -56,7 +55,6 @@ export function barsOf(traits: Traits): Bars {
     speed: traits.sprintRating,
     bite: traits.biteRating,
     sight: traits.sightRating,
-    stamina: traits.staminaRating,
     toughness: traits.toughnessRating,
     size: sizeBarOf(traits.size),
   };

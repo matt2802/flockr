@@ -98,7 +98,6 @@ describe("the default World", () => {
           toughnessRating: 0,
           sprintRating: ratingOf("sprintRating", 1.2),
           biteRating: 0,
-          sightShape: 1,
           dietAttitude: -4,
         },
       };

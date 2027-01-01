@@ -25,8 +25,8 @@ const roomy = {
   ],
 } as const;
 
-// Moves as Boids did before Movement and Drives, apart from the Hunger threshold a test sets.
-const FULL_SPEED: Partial<Genome> = { cruiseSpeed: 1, alarmResponse: 0, confidenceResponse: 0 };
+// Ignores Alarm and Confidence, so only the Hunger threshold a test sets is at work.
+const UNMOVED: Partial<Genome> = { alarmResponse: 0, confidenceResponse: 0 };
 
 /** The Energy a Boid of `genome` needs to reproduce. */
 function reproductionEnergyOf(genome: Genome): number {
@@ -35,24 +35,26 @@ function reproductionEnergyOf(genome: Genome): number {
 
 /** A carnivore with the Hunger threshold given, that chases the smaller Boids in its Sight. */
 function hunterGenome(hungerThreshold: number): Genome {
-  return { ...PLAIN_CARNIVORE_SEED, ...FULL_SPEED, hungerThreshold, toughnessRating: 0 };
+  return { ...PLAIN_CARNIVORE_SEED, ...UNMOVED, hungerThreshold, toughnessRating: 0 };
 }
 
-/** A Boid that stands still: nothing to chase, and no Stamina for a flight. */
+/** A Boid that all but stands still, with nothing to chase. */
 const PREY_GENOME: Genome = {
   ...PLAIN_HERBIVORE_SEED,
-  ...FULL_SPEED,
+  ...UNMOVED,
   size: 2,
   sprintRating: 0,
-  cruiseSpeed: 0,
   toughnessRating: 0,
 };
+
+// How far ahead of the hunter its Prey starts: inside a plain carnivore's Sight.
+const PREY_GAP = 40;
 
 /** A hunter at (300, 500) with `energyShare` of its reproduction Energy, and Prey `gap` ahead of it. */
 function huntFrom(
   genome: Genome,
   energyShare: number,
-  gap = 60,
+  gap = PREY_GAP,
 ): { hunter: BoidPlacement; prey: BoidPlacement } {
   return {
     hunter: {
@@ -88,7 +90,7 @@ function chase(genome: Genome, energyShare: number, ticks = 30) {
 
 describe("Hunger", () => {
   it("counts the Energy in the Gut: 0 at the Energy Reproduction needs, 1 with both empty", () => {
-    const genome: Genome = { ...PLAIN_HERBIVORE_SEED, ...FULL_SPEED, toughnessRating: 0 };
+    const genome: Genome = { ...PLAIN_HERBIVORE_SEED, ...UNMOVED, toughnessRating: 0 };
     const world = createWorld({
       ...roomy,
       foodPatches: [{ x: 500, y: 500, radius: 0.01 }],
@@ -119,7 +121,7 @@ describe("Hunger", () => {
     const fed = chase(genome, 0.99);
     const hungry = chase(genome, 0.2);
 
-    expect(300 + 60 - hungry.x).toBeLessThan(300 + 60 - fed.x);
+    expect(300 + PREY_GAP - hungry.x).toBeLessThan(300 + PREY_GAP - fed.x);
     expect(hungry.sprinted).toBe(true);
     expect(fed.sprinted).toBe(false);
   });
@@ -137,7 +139,7 @@ describe("Hunger", () => {
   it("a fed grazer standing on Food keeps eating", () => {
     const genome: Genome = {
       ...PLAIN_HERBIVORE_SEED,
-      ...FULL_SPEED,
+      ...UNMOVED,
       hungerThreshold: 0.9,
       toughnessRating: 0,
     };
@@ -172,7 +174,7 @@ describe("Hunger", () => {
     function flight(energyShare: number) {
       const genome: Genome = {
         ...PLAIN_HERBIVORE_SEED,
-        ...FULL_SPEED,
+        ...UNMOVED,
         hungerThreshold: 0.9,
         dietAttitude: -2,
         toughnessRating: 0,
@@ -182,7 +184,7 @@ describe("Hunger", () => {
         y: 500,
         headingRadians: EAST,
         speciesId: HUNTERS,
-        genome: { ...hunterGenome(0), sprintRating: 0, cruiseSpeed: 0 },
+        genome: { ...hunterGenome(0), sprintRating: 0 },
       };
       const grazer: BoidPlacement = {
         x: 500,

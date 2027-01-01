@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties } from "react";
 import {
   ATTITUDES_HELD_AT_ZERO,
   physiqueOf,
+  SIGHT_CONE_RADIANS,
   TRAIT_NAMES,
   type SpeciesSnapshot,
   type TraitName,
@@ -52,7 +53,7 @@ function formatSpeed(speed: number): string {
   return `${(speed * TICKS_PER_SECOND).toFixed(0)} u/s`;
 }
 
-type Section = "Physical" | "Movement and Drives" | "Flocking" | "Attitudes";
+type Section = "Physical" | "Drives" | "Flocking" | "Attitudes";
 
 /**
  * How the Species Card's Advanced part names and shows each Trait, converting the core's World
@@ -87,20 +88,9 @@ const TRAIT_DISPLAY: {
     label: "Sight",
     format: formatRating,
     formatSpread: formatRatingSpread,
-    describe: (traits) => {
-      const { sightRange, sightConeWidthRadians } = physiqueOf(traits);
-      return (
-        `Sight Rating: the area Sight covers, ${sightRange.toFixed(0)} u out across a ` +
-        `${radiansToDegrees(sightConeWidthRadians).toFixed(0)}° cone at this Sight shape`
-      );
-    },
-  },
-  sightShape: {
-    section: "Physical",
-    label: "Sight shape",
-    format: (value) => value.toFixed(2),
-    describe: () =>
-      "How Sight's area splits between range and cone: 0 sees narrow and far, 1 wide and near",
+    describe: (traits) =>
+      `Sight Rating: sees ${physiqueOf(traits).sightRange.toFixed(0)} u out across a ` +
+      `${radiansToDegrees(SIGHT_CONE_RADIANS).toFixed(0)}° cone`,
   },
   biteRating: {
     section: "Physical",
@@ -120,24 +110,8 @@ const TRAIT_DISPLAY: {
       `Toughness Rating: Toughness ${physiqueOf(traits).toughness.toFixed(2)}, which cuts ` +
       "every Bite and adds Mass",
   },
-  staminaRating: {
-    section: "Physical",
-    label: "Stamina",
-    format: formatRating,
-    formatSpread: formatRatingSpread,
-    describe: (traits) =>
-      `Stamina Rating: a full pool lasts ${(physiqueOf(traits).staminaTicks / TICKS_PER_SECOND).toFixed(1)} s of sprinting`,
-  },
-  cruiseSpeed: {
-    section: "Movement and Drives",
-    label: "Cruise speed",
-    format: formatPercent,
-    formatSpread: formatPercent,
-    describe: (traits) =>
-      `Cruise speed: ${formatSpeed(physiqueOf(traits).sprintSpeed * traits.cruiseSpeed)} when it is not sprinting, as a share of its sprint speed`,
-  },
   hungerThreshold: {
-    section: "Movement and Drives",
+    section: "Drives",
     label: "Hunger threshold",
     format: formatPercent,
     formatSpread: formatPercent,
@@ -145,14 +119,14 @@ const TRAIT_DISPLAY: {
       "How hungry it must be before it goes looking for Food, Carcasses or prey; at 0 it never stops looking",
   },
   alarmResponse: {
-    section: "Movement and Drives",
+    section: "Drives",
     label: "Alarm response",
     format: (value) => value.toFixed(2),
     describe: () =>
       "How much Alarm strengthens its flight from Boids and makes it sprint; 0 ignores Alarm",
   },
   confidenceResponse: {
-    section: "Movement and Drives",
+    section: "Drives",
     label: "Confidence response",
     format: (value) => value.toFixed(2),
     describe: () =>
@@ -203,12 +177,6 @@ const TRAIT_DISPLAY: {
   carcassAttitude: {
     section: "Attitudes",
     label: "Carcasses",
-    format: formatAttitude,
-    formatSpread: formatAttitudeSpread,
-  },
-  playerAttitude: {
-    section: "Attitudes",
-    label: "Player",
     format: formatAttitude,
     formatSpread: formatAttitudeSpread,
   },

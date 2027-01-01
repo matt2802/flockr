@@ -88,10 +88,6 @@ export interface EndingAverages {
   readonly thicketAttitude: number;
   /** Its average Power. */
   readonly power: number;
-  /** Its average Cruise speed, as a share of its Sprint speed. */
-  readonly cruiseSpeed: number;
-  /** Its average Stamina Rating, from 0 to 20. */
-  readonly staminaRating: number;
 }
 
 /** A Species founded by Speciation during a run, and how many Boids it had a while later. */
@@ -399,8 +395,6 @@ export interface SuccessReport {
   readonly sizeSplits: Condition;
   /** Reported only: Speciations a run, the founding groups, and the share of judged foundings alive later. */
   readonly foundings: Condition;
-  /** Reported only: the ambush and endurance Species, by their Niche labels. */
-  readonly movement: Condition;
   /** Reported only: the deepest fall in each World's Boid count, judged over every rate. */
   readonly deepestFall: Condition;
   /** Reported only: how much of their Energy carnivore Species get from their largest food source. */
@@ -507,7 +501,6 @@ export function judgeSuccessCriteria(
     sizeEndings: sizeEndingsCondition,
     sizeSplits,
     foundings: judgeFoundings(atDefault, defaultRate),
-    movement: judgeMovement(atDefault, defaultRate),
     deepestFall: judgeDeepestFall(runs, defaultRate),
     specialism: judgeSpecialism(atDefault, defaultRate),
     starvation: judgeShare(
@@ -730,29 +723,6 @@ function judgeFoundings(atDefault: readonly BarRun[], defaultRate: number): Cond
       ? "none judged, every founding too late in the run"
       : `${alive} of ${judged.length} alive ${minutes} minutes later (${Math.round((100 * alive) / judged.length)}%)`;
   return { label, verdict: "reported", finding: `${perRun}; ${groupLine}; ${aliveLine}` };
-}
-
-/** The ambush and endurance Species living at the end of the runs at the default rate. */
-function judgeMovement(atDefault: readonly BarRun[], defaultRate: number): Condition {
-  const label = `ambush and endurance Species, at ${defaultRate}×`;
-  if (atDefault.length === 0) return notCheckedAtDefault(label);
-  const seeds = atDefault.flatMap((run) => {
-    const moving = nichesAtEnd(run.species).filter(({ niche }) => niche.movement !== null);
-    return moving.length === 0 ? [] : [{ seed: run.seed, moving }];
-  });
-  const all = seeds.flatMap(({ moving }) => moving);
-  const count = (movement: Niche["movement"]): number =>
-    all.filter(({ niche }) => niche.movement === movement).length;
-  const counts =
-    `${count("ambush")} ambush and ${count("endurance")} endurance Species, ` +
-    `${all.length} in all, in ${seeds.length} of ${atDefault.length} seeds`;
-  const named = seeds
-    .map(
-      ({ seed, moving }) =>
-        `seed ${seed} ${moving.map(({ name, niche }) => `${name} (${niche.label})`).join(", ")}`,
-    )
-    .join("; ");
-  return { label, verdict: "reported", finding: named ? `${counts}: ${named}` : counts };
 }
 
 /** The distinct Niche labels, sorted. */

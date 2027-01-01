@@ -26,24 +26,23 @@ const roomy = {
   ],
 } as const;
 
-// Moves as Boids did before Movement and Drives, apart from the Alarm response a test sets.
-const NEUTRAL: Partial<Genome> = { cruiseSpeed: 1, hungerThreshold: 0, confidenceResponse: 0 };
+// Chases at any Hunger and ignores Confidence, so only the Alarm response a test sets is at work.
+const NEUTRAL: Partial<Genome> = { hungerThreshold: 0, confidenceResponse: 0 };
 
 /** A herbivore with the Alarm response given, that keeps to its own line rather than flocking. */
 function herbivore(alarmResponse: number, extra: Partial<Genome> = {}): Genome {
   return { ...PLAIN_HERBIVORE_SEED, ...NEUTRAL, herding: 0, alarmResponse, ...extra };
 }
 
-/** A herbivore that stands still and ignores Alarm: the Boid the hunter Bites. */
-const VICTIM: Genome = herbivore(0, { sprintRating: 0, cruiseSpeed: 0 });
+/** A herbivore that all but stands still and ignores Alarm: the Boid the hunter Bites. */
+const VICTIM: Genome = herbivore(0, { sprintRating: 0 });
 
-/** A carnivore that stands still and Bites whatever about its size it touches. */
+/** A carnivore that all but stands still and Bites whatever about its size it touches. */
 const HUNTER: Genome = {
   ...PLAIN_CARNIVORE_SEED,
   ...NEUTRAL,
   alarmResponse: 0,
   sprintRating: 0,
-  cruiseSpeed: 0,
 };
 
 /** The victim at (x, y) and the hunter touching it on its east side, which Bites it on tick 1. */

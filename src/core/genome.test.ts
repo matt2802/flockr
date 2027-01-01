@@ -6,6 +6,7 @@ import {
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
+  SIGHT_CONE_RADIANS,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
@@ -48,6 +49,10 @@ function turnFrom(seed: Partial<Genome>, other: BoidPlacement): number {
 }
 
 describe("Genome", () => {
+  it("has seventeen Traits: sixteen, and the Hunger threshold", () => {
+    expect(TRAIT_NAMES).toHaveLength(17);
+  });
+
   it("is carried by every Boid, and with no Mutation a Spawned Boid's is its Species' Seed", () => {
     const world = createWorld({
       ...unvaried,
@@ -86,25 +91,21 @@ describe("Genome", () => {
     // 60 units ahead and a little to the side, heading the same way: only cohesion can turn it.
     const distant = { x: 260, y: 210, headingRadians: 0 };
 
-    expect(turnFrom(sightOf(40, Math.PI / 2), distant)).toBe(0);
-    expect(turnFrom(sightOf(80, Math.PI / 2), distant)).not.toBe(0);
-
-    // Far beyond the default Sight range, so well beyond the Boids next to it.
-    const farAway = { x: 340, y: 210, headingRadians: 0 };
-    expect(turnFrom(sightOf(150, Math.PI / 6), farAway)).not.toBe(0);
+    expect(turnFrom(sightOf(40), distant)).toBe(0);
+    expect(turnFrom(sightOf(70), distant)).not.toBe(0);
   });
 
-  it("lets a Boid with a wider Sight cone notice a flockmate further round to its side", () => {
-    // 30 units away, 80 degrees off the Boid's heading.
-    const angle = (80 * Math.PI) / 180;
-    const beside = {
-      x: 200 + 30 * Math.cos(angle),
-      y: 200 + 30 * Math.sin(angle),
+  it("lets every Boid see the same cone ahead of it, whatever its Sight Rating", () => {
+    /** A flockmate 24 units away, `radians` off the Boid's heading. */
+    const atAngle = (radians: number) => ({
+      x: 200 + 24 * Math.cos(radians),
+      y: 200 + 24 * Math.sin(radians),
       headingRadians: 0,
-    };
-
-    expect(turnFrom(sightOf(45, Math.PI / 2), beside)).toBe(0);
-    expect(turnFrom(sightOf(45, (Math.PI * 5) / 3), beside)).not.toBe(0);
+    });
+    for (const sight of [sightOf(30), sightOf(70)]) {
+      expect(turnFrom(sight, atAngle(SIGHT_CONE_RADIANS / 2 - 0.05))).not.toBe(0);
+      expect(turnFrom(sight, atAngle(SIGHT_CONE_RADIANS / 2 + 0.05))).toBe(0);
+    }
   });
 
   it("sets whether a Boid herds with, ignores or avoids its Species", () => {
@@ -119,57 +120,18 @@ describe("Genome", () => {
     expect(turnFrom({ herding: -1 }, veering)).toBeGreaterThan(0);
   });
 
-  it("trades Sight range off against cone width at the same Sight Rating", () => {
-    const sightFrom = (sightShape: number) => {
-      const boid = createWorld({
-        ...unvaried,
-        boids: [{ x: 200, y: 200, headingRadians: 0, genome: { sightRating: 10, sightShape } }],
-      }).snapshot().boids[0];
-      if (!boid) throw new Error("no Boid");
-      return boid;
-    };
-    const narrow = sightFrom(0.2);
-    const wide = sightFrom(0.8);
-
-    // The same area of Sight, spread far and narrow or near and wide.
-    expect(wide.sightRange).toBeLessThan(narrow.sightRange);
-    expect(wide.sightConeWidthRadians).toBeGreaterThan(narrow.sightConeWidthRadians);
-    const areaOf = ({ sightRange, sightConeWidthRadians }: typeof narrow) =>
-      (sightRange * sightRange * sightConeWidthRadians) / 2;
-    expect(areaOf(wide)).toBeCloseTo(areaOf(narrow), 6);
-
-    // A flockmate ahead, between the two ranges, is noticed only by the narrow-eyed Boid.
-    const between = (narrow.sightRange + wide.sightRange) / 2;
-    const ahead = { x: 200 + between, y: 205, headingRadians: 0 };
-    expect(turnFrom(narrow.genome, ahead)).not.toBe(0);
-    expect(turnFrom(wide.genome, ahead)).toBe(0);
-  });
-
-  it("clamps a Sight Rating and Sight shape out of bounds, and Sight with them", () => {
-    const boidWith = (genome: Partial<Genome>) =>
+  it("clamps a Sight Rating out of bounds, and the Sight range with it", () => {
+    const world = (sightRating: number) =>
       createWorld({
-        ...roomy,
-        species: [{ name: "Blue", colour: "#7fd4ff", seed: genome }],
-      }).snapshot().species[0]?.seed;
-    const farAndNarrow = boidWith({ sightRating: 30, sightShape: -1 });
-    const nearAndWide = boidWith({ sightRating: -5, sightShape: 3 });
+        ...unvaried,
+        species: [{ name: "Blue", colour: "#7fd4ff", seed: { sightRating } }],
+        boids: [{ x: 200, y: 200, headingRadians: 0 }],
+      }).snapshot();
 
-    expect(farAndNarrow).toMatchObject({ sightRating: 20, sightShape: 0 });
-    expect(nearAndWide).toMatchObject({ sightRating: 0, sightShape: 1 });
-
-    const world = createWorld({
-      ...roomy,
-      boids: [
-        { x: 100, y: 100, headingRadians: 0, genome: { sightRating: 30, sightShape: -1 } },
-        { x: 300, y: 300, headingRadians: 0, genome: { sightRating: -5, sightShape: 3 } },
-      ],
-    });
-    for (const boid of world.snapshot().boids) {
-      expect(boid.sightRange).toBeGreaterThanOrEqual(10);
-      expect(boid.sightRange).toBeLessThanOrEqual(150);
-      expect(boid.sightConeWidthRadians).toBeGreaterThanOrEqual(Math.PI / 6);
-      expect(boid.sightConeWidthRadians).toBeLessThanOrEqual(Math.PI * 2);
-    }
+    expect(world(30).species[0]?.seed.sightRating).toBe(20);
+    expect(world(-5).species[0]?.seed.sightRating).toBe(0);
+    expect(world(30).boids[0]?.sightRange).toBe(world(20).boids[0]?.sightRange);
+    expect(world(-5).boids[0]?.sightRange).toBe(world(0).boids[0]?.sightRange);
   });
 
   it("keeps every Trait of a Seed within bounds a Boid can live with", () => {
@@ -179,14 +141,14 @@ describe("Genome", () => {
         {
           name: "Blue",
           colour: "#7fd4ff",
-          seed: { sprintRating: -2, size: 0, sightShape: 20, herding: NaN },
+          seed: { sprintRating: -2, size: 0, sightRating: 50, herding: NaN },
         },
       ],
     }).snapshot().species[0]?.seed;
 
     expect(seed?.sprintRating).toBeGreaterThanOrEqual(0);
     expect(seed?.size).toBeGreaterThan(0);
-    expect(seed?.sightShape).toBeLessThanOrEqual(1);
+    expect(seed?.sightRating).toBeLessThanOrEqual(20);
     expect(Number.isFinite(seed?.herding)).toBe(true);
   });
 });
@@ -288,11 +250,9 @@ describe("Species statistics", () => {
   });
 });
 
-describe("the Movement and Drives Traits", () => {
-  it("starts a Plain Seed near the neutral value of each new Trait, never on it, the carnivore's Cruise speed slowed but not an ambusher's", () => {
+describe("the Drives' Traits", () => {
+  it("starts a Plain Seed near the neutral value of each Drive's Trait, never on it", () => {
     for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
-      expect(seed.cruiseSpeed).toBeGreaterThan(0);
-      expect(seed.cruiseSpeed).toBeLessThan(1);
       expect(seed.hungerThreshold).toBeGreaterThan(0);
       expect(seed.hungerThreshold).toBeLessThan(0.25);
       expect(seed.alarmResponse).toBeGreaterThan(0);
@@ -300,12 +260,6 @@ describe("the Movement and Drives Traits", () => {
       expect(seed.confidenceResponse).toBeGreaterThan(0);
       expect(seed.confidenceResponse).toBeLessThan(0.25);
     }
-    // The herbivore cruises near its sprint. The stage 3 retune slowed the plain carnivore's cruise,
-    // so that a slow-cruising hunter is in reach of selection, but not below the story module's
-    // ambusher cut-off of 0.5: no Species starts out an ambusher.
-    expect(PLAIN_HERBIVORE_SEED.cruiseSpeed).toBeGreaterThan(0.75);
-    expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeLessThan(PLAIN_HERBIVORE_SEED.cruiseSpeed);
-    expect(PLAIN_CARNIVORE_SEED.cruiseSpeed).toBeGreaterThanOrEqual(0.5);
   });
 });
 
@@ -316,11 +270,8 @@ describe("Starting Spread", () => {
     sprintRating: 12,
     size: 6,
     sightRating: 8,
-    sightShape: 0.5,
     biteRating: 12,
     toughnessRating: 8,
-    staminaRating: 8,
-    cruiseSpeed: 0.5,
     hungerThreshold: 0.5,
     alarmResponse: 1,
     confidenceResponse: 0.5,
@@ -333,7 +284,6 @@ describe("Starting Spread", () => {
     smallFoodAttitude: 1,
     richFoodAttitude: 1,
     carcassAttitude: 0,
-    playerAttitude: -2,
     thicketAttitude: 0,
   };
   const many = 300;

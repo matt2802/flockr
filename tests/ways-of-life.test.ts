@@ -35,7 +35,6 @@ const niche = (parts: Partial<Niche>): Niche => ({
   size: null,
   herding: false,
   closeness: 0,
-  movement: null,
   swallowedShare: 0,
   label: "",
   ...parts,

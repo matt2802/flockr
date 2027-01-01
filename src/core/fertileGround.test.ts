@@ -206,12 +206,13 @@ describe("Fertile Ground", () => {
 
   it("disappears once its Energy has all been grown and eaten", () => {
     // A small Carcass, so that one grazer, Spawned where it lay once its Fertile Ground has grown
-    // all it holds, can eat all of it: slow and seeing all round, so it finds every crumb.
+    // all it holds, can eat all of it: slow, so it turns tightly enough to
+    // find every crumb.
     const grazer: Partial<Genome> = {
       smallFoodAttitude: 3,
       richFoodAttitude: 3,
       sprintRating: 0,
-      ...sightOf(40, 2 * Math.PI),
+      ...sightOf(40),
     };
     const world = createWorld({
       ...bare,

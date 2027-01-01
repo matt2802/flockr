@@ -1,23 +1,22 @@
 // Headless balance harness for Landscapes (#17, #68). It runs the World a Landscape lays out from
 // each Random Seed through the core's public interface for a number of ticks, across several Random
-// Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of its chosen Traits
-// (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
-// its bound, how many Speciations happened (each founded Species with the Boids it was founded
-// with and its population two minutes later), and one activity measure per mechanism (from the
-// World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
-// flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, the gate,
-// printing PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
-// and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
-// their surviving Species ended with, and each living Species' Niche with the shares of what it kept
-// that it swallowed. Beside the bar it reports the rest of the success criteria, among them
-// Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
-// Species, the swallower Species, how many Species ended in each role, and the pairs of
-// Species that share a label though their bars are far apart, carnivores' largest food share,
-// starvation's share of Deaths and pack kills' share of kills. Niches come from the story module's
-// tracker, which the UI reads too, so both share one set of rules. They take their readings at
-// different ticks, so a Species near a cut-off can occasionally be labelled differently by each.
-// It exits non-zero when the bar fails.
+// Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of
+// its chosen Traits (average ± Spread at every checkpoint), a flag for any Trait whose average is
+// running away to its bound, how many Speciations happened (each founded Species with the Boids it
+// was founded with and its population two minutes later), and one activity measure per mechanism
+// (from the World's Tallies and from snapshots sampled every --sample ticks), with a flag beside
+// the runaway flags for any mechanism whose activity stays near zero in every run, so that "every
+// mechanism is in play" is checked, not assumed. Last it judges the Landscape against the Balance
+// Bar, the gate, printing PASS or FAIL for each condition, and reports how each seed ended: which
+// Species Families survived, and the Diet and the average sprint Rating, Mass, Thicket Attitude and
+// Power each of their surviving Species ended with, and each living Species' Niche with the shares
+// of what it kept that it swallowed. Beside the bar it reports the rest of the success criteria,
+// among them Power, Runaway Traits, the foundings, the seeds split by size, the swallower Species,
+// how many Species ended in each role, and the pairs of Species that share a label though their
+// bars are far apart, carnivores' largest food share, starvation's share of Deaths and pack kills'
+// share of kills. Niches come from the story module's tracker, which the UI reads too, so both
+// share one set of rules. They take their readings at different ticks, so a Species near a cut-off
+// can occasionally be labelled differently by each. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -176,8 +175,6 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
     "biteRating",
     "toughnessRating",
     "sprintRating",
-    "cruiseSpeed",
-    "staminaRating",
     "size",
     "thicketAttitude",
   ],
@@ -306,8 +303,6 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
                 diet: seed.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
                 power: averages.power,
-                cruiseSpeed: averageTraits.cruiseSpeed,
-                staminaRating: averageTraits.staminaRating,
               },
         // An Extinct Species keeps its last story, but ended the run in no Niche.
         niche: population > 0 ? (stories.get(id)?.niche ?? null) : null,
@@ -600,7 +595,6 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.sizeEndings);
   line(success.sizeSplits);
   line(success.foundings);
-  line(success.movement);
   line(success.deepestFall);
   line(success.specialism);
   line(success.starvation);
@@ -616,8 +610,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
-    `How each seed ended at Food regrowth ${rate}×, average sprint Rating / Mass / Diet / Thicket Attitude / Power` +
-      " / Cruise speed / Stamina Rating",
+    `How each seed ended at Food regrowth ${rate}×, average sprint Rating / Mass / Diet / Thicket Attitude / Power`,
   );
   for (const run of runs) {
     const endings = familyEndings(run.species);
@@ -628,13 +621,11 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { sprintRating, mass, diet, thicketAttitude, power, cruiseSpeed, staminaRating } =
-          averages;
+        const { sprintRating, mass, diet, thicketAttitude, power } = averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
             `${formatValue(sprintRating)} / ${formatValue(mass)} / ${diet}` +
-            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}` +
-            ` / ${formatValue(cruiseSpeed)} / ${formatValue(staminaRating)}`,
+            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}`,
         );
       }
     }

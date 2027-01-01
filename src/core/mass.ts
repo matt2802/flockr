@@ -2,6 +2,7 @@ import type { Genome } from "./genome";
 import { physiqueOf, type RatingName } from "./ratings";
 import {
   CARCASS_ENERGY_PER_MASS,
+  CRUISE_SPEED,
   DEFAULT_ENVIRONMENT,
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
@@ -103,13 +104,13 @@ export function upkeepEnergyPerTickOf(
 
 /**
  * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness Mass, at a plain Boid's
- * Power and Sprint speed, moving at the default movement cost. It is worked out at the Sprint speed,
- * though a plain Boid cruises a little slower, so the foraging rates stay anchored where they were
- * before Boids cruised. The foraging rates below are scaled from it (ADR 0005), so Digestion,
- * Mouthfuls, the Gut and Food richness follow Upkeep however living and moving costs are tuned, and
- * stay put when Power's share of living is. It is worked out by the
- * same Upkeep law the World charges, so it can't differ from what such a Boid pays. A default
- * Seed's own Boid, with its Toughness, is a little heavier.
+ * Power and Sprint speed, moving at the default movement cost. It is worked out at the Sprint
+ * speed, though a plain Boid cruises a little slower, so the foraging rates stay anchored where
+ * they were before Boids cruised. The foraging rates below are scaled from it (ADR 0005), so
+ * Digestion, Mouthfuls, the Gut and Food richness follow Upkeep however living and moving costs are
+ * tuned, and stay put when Power's share of living is. It is worked out by the same Upkeep law the
+ * World charges, so it can't differ from what such a Boid pays. A default Seed's own Boid, with its
+ * Toughness, is a little heavier.
  */
 const MASS_1_UPKEEP = (() => {
   const mass = massOf(DEFAULT_SEED.size, 0);
@@ -160,8 +161,8 @@ export function energyCapacityOf(mass: number): number {
 /**
  * The spec's GESTATION_TICKS: a Mass-1 Boid's gestation time, GESTATION_PER_CAPACITY_FILL times the
  * ticks it takes to go from the half of its Reproduction Energy a parent keeps to its Energy
- * Capacity, digesting flat out while it cruises. It cruises at the plain herbivore's Cruise speed
- * with a plain Boid's Power, at the default movement cost, and pays its Upkeep by the same law the
+ * Capacity, digesting flat out while it cruises. It cruises at a herbivore's Cruise speed with
+ * a plain Boid's Power, at the default movement cost, and pays its Upkeep by the same law the
  * World charges, so the design ratio holds however living, moving and Digestion are tuned.
  */
 const GESTATION_TICKS = (() => {
@@ -169,7 +170,7 @@ const GESTATION_TICKS = (() => {
   const cruisingUpkeep = upkeepEnergyPerTickOf(
     livingEnergyPerTickOf(mass, PLAIN_POWER),
     mass,
-    DEFAULT_SEED.cruiseSpeed * PLAIN_PHYSIQUE.sprintSpeed,
+    CRUISE_SPEED.herbivore * PLAIN_PHYSIQUE.sprintSpeed,
     DEFAULT_ENVIRONMENT.movementCost,
   );
   const energyToFill =
@@ -373,20 +374,19 @@ export interface MassLaws {
 
 /**
  * Everything Mass sets for a Boid with `genome`, worked out by the same laws the core runs, so it
- * can't disagree with a Boid in a World. It needs only the Traits those laws read: size, the
- * Ratings and Sight shape its Toughness and Sprint speed come from, and its Cruise speed.
+ * can't disagree with a Boid in a World. It needs only what those laws read: size, the Ratings its
+ * Toughness and Sprint speed come from, and the Diet that sets its Cruise speed.
  */
-export function massLawsOf(
-  genome: Pick<Genome, "size" | RatingName | "sightShape" | "cruiseSpeed">,
-): MassLaws {
+export function massLawsOf(genome: Pick<Genome, "size" | "diet" | RatingName>): MassLaws {
   const { sprintSpeed, toughness } = physiqueOf(genome);
   const mass = massOf(genome.size, toughness);
+  const cruisingSpeed = CRUISE_SPEED[genome.diet] * sprintSpeed;
   const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
     mass,
     maxTurnRadiansPerTick,
-    cruiseMaxTurnRadiansPerTick: maxTurnRadiansPerTickOf(genome.cruiseSpeed * sprintSpeed, mass),
+    cruiseMaxTurnRadiansPerTick: maxTurnRadiansPerTickOf(cruisingSpeed, mass),
     // Each tick the Boid turns, then moves its Sprint speed in a straight line: a chord of the
     // circle that subtends the turn.
     turningCircleRadius: sprintSpeed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),

@@ -319,7 +319,7 @@ describe("Eating Time and hunting", () => {
         ],
         foodPatches,
         boids: [
-          // A default herbivore, half as fast again as its hunter.
+          // A default herbivore, which cruises faster than its hunter sprints.
           { x: 300, y: 500, headingRadians: EAST, speciesId: GRAZERS },
           {
             x: 260,
@@ -328,11 +328,11 @@ describe("Eating Time and hunting", () => {
             speciesId: HUNTERS,
             // Chases what is smaller than itself, seeing far ahead.
             genome: {
-              sprintRating: ratingOf("sprintRating", 1),
+              sprintRating: ratingOf("sprintRating", 1.2),
               size: 5,
               diet: "carnivore",
               smallerAttitude: 5,
-              ...sightOf(100, Math.PI / 2),
+              ...sightOf(70),
             },
           },
         ],

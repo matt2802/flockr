@@ -42,7 +42,7 @@ export interface WayDesign {
 /** The Worlds a way's `needed` is counted out of: 5 Landscapes × 5 Random Seeds. */
 const WORLDS = 25;
 
-/** The Ratings a design sets; its Stamina Rating stays a plain Boid's. */
+/** The Ratings a design sets. */
 function ratings(
   sprintRating: number,
   sightRating: number,

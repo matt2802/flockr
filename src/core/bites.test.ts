@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorld,
+  CRUISE_SPEED,
   massLawsOf,
   physiqueOf,
   PLAIN_CARNIVORE_SEED,
@@ -104,16 +105,16 @@ function woundsOver(boids: readonly BoidPlacement[], ticks = 5): number[] {
 /**
  * Energy each Boid gained over `ticks` ticks from being beside the others, in placement order
  * (negative for Energy it lost), counting what is still in its Gut: against a run with the same
- * Boids spread far apart, which spends the same on living and moving because that charge never
- * depends on where a Boid goes, as long as it moves at the same speed in both: a Boid that sprints
- * beside the others and cruises apart from them spends more beside them.
+ * Boids spread far apart. Living costs the same in both, and moving is free, because a Boid that
+ * sprints beside the others and cruises apart from them would spend more on moving beside them.
  */
 function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
   const energies = (conditions: InitialConditions) =>
     boidsAfter(conditions, ticks).map((boid) => boid.energy + boid.gut);
-  const together = energies({ ...roomy, boids });
+  const freeToMove = { ...roomy, environment: { movementCost: 0 } };
+  const together = energies({ ...freeToMove, boids });
   const apart = energies({
-    ...roomy,
+    ...freeToMove,
     boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i, y: 100 })),
   });
   return together.map((energy, i) => energy - (apart[i] ?? NaN));
@@ -121,14 +122,11 @@ function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
 
 describe("Bites", () => {
   it("a Boid that chases a Boid it touches Bites it, taking Health and moving no Energy", () => {
-    // Both cruise at their full Sprint speed, as every Boid moved before cruising, so the biter
-    // spends as much on moving apart, cruising, as beside its prey, sprinting after it.
     const boids = [
-      placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1, hungerThreshold: 0 }),
+      placed(PREY, 500, 500, { ...HARMLESS, hungerThreshold: 0 }),
       placed(BITER, 494, 500, {
         ...HUNTER,
         ...bite(1),
-        cruiseSpeed: 1,
         hungerThreshold: 0,
       }),
     ];
@@ -237,9 +235,15 @@ describe("Bites", () => {
   });
 
   it("several biters overwhelm a tough Boid that a single biter cannot kill", () => {
-    // Tough and big, so it heals faster than a lone weak Bite wounds it.
-    const fortress = { ...HARMLESS, ...toughness(5), size: 6 };
-    const hunter = { ...PACK, ...bite(0.5) };
+    // Tough and big, so it heals faster than a lone weak Bite wounds it, and too slow to get away.
+    const fortress = { ...HARMLESS, ...SLOW, ...toughness(5), size: 6 };
+    // Each cruises as fast as the prey does, so it stays with it once its Stamina runs dry.
+    const preyCruise =
+      CRUISE_SPEED.herbivore * physiqueOf({ ...PLAIN_HERBIVORE_SEED, ...SLOW }).sprintSpeed;
+    const keepingUp = {
+      sprintRating: ratingOf("sprintRating", preyCruise / CRUISE_SPEED.carnivore),
+    };
+    const hunter = { ...PACK, ...bite(0.5), ...keepingUp };
     const survivorsOf = (biters: number) => {
       const world = createWorld({
         ...roomy,

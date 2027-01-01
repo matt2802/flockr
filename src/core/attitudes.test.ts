@@ -213,7 +213,6 @@ describe("Attitude Traits", () => {
         smallFoodAttitude: 2,
         richFoodAttitude: 2,
         carcassAttitude: 1.5,
-        playerAttitude: 1,
         thicketAttitude: -0.5,
       };
       // Left out: the Attitudes its Diet has no use for, held at 0 whatever its Seed says.

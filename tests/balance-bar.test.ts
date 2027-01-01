@@ -18,7 +18,7 @@ import {
 } from "../scripts/balanceBar";
 import { createWorld, landscapeConditions, type Diet } from "../src/core";
 import { landscape } from "./seamHelpers";
-import type { Bars, Niche, NicheMovement, NicheRole } from "../src/story";
+import type { Bars, Niche, NicheRole } from "../src/story";
 import type { Runaway } from "../scripts/runaways";
 
 // The default Environment's Food regrowth rate, which the bar's conditions are judged at.
@@ -29,11 +29,9 @@ const AVERAGES: EndingAverages = {
   diet: "herbivore",
   thicketAttitude: 0,
   power: 100,
-  cruiseSpeed: 0.9,
-  staminaRating: 10,
 };
 /** A plain Boid's bars. */
-const PLAIN_BARS: Bars = { speed: 10, bite: 10, sight: 10, stamina: 10, toughness: 10, size: 10 };
+const PLAIN_BARS: Bars = { speed: 10, bite: 10, sight: 10, toughness: 10, size: 10 };
 
 /** A Species created with the World, alive with `population` Boids. */
 function created(id: number, name: string, population: number): SpeciesEnding {
@@ -83,16 +81,15 @@ function run(
   };
 }
 
-/** A Niche of no size word that doesn't herd, labelled as the story module labels it. */
-function nicheAs(role: NicheRole, movement: NicheMovement | null = null): Niche {
+/** A Niche that doesn't herd, labelled as the story module labels it. */
+function nicheAs(role: NicheRole, size: Niche["size"] = null): Niche {
   return {
     role,
-    size: null,
+    size,
     herding: false,
     closeness: 0,
-    movement,
     swallowedShare: role === "swallower" ? 1 : 0,
-    label: movement === null ? role : `${movement} ${role}`,
+    label: size === null ? role : `${size} ${role}`,
   };
 }
 
@@ -111,8 +108,8 @@ const OTHER_THREE = [GRAZER, HUNTER, SWALLOWER];
 /** 3 Niches, none of them a carnivore. */
 const THREE_WITHOUT_CARNIVORES = [
   GRAZER,
-  living(5, "Green II", "herbivore", nicheAs("grazer", "ambush")),
-  living(6, "Lime II", "herbivore", nicheAs("grazer", "endurance")),
+  living(5, "Green II", "herbivore", nicheAs("grazer", "small")),
+  living(6, "Lime II", "herbivore", nicheAs("grazer", "large")),
 ];
 const GRAZERS_ONLY = [GRAZER, living(3, "Coral II", "herbivore", nicheAs("grazer"))];
 
@@ -365,8 +362,6 @@ describe("the balance harness's report of how a seed ended", () => {
       diet: "herbivore",
       thicketAttitude: 0.4,
       power: 100,
-      cruiseSpeed: 0.9,
-      staminaRating: 10,
     };
     const coralII: EndingAverages = {
       sprintRating: 14.2,
@@ -374,8 +369,6 @@ describe("the balance harness's report of how a seed ended", () => {
       diet: "herbivore",
       thicketAttitude: 1.2,
       power: 100,
-      cruiseSpeed: 0.9,
-      staminaRating: 10,
     };
     const blueII: EndingAverages = {
       sprintRating: 12.8,
@@ -383,8 +376,6 @@ describe("the balance harness's report of how a seed ended", () => {
       diet: "carnivore",
       thicketAttitude: -0.7,
       power: 100,
-      cruiseSpeed: 0.9,
-      staminaRating: 10,
     };
     const species: SpeciesEnding[] = [
       {
@@ -820,41 +811,6 @@ describe("the foundings criterion", () => {
     const runs = [run(1, BOTH_ALIVE, 2, [founding(12, 3)])];
 
     expect(judgeSuccessCriteria(runs, DEFAULT_RATE, []).foundings.verdict).toBe("not checked");
-  });
-});
-
-describe("the movement words criterion", () => {
-  const ambusher = (id: number, name: string): SpeciesEnding =>
-    living(id, name, "carnivore", nicheAs("hunter", "ambush"));
-  const endurance = (id: number, name: string): SpeciesEnding =>
-    living(id, name, "carnivore", nicheAs("hunter", "endurance"));
-
-  it("counts the ambush and endurance Species at the default rate, naming them", () => {
-    const runs = [
-      run(1, [GRAZER, ambusher(1, "Blue")]),
-      run(2, [GRAZER, HUNTER]),
-      run(3, [
-        GRAZER,
-        living(1, "Blue", "carnivore", nicheAs("swallower", "ambush")),
-        endurance(2, "Blue II"),
-      ]),
-      // Not at the default rate, so not counted.
-      run(1, [GRAZER, endurance(1, "Blue")], 2),
-    ];
-
-    const { movement } = judgeSuccessCriteria(runs, DEFAULT_RATE, []);
-
-    expect(movement.verdict).toBe("reported");
-    expect(movement.finding).toBe(
-      "2 ambush and 1 endurance Species, 3 in all, in 2 of 3 seeds: " +
-        "seed 1 Blue (ambush hunter); seed 3 Blue (ambush swallower), Blue II (endurance hunter)",
-    );
-  });
-
-  it("says none when no Species living on live Boids has a movement word", () => {
-    const { movement } = judgeSuccessCriteria(seedsEnding(THREE_NICHES), DEFAULT_RATE, []);
-
-    expect(movement.finding).toBe("0 ambush and 0 endurance Species, 0 in all, in 0 of 1 seeds");
   });
 });
 

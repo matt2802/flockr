@@ -10,7 +10,7 @@ import {
 } from "pixi.js";
 import {
   DEFAULT_FOOD_RICHNESS,
-  SIGHT_CONE_BOUNDS,
+  SIGHT_CONE_RADIANS,
   type BoidSnapshot,
   type Diet,
   type Landscape,
@@ -78,11 +78,10 @@ const OUTLINE_HALF_WIDTH = 0.85;
 const CARNIVORE_SPIKE_REACH = 0.35;
 const CARNIVORE_NOTCH_DEPTH = 0.3;
 const CARNIVORE_NOSE_REACH = 0.5;
-// Eyes sit this far out from the centre towards the outline's edge, at an angle off the heading
-// that follows Sight cone width: forward-facing for the narrowest cone, wide-set for the widest.
+// Eyes sit this far out from the centre towards the outline's edge, at this angle off the heading:
+// set wide, as every Boid sees well round to its sides.
 const EYE_REACH = 0.65;
-const EYE_ANGLE_NARROWEST_CONE_RADIANS = 0.35;
-const EYE_ANGLE_WIDEST_CONE_RADIANS = 1.4;
+const EYE_ANGLE_RADIANS = 1.02;
 const EYE_RADIUS_RATIO = 0.22;
 const EYE_COLOUR = 0xf5f7fa;
 const EYE_ALPHA = 0.9;
@@ -542,9 +541,8 @@ function drawBoid(outlines: Graphics, eyes: Graphics, boid: BoidSnapshot, view: 
   outlines.poly(outline);
 
   if (radius < EYE_MIN_BOID_RADIUS_PIXELS) return;
-  const eyeAngle = eyeAngleRadians(boid.sightConeWidthRadians);
-  const along = Math.cos(eyeAngle) * OUTLINE_HALF_LENGTH * EYE_REACH * radius;
-  const across = Math.sin(eyeAngle) * OUTLINE_HALF_WIDTH * EYE_REACH * radius;
+  const along = Math.cos(EYE_ANGLE_RADIANS) * OUTLINE_HALF_LENGTH * EYE_REACH * radius;
+  const across = Math.sin(EYE_ANGLE_RADIANS) * OUTLINE_HALF_WIDTH * EYE_REACH * radius;
   const eyeRadius = radius * EYE_RADIUS_RATIO;
   drawEye(eyes, x + along * cos - across * sin, y + along * sin + across * cos, eyeRadius);
   drawEye(eyes, x + along * cos + across * sin, y + along * sin - across * cos, eyeRadius);
@@ -585,23 +583,13 @@ function drawSightCone(
   const y = view.offsetY + boid.y * scale;
   const colour = snapshot.species[boid.speciesId]?.colour ?? BRUSH_COLOUR;
   const heading = boid.headingRadians;
-  const halfWidth = boid.sightConeWidthRadians / 2;
+  const halfWidth = SIGHT_CONE_RADIANS / 2;
   overlay
     .moveTo(x, y)
     .arc(x, y, boid.sightRange * scale, heading - halfWidth, heading + halfWidth)
     .closePath()
     .fill({ color: colour, alpha: SIGHT_CONE_FILL_ALPHA })
     .stroke({ color: colour, width: 1, alpha: SIGHT_CONE_EDGE_ALPHA });
-}
-
-/** Each eye's angle off the heading: wider apart the wider the Sight cone. */
-function eyeAngleRadians(sightConeWidthRadians: number): number {
-  const { min, max } = SIGHT_CONE_BOUNDS;
-  const breadth = (sightConeWidthRadians - min) / (max - min);
-  return (
-    EYE_ANGLE_NARROWEST_CONE_RADIANS +
-    breadth * (EYE_ANGLE_WIDEST_CONE_RADIANS - EYE_ANGLE_NARROWEST_CONE_RADIANS)
-  );
 }
 
 /** The Boid closest to (x, y) in World units, if any lies within `reach`. */

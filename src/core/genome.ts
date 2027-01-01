@@ -16,19 +16,14 @@ export type Diet = "herbivore" | "carnivore";
  * value in `DEFAULT_SEED`; the compiler then asks for its row on the Species Card.
  */
 export const TRAIT_NAMES = [
-  // Physical Traits: the Ratings, from 0 to 20 and priced as Power (ADR 0010), with size and Sight
-  // shape. Each Rating's physical quantity is worked out by the Rating maths (`physiqueOf`).
+  // Physical Traits: the Ratings, from 0 to 20 and priced as Power (ADR 0010), with size. Each
+  // Rating's physical quantity is worked out by the Rating maths (`physiqueOf`).
   /** The sprint Rating: World units a Boid moves each tick. */
   "sprintRating",
   /** The Boid's radius, in World units. Outside Power: it is paid for through Mass alone. */
   "size",
   /** The Sight Rating: the area the Boid's Sight covers. */
   "sightRating",
-  /**
-   * How the Boid's Sight area splits between range and cone width, from narrow and far (0) to wide
-   * and near (1). Outside Power: it sets how the Boid sees, not how much.
-   */
-  "sightShape",
   /**
    * The Bite Rating: how much the Boid's Bite does per tick to a Boid it Bites, before the target's
    * Toughness cuts it down to the Health it takes.
@@ -40,15 +35,8 @@ export const TRAIT_NAMES = [
    * diminishing returns, and never makes it immune (ADR 0006). Toughness also adds Mass.
    */
   "toughnessRating",
-  /**
-   * The Stamina Rating: how many ticks of sprinting a Boid's full Stamina pool lasts. It is the
-   * fifth Rating, priced through Power.
-   */
-  "staminaRating",
-  // Movement and Drives: free behavioural Traits, outside Power. Each has a neutral value that
-  // leaves a Boid as it was before the Drives.
-  /** The Cruise speed: the fraction of its Sprint speed a Boid moves at when it is not sprinting. 1 is neutral. */
-  "cruiseSpeed",
+  // The Drives: free behavioural Traits, outside Power. Each has a neutral value, 0, that leaves a
+  // Boid as it was before the Drives.
   /** The Hunger threshold: how hungry a Boid must be before it goes looking for Food, Carcasses or prey. 0 is neutral (never fades a chase). */
   "hungerThreshold",
   /** The Alarm response: how much Alarm strengthens its flight from Boids and makes it sprint. 0 ignores Alarm. */
@@ -91,8 +79,6 @@ export const TRAIT_NAMES = [
    * chases Carcasses (positive) eats them.
    */
   "carcassAttitude",
-  /** Attitude towards the Player. */
-  "playerAttitude",
   /**
    * Attitude towards Thicket it can see. Positive heads into Thicket and, once in, keeps away from
    * its edge; negative keeps out of Thicket and, once in, heads for the open ground it sees.
@@ -138,8 +124,7 @@ const HELD_AT_ZERO: Readonly<Record<Diet, Int32Array>> = {
 /**
  * A full Genome every Boid can live with, from a partial one: Traits it leaves out come from the
  * default Seed, as its Diet does, each Trait is kept inside its bounds, and the Attitudes its Diet
- * can't use are held at 0. Range and cone width trade off through the Sight Rating and Sight shape,
- * so Sight needs no constraint of its own.
+ * can't use are held at 0.
  */
 export function constrainGenome(partial: Partial<Genome>): Genome {
   const traits = new Float64Array(TRAIT_COUNT);

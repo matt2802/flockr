@@ -168,13 +168,14 @@ describe("Tallies", () => {
   });
 
   it("count Boid-ticks, and those in which the Turning Circle cut a turn short", () => {
-    // Heavy and fast, it wants to turn round to the Food behind it but turns only a little a tick.
+    // Heavy and fast, it wants to turn to the Food far off to its side but turns only a little a
+    // tick.
     const heavy: Partial<Genome> = {
       size: 12,
       sprintRating: ratingOf("sprintRating", 3),
-      ...sightOf(40, 2 * Math.PI),
+      ...sightOf(40),
     };
-    const food = { x: 470, y: 500, radius: 0.01 };
+    const food = { x: 490, y: 528, radius: 0.01 };
     const turning = after([placed(500, 500, heavy)], 5, [food]).tallies;
     expect(turning.boidTicks).toBe(5);
     expect(turning.turnsCutShort).toBeGreaterThan(0);
@@ -188,7 +189,6 @@ describe("Tallies", () => {
     const still = {
       smallFoodAttitude: 0,
       richFoodAttitude: 0,
-      playerAttitude: 0,
       sprintRating: ratingOf("sprintRating", 1),
     };
     const world = createWorld({

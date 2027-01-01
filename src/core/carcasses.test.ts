@@ -319,7 +319,7 @@ describe("Attitude towards Carcasses", () => {
     carcassY: number,
     carcassAttitude: number,
     observerSpecies = EATERS,
-    ticks = 15,
+    ticks = 25,
   ) {
     const world = createWorld({
       ...roomy,

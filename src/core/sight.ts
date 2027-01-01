@@ -1,13 +1,19 @@
 import { foodBandAttitudeOf } from "./attitudes";
 import type { WorldBounds } from "./bounds";
 import type { NeighbourGrid } from "./neighbourGrid";
-import { PLAIN_PHYSIQUE } from "./tunables";
+import { PLAIN_PHYSIQUE, SIGHT_CONE_RADIANS } from "./tunables";
 
 /**
  * Cell size for the grids that find what a Boid can see: a typical Sight range, so that most
  * lookups visit only the nine cells around a Boid.
  */
 export const SIGHT_CELL_SIZE = PLAIN_PHYSIQUE.sightRange;
+
+/**
+ * The cosine of half every Boid's Sight cone: a thing is inside the cone when the cosine of the
+ * angle to it is at least this.
+ */
+export const SIGHT_CONE_MIN_COSINE = Math.cos(SIGHT_CONE_RADIANS / 2);
 
 /**
  * Stationary things a Boid can see and steer by, such as Food or Carcasses, kept in parallel
@@ -33,8 +39,6 @@ export interface Viewer {
   forwardX: number;
   forwardY: number;
   sightRange: number;
-  /** The cosine of half its Sight cone's width: anything at a smaller cosine is outside the cone. */
-  sightConeMinCosine: number;
   /** Its Species, whose own targets it skips where they have one. */
   species: number;
 }
@@ -46,7 +50,6 @@ export function createViewer(): Viewer {
     forwardX: 1,
     forwardY: 0,
     sightRange: 0,
-    sightConeMinCosine: 1,
     species: -1,
   };
 }
@@ -88,7 +91,7 @@ export function findNearestInSight(
     const distanceSquared = dx * dx + dy * dy;
     if (distanceSquared > nearestSquared || distanceSquared === 0) continue;
     const distance = Math.sqrt(distanceSquared);
-    if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < viewer.sightConeMinCosine) {
+    if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < SIGHT_CONE_MIN_COSINE) {
       continue;
     }
     nearestSquared = distanceSquared;
@@ -153,7 +156,7 @@ export function findFoodInSight(
     const distanceSquared = dx * dx + dy * dy;
     if (distanceSquared > sightRangeSquared || distanceSquared === 0) continue;
     const distance = Math.sqrt(distanceSquared);
-    if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < viewer.sightConeMinCosine) {
+    if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < SIGHT_CONE_MIN_COSINE) {
       continue;
     }
     const attitude = foodBandAttitudeOf(
@@ -215,7 +218,7 @@ export function seesPoint(
     return false;
   }
   const distance = Math.sqrt(distanceSquared);
-  if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < viewer.sightConeMinCosine) {
+  if ((dx * viewer.forwardX + dy * viewer.forwardY) / distance < SIGHT_CONE_MIN_COSINE) {
     return false;
   }
   sighting.dx = dx;

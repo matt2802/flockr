@@ -4,11 +4,13 @@ import {
   massLawsOf,
   physiqueOf,
   PLAIN_HERBIVORE_SEED,
+  RATING_NAMES,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
+  type TraitName,
   type World,
 } from ".";
 
@@ -152,7 +154,23 @@ describe("Mutation", () => {
 
     const sizes = mutationSizes(parent, child);
     expect(sizes.filter((size) => size > 0).length).toBeGreaterThan(TRAIT_NAMES.length / 2);
-    for (const size of sizes) expect(size).toBeLessThanOrEqual(0.1);
+    const isRating = (name: TraitName) => (RATING_NAMES as readonly TraitName[]).includes(name);
+    sizes.forEach((size, t) => {
+      const name = TRAIT_NAMES[t];
+      if (name !== undefined && !isRating(name)) expect(size, name).toBeLessThanOrEqual(0.1);
+    });
+    // The pull towards a plain Boid's Power then scales the Ratings together, so each is within the
+    // mutation rate of its parent's before one scale that all four share.
+    const scales = RATING_NAMES.map((name) => {
+      const most = 0.1 * (TRAIT_BOUNDS[name].max - TRAIT_BOUNDS[name].min);
+      return {
+        least: child[name] / (parent[name] + most),
+        greatest: child[name] / (parent[name] - most),
+      };
+    });
+    expect(Math.max(...scales.map(({ least }) => least))).toBeLessThanOrEqual(
+      Math.min(...scales.map(({ greatest }) => greatest)),
+    );
     for (const name of TRAIT_NAMES) {
       expect(child[name]).toBeGreaterThanOrEqual(TRAIT_BOUNDS[name].min);
       expect(child[name]).toBeLessThanOrEqual(TRAIT_BOUNDS[name].max);

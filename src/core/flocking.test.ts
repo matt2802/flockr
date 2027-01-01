@@ -72,12 +72,10 @@ function neighbourAlignment(snapshot: WorldSnapshot, range: number): number {
 }
 
 describe("Sight", () => {
-  it("is reported for each Boid as a range and a cone width", () => {
+  it("is reported for each Boid as the range its Sight Rating gives", () => {
     const boid = watcherSnapshot();
 
     expect(boid?.sightRange).toBeGreaterThan(0);
-    expect(boid?.sightConeWidthRadians).toBeGreaterThan(0);
-    expect(boid?.sightConeWidthRadians).toBeLessThan(Math.PI * 2);
   });
 
   it("lets a Boid ignore another Boid beyond its Sight range", () => {

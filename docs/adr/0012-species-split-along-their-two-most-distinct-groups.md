@@ -41,3 +41,5 @@ Measured over 5 Landscapes × 5 Random Seeds at 1×, after the stage 3 retune ([
 _Amended in stage 4's retune ([the Feeding and breeding spec](../superpowers/specs/2026-12-29-feeding-and-breeding-design.md), ADR 0013's Consequences): the Speciation threshold is lowered from 0.08 to 0.06, so groups apart in Feeding style or Diet as well as size can split. At 0.08 too few seeds ended with three Species in different Niches for the Balance Bar on every Landscape. Foundings at 1× rose to 8.4 to 10.4 a run, and 65% to 85% of judged foundings are alive two minutes later. That says nothing about the false gaps of small single-peaked Species that the threshold guarded against (above): the guard was measured at 0.08, with 22 Traits, and was not re-measured at 0.06 or with Feeding style as a 23rd Trait._
 
 _Amended in ADR 0016: Diet is no longer a Trait, so it is out of the Divergence and its weights. Size, sprint speed and cruise speed keep theirs._
+
+_Amended in ADR 0017: Cruise speed is no longer a Trait, so it is out of the Divergence and its weights. Size and sprint speed keep theirs._

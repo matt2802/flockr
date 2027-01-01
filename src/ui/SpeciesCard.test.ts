@@ -141,7 +141,7 @@ describe("the Species Card", () => {
       "Swift Skimmer",
       "Pack hunter",
       "Very fast · Strong bite · Fragile",
-      "Speed 16 Bite 15 Sight 10 Stamina 10 Toughness 5 Size 10",
+      "Speed 16 Bite 15 Sight 10 Toughness 5 Size 10",
       "Kills 61% Carcasses 39%",
       "Hunts Stout Marrow",
       "Hunted by Nothing",
@@ -188,7 +188,7 @@ describe("the Species Card", () => {
 
   it("lights a strength, a weakness and an ordinary bar differently, growing right and left", () => {
     const traits = { ...PLAIN, sprintRating: 16, toughnessRating: 5, sightRating: 11 };
-    const [speed, , sight, , toughness] = fillsOf(markupOf({ story: storyWith({ traits }) }));
+    const [speed, , sight, toughness] = fillsOf(markupOf({ story: storyWith({ traits }) }));
 
     expect(speed).toMatchObject({ left: 50, width: 30 });
     expect(sight).toMatchObject({ left: 50, width: 5 });

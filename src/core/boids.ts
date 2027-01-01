@@ -9,27 +9,24 @@ import {
 } from "./genome";
 import { cacheMassLaws, maxHealthOf, reproductionEnergyOf, type MassLawCache } from "./mass";
 import type { MovingBoids } from "./movement";
-import { powerOfTraits, quantityOf, sightConeWidthOf, sightRangeOf } from "./ratings";
+import { powerOfTraits, quantityOf, sightRangeOf } from "./ratings";
+import { CRUISE_SPEED, STAMINA_TICKS } from "./tunables";
 
 /**
- * The physical quantities each Boid's Ratings and Sight shape give (`physiqueOf`), and its Power,
- * worked out once when it is added, since its Genome never changes, so the hot path reads them
- * rather than working them out from the Ratings every tick.
+ * The physical quantities each Boid's Ratings give (`physiqueOf`), and its Power, worked out once
+ * when it is added, since its Genome never changes, so the hot path reads them rather than working
+ * them out from the Ratings every tick.
  */
 export interface PhysiqueCache {
   /** World units each Boid moves per tick while it sprints, before Thicket slows it. */
   readonly sprintSpeed: Float64Array;
-  /** Ticks of sprinting each Boid's full Stamina pool lasts. */
-  readonly staminaTicks: Float64Array;
   /** How far each Boid sees, in World units, before Thicket cuts it. */
   readonly sightRange: Float64Array;
-  /** The full width of each Boid's forward-facing Sight cone. */
-  readonly sightConeWidthRadians: Float64Array;
   /** The Health each Boid's Bite takes per tick from a target of no Toughness. */
   readonly bite: Float64Array;
   /** How much each Boid cuts every Bite on it, and how much Mass that adds (ADR 0006). */
   readonly toughness: Float64Array;
-  /** Each Boid's Power: the sum of its Ratings' prices (ADR 0010). */
+  /** Each Boid's Power: its Ratings' prices and STAMINA_POWER (ADR 0010, ADR 0017). */
   readonly power: Float64Array;
 }
 
@@ -48,9 +45,7 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   energy: Float64Array;
   // What each Boid's Ratings give, cached per Boid: `PhysiqueCache` says what each holds.
   sprintSpeed: Float64Array;
-  staminaTicks: Float64Array;
   sightRange: Float64Array;
-  sightConeWidthRadians: Float64Array;
   bite: Float64Array;
   toughness: Float64Array;
   power: Float64Array;
@@ -61,7 +56,8 @@ export interface BoidBuffers extends MassLawCache, PhysiqueCache, MovingBoids {
   cruiseMaxTurnRadiansPerTick: Float64Array;
   digestionEnergyPerTick: Float64Array;
   // How each Boid moves (`MovingBoids` says what each holds): its cruising speed, worked out from
-  // its Genome with the rest, then its Stamina pool and this tick's choice to sprint.
+  // its Sprint speed and Diet with the rest, then its Stamina pool and this tick's choice to
+  // sprint.
   cruisingSpeed: Float64Array;
   stamina: Float64Array;
   tired: Uint8Array;
@@ -133,9 +129,7 @@ export function createBoidBuffers(capacity: number): BoidBuffers {
     carnivore: new Uint8Array(capacity),
     energy: new Float64Array(capacity),
     sprintSpeed: new Float64Array(capacity),
-    staminaTicks: new Float64Array(capacity),
     sightRange: new Float64Array(capacity),
-    sightConeWidthRadians: new Float64Array(capacity),
     bite: new Float64Array(capacity),
     toughness: new Float64Array(capacity),
     power: new Float64Array(capacity),
@@ -209,23 +203,19 @@ export function addBoid(
  * written: what its Ratings give (`PhysiqueCache`) and the speed it cruises at, then the laws
  * through Mass the hot path caches (`MassLawCache`), which read them. Its Genome never changes, so
  * this runs once, when it is added, and so it also starts the Boid at full Health, as every Boid is
- * born or Spawned (ADR 0006), and with a full Stamina pool. It runs for every Child, in the hot
- * path, so it reads the Trait buffer and allocates nothing.
+ * born or Spawned (ADR 0006). It runs for every Child, in the hot path, so it reads the Trait
+ * buffer and allocates nothing.
  */
 export function deriveFromGenome(boids: BoidBuffers, i: number): void {
   const { traits } = boids;
   const base = i * TRAIT_COUNT;
   const sprintSpeed = quantityOf("sprintRating", traits[base + TRAIT_INDEX.sprintRating] ?? 0);
-  const cruisingSpeed = (traits[base + TRAIT_INDEX.cruiseSpeed] ?? 0) * sprintSpeed;
-  const staminaTicks = quantityOf("staminaRating", traits[base + TRAIT_INDEX.staminaRating] ?? 0);
-  const cone = sightConeWidthOf(traits[base + TRAIT_INDEX.sightShape] ?? 0);
+  const cruisingSpeed = CRUISE_SPEED[dietOf(boids, i)] * sprintSpeed;
   const toughness = quantityOf("toughnessRating", traits[base + TRAIT_INDEX.toughnessRating] ?? 0);
   const power = powerOfTraits(traits, base);
   boids.sprintSpeed[i] = sprintSpeed;
   boids.cruisingSpeed[i] = cruisingSpeed;
-  boids.staminaTicks[i] = staminaTicks;
-  boids.sightConeWidthRadians[i] = cone;
-  boids.sightRange[i] = sightRangeOf(traits[base + TRAIT_INDEX.sightRating] ?? 0, cone);
+  boids.sightRange[i] = sightRangeOf(traits[base + TRAIT_INDEX.sightRating] ?? 0);
   boids.bite[i] = quantityOf("biteRating", traits[base + TRAIT_INDEX.biteRating] ?? 0);
   boids.toughness[i] = toughness;
   boids.power[i] = power;
@@ -239,7 +229,6 @@ export function deriveFromGenome(boids: BoidBuffers, i: number): void {
     power,
   );
   boids.health[i] = maxHealthOf(boids.mass[i] ?? 0);
-  boids.stamina[i] = staminaTicks;
 }
 
 /**
@@ -264,9 +253,7 @@ export function appendBoid(
     boids.carnivore = growUint8(boids.carnivore, capacity);
     boids.energy = growFloat64(boids.energy, capacity);
     boids.sprintSpeed = growFloat64(boids.sprintSpeed, capacity);
-    boids.staminaTicks = growFloat64(boids.staminaTicks, capacity);
     boids.sightRange = growFloat64(boids.sightRange, capacity);
-    boids.sightConeWidthRadians = growFloat64(boids.sightConeWidthRadians, capacity);
     boids.bite = growFloat64(boids.bite, capacity);
     boids.toughness = growFloat64(boids.toughness, capacity);
     boids.power = growFloat64(boids.power, capacity);
@@ -310,7 +297,7 @@ export function appendBoid(
   boids.eatingTicksLeft[i] = 0;
   boids.eatingFoodRichness[i] = 0;
   boids.stoodStill[i] = 0;
-  // Its Stamina pool is filled by `deriveFromGenome`, once its Genome says how deep it is.
+  boids.stamina[i] = STAMINA_TICKS;
   boids.tired[i] = 0;
   boids.sprinting[i] = 0;
   boids.alarm[i] = 0;
@@ -339,9 +326,7 @@ export function keepBoids(boids: BoidBuffers, keep: (index: number) => boolean):
     boids.carnivore[kept] = boids.carnivore[i] ?? 0;
     boids.energy[kept] = boids.energy[i] ?? 0;
     boids.sprintSpeed[kept] = boids.sprintSpeed[i] ?? 0;
-    boids.staminaTicks[kept] = boids.staminaTicks[i] ?? 0;
     boids.sightRange[kept] = boids.sightRange[i] ?? 0;
-    boids.sightConeWidthRadians[kept] = boids.sightConeWidthRadians[i] ?? 0;
     boids.bite[kept] = boids.bite[i] ?? 0;
     boids.toughness[kept] = boids.toughness[i] ?? 0;
     boids.power[kept] = boids.power[i] ?? 0;

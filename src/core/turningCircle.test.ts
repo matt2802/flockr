@@ -20,27 +20,21 @@ const CHASER_SIZE = 8;
 // Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
   sprintRating: speed(CHASER_SPEED),
-  // Cruises at its full Sprint speed, as every Boid moved before cruising: this pins the Turning
-  // Circle, not when a Boid sprints.
-  cruiseSpeed: 1,
   hungerThreshold: 0,
   size: CHASER_SIZE,
   toughnessRating: 0,
   diet: "carnivore",
   dietAttitude: 5,
   biteRating: 0,
-  playerAttitude: 0,
-  ...sightOf(50, 2 * Math.PI),
+  ...sightOf(50),
 };
 // Looks carnivorous, so the chaser chases it, and flees anything that does, so it flees the chaser.
 const QUARRY: Partial<Genome> = {
-  cruiseSpeed: 1,
   toughnessRating: 0,
   diet: "carnivore",
   dietAttitude: -5,
   biteRating: 0,
-  playerAttitude: 0,
-  ...sightOf(50, 2 * Math.PI),
+  ...sightOf(50),
 };
 
 /**
@@ -111,7 +105,7 @@ describe("the Turning Circle", () => {
       { sprintRating: speed(3), size: 12, toughnessRating: toughness(5) },
     ]) {
       expect(hardestTurn(genome)).toBeCloseTo(
-        massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).cruiseMaxTurnRadiansPerTick,
+        massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).maxTurnRadiansPerTick,
         10,
       );
     }

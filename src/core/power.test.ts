@@ -6,6 +6,7 @@ import {
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
+  STAMINA_POWER,
   type BoidPlacement,
   type Genome,
 } from ".";
@@ -13,8 +14,8 @@ import {
 // A roomy walled World with no Food, so a Boid in it only spends Energy.
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
 
-// Sight and Bite Ratings here each price at twice a plain Rating's 25, so a Boid with both
-// has Power 150, and neither adds Mass.
+// Sight and Bite Ratings here each price at twice a plain Rating's 20, so a Boid with both has
+// Power 140, and neither adds Mass.
 const STRONGER = 10 * 2 ** (2 / 3);
 const stronger: Partial<Genome> = { sightRating: STRONGER, biteRating: STRONGER };
 
@@ -81,7 +82,7 @@ describe("Power", () => {
   });
 
   it("charges a small Boid the same Energy for Power as a big one, since Power buys the same speed and Sight at any size", () => {
-    // Power 150 against Power 100 costs the same extra Energy per tick at Mass 1/4 as at Mass 1.
+    // Power 140 against Power 100 costs the same extra Energy per tick at Mass 1/4 as at Mass 1.
     const [smallPlain, smallStrong, bigPlain, bigStrong] = livingOver(
       [
         { size: 2, toughnessRating: 0 },
@@ -97,25 +98,22 @@ describe("Power", () => {
     expect(smallExtra / bigExtra).toBeCloseTo(1, 2);
   });
 
-  it("keeps a Boid of Power 0 at the smallest size paying a positive, finite living cost", () => {
+  it("keeps a Boid of the least Power at the smallest size paying a positive, finite living cost", () => {
     const zeros = {
       size: 1,
       sprintRating: 0,
       sightRating: 0,
       biteRating: 0,
       toughnessRating: 0,
-      staminaRating: 0,
     };
     const [tiny] = livingOver([zeros], 50);
-    expect(tiny?.power).toBe(0);
+    expect(tiny?.power).toBe(STAMINA_POWER);
     expect(Number.isFinite(tiny?.lost)).toBe(true);
     expect(tiny?.lost ?? 0).toBeGreaterThan(0);
   });
 
-  it("the plain carnivore's Power is within 95–105", () => {
-    const { power } = physiqueOf(PLAIN_CARNIVORE_SEED);
-    expect(power).toBeGreaterThanOrEqual(95);
-    expect(power).toBeLessThanOrEqual(105);
+  it("the plain carnivore's Power is a plain Boid's 100", () => {
+    expect(physiqueOf(PLAIN_CARNIVORE_SEED).power).toBeCloseTo(100, 9);
   });
 
   it("the plain carnivore Bites twice as hard as a plain Boid, for less Sight", () => {

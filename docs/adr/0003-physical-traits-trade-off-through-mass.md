@@ -1,6 +1,6 @@
 # Physical Traits trade off through Mass
 
-_Amended in stage 3 ([the Movement and Drives spec](../superpowers/specs/2026-12-29-movement-and-drives-design.md)): the cruise and sprint speeds this ADR deferred are taken up. Cruise is a free behavioural share of sprint speed, and sprint is the speed Rating. Moving costs Mass × speed² at the speed actually moved, and the Turning Circle follows that speed too._
+_Amended in stage 3 ([the Movement and Drives spec](../superpowers/specs/2026-12-29-movement-and-drives-design.md)): the cruise and sprint speeds this ADR deferred are taken up. Cruise is a free behavioural share of sprint speed, and sprint is the speed Rating. Moving costs Mass × speed² at the speed actually moved, and the Turning Circle follows that speed too. Amended again in ADR 0017: that share is no longer a Trait but one for each Diet._
 
 _Note: ADR 0010 reopens this ADR's pricing: physical Traits that are strictly better when free become Ratings priced by a soft Power budget, and the flat Sight and Bite costs below go, absorbed into Power's share of living cost. The laws through Mass stand._
 

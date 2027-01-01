@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type WorldSnapshot } from ".";
+import {
+  createWorld,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
+  type BoidPlacement,
+  type Genome,
+  type WorldSnapshot,
+} from ".";
 
 const EAST = 0;
 
@@ -7,22 +14,18 @@ const EAST = 0;
 const watcher: BoidPlacement = { x: 200, y: 200, headingRadians: EAST };
 
 /**
- * How far a Player at (x, y) turns the watcher in its first tick: its heading with the Player
- * there minus its heading without one. The watcher draws the same wander either way, so the
- * difference is the steering alone.
+ * How far a Player at (x, y) turns the watcher, grown from `seed`, in its first tick: its heading
+ * with the Player there minus its heading without one. The watcher draws the same wander either
+ * way, so the difference is the steering alone.
  */
-function turnFromPlayerAt(
-  x: number,
-  y: number,
-  { wraparound = false, genome = {} as Partial<Genome> } = {},
-): number {
+function turnFromPlayerAt(x: number, y: number, seed: Genome = PLAIN_HERBIVORE_SEED): number {
   const heading = (withPlayer: boolean) => {
     const world = createWorld({
       randomSeed: 1,
       width: 400,
       height: 400,
-      wraparound,
-      boids: [{ ...watcher, genome }],
+      species: [{ name: "Blue", colour: "#7fd4ff", seed }],
+      boids: [{ ...watcher, genome: seed }],
     });
     if (withPlayer) world.submit({ type: "movePlayer", tick: 0, x, y });
     world.advance(1);
@@ -56,28 +59,15 @@ describe("the Player", () => {
     expect(world.snapshot().boids).toEqual(alone.snapshot().boids);
   });
 
-  it("in Scare mode turns a Boid that sees it away from it", () => {
-    // Ahead and to the north: the watcher turns south, away from it.
-    expect(turnFromPlayerAt(watcher.x + 30, watcher.y - 20)).toBeGreaterThan(0);
-    // Ahead and to the south: the watcher turns north.
-    expect(turnFromPlayerAt(watcher.x + 30, watcher.y + 20)).toBeLessThan(0);
-  });
-
-  it("draws each Boid's own Attitude towards it: chase, ignore or flee", () => {
-    // Ahead and to the north of the watcher.
-    const turnWith = (playerAttitude: number) =>
-      turnFromPlayerAt(watcher.x + 30, watcher.y - 20, { genome: { playerAttitude } });
-
-    expect(turnWith(2)).toBeLessThan(0);
-    expect(turnWith(0)).toBe(0);
-    expect(turnWith(-2)).toBeGreaterThan(0);
-  });
-
-  it("is fled by Boids of the default Seed", () => {
-    const seed = createWorld({ randomSeed: 1, width: 10, height: 10 }).snapshot().species[0]?.seed;
-
-    expect(seed?.playerAttitude).toBeLessThan(0);
-  });
+  it.each([PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED])(
+    "in Scare mode is fled by a $diet that sees it",
+    (seed) => {
+      // Ahead and to the north: the watcher turns south, away from it.
+      expect(turnFromPlayerAt(watcher.x + 30, watcher.y - 20, seed)).toBeGreaterThan(0);
+      // Ahead and to the south: the watcher turns north.
+      expect(turnFromPlayerAt(watcher.x + 30, watcher.y + 20, seed)).toBeLessThan(0);
+    },
+  );
 
   it("leaves a Boid that cannot see it unaffected", () => {
     // Beyond the watcher's Sight range, straight ahead.
