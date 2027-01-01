@@ -1,6 +1,7 @@
 import { attitudeTowardsBoid, type CueSource } from "./attitudes";
 import { growFloat64, growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
+import { hasHadEnough, type HungerBoids } from "./drives";
 import { endEatingTime, type EatingTimes } from "./eating";
 import { biteSizeShareOf, woundOf } from "./health";
 import type { BiteTally } from "./tallies";
@@ -15,7 +16,7 @@ const MIN_BITTEN_TO_DEATH_CAPACITY = 4;
  * What Biting other Boids reads and changes of them: the core's per-Boid buffers, with each Boid's
  * Eating Time, which any Bite on it ends (ADR 0005).
  */
-export interface BitingBoids extends CueSource, EatingTimes {
+export interface BitingBoids extends CueSource, EatingTimes, HungerBoids {
   readonly count: number;
   readonly traits: Float64Array;
   /** Each Boid's Bite and Toughness, as its Ratings give them (`PhysiqueCache`). */
@@ -98,10 +99,10 @@ export function recordBittenToDeath(
 
 /**
  * Whether Boid `i` is hunting the Boid `j` it touches: its Attitude towards it is to chase, which
- * only a carnivore's ever is (`attitudeTowardsBoid`).
+ * only a carnivore's ever is (`attitudeTowardsBoid`), and it hasn't had enough.
  */
 function isHunting(boids: BitingBoids, i: number, j: number): boolean {
-  return attitudeTowardsBoid(boids, i, j) > 0;
+  return attitudeTowardsBoid(boids, i, j) > 0 && !hasHadEnough(boids, i);
 }
 
 /**

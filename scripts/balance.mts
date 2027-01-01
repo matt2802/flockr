@@ -138,10 +138,8 @@ interface ActivitySums {
   readonly sprinting: Pair;
   /** The sum of the Boids' Alarm. */
   readonly alarm: Pair;
-  /** Boids with any chase Attitude (towards Boids, Food or Carcasses), whose Hunger fades those chases. */
-  readonly chasers: Pair;
-  /** Of those, the Boids whose Hunger is under their Hunger threshold: fed enough to ease off. */
-  readonly fedPastThreshold: Pair;
+  /** Carnivores that have had enough, and so hunt nothing: Sated, or at Hunger 0. */
+  readonly hadEnough: number;
 }
 
 /** [herbivores, carnivores]. */
@@ -356,28 +354,8 @@ function emptySums(): ActivitySums {
     sizeEatingPoor: 0,
     sprinting: [0, 0],
     alarm: [0, 0],
-    chasers: [0, 0],
-    fedPastThreshold: [0, 0],
+    hadEnough: 0,
   };
-}
-
-/**
- * Whether a Genome has any chase Attitude: towards Boids, Food or Carcasses, the pulls Hunger fades.
- * A herbivore never chases a Boid, whatever its Attitudes towards them (ADR 0016).
- */
-function hasChaseAttitude(genome: WorldSnapshot["boids"][number]["genome"]): boolean {
-  const chasesBoids =
-    genome.diet === "carnivore" &&
-    (genome.smallerAttitude > 0 ||
-      genome.similarAttitude > 0 ||
-      genome.largerAttitude > 0 ||
-      genome.dietAttitude > 0);
-  return (
-    chasesBoids ||
-    genome.smallFoodAttitude > 0 ||
-    genome.richFoodAttitude > 0 ||
-    genome.carcassAttitude > 0
-  );
 }
 
 /** Adds one snapshot's Boids to a run's activity sums. */
@@ -401,10 +379,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     sums.toughness[c] += physiqueOf(genome).toughness;
     if (boid.sprinting) sums.sprinting[c]++;
     sums.alarm[c] += boid.alarm;
-    if (hasChaseAttitude(genome)) {
-      sums.chasers[c]++;
-      if (boid.hunger < genome.hungerThreshold) sums.fedPastThreshold[c]++;
-    }
+    if (c === 1 && (boid.sated || boid.hunger === 0)) mutable.hadEnough++;
     if (boid.eatingWhat?.type !== "food" || c === 1) continue;
     if (boid.eatingWhat.richness >= richFrom) {
       mutable.eatingRich++;
@@ -764,11 +739,8 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     sampled(r, both, "sprinting"),
   );
   add("Alarm", "Alarm", "mean", (r) => ratio(both(r.samples.alarm), both(r.samples.boids)));
-  add("Hunger", "herbivore chasers fed past threshold", "% chasers", (r) =>
-    percent(herbivores(r.samples.fedPastThreshold), herbivores(r.samples.chasers)),
-  );
-  add("Hunger", "carnivore chasers fed past threshold", "% chasers", (r) =>
-    percent(carnivores(r.samples.fedPastThreshold), carnivores(r.samples.chasers)),
+  add("Hunger", "carnivores that have had enough", "% carnivore-samples", (r) =>
+    percent(r.samples.hadEnough, carnivores(r.samples.boids)),
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;

@@ -26,8 +26,8 @@ const roomy = {
   ],
 } as const;
 
-// Chases at any Hunger and ignores Confidence, so only the Alarm response a test sets is at work.
-const NEUTRAL: Partial<Genome> = { hungerThreshold: 0, confidenceResponse: 0 };
+// Ignores Confidence, so only the Alarm response a test sets is at work.
+const NEUTRAL: Partial<Genome> = { confidenceResponse: 0 };
 
 /** A herbivore with the Alarm response given, that keeps to its own line rather than flocking. */
 function herbivore(alarmResponse: number, extra: Partial<Genome> = {}): Genome {

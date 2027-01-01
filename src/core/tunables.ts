@@ -92,7 +92,6 @@ export const DEFAULT_SEED: Genome = {
   toughnessRating: 10,
   // The Drives' Traits start near their neutral value, 0, not on it, so every mechanism is In Play
   // and evolution can move them. PLAIN_CARNIVORE_SEED inherits them.
-  hungerThreshold: 0.1,
   alarmResponse: 0.2,
   confidenceResponse: 0.1,
   herding: 1,
@@ -135,7 +134,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   sightRating: RATING_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
-  hungerThreshold: { min: 0, max: 1 },
   alarmResponse: ALARM_RESPONSE_BOUNDS,
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
@@ -473,8 +471,6 @@ export const STAMINA_TICKS = 90;
 export const STAMINA_REFILL_MULTIPLE = 3;
 /** The share of a full pool a Boid whose Stamina ran dry must refill before it sprints again, so it doesn't flicker between the two, and a tired hunter gives up the chase. */
 export const STAMINA_RECOVERED_SHARE = 0.5;
-/** How far below its Hunger threshold a Boid's chase Attitudes start to fade in (smoothstep from threshold − this to threshold), so their pull never jumps, and a threshold of 0 never fades a chase. */
-export const HUNGER_FADE_WIDTH = 0.2;
 /** The pull from other Boids' Attitudes, chase or flee, that makes a Boid sprint: a third of the plain carnivore's chase, so its chase does and a faint mutated Attitude doesn't. */
 export const SPRINT_PULL_LEVEL = 0.1;
 /** Ticks for a Boid's Alarm to halve with nothing to renew it: two seconds at normal speed. */

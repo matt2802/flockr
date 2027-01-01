@@ -241,12 +241,12 @@ describe("the Species Card", () => {
     const species = speciesWith({ parentSpeciesId: 1, foundedTick: 600 });
     const closed = markupOf({ species });
     expect(closed).toContain('aria-expanded="false"');
-    expect(textOf(closed)).not.toContain("Hunger threshold");
+    expect(textOf(closed)).not.toContain("Alarm response");
     expect(textOf(closed)).not.toContain("Split from");
 
     const open = markupOf({ species, advancedShown: true });
     expect(open).toContain('aria-expanded="true"');
-    expect(textOf(open)).toContain("Hunger threshold");
+    expect(textOf(open)).toContain("Alarm response");
     expect(textOf(open)).toContain("Split from Stout Marrow at 10 s");
   });
 

@@ -33,11 +33,6 @@ function formatAttitudeSpread(value: number): string {
   return value.toFixed(2);
 }
 
-/** A fraction from 0 to 1 as a percentage: "90%". */
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(0)}%`;
-}
-
 /** A Rating on its 0–20 scale: "10.0 / 20". */
 function formatRating(value: number): string {
   return `${value.toFixed(1)} / 20`;
@@ -109,14 +104,6 @@ const TRAIT_DISPLAY: {
     describe: (traits) =>
       `Toughness Rating: Toughness ${physiqueOf(traits).toughness.toFixed(2)}, which cuts ` +
       "every Bite and adds Mass",
-  },
-  hungerThreshold: {
-    section: "Drives",
-    label: "Hunger threshold",
-    format: formatPercent,
-    formatSpread: formatPercent,
-    describe: () =>
-      "How hungry it must be before it goes looking for Food, Carcasses or prey; at 0 it never stops looking",
   },
   alarmResponse: {
     section: "Drives",

@@ -8,7 +8,6 @@ const TRAIT_WORDS: Partial<Record<TraitName, readonly [higher: string, lower: st
   sightRating: ["Keen-eyed", "Dim-eyed"],
   biteRating: ["Fierce", "Gentle"],
   toughnessRating: ["Stout", "Slight"],
-  hungerThreshold: ["Patient", "Greedy"],
   alarmResponse: ["Skittish", "Calm"],
   confidenceResponse: ["Bold", "Timid"],
   herding: ["Flocking", "Lone"],

@@ -20,7 +20,6 @@ const CHASER_SIZE = 8;
 // Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
   sprintRating: speed(CHASER_SPEED),
-  hungerThreshold: 0,
   size: CHASER_SIZE,
   toughnessRating: 0,
   diet: "carnivore",

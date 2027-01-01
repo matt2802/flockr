@@ -175,7 +175,7 @@ The full set of **Traits** a **Boid** inherits from its parent, and its **Diet**
 _Avoid_: DNA, genes, stats
 
 **Trait**:
-One heritable value in a **Genome**. It is behavioural (**Herding**, an **Attitude**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers, not how strong it is. They are **Herding**, the **Attitudes**, the **Hunger threshold**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
+One heritable value in a **Genome**. It is behavioural (**Herding**, an **Attitude**, or how strongly a **Drive** affects the **Boid**) or physical: a **Rating** (sprint speed, **Sight**, **Bite**, **Toughness**) or size. Behavioural Traits are free: they set which way a Boid steers, not how strong it is. They are **Herding**, the **Attitudes**, the **Alarm response** and the **Confidence response**. A Rating is paid for through **Power**, and **Toughness** and size also add **Mass**, while the speed a Boid moves at also costs **Energy** through moving. Size is outside Power: it is paid for through Mass alone.
 _Avoid_: Stat, attribute, parameter
 
 **Rating**:
@@ -195,7 +195,7 @@ A pool each **Boid** carries, the same size for all, so it is no **Trait**. Spri
 _Avoid_: Fatigue
 
 **Power**:
-The sum of the prices of a **Boid's** four **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is, and a fixed share that every Boid pays alike for its **Stamina**. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Herding**, the **Attitudes**, the **Hunger threshold**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
+The sum of the prices of a **Boid's** four **Ratings**, on a rising curve, so each point of a Rating costs more the higher it already is, and a fixed share that every Boid pays alike for its **Stamina**. It is 100 for a plain Boid. It is a soft budget: it costs **Energy**, a share of living **Upkeep** that is absolute **Energy**, the same at any **Mass**, so a small Boid buys no **Rating** cheaper than a big one, and so a Boid with more Power than a plain one pays more than it did and one with less pays less, and **Mutation** pulls it back towards 100. A **Species** gets better at one thing by getting worse at another. Size, **Herding**, the **Attitudes**, the **Alarm response** and the **Confidence response** are outside it: they set which way a Boid steers, or how heavy it is, not how strong.
 _Avoid_: Stats, score
 
 **Herding**:
@@ -239,7 +239,7 @@ A carnivore whose **Attitude** towards **Carcasses** is to chase taking another 
 _Avoid_: Engulfing, gulping
 
 **Bite**:
-The act of touching another **Boid** to wound it. A Bite takes **Health** and moves no **Energy**, and **Toughness** cuts it first. It is also a **Rating**: the Boid's Bite Rating sets how much one Bite does to a Boid with no Toughness, and is paid for through **Power**, not a cost of its own. When two Boids of different **Species** touch and either's **Attitude** towards the other is to chase, which only a carnivore's can be, both Bite. The one chasing is hunting the other and Bites in full; one that isn't Bites back, at a set share of its strength. Either way a Bite fades as the biter's **Mass** outgrows its target's, to nothing on a Boid far smaller than itself, and a Bite faded to nothing is not made. Bites from several Boids add up, and a Bite on an eating Boid ends its **Eating Time**, however little it takes. A Boid never Bites its own **Species**. A kill is never eaten on the **Tick** it is made: a Boid its Bites kill leaves a **Carcass**, with no sharing of a kill by Bites.
+The act of touching another **Boid** to wound it. A Bite takes **Health** and moves no **Energy**, and **Toughness** cuts it first. It is also a **Rating**: the Boid's Bite Rating sets how much one Bite does to a Boid with no Toughness, and is paid for through **Power**, not a cost of its own. When two Boids of different **Species** touch and either is hunting the other, both Bite. A Boid hunts one it has an **Attitude** to chase, which only a carnivore can, until it has **had enough**. One that is hunting Bites in full; one that isn't Bites back, at a set share of its strength. Either way a Bite fades as the biter's **Mass** outgrows its target's, to nothing on a Boid far smaller than itself, and a Bite faded to nothing is not made. Bites from several Boids add up, and a Bite on an eating Boid ends its **Eating Time**, however little it takes. A Boid never Bites its own **Species**. A kill is never eaten on the **Tick** it is made: a Boid its Bites kill leaves a **Carcass**, with no sharing of a kill by Bites.
 _Avoid_: Attack, damage, hit
 
 **Toughness**:
@@ -255,11 +255,14 @@ How widely a **Boid** has to turn, widening as the speed it is actually moving a
 _Avoid_: Agility, turn rate, turning radius
 
 **Drive**:
-A transient value that scales how strongly a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**, all built. Each changes steering and sprinting only: what a Boid **Bites** or eats when it touches something still follows the sign of its Attitude. How much each Drive acts on a Boid is a behavioural **Trait**: the **Hunger threshold**, the **Alarm response** and the **Confidence response**.
+A transient value that changes how a **Boid** acts on its **Attitudes**. The Drives are **Hunger**, **Alarm** and **Confidence**, all built. **Alarm** and **Confidence** scale how strongly it steers, and change steering and sprinting only: what a Boid **Bites** or eats when it touches something still follows the sign of its Attitude. How much each of the two acts on a Boid is a behavioural **Trait**: the **Alarm response** and the **Confidence response**. **Hunger** scales nothing and has no Trait: at 0 a carnivore has **had enough**.
 _Avoid_: Mood, state, emotion
 
 **Hunger**:
-The **Drive** that rises as a **Boid's** **Energy** plus the Energy in its **Gut** falls below what **Reproduction** needs: 0 at that, 1 with none. The **Hunger threshold** sets how hungry a Boid must be before its chase **Attitudes**, towards **Food**, **Carcasses** and other Boids, steer it, fading in smoothly around it. Flee Attitudes are never scaled by Hunger. A Boid that has just filled its Gut is fed, and stops looking for what it has no room to eat.
+The **Drive** that rises as a **Boid's** **Energy** plus the Energy in its **Gut** falls below what **Reproduction** needs: 0 at that, 1 with none. It scales no pull: at 0 a carnivore has **had enough** and stops hunting, and a herbivore goes on looking for **Food** however little it hungers.
+
+**Had enough**:
+A carnivore has had enough when it is **Sated** or its **Hunger** is 0: its **Gut** has no room for a whole **Mouthful**, or its **Energy** and Gut together hold what **Reproduction** needs. It then chases no **Boid** and no **Carcass**, and its touch starts no fight, though it still **Bites** back. It still eats a Carcass or **Swallows** a Boid it touches, when its Gut has room, and it flees, flocks and minds the **Thicket** and the **Player** as before. A herbivore has no such limit.
 
 **Alarm**:
 The **Drive** from 0 to 1 that fades by a half-life. It rises to full when a **Boid** sees a Boid of its own **Species** **Bitten**, and to a share of a fleeing flockmate's Alarm, so a stampede spreads through a flock and then dies out instead of feeding itself. A Boid counts as fleeing while a flee **Attitude** towards another Boid makes it sprint, or its Alarm does. The **Alarm response** sets how strongly Alarm acts on it.
@@ -268,10 +271,6 @@ _Avoid_: Panic, fear
 **Confidence**:
 The **Drive** that rises with the number of Boids of its own **Species** in a **Boid's** **Sight**: 0 alone, approaching 1 in a crowd. It no longer falls with the size of the group the Boid faces; that comes through the size bands and **Alarm**. The **Confidence response** sets how it moves a Boid's whole **Attitude** towards Boids about its size or larger, so a lone Boid chases them less and flees them more, and one in a crowd the reverse.
 _Avoid_: Courage, morale
-
-**Hunger threshold**:
-A behavioural **Trait**, outside **Power**, from 0 to 1, saying how hungry a **Boid** must be before its chase **Attitudes** steer it. At 0 it never fades a chase.
-_Avoid_: Appetite
 
 **Alarm response**:
 A behavioural **Trait**, outside **Power**, from 0 up, saying how much **Alarm** strengthens a **Boid's** flee **Attitudes** towards other Boids, and whether Alarm above a threshold makes it sprint. At 0 it ignores Alarm.

@@ -80,7 +80,6 @@ describe("Cruise speed and Sprint speed", () => {
       diet: "carnivore",
       smallerAttitude: 2,
       biteRating: 0,
-      hungerThreshold: 0,
       ...sightOf(70),
     });
     // Smaller, steers by nothing, so it goes straight ahead, and cruises a little faster than the

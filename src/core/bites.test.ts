@@ -125,11 +125,10 @@ function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
 describe("Bites", () => {
   it("a Boid that chases a Boid it touches Bites it, taking Health and moving no Energy", () => {
     const boids = [
-      placed(PREY, 500, 500, { ...HARMLESS, hungerThreshold: 0 }),
+      placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, {
         ...HUNTER,
         ...bite(1),
-        hungerThreshold: 0,
       }),
     ];
     const [preyWound, biterWound] = woundsOver(boids);

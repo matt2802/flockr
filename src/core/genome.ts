@@ -37,8 +37,6 @@ export const TRAIT_NAMES = [
   "toughnessRating",
   // The Drives: free behavioural Traits, outside Power. Each has a neutral value, 0, that leaves a
   // Boid as it was before the Drives.
-  /** The Hunger threshold: how hungry a Boid must be before it goes looking for Food, Carcasses or prey. 0 is neutral (never fades a chase). */
-  "hungerThreshold",
   /** The Alarm response: how much Alarm strengthens its flight from Boids and makes it sprint. 0 ignores Alarm. */
   "alarmResponse",
   /** The Confidence response: how much its own Species around it emboldens it towards Boids its size or larger. 0 ignores Confidence. */

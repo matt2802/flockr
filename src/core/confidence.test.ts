@@ -48,13 +48,12 @@ const FLOCKMATE_OFFSETS: readonly (readonly [number, number])[] = [
 ];
 
 /**
- * A herbivore that keeps to its own line rather than flocking, with the neutral Hunger threshold
- * and Alarm response, so only Confidence moves it.
+ * A herbivore that keeps to its own line rather than flocking, with the neutral Alarm
+ * response, so only Confidence moves it.
  */
 function herbivore(extra: Partial<Genome>): Genome {
   return {
     ...PLAIN_HERBIVORE_SEED,
-    hungerThreshold: 0,
     alarmResponse: 0,
     confidenceResponse: 0,
     herding: 0,

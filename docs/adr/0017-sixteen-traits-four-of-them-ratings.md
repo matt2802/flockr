@@ -12,7 +12,7 @@ The behaviour model redesign gave a Boid a Trait for nearly everything it does. 
 - **The Player Attitude goes.** Every Boid flees the Player it sees, as strongly as a plain Boid did.
 - **A plain Boid's Power stays 100.** The fifth of it that Stamina cost is charged to every Boid alike, so the four Ratings left (sprint speed, Sight, Bite and Toughness) keep their prices and trade off against each other as they did. Mutation's pull scales the Ratings alone, since the fixed share can't be scaled.
 
-What is left is sixteen Traits: size, the four Ratings, Herding, the Alarm and Confidence responses, and eight Attitudes. The Hunger threshold, a seventeenth, goes when the spec replaces it with a rule.
+What is left is sixteen Traits: size, the four Ratings, Herding, the Alarm and Confidence responses, and eight Attitudes. The Hunger threshold, a seventeenth, went when a rule replaced it (ADR 0018).
 
 ## Considered Options
 

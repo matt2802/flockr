@@ -32,7 +32,6 @@ const roomy = {
 // All but stands still, so Boids placed touching stay touching, and steers by no drive.
 const STILL: Partial<Genome> = {
   sprintRating: 0,
-  hungerThreshold: 0,
   confidenceResponse: 0,
   alarmResponse: 0,
   herding: 0,

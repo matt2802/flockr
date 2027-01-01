@@ -49,8 +49,8 @@ function turnFrom(seed: Partial<Genome>, other: BoidPlacement): number {
 }
 
 describe("Genome", () => {
-  it("has seventeen Traits: sixteen, and the Hunger threshold", () => {
-    expect(TRAIT_NAMES).toHaveLength(17);
+  it("has sixteen Traits", () => {
+    expect(TRAIT_NAMES).toHaveLength(16);
   });
 
   it("is carried by every Boid, and with no Mutation a Spawned Boid's is its Species' Seed", () => {
@@ -253,8 +253,6 @@ describe("Species statistics", () => {
 describe("the Drives' Traits", () => {
   it("starts a Plain Seed near the neutral value of each Drive's Trait, never on it", () => {
     for (const seed of [PLAIN_HERBIVORE_SEED, PLAIN_CARNIVORE_SEED]) {
-      expect(seed.hungerThreshold).toBeGreaterThan(0);
-      expect(seed.hungerThreshold).toBeLessThan(0.25);
       expect(seed.alarmResponse).toBeGreaterThan(0);
       expect(seed.alarmResponse).toBeLessThan(0.5);
       expect(seed.confidenceResponse).toBeGreaterThan(0);
@@ -272,7 +270,6 @@ describe("Starting Spread", () => {
     sightRating: 8,
     biteRating: 12,
     toughnessRating: 8,
-    hungerThreshold: 0.5,
     alarmResponse: 1,
     confidenceResponse: 0.5,
     herding: 2,
