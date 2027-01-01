@@ -7,7 +7,7 @@ import type { Tallies } from "../core";
 export const NICHE_RULES = {
   /** How far back the recent Food Web reaches: two minutes at normal speed. */
   windowTicks: 7_200,
-  /** The share of a hunter's kills made with others of its Species that makes it a pack hunter. */
+  /** The share of a hunter's kills that are pack kills that makes it a pack hunter. */
   packShare: 0.5,
   /** Average Mass below which a Species is small, and above which it is large (a Mass-1 Boid is the default Seed's size). */
   smallMass: 0.5,

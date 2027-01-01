@@ -1,11 +1,13 @@
 import { recordBittenToDeath, type BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
+import type { WorldBounds } from "./bounds";
 import { growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
 import { CARCASS_EATING, isHeld } from "./eating";
 import { fillGut, hasRoomFor } from "./gut";
 import { worthOfBoid } from "./mass";
-import { tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
+import type { NeighbourGrid } from "./neighbourGrid";
+import { packAt, tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 import { SWALLOW_MASS_RATIO } from "./tunables";
 
@@ -106,7 +108,8 @@ function sortCandidates(boids: BoidBuffers, candidates: SwallowLedger): void {
 
 /**
  * Settles this tick's Swallows from `contacts` (spec §2). Each one: flags the prey `swallowed`;
- * puts its whole worth into the swallower's Gut with no Eating Time; tallies it.
+ * puts its whole worth into the swallower's Gut with no Eating Time; tallies it, as a pack kill if
+ * the swallower's pack is about the prey (`packAt`, from `grid` as the contact search filed it).
  *
  * Every candidate is judged on the Boids as they stood before any Swallow, then they go by Mass,
  * never by the order Boids or pairs are visited in: the heaviest swallower takes its heaviest prey
@@ -117,6 +120,8 @@ function sortCandidates(boids: BoidBuffers, candidates: SwallowLedger): void {
 export function swallowBoids(
   boids: BoidBuffers,
   contacts: ContactLedger,
+  grid: NeighbourGrid,
+  bounds: WorldBounds,
   candidates: SwallowLedger,
   tallies: Pick<RunningTallies, "swallowing" | "foodWeb">,
 ): void {
@@ -153,8 +158,8 @@ export function swallowBoids(
     const eater = species[s] ?? 0;
     const eaten = species[p] ?? 0;
     tallySwallowKept(tallies.foodWeb, eater, eaten, kept);
-    // A Swallow is a lone kill.
-    tallyKill(tallies.foodWeb, eater, eaten, 1);
+    const pack = packAt(grid, boids, bounds, boids.x[p] ?? 0, boids.y[p] ?? 0, eater);
+    tallyKill(tallies.foodWeb, eater, eaten, pack);
   }
 }
 

@@ -1,7 +1,11 @@
 // Running counts of what has happened in a World since it began. Nothing in the sim reads them:
 // they let the balance harness check that every mechanism is in play, not assume it.
 
+import type { BoidBuffers } from "./boids";
+import type { WorldBounds } from "./bounds";
 import type { DeathCause } from "./death";
+import type { NeighbourGrid } from "./neighbourGrid";
+import { PACK_KILL_RANGE } from "./tunables";
 
 /** Where one kind of eating writes down its Mouthfuls as they are taken. */
 export interface MouthfulTally {
@@ -67,19 +71,23 @@ export interface FoodWebRow {
    */
   kills: Float64Array;
   /**
-   * Of those kills, the ones two or more of its Boids wounded on the killing Tick.
+   * Of those kills, the pack kills: two or more of its Boids, whether or not they Bit, were within
+   * PACK_KILL_RANGE of the Boid killed when it died.
    */
   packKills: Float64Array;
 }
 
 /**
- * Each Species' `FoodWebRow`, by id, and the scratch Death settling counts a victim's biters and
- * wounds in.
+ * Each Species' `FoodWebRow`, by id, and the scratch Death settling marks and sums a victim's
+ * wounding Species in.
  */
 export interface FoodWebTally {
   readonly rows: FoodWebRow[];
-  /** How many of the victim being settled each Species' Boids Bit; all 0 between victims. */
-  biters: Int32Array;
+  /**
+   * 1 for each Species that Bit the victim being settled and has yet to be tallied; all 0 between
+   * victims.
+   */
+  untallied: Uint8Array;
   /** The Health each Species' Bites took from the victim being settled; all 0 between victims. */
   woundsBy: Float64Array;
 }
@@ -127,7 +135,7 @@ export interface MeatTally {
    * of its Boids swallowed.
    */
   readonly kills: number;
-  /** Of those kills, the ones where two or more of its Boids wounded on the killing Tick. */
+  /** Of those kills, the pack kills: ones it made with its pack about (`packAt`). */
   readonly packKills: number;
 }
 
@@ -200,7 +208,7 @@ export function createTallies(): RunningTallies {
     bites: { bites: 0, strength: 0, wounds: 0, mealsInterrupted: 0 },
     swallowing: { taken: 0, kept: 0 },
     fertileGround: { count: 0, energy: 0 },
-    foodWeb: { rows: [], biters: new Int32Array(0), woundsBy: new Float64Array(0) },
+    foodWeb: { rows: [], untallied: new Uint8Array(0), woundsBy: new Float64Array(0) },
   };
 }
 
@@ -211,8 +219,8 @@ export function createTallies(): RunningTallies {
  */
 export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
   const { rows } = web;
-  if (web.biters.length >= speciesCount && rows.length >= speciesCount) return;
-  // Grown together with `biters`, so one check covers both.
+  if (web.untallied.length >= speciesCount && rows.length >= speciesCount) return;
+  // Grown together with `untallied`, so one check covers both.
   const widen = (counts: Float64Array): Float64Array => {
     const wider = new Float64Array(speciesCount);
     wider.set(counts);
@@ -229,18 +237,49 @@ export function growFoodWeb(web: FoodWebTally, speciesCount: number): void {
       packKills: widen(row?.packKills ?? new Float64Array(0)),
     };
   }
-  web.biters = new Int32Array(speciesCount);
+  web.untallied = new Uint8Array(speciesCount);
   web.woundsBy = new Float64Array(speciesCount);
 }
 
 /**
- * Writes down a kill by the Boids of Species `killer`, `biters` of which wounded its victim.
+ * How many Boids of Species `speciesId` are within PACK_KILL_RANGE of (x, y), where `grid` has
+ * filed `boids` by where they now are. Called in the hot path; allocates nothing.
  */
-export function tallyKill(web: FoodWebTally, killer: number, victim: number, biters: number): void {
+export function packAt(
+  grid: NeighbourGrid,
+  boids: Pick<BoidBuffers, "species" | "x" | "y">,
+  bounds: WorldBounds,
+  x: number,
+  y: number,
+  speciesId: number,
+): number {
+  const candidates = grid.collectNear(x, y, PACK_KILL_RANGE, bounds.wraparound);
+  const { found } = grid;
+  let pack = 0;
+  for (let c = 0; c < candidates; c++) {
+    const j = found[c] ?? 0;
+    if (boids.species[j] !== speciesId) continue;
+    const dx = bounds.offsetX((boids.x[j] ?? 0) - x);
+    const dy = bounds.offsetY((boids.y[j] ?? 0) - y);
+    if (dx * dx + dy * dy <= PACK_KILL_RANGE * PACK_KILL_RANGE) pack++;
+  }
+  return pack;
+}
+
+/**
+ * Writes down a kill by the Boids of Species `killer`, `packSize` of which were about its victim
+ * (`packAt`): a pack kill if two or more.
+ */
+export function tallyKill(
+  web: FoodWebTally,
+  killer: number,
+  victim: number,
+  packSize: number,
+): void {
   const row = web.rows[killer];
   if (!row) return;
   row.kills[victim] = (row.kills[victim] ?? 0) + 1;
-  if (biters >= 2) row.packKills[victim] = (row.packKills[victim] ?? 0) + 1;
+  if (packSize >= 2) row.packKills[victim] = (row.packKills[victim] ?? 0) + 1;
 }
 
 /** Writes down Energy kept from Food by a Boid of Species `eater`. */

@@ -43,7 +43,7 @@ export interface TickWorld {
   readonly boids: BoidBuffers;
   /** The World's grid for Sight, with cells of SIGHT_CELL_SIZE. */
   readonly sightGrid: NeighbourGrid;
-  /** The World's grid for contact, with cells of CONTACT_CELL_SIZE. */
+  /** The World's grid for contact, with cells of CONTACT_CELL_SIZE; kills count their packs in it. */
   readonly contactGrid: NeighbourGrid;
   /** The pairs of Boids touching this Tick, found once for Swallowing and Biting alike. */
   readonly contacts: ContactLedger;
@@ -114,11 +114,11 @@ function eating(world: TickWorld): void {
  * from the next Tick.
  */
 function swallowsBitesAndKills(world: TickWorld): void {
-  const { boids, contacts, bites, carcasses, tallies } = world;
-  findContacts(boids, world.contactGrid, contacts, world.bounds);
-  swallowBoids(boids, contacts, world.swallowCandidates, tallies);
+  const { boids, contacts, bites, carcasses, tallies, contactGrid, bounds } = world;
+  findContacts(boids, contactGrid, contacts, bounds);
+  swallowBoids(boids, contacts, contactGrid, bounds, world.swallowCandidates, tallies);
   biteBoids(boids, contacts, bites, tallies.bites);
-  settleDeathsByWounds(boids, bites, carcasses, tallies, world.species);
+  settleDeathsByWounds(boids, world, carcasses, tallies, world.species);
   settleSwallows(boids, bites, tallies, world.species);
 }
 

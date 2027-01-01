@@ -229,6 +229,12 @@ export const CARCASS_ENERGY_PER_MASS = 55;
 export const SWALLOW_MASS_RATIO = 0.2;
 
 /**
+ * How near the prey a Boid of the killer's Species must be when it dies to be with the pack, in World
+ * units: a few Boids' widths, so a flockmate counts for being about, whether or not it Bit.
+ */
+export const PACK_KILL_RANGE = 25;
+
+/**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
  * other Boids need this times Mass to REPRODUCTION_MASS_EXPONENT (ADR 0011). A Spawned
  * Boid starts with half of what it needs, as a Child does. With DIGESTION_PER_UPKEEP it sets how fast

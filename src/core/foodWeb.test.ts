@@ -3,6 +3,7 @@ import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   DEFAULT_WORLD,
+  PACK_KILL_RANGE,
   ratingOf,
   type BoidPlacement,
   type FoodPatch,
@@ -83,6 +84,70 @@ function webAfter(
 }
 
 const doomedPrey = () => placed(PREY, 500, 500, { ...DOOMED, size: 8 }, { health: LAST_HEALTH });
+
+/** What `KILLERS` tallies of the Prey after the killing Tick of a World of `boids`. */
+function killTick(
+  boids: readonly BoidPlacement[],
+  conditions: Partial<Parameters<typeof createWorld>[0]> = {},
+) {
+  const world = createWorld({ ...roomy, ...conditions, boids });
+  world.advance(1);
+  const { tallies } = world.snapshot();
+  const meat = tallies.foodWeb[KILLERS]?.meat.find((entry) => entry.speciesId === PREY);
+  return { ...meat, bites: tallies.bites, swallows: tallies.swallows };
+}
+
+const killer = (x = 490) => placed(KILLERS, x, 500, { ...HUNTER, ...EATS_KILLS });
+
+// A Boid `distance` from the doomed prey, too far off to touch it. To one side of it, so that
+// both heading east leaves them that far apart.
+const bystander = (speciesId: number, distance: number) =>
+  placed(speciesId, 500, 500 + distance, { ...HUNTER, ...EATS_KILLS });
+
+describe("Pack kills", () => {
+  it("a kill with one of the killer's Species near the prey is a pack kill, though only the killer Bit", () => {
+    const meat = killTick([doomedPrey(), killer(), bystander(KILLERS, PACK_KILL_RANGE - 1)]);
+
+    expect(meat).toMatchObject({ bites: 1, kills: 1, packKills: 1 });
+  });
+
+  it("with that flockmate further off it is a lone kill", () => {
+    const meat = killTick([doomedPrey(), killer(), bystander(KILLERS, PACK_KILL_RANGE + 1)]);
+
+    expect(meat).toMatchObject({ bites: 1, kills: 1, packKills: 0 });
+  });
+
+  it("a Boid of a third Species near the prey makes no pack", () => {
+    const meat = killTick([doomedPrey(), killer(), bystander(OTHER_KILLERS, PACK_KILL_RANGE - 1)]);
+
+    expect(meat).toMatchObject({ bites: 1, kills: 1, packKills: 0 });
+  });
+
+  it("a Swallow counts by the same rule", () => {
+    const swallower = placed(KILLERS, 495, 500, { ...HUNTER, ...EATS_KILLS, size: 8 });
+    const morsel = placed(PREY, 500, 500, { ...DOOMED, size: 2 });
+    const withFlockmate = killTick([morsel, swallower, bystander(KILLERS, PACK_KILL_RANGE - 1)]);
+    const alone = killTick([morsel, swallower]);
+
+    expect(withFlockmate).toMatchObject({ swallows: 1, bites: 0, kills: 1, packKills: 1 });
+    expect(alone).toMatchObject({ swallows: 1, bites: 0, kills: 1, packKills: 0 });
+  });
+
+  it("the pack counts across a wrapping edge", () => {
+    const flockmate = placed(KILLERS, roomy.width - 10, 515, { ...HUNTER, ...EATS_KILLS });
+    const prey = placed(PREY, 2, 500, { ...DOOMED, size: 8 }, { health: LAST_HEALTH });
+    const meat = killTick([prey, killer(12), flockmate], { wraparound: true });
+
+    expect(meat).toMatchObject({ bites: 1, kills: 1, packKills: 1 });
+  });
+
+  it("a World narrower than the pack's reach counts each Boid once", () => {
+    const prey = placed(PREY, 20, 500, { ...DOOMED, size: 8 }, { health: LAST_HEALTH });
+    const meat = killTick([prey, killer(4)], { wraparound: true, width: PACK_KILL_RANGE });
+
+    expect(meat).toMatchObject({ kills: 1, packKills: 0 });
+  });
+});
 
 describe("Food Web tallies", () => {
   it("a Species' Food Web tallies count the Energy its Boids keep from Food", () => {
