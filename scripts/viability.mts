@@ -1,8 +1,9 @@
 // The viability test (spec, Success 2 and 4): for each of the seven ways of life, a designed Species
 // takes the place of a starting Species of its kind on every Landscape and Random Seed, and the way
-// passes when enough of those Worlds end with its lineage alive and labelled as that way. It prints,
-// per way, the verdict, the count per Landscape, the labels lineages ended with, and the Worlds that
-// emptied or fell below 20 Boids, which are reported and don't gate. It exits non-zero on a fail.
+// passes when enough of those Worlds end with its Species Family alive and labelled as that way. It
+// prints, per way, the verdict, the count per Landscape, the labels its Families ended with, and the
+// Worlds that emptied or fell below 20 Boids, which are reported and don't gate. It exits non-zero on
+// a fail.
 //
 //   npm run viability
 //   npm run viability -- --ways "herd grazer,darter" --landscape oasis --seeds 6,7,8,9,10
@@ -82,9 +83,9 @@ function runAll({ ways, landscapes, seeds, ticks }: Options): Promise<ViabilityR
 /** How many Worlds each label ended in, the commonest first. */
 function worldsByLabel(runs: readonly ViabilityRun[]): string {
   return countsOf(
-    // A lineage with two Species of one label counts that World once.
-    runs.flatMap(({ lineageLabels }) =>
-      lineageLabels.length === 0 ? ["lineage died out"] : [...new Set(lineageLabels)],
+    // A family with two Species of one label counts that World once.
+    runs.flatMap(({ familyLabels }) =>
+      familyLabels.length === 0 ? ["family died out"] : [...new Set(familyLabels)],
     ),
   );
 }
@@ -115,7 +116,7 @@ function printReport(runs: readonly ViabilityRun[], { landscapes }: Options): bo
       [
         `${condition.verdict.toUpperCase()}  ${condition.label}: ${condition.finding}`,
         `  per Landscape: ${perLandscape.join(", ")}`,
-        `  lineages ended as (Worlds): ${worldsByLabel(ofWay)}`,
+        `  families ended as (Worlds): ${worldsByLabel(ofWay)}`,
         `  Worlds that emptied: ${worldsNamed(emptied)}`,
         `  Worlds that fell below ${FEW_BOIDS} Boids (fewest): ${worldsNamed(low)}`,
       ].join("\n"),

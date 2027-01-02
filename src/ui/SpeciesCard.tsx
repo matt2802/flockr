@@ -81,7 +81,7 @@ function BoidShape({ colour, traits }: { readonly colour: string; readonly trait
 
 /** The shares of the Energy a Species gained lately, as one bar with a key. */
 function FoodBar({ shares }: { readonly shares: SpeciesStory["foodShares"] }) {
-  // A trace, such as a grazer keeps from Biting back, would only clutter the key.
+  // A trace under half a percent, such as a hunter's odd Swallow, would only clutter the key.
   const sources =
     shares === null ? [] : FOOD_SOURCES.filter((source) => percentOf(shares[source]) > 0);
   return (

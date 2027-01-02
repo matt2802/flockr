@@ -4,9 +4,9 @@ import { NICHE_ROLES, STORY_RULES, type Niche } from "../src/story";
 import { numbersOf } from "../scripts/args";
 import { countsOf } from "../scripts/countsOf";
 import {
-  judgeLineage,
+  judgeFamily,
   judgeViability,
-  lineageOf,
+  familyOf,
   runViability,
   viabilityConditions,
   WAY_DESIGNS,
@@ -23,8 +23,8 @@ const run = (way: WayOfLife, viable: boolean): ViabilityRun => ({
   landscape: "classic",
   seed: 1,
   viable,
-  lineagePopulation: viable ? 1 : 0,
-  lineageLabels: [],
+  familyPopulation: viable ? 1 : 0,
+  familyLabels: [],
   fewestBoids: 100,
 });
 
@@ -92,13 +92,13 @@ describe("the viability test's judgement", () => {
 });
 
 describe("a viability run", () => {
-  it("a lineage is the designed Species and every Species descended from it", () => {
+  it("a Species Family is the designed Species and every Species descended from it", () => {
     const species = [null, null, 1, 0, 2].map((parentSpeciesId, id) => ({ id, parentSpeciesId }));
 
-    expect(lineageOf(species, 1).map((s) => s.id)).toEqual([1, 2, 4]);
+    expect(familyOf(species, 1).map((s) => s.id)).toEqual([1, 2, 4]);
   });
 
-  // Species 2 descends from 0, the designed one; Species 1 is outside its lineage.
+  // Species 2 descends from 0, the designed one; Species 1 is outside its family.
   const species = (descendantPopulation: number) => [
     { id: 0, parentSpeciesId: null, population: 0 },
     { id: 1, parentSpeciesId: null, population: 30 },
@@ -107,19 +107,19 @@ describe("a viability run", () => {
   const storyOf = (id: number, role: Niche["role"]) =>
     [id, { niche: niche({ role }), label: role }] as const;
 
-  it("a fitting label on a living Species of the lineage makes the way viable", () => {
+  it("a fitting label on a living Species of the family makes the way viable", () => {
     const stories = new Map([storyOf(1, "grazer"), storyOf(2, "solo hunter")]);
 
-    expect(judgeLineage("solo hunter", species(12), 0, stories)).toEqual({
+    expect(judgeFamily("solo hunter", species(12), 0, stories)).toEqual({
       viable: true,
-      lineagePopulation: 12,
-      lineageLabels: ["solo hunter"],
+      familyPopulation: 12,
+      familyLabels: ["solo hunter"],
     });
   });
 
   it("each way of life needs its own role, and no other does", () => {
     const viable = (way: WayOfLife, role: Niche["role"]) =>
-      judgeLineage(way, species(12), 0, new Map([storyOf(2, role)])).viable;
+      judgeFamily(way, species(12), 0, new Map([storyOf(2, role)])).viable;
 
     for (const way of WAYS_OF_LIFE) {
       for (const role of NICHE_ROLES)
@@ -127,27 +127,27 @@ describe("a viability run", () => {
     }
   });
 
-  it("a fitting label outside the lineage doesn't make the way viable", () => {
+  it("a fitting label outside the family doesn't make the way viable", () => {
     const stories = new Map([storyOf(1, "solo hunter"), storyOf(2, "grazer")]);
 
-    expect(judgeLineage("solo hunter", species(12), 0, stories).viable).toBe(false);
+    expect(judgeFamily("solo hunter", species(12), 0, stories).viable).toBe(false);
   });
 
   it("a fitting label on an Extinct Species doesn't make the way viable", () => {
     const stories = new Map([storyOf(0, "solo hunter"), storyOf(2, "solo hunter")]);
 
-    expect(judgeLineage("solo hunter", species(0), 0, stories)).toEqual({
+    expect(judgeFamily("solo hunter", species(0), 0, stories)).toEqual({
       viable: false,
-      lineagePopulation: 0,
-      lineageLabels: [],
+      familyPopulation: 0,
+      familyLabels: [],
     });
   });
 
-  it("a short run ends with the lineage counted and its labels read", () => {
+  it("a short run ends with the family counted and its labels read", () => {
     const result = runViability(classic, 1, "solo hunter", 2 * STORY_RULES.readingTicks);
 
-    expect(result.lineagePopulation).toBeGreaterThan(0);
-    expect(result.lineageLabels.length).toBeGreaterThan(0);
+    expect(result.familyPopulation).toBeGreaterThan(0);
+    expect(result.familyLabels.length).toBeGreaterThan(0);
     const world = createWorld(viabilityConditions(classic, 1, "solo hunter"));
     const counts = [world.snapshot().boids.length];
     for (let reading = 0; reading < 2; reading++) {

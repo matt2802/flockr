@@ -73,8 +73,8 @@ describe("World", () => {
     //   off as a new Species at the first split check.
     // - a Grazer with almost no Energy or Health, which starves on tick 0 and leaves a Carcass.
     // - a Hunter touching a smaller Grazer: its size Attitude makes it chase, so it Bites on tick 0.
-    // The low threshold also lets lineages split later, which the replay covers but the test doesn't
-    // count on.
+    // The low threshold also lets Species split again later, which the replay covers but the test
+    // doesn't count on.
     const GRAZERS = 0;
     const HUNTERS = 1;
     const divergentGrazer = {

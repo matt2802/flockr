@@ -305,7 +305,7 @@ export function SpeciesDetails({ species, parentSpecies }: SpeciesDetailsProps) 
       </div>
       <div
         style={{ display: "flex", justifyContent: "space-between" }}
-        title="The most Energy the Species' Boids can hold on average, growing with their Mass. Digestion pauses at it, keeping what they have eaten in their Gut, but a Boid reproduces as soon as it has enough Energy, so it rarely gets there."
+        title="The most Energy the Species' Boids can hold on average, growing with their Mass. After a Reproduction a Boid must wait out its Gestation before the next, so a well-fed one can fill up. Digestion then pauses, keeping what it has eaten in its Gut."
       >
         <span>Average Energy Capacity</span>
         <span>{averages ? averages.energyCapacity.toFixed(0) : "–"}</span>

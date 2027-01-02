@@ -29,6 +29,8 @@ Then open the URL Vite prints.
 | `npm run lint`         | Lints with ESLint.                                                   |
 | `npm run format:check` | Checks formatting with Prettier (`npm run format` fixes it).         |
 | `npm run balance`      | The headless balance harness. See `scripts/balance.mts` for options. |
+| `npm run viability`    | Whether each way of life is viable. See `scripts/viability.mts`.     |
+| `npm run long-run`     | Whether every Landscape keeps its Boids. See `scripts/longRun.mts`.  |
 
 ## How it's built
 

@@ -1,7 +1,7 @@
 // The viability test (spec, Success 2): a designed Species for each of the seven ways of life takes
-// the place of a starting Species of its kind, and is viable when its lineage is alive at the end
-// of the run with that way's label. Apart from the running and printing in viability.mts, so that
-// it can be tested.
+// the place of a starting Species of its kind, and is viable when its Species Family is alive at the
+// end of the run with that way's label. Apart from the running and printing in viability.mts, so
+// that it can be tested.
 
 import {
   createWorld,
@@ -158,7 +158,7 @@ export function viabilityConditions(
 }
 
 /** The Species `rootId` and every Species whose chain of parents reaches it, in the order given. */
-export function lineageOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSpeciesId">>(
+export function familyOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSpeciesId">>(
   species: readonly Member[],
   rootId: number,
 ): Member[] {
@@ -172,25 +172,28 @@ export interface ViabilityRun {
   readonly seed: number;
   /** The designed Species or one descended from it is alive at the end, with that way's label. */
   readonly viable: boolean;
-  readonly lineagePopulation: number;
-  readonly lineageLabels: readonly string[];
+  readonly familyPopulation: number;
+  readonly familyLabels: readonly string[];
   /** The fewest Boids at any reading. */
   readonly fewestBoids: number;
 }
 
-/** How the lineage of the designed Species `rootId` ended, and whether that makes `way` viable. */
-export function judgeLineage(
+/**
+ * How the Species Family of the designed Species `rootId` ended, and whether that makes `way`
+ * viable.
+ */
+export function judgeFamily(
   way: WayOfLife,
   species: readonly Pick<SpeciesSnapshot, "id" | "parentSpeciesId" | "population">[],
   rootId: number,
   stories: ReadonlyMap<number, Pick<SpeciesStory, "niche" | "label">>,
-): Pick<ViabilityRun, "viable" | "lineagePopulation" | "lineageLabels"> {
-  const living = lineageOf(species, rootId).filter(({ population }) => population > 0);
+): Pick<ViabilityRun, "viable" | "familyPopulation" | "familyLabels"> {
+  const living = familyOf(species, rootId).filter(({ population }) => population > 0);
   const lived = living.flatMap(({ id }) => stories.get(id) ?? []);
   return {
     viable: lived.some(({ niche }) => niche?.role === way),
-    lineagePopulation: living.reduce((total, { population }) => total + population, 0),
-    lineageLabels: lived.map(({ label }) => label),
+    familyPopulation: living.reduce((total, { population }) => total + population, 0),
+    familyLabels: lived.map(({ label }) => label),
   };
 }
 
@@ -215,7 +218,7 @@ export function runViability(
     way,
     landscape: landscape.name,
     seed: randomSeed,
-    ...judgeLineage(way, end.species, rootId, stories),
+    ...judgeFamily(way, end.species, rootId, stories),
     fewestBoids,
   };
 }

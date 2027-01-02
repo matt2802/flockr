@@ -75,7 +75,7 @@ If one of the seven can't be made viable, the builder brings the user the choice
 When two Boids touch and a meat eater is hunting, both Bite. A Bite takes Health, cut by the target's Toughness as today.
 
 - **A Bite back lands at three quarters strength** (`BITE_BACK_SHARE`, 0.75). At full strength neither packs nor lone hunters lived on tough herds; at half, both did. At 0.75 packs lived in 14 of 25 Worlds and lone hunters in 4. _(2027-01-02, user: the retune ended with this rule deleted, so a Bite back lands as hard as a hunting Bite. See ADR 0018.)_
-- **A Boid hardly hits one far smaller than itself,** hunting or Biting back: in full up to 3 times the target's Mass, fading smoothly to nothing at 5 times, where Swallowing starts (a fifth).
+- **A Boid hardly hits one far smaller than itself,** hunting or Biting back: in full up to 3 times the target's Mass, fading smoothly to nothing at 5 times, where Swallowing starts (a fifth). _(2027-01-02: the retune moved the fade to 2 and 4 times, so a target between a quarter and a fifth of a carnivore's Mass is safe from both its Bite and its Swallow.)_
 - **Feeding style and drinking go** (user), with drunk dry, the drink part of a Bite, and the drinker role.
 
 ### 3. Enough is enough (user, replacing a Trait)

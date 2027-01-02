@@ -159,7 +159,7 @@ Two numbers moved and one rule went, and all three gates pass together. Everythi
   | ------------------------------------ | ------------------------ | ------------- |
   | Median fall, Random Seeds 1–5        | 67%                      | 99%           |
   | Median fall, Random Seeds 11–15      | 89%                      | 74%           |
-  | Median fall, all 10                  | 72%                      | 96%           |
+  | Median fall, all 10                  | 72%                      | 95%           |
   | Worlds that emptied, of 10           | 2                        | 1             |
   | Worlds without carnivores at the end | 2 of 10                  | 3 of 10       |
 

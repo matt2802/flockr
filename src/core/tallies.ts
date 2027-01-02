@@ -20,9 +20,8 @@ export interface MouthfulTally {
 export interface BiteTally {
   bites: number;
   /**
-   * The Bites' summed strength as they landed, set by each biter's Bite Rating, less what a Bite
-   * back or a target far smaller takes off: the Health each would take from a Boid with no
-   * Toughness.
+   * The Bites' summed strength as they landed, set by each biter's Bite Rating, less what a target
+   * far smaller takes off: the Health each would take from a Boid with no Toughness.
    */
   strength: number;
   /** The Health they took, once Toughness had cut them. */

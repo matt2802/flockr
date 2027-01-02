@@ -393,7 +393,7 @@ One of the seven the balance harness tests, each by a designed **Species**: dart
 _Avoid_: archetype
 
 **Viable**:
-Said of a **Way of life** that holds up: its designed **Species** takes the place of a starting Species of its kind, with its starting count, and in at least 13 of the 25 Worlds (every **Landscape** on 5 **Random Seeds**), or 12 for herd grazers and pack hunters, its lineage is alive after 10 minutes with one of its Species labelled as that way. A tank grazer also has plain grazers added beside it, at half its count.
+Said of a **Way of life** that holds up: its designed **Species** takes the place of a starting Species of its kind, with its starting count, and in at least 13 of the 25 Worlds (every **Landscape** on 5 **Random Seeds**), or 12 for herd grazers and pack hunters, its **Species Family** is alive after 10 minutes with one of the Family's Species labelled as that way. A tank grazer also has plain grazers added beside it, at half its count.
 
 **Species Card**:
 One **Species** at a glance: its name, **Niche**, population and whether that is growing or shrinking; a word for each of its **Standouts**, or "Unspecialised", over the five bars they are read from; the shares of the **Energy** it gained lately from each food source; and the Species it hunts and is hunted by. An **Extinct** Species shows how it was when it last had **Boids**, and one never **Spawned** shows its **Seed's** bars. Its Advanced part, closed until the user opens it, holds the rest: the average and **Spread** of each **Trait** and **Attitude** beside its Seed, its other averages, and which Species it split from, if any. The Species **Panel** shows the Species Card of the selected Species below the Species list, until its × clears the selection.

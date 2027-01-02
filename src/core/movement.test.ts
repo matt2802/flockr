@@ -74,7 +74,8 @@ describe("Cruise speed and Sprint speed", () => {
   });
 
   it("sprints while chasing another Boid, until its Stamina runs dry, then cruises until it has refilled a share of its pool", () => {
-    // Chases a smaller Boid and Bites nothing. Given no Energy, it is placed hungry.
+    // Chases a smaller Boid and Bites nothing. No `energy` is given, so it is placed with the
+    // default, hungry.
     const chaser = grown({
       ...INDIFFERENT,
       diet: "carnivore",
