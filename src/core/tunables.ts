@@ -411,8 +411,9 @@ export const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
  * Boids have this times Mass to HEALTH_MASS_EXPONENT. Against the default World's carnivores' Bite,
  * cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a carnivore must stay
  * in contact to kill a herbivore of its Seed. Low enough that hunting pays, and high enough that
- * kills come slowly: with less, swallowers turned into scavengers, and in Classic the carnivores
- * overhunted when Food was plentiful (the seven ways of life retune).
+ * kills come slowly. Before the retune moved BITE_SIZE_FADE, more Health kept more swallowers from
+ * turning into scavengers, and made Classic's boom and bust milder when Food was plentiful. That
+ * wasn't measured again with the fade where it is now.
  */
 export const HEALTH_PER_MASS = 20;
 
@@ -445,8 +446,7 @@ export const BITE_BACK_SHARE = 0.9;
  * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom`
  * falls short of where Swallowing starts (SWALLOW_MASS_RATIO), so between the two a small Boid is
  * safe from both. That refuge helps keep carnivores from eating a World empty. Ending the fade lower
- * still leaves a tank grazer unable to Bite back at a small hunter, and fewer tanks lasted (the
- * seven ways of life retune).
+ * still leaves a tank grazer unable to Bite back at a small hunter, which may cost tanks.
  */
 export const BITE_SIZE_FADE = { fullTo: 2, noneFrom: 4 } as const;
 

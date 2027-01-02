@@ -113,11 +113,11 @@ In the trials a carnivore's Food Attitudes could drift above 0, and it then wast
 
 Three numbers moved, and all three gates pass together. Everything ran on arm64.
 
-| Number            | From   | To     | Why                                                                                                                                |
-| ----------------- | ------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `BITE_BACK_SHARE` | 0.75   | 0.9    | herds last, and carnivores overhunt less                                                                                           |
-| `HEALTH_PER_MASS` | 15     | 20     | swallowers stay swallowers, and plenty of Food no longer makes Classic boom and bust                                               |
-| `BITE_SIZE_FADE`  | 3 to 5 | 2 to 4 | Archipelago keeps its carnivores: prey from a quarter to a fifth of a carnivore's Mass is too small to Bite and too big to swallow |
+| Number            | From   | To     | Why                                                                                                                                      |
+| ----------------- | ------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `BITE_BACK_SHARE` | 0.75   | 0.9    | herds last, and carnivores overhunt less                                                                                                 |
+| `HEALTH_PER_MASS` | 15     | 20     | before the fade moved, more swallowers stayed swallowers and Classic's boom and bust at 2× was milder                                    |
+| `BITE_SIZE_FADE`  | 3 to 5 | 2 to 4 | Archipelago keeps its carnivores at 1×: prey from a quarter to a fifth of a carnivore's Mass is too small to Bite and too big to swallow |
 
 ### The gates
 
@@ -137,10 +137,23 @@ Three numbers moved, and all three gates pass together. Everything ran on arm64.
 
 **Solo hunters pass on Random Seeds 1–5 with nothing to spare.** Over the three sets they are viable in 45 of 75 Worlds, where the same share needs 39, so a later change can easily tip one set of 25 below the line. Tank grazers and scavengers are viable nowhere in Archipelago.
 
+**Packs in Archipelago didn't improve,** though they were one of the retune's first targets. They are viable there in 2, 1 and 0 of 5 Worlds on Random Seeds 1–5, 6–10 and 11–15, against 1 of 5 before. A fade of 2 to 3 gave them 3 or 4 of 5 in every full run of it, so this is a cost of choosing 2 to 4.
+
 ### Reported, not gated
 
 - **Worlds under 20 Boids, or emptied,** in the viability runs: none on Random Seeds 1–5 or 6–10. Before the retune one emptied and three fell below 20.
 - **Archipelago from its ordinary Line-up,** Random Seeds 1–15: none emptied and 1 ended without carnivores, from 3 and 7. On 16–45: none and none.
+- **At 2× Food regrowth Worlds still boom and bust.** The Balance Bar asks only that they hold more Boids than at 1×. Falls are the deepest in a World's Boid count from tick 6,000, over Random Seeds 1–5:
+
+  | Landscape   | Median fall | Worst fall | Carnivores alive at the end |
+  | ----------- | ----------- | ---------- | --------------------------- |
+  | Classic     | 59%         | 87%        | 4 of 5                      |
+  | Archipelago | 64%         | 77%        | 5 of 5                      |
+  | Canyons     | 67%         | 85%        | 5 of 5                      |
+  | Oasis       | 76%         | 98%        | 3 of 5                      |
+  | Riverlands  | 76%         | 83%        | 5 of 5                      |
+
+  With `BITE_BACK_SHARE` 1 alone, Classic's were 86% and 100%, with carnivores alive in 4 of 5. On Random Seeds 11–15 at 2×, 2 of 5 Archipelago Worlds emptied (11 and 15) and no Classic World did.
 
 | Landscape   | Mean largest food share of living carnivore Species | Starvation's share of Deaths | Pack kills' share of kills |
 | ----------- | --------------------------------------------------- | ---------------------------- | -------------------------- |
@@ -167,7 +180,7 @@ Living Species by label, evolved unaided over the 10 long-run Worlds:
 | solo hunter (any size) | 6             | 2             |
 | likely grazer          | 0             | 1             |
 
-**Speed.** 600 ticks of Classic's World started with 2,000 Boids, three times each: 1,606, 1,589 and 1,583 ms on `main`, and 1,524, 1,521 and 1,519 ms here, with more Boids left at the end (1,791 against 1,057). Per Boid and tick, about 1,690 ns and 1,350 ns.
+**Speed.** 600 ticks of Classic's World started with 2,000 Boids, three times each: 1,511, 1,505 and 1,531 ms on `main`, and 1,437, 1,443 and 1,452 ms here, with more Boids left at the end (1,791 against 1,057). Per Boid and tick, about 1,610 ns and 1,280 ns.
 
 ### Every trial
 
@@ -189,18 +202,18 @@ Counts are of Random Seeds 1–5 unless said. "Archipelago" is its ordinary Worl
 
 **A second lever, with `BITE_BACK_SHARE` 1.** Mean Boids at the end at 1× / 2×, Random Seeds 1–5 and 11–15:
 
-| Second lever                  | Swallowers (14) | Classic (343 / 386) | Archipelago (371 / 497) | Kept     |
-| ----------------------------- | --------------- | ------------------- | ----------------------- | -------- |
-| `HEALTH_PER_MASS` 20          | 21              | 372 / 483           | 467 / 625               | yes      |
-| `CARCASS_ENERGY_PER_MASS` 45  | 21              | 339 / 389           | 436 / 701               | no       |
-| `CARCASS_ENERGY_PER_MASS` 50  | 21              | 318 / 526           | 445 / 250               | no       |
-| `carcassFadeTicks` 1,800      | 20              | 378 / 393           | 411 / 331               | no       |
-| carnivore `CRUISE_SPEED` 0.75 | 15              | 329 / 455           | 530 / 335               | no       |
-| carnivore `CRUISE_SPEED` 0.5  | 19              | 334 / 606           | 466 / 361               | no       |
-| `HEALTH_MASS_EXPONENT` 1.3    | 7               | 400 / 584           | 409 / 400               | no       |
-| `BITE_SIZE_FADE` 2 to 3       | 18              | 403 / 662           | 485 / 695               | no       |
-| `BITE_SIZE_FADE` 2 to 4       | 17              | 387 / 548           | 448 / 543               | see next |
-| `BITE_SIZE_FADE` 2 to 5       | 18              | 335 / 599           | 352 / 419               | no       |
+| Second lever                  | Swallowers (14) | Classic (343 / 386) | Archipelago (371 / 497) | Kept |
+| ----------------------------- | --------------- | ------------------- | ----------------------- | ---- |
+| `HEALTH_PER_MASS` 20          | 21              | 372 / 483           | 467 / 625               | yes  |
+| `CARCASS_ENERGY_PER_MASS` 45  | 21              | 339 / 389           | 436 / 701               | no   |
+| `CARCASS_ENERGY_PER_MASS` 50  | 21              | 318 / 526           | 445 / 250               | no   |
+| `carcassFadeTicks` 1,800      | 20              | 378 / 393           | 411 / 331               | no   |
+| carnivore `CRUISE_SPEED` 0.75 | 15              | 329 / 455           | 530 / 335               | no   |
+| carnivore `CRUISE_SPEED` 0.5  | 19              | 334 / 606           | 466 / 361               | no   |
+| `HEALTH_MASS_EXPONENT` 1.3    | 7               | 400 / 584           | 409 / 400               | no   |
+| `BITE_SIZE_FADE` 2 to 3       | 18              | 403 / 662           | 485 / 695               | no   |
+| `BITE_SIZE_FADE` 2 to 4       | 17              | 387 / 548           | 448 / 543               | no   |
+| `BITE_SIZE_FADE` 2 to 5       | 18              | 335 / 599           | 352 / 419               | no   |
 
 With `HEALTH_PER_MASS` 20 as well, the Balance Bar failed on Archipelago, where carnivores lasted in 3 of 5 Random Seeds.
 
@@ -238,7 +251,9 @@ With `HEALTH_PER_MASS` 20 as well, the Balance Bar failed on Archipelago, where 
 | 0.9   | 20     | Cruise speed 0.5     | 19, 15, 20, 21, 22, 16, 21 | 12, 19, 20, 13, 16 | the Balance Bar on Canyons |
 | 0.9   | 20     | fade 2 to 4          | 16, 15, 19, 20, 16, 19, 13 | 18, 16, 15, 18, 16 | –, **kept**                |
 
-Ending the fade at 3 leaves a tank unable to Bite back at a small hunter, and tanks fell. With that fade and Health, shares of 0.8 and 0.75 gave herds 15 and 19, and lost Archipelago's carnivores in 1 and 2 of 45 Worlds. With that fade and Health at 15, a share of 0.9 gave herds 17 and lost them in 1.
+**A fade of 2 to 4 with Health left at 15** was dropped after its screens, without the full gates. Health 20 had already been taken as the second lever, with the fade still at 3 to 5, and a fade of 2 to 3 with Health 15 then failed swallowers on Random Seeds 11–15. In its own screens, at a share of 1, it did well: swallowers 17, packs 18, and carnivores lost in 1 of 45 Archipelago Worlds. At a share of 0.9 it was never tried. So whether Health needs to move at all with the chosen fade is not shown.
+
+Ending the fade at 3 leaves a tank unable to Bite back at a small hunter. At a share of 0.9 tanks scored 13 with it against 19 with a fade ending at 4, but 16 against 16 at a share of 1, so the cost to tanks is likely rather than shown. With that fade and Health, shares of 0.8 and 0.75 gave herds 15 and 19, and lost Archipelago's carnivores in 1 and 2 of 45 Worlds. With that fade and Health at 15, a share of 0.9 gave herds 17 and lost them in 1.
 
 **Why 0.9 and not 1.** At 1 a Bite back is as strong as a hunter's Bite, so the rule that it is weaker would be gone in all but name. Full strength has a little more to spare over Random Seeds 1–5 and 11–15, within chance, so dropping the rule for a simpler fight is open to the user.
 
@@ -254,6 +269,6 @@ Ending the fade at 3 leaves a tank unable to Bite back at a small hunter, and ta
 | share 0.9, Health 20, carnivore Cruise speed 0.5 | 14 (17)     | 4 (13)      |
 | share 1, Health 20, carnivore Cruise speed 0.5   | 12 (16)     | 8 (15)      |
 
-So herds were made safer partly at their hunters' cost. Packs still live on tough herds in about half of Worlds, and more often than lone hunters do.
+So herds were made safer partly at their hunters' cost. Packs are still viable on tough herds in about half of Worlds. Whether they do better there than lone hunters isn't shown: 12 against 8 viable, and 18 against 19 alive, are within chance.
 
 Not tried: the herbivores' Cruise speed, Food's amounts and the Speciation threshold, since the gates passed without them.
