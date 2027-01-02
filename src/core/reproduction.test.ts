@@ -4,11 +4,16 @@ import {
   massLawsOf,
   physiqueOf,
   PLAIN_HERBIVORE_SEED,
+  POWER_PRICE_EXPONENT,
+  POWER_PULL_AT_DEFAULT_MUTATION,
+  RATING_NAMES,
+  STAMINA_POWER,
   TRAIT_BOUNDS,
   TRAIT_NAMES,
   type BoidPlacement,
   type Genome,
   type InitialConditions,
+  type TraitName,
   type World,
 } from ".";
 
@@ -146,13 +151,37 @@ function mutationSizes(parent: Genome, child: Genome): number[] {
   });
 }
 
+/**
+ * What the pull towards a plain Boid's Power multiplied every Rating of `child` by, at
+ * `mutationRate`, worked back from the Child's Power. It holds while no Rating is at its bounds.
+ */
+function pullScaleOf(child: Genome, mutationRate: number): number {
+  const defaultRate = createWorld(roomy).snapshot().environment.mutationRate;
+  const share = (POWER_PULL_AT_DEFAULT_MUTATION * mutationRate) / defaultRate;
+  const plainPower = physiqueOf(PLAIN_HERBIVORE_SEED).power;
+  const { power } = physiqueOf(child);
+  const powerBefore = (power - share * plainPower) / (1 - share);
+  return ((power - STAMINA_POWER) / (powerBefore - STAMINA_POWER)) ** (1 / POWER_PRICE_EXPONENT);
+}
+
 describe("Mutation", () => {
   it("gives a Child Traits that differ from its parent's, each by at most the mutation rate", () => {
     const { parent, child } = parentAndChild({ environment: { mutationRate: 0.1 } });
 
     const sizes = mutationSizes(parent, child);
     expect(sizes.filter((size) => size > 0).length).toBeGreaterThan(TRAIT_NAMES.length / 2);
-    for (const size of sizes) expect(size).toBeLessThanOrEqual(0.1);
+    const isRating = (name: TraitName) => (RATING_NAMES as readonly TraitName[]).includes(name);
+    sizes.forEach((size, t) => {
+      const name = TRAIT_NAMES[t];
+      if (name !== undefined && !isRating(name)) expect(size, name).toBeLessThanOrEqual(0.1);
+    });
+    // The pull towards a plain Boid's Power then scales the Ratings together. Undone, each Rating
+    // is within the mutation rate of its parent's too.
+    const scale = pullScaleOf(child, 0.1);
+    for (const name of RATING_NAMES) {
+      const most = 0.1 * (TRAIT_BOUNDS[name].max - TRAIT_BOUNDS[name].min);
+      expect(Math.abs(child[name] / scale - parent[name]), name).toBeLessThanOrEqual(most);
+    }
     for (const name of TRAIT_NAMES) {
       expect(child[name]).toBeGreaterThanOrEqual(TRAIT_BOUNDS[name].min);
       expect(child[name]).toBeLessThanOrEqual(TRAIT_BOUNDS[name].max);

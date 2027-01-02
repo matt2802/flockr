@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import {
   createWorld,
   FOUNDING_MINIMUM,
@@ -6,6 +7,7 @@ import {
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   SPECIATION_CHECK_TICKS,
+  type Genome,
   type World,
   type WorldSnapshot,
 } from ".";
@@ -69,10 +71,10 @@ describe("World", () => {
     //   most of all, with Energy to reproduce at once. Their Divergence from the rest is many times
     //   the low Speciation threshold, with a gap far wider than the starting Spread, so they split
     //   off as a new Species at the first split check.
-    // - a Grazer with almost no Energy, which starves on tick 0 and leaves a Carcass.
+    // - a Grazer with almost no Energy or Health, which starves on tick 0 and leaves a Carcass.
     // - a Hunter touching a smaller Grazer: its size Attitude makes it chase, so it Bites on tick 0.
-    // The low threshold also lets lineages split later, which the replay covers but the test doesn't
-    // count on.
+    // The low threshold also lets Species split again later, which the replay covers but the test
+    // doesn't count on.
     const GRAZERS = 0;
     const HUNTERS = 1;
     const divergentGrazer = {
@@ -80,11 +82,10 @@ describe("World", () => {
       size: 12,
       toughnessRating: ratingOf("toughnessRating", 1),
       herding: 5,
-      playerAttitude: 5,
     };
     const { reproductionEnergy } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...divergentGrazer });
-    const hunter = {
-      diet: 1,
+    const hunter: Partial<Genome> = {
+      diet: "carnivore",
       smallerAttitude: 3,
       biteRating: ratingOf("biteRating", 2),
       smallFoodAttitude: 0,
@@ -126,7 +127,7 @@ describe("World", () => {
             genome: divergentGrazer,
             energy: 2 * reproductionEnergy,
           })),
-          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, energy: 0.001 },
+          { x: 550, y: 50, headingRadians: 0, speciesId: GRAZERS, ...LAST_GASP },
           { x: 200, y: 360, headingRadians: 0, speciesId: GRAZERS, genome: { size: 4 } },
           // Given its Seed as its Genome, so that no starting Spread moves it out of reach.
           { x: 195, y: 360, headingRadians: 0, speciesId: HUNTERS, genome: hunter },

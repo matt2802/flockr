@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, ratingOf, TRAIT_BOUNDS, type BoidPlacement, type Genome } from ".";
+import {
+  createWorld,
+  CRUISE_SPEED,
+  ratingOf,
+  TRAIT_BOUNDS,
+  type BoidPlacement,
+  type Genome,
+} from ".";
 
 const EAST = 0;
 
-// World units each of these Boids moves per tick on open ground.
+// World units each of these Boids moves per tick on open ground, cruising.
 const SPEED = 2;
 // Nothing steers these Boids towards or away from anything, so only Thicket changes how far they
-// move. They cruise at their full Sprint speed, as every Boid moved before cruising.
+// move.
 const STILL_MINDED: Partial<Genome> = {
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
-  playerAttitude: 0,
-  sprintRating: ratingOf("sprintRating", SPEED),
-  cruiseSpeed: 1,
+  sprintRating: ratingOf("sprintRating", SPEED / CRUISE_SPEED.herbivore),
 };
 
 const LIGHTEST: Partial<Genome> = {

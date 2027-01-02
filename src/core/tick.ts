@@ -43,7 +43,7 @@ export interface TickWorld {
   readonly boids: BoidBuffers;
   /** The World's grid for Sight, with cells of SIGHT_CELL_SIZE. */
   readonly sightGrid: NeighbourGrid;
-  /** The World's grid for contact, with cells of CONTACT_CELL_SIZE. */
+  /** The World's grid for contact, with cells of CONTACT_CELL_SIZE; kills count their packs in it. */
   readonly contactGrid: NeighbourGrid;
   /** The pairs of Boids touching this Tick, found once for Swallowing and Biting alike. */
   readonly contacts: ContactLedger;
@@ -103,7 +103,7 @@ function eating(world: TickWorld): void {
 
 /**
  * Boids that eat meat swallow much smaller Boids they touch, Boids touching Boids they chase Bite
- * them, wounding them and drinking their Energy, and those Bitten to no Health die of their wounds.
+ * them, wounding them, and those Bitten to no Health die of their wounds.
  * All of it comes after moving and eating: contact is judged by where Boids have got to, found once
  * for both, and a Bite ends the Eating Time of any Mouthful taken this Tick, so its victim can flee
  * next Tick, while a Boid held by one swallows nothing. Swallows come before Bites, so a swallowed
@@ -114,28 +114,28 @@ function eating(world: TickWorld): void {
  * from the next Tick.
  */
 function swallowsBitesAndKills(world: TickWorld): void {
-  const { boids, contacts, bites, carcasses, tallies } = world;
-  findContacts(boids, world.contactGrid, contacts, world.bounds);
-  swallowBoids(boids, contacts, world.swallowCandidates, tallies);
-  biteBoids(boids, contacts, bites, tallies.bites, tallies.foodWeb);
-  settleDeathsByWounds(boids, bites, carcasses, tallies, world.species);
+  const { boids, contacts, bites, carcasses, tallies, contactGrid, bounds } = world;
+  findContacts(boids, contactGrid, contacts, bounds);
+  swallowBoids(boids, contacts, contactGrid, bounds, world.swallowCandidates, tallies);
+  biteBoids(boids, contacts, bites, tallies.bites);
+  settleDeathsByWounds(boids, world, carcasses, tallies, world.species);
   settleSwallows(boids, bites, tallies, world.species);
 }
 
 /**
- * Boids digest, spend their Upkeep and heal, spend or refill their Stamina, and those whose Energy
- * has run out starve, those drunk from this Tick counting as drunk dry by their drinkers. It comes
- * after Biting, so a Boid whose last Health went the same Tick has died of its wounds already.
- * Digestion comes after every kind of eating, so that what a Boid ate this Tick
- * starts turning into Energy at once, and before spending, so that it can save a Boid on its last
- * legs. Stamina is spent with Energy, for the same tick's sprint.
+ * Boids digest, spend their Upkeep, from their Health once their Energy has run out, and heal,
+ * spend or refill their Stamina, and those with no Health left die of starvation. It comes after
+ * Biting, so a Boid whose last Health went the same Tick has died of its wounds already. Digestion
+ * comes after every kind of eating, so that what a Boid ate this Tick starts turning into Energy at
+ * once, and before spending, so that it can save a Boid on its last legs. Stamina is spent with
+ * Energy, for the same tick's sprint.
  */
 function digestionSpendingAndStarving(world: TickWorld): void {
   const { boids, carcasses, tallies } = world;
   digest(boids, tallies);
   spendEnergy(boids, world.environment);
   spendStamina(boids);
-  settleStarvations(boids, world.bites, carcasses, tallies, world.species);
+  settleStarvations(boids, carcasses, tallies, world.species);
 }
 
 /**

@@ -1,0 +1,240 @@
+// The viability test (spec, Success 2): a designed Species for each of the seven ways of life takes
+// the place of a starting Species of its kind, and is viable when its Species Family is alive at the
+// end of the run with that way's label. Apart from the running and printing in viability.mts, so
+// that it can be tested.
+
+import {
+  createWorld,
+  landscapeConditions,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
+  type Diet,
+  type Genome,
+  type InitialConditions,
+  type Landscape,
+  type SpeciesDefinition,
+  type SpeciesSnapshot,
+  type WorldSnapshot,
+} from "../src/core";
+import type { NicheRole, SpeciesStory } from "../src/story";
+import { ancestryOf, type Condition } from "./balanceBar";
+import { followRun } from "./followRun";
+
+export const WAYS_OF_LIFE = [
+  "darter",
+  "herd grazer",
+  "tank grazer",
+  "scavenger",
+  "swallower",
+  "pack hunter",
+  "solo hunter",
+] as const satisfies readonly NicheRole[];
+export type WayOfLife = (typeof WAYS_OF_LIFE)[number];
+
+export interface WayDesign {
+  readonly seed: Genome;
+  /** Worlds needed of 25. */
+  readonly needed: number;
+}
+
+/** The Worlds a way's `needed` is counted out of: 5 Landscapes × 5 Random Seeds. */
+const WORLDS = 25;
+
+/** The Ratings a design sets. */
+function ratings(
+  sprintRating: number,
+  sightRating: number,
+  biteRating: number,
+  toughnessRating: number,
+): Partial<Genome> {
+  return { sprintRating, sightRating, biteRating, toughnessRating };
+}
+
+export const WAY_DESIGNS: Readonly<Record<WayOfLife, WayDesign>> = {
+  darter: {
+    seed: {
+      ...PLAIN_HERBIVORE_SEED,
+      ...ratings(13, 11, 6, 7),
+      size: 2.8,
+      similarAttitude: -1.5,
+      largerAttitude: -2.5,
+      alarmResponse: 1,
+      herding: 0.3,
+    },
+    needed: 13,
+  },
+  "herd grazer": {
+    seed: {
+      ...PLAIN_HERBIVORE_SEED,
+      ...ratings(9, 9, 13, 12),
+      size: 5,
+      herding: 2,
+      alarmResponse: 0.4,
+      confidenceResponse: 0.8,
+    },
+    needed: 12,
+  },
+  "tank grazer": {
+    seed: { ...PLAIN_HERBIVORE_SEED, ...ratings(7, 9, 11, 14), size: 8, herding: 0.5 },
+    needed: 13,
+  },
+  scavenger: {
+    seed: {
+      ...PLAIN_CARNIVORE_SEED,
+      ...ratings(9, 13, 6, 10),
+      size: 4,
+      carcassAttitude: 3,
+      smallerAttitude: 0,
+      similarAttitude: 0,
+      largerAttitude: -1,
+    },
+    needed: 13,
+  },
+  swallower: {
+    seed: {
+      ...PLAIN_CARNIVORE_SEED,
+      ...ratings(9, 12, 5, 10),
+      size: 10,
+      smallerAttitude: 1.5,
+      similarAttitude: 0,
+      largerAttitude: 0,
+      carcassAttitude: 0.5,
+    },
+    needed: 13,
+  },
+  "pack hunter": {
+    seed: {
+      ...PLAIN_CARNIVORE_SEED,
+      ...ratings(11, 8, 14, 10),
+      size: 5,
+      herding: 2.5,
+      confidenceResponse: 1,
+      smallerAttitude: 0.5,
+      similarAttitude: 1,
+      largerAttitude: 1.5,
+    },
+    needed: 12,
+  },
+  "solo hunter": {
+    seed: PLAIN_CARNIVORE_SEED,
+    needed: 13,
+  },
+};
+
+// Named and coloured apart from the palette a Line-up draws from.
+const EXTRA_GRAZERS = { name: "Grazers", colour: "#9a9a9a", seed: PLAIN_HERBIVORE_SEED };
+
+/**
+ * The Diet of a Species with `seed`: a Seed that leaves it out is the default Seed's, a herbivore.
+ */
+const dietOf = (seed: Partial<Genome> | undefined): Diet => seed?.diet ?? PLAIN_HERBIVORE_SEED.diet;
+
+/** The id of the starting Species `way`'s design takes the place of: the one of its Diet. */
+function replacedId(species: readonly SpeciesDefinition[], way: WayOfLife): number {
+  const { diet } = WAY_DESIGNS[way].seed;
+  return species.findIndex(({ seed }) => dietOf(seed) === diet);
+}
+
+/**
+ * The World `landscape` lays out from `randomSeed`, with `way`'s design in place of the starting
+ * Species of its kind. A tank grazer also gets plain grazers beside it, at half its count: with only
+ * tanks to eat, hunters starve.
+ */
+export function viabilityConditions(
+  landscape: Landscape,
+  randomSeed: number,
+  way: WayOfLife,
+): InitialConditions {
+  const conditions = landscapeConditions(landscape, randomSeed);
+  const lineUp = conditions.species ?? [];
+  const id = replacedId(lineUp, way);
+  const species = lineUp.map((definition, i) =>
+    i === id ? { ...definition, seed: WAY_DESIGNS[way].seed } : definition,
+  );
+  if (way === "tank grazer") {
+    species.push({ ...EXTRA_GRAZERS, boidCount: Math.round((lineUp[id]?.boidCount ?? 0) / 2) });
+  }
+  return { ...conditions, species };
+}
+
+/** The Species `rootId` and every Species whose chain of parents reaches it, in the order given. */
+export function familyOf<Member extends Pick<SpeciesSnapshot, "id" | "parentSpeciesId">>(
+  species: readonly Member[],
+  rootId: number,
+): Member[] {
+  const ancestry = ancestryOf(species);
+  return species.filter((entry) => ancestry(entry).some(({ id }) => id === rootId));
+}
+
+export interface ViabilityRun {
+  readonly way: WayOfLife;
+  readonly landscape: string;
+  readonly seed: number;
+  /** The designed Species or one descended from it is alive at the end, with that way's label. */
+  readonly viable: boolean;
+  readonly familyPopulation: number;
+  readonly familyLabels: readonly string[];
+  /** The fewest Boids at any reading. */
+  readonly fewestBoids: number;
+}
+
+/**
+ * How the Species Family of the designed Species `rootId` ended, and whether that makes `way`
+ * viable.
+ */
+export function judgeFamily(
+  way: WayOfLife,
+  species: readonly Pick<SpeciesSnapshot, "id" | "parentSpeciesId" | "population">[],
+  rootId: number,
+  stories: ReadonlyMap<number, Pick<SpeciesStory, "niche" | "label">>,
+): Pick<ViabilityRun, "viable" | "familyPopulation" | "familyLabels"> {
+  const living = familyOf(species, rootId).filter(({ population }) => population > 0);
+  const lived = living.flatMap(({ id }) => stories.get(id) ?? []);
+  return {
+    viable: lived.some(({ niche }) => niche?.role === way),
+    familyPopulation: living.reduce((total, { population }) => total + population, 0),
+    familyLabels: lived.map(({ label }) => label),
+  };
+}
+
+export function runViability(
+  landscape: Landscape,
+  randomSeed: number,
+  way: WayOfLife,
+  ticks: number,
+): ViabilityRun {
+  const conditions = viabilityConditions(landscape, randomSeed, way);
+  let end!: WorldSnapshot;
+  let stories!: ReadonlyMap<number, SpeciesStory>;
+  let fewestBoids = Infinity;
+  followRun(createWorld(conditions), ticks, (snapshot, tracker) => {
+    end = snapshot;
+    stories = tracker.stories();
+    fewestBoids = Math.min(fewestBoids, snapshot.boids.length);
+  });
+
+  const rootId = replacedId(conditions.species ?? [], way);
+  return {
+    way,
+    landscape: landscape.name,
+    seed: randomSeed,
+    ...judgeFamily(way, end.species, rootId, stories),
+    fewestBoids,
+  };
+}
+
+/** One Condition per way that was run, in WAYS_OF_LIFE order. */
+export function judgeViability(runs: readonly ViabilityRun[]): readonly Condition[] {
+  return WAYS_OF_LIFE.flatMap((way) => {
+    const ofWay = runs.filter((run) => run.way === way);
+    if (ofWay.length === 0) return [];
+    // Fewer runs than the 25 need the same share of them.
+    const needed = Math.ceil((ofWay.length * WAY_DESIGNS[way].needed) / WORLDS);
+    const viable = ofWay.filter((run) => run.viable).length;
+    return {
+      label: `${way} viable in at least ${needed} of ${ofWay.length} Worlds`,
+      verdict: viable >= needed ? "pass" : "fail",
+      finding: `viable in ${viable} of ${ofWay.length}`,
+    };
+  });
+}

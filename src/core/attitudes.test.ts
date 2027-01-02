@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createWorld, type BoidPlacement, type Genome, type Thicket } from ".";
+import {
+  ATTITUDES_HELD_AT_ZERO,
+  createWorld,
+  type BoidPlacement,
+  type Diet,
+  type Genome,
+  type Thicket,
+  type Traits,
+} from ".";
 
 const EAST = 0;
 const WEST = Math.PI;
@@ -13,17 +21,29 @@ const watcher: BoidPlacement = { x: 200, y: 200, headingRadians: EAST, speciesId
 // Ahead of the watcher and to the north, well inside its Sight.
 const aheadNorth = { x: watcher.x + 30, y: watcher.y - 20 };
 
-/** The watcher's heading after `ticks`, given its own Traits and the Boids placed after it. */
+/**
+ * The watcher's heading after `ticks`, given its own Traits and the Boids placed after it. It is a
+ * carnivore, so that it can chase as well as flee, and the other Species take their Diet from their
+ * Boids.
+ */
 function watcherHeading(
   genome: Partial<Genome>,
   others: readonly BoidPlacement[],
   { ticks = 1 } = {},
 ): number {
+  const seedOf = (speciesId: number) => {
+    const diet = others.find((boid) => boid.speciesId === speciesId)?.genome?.diet;
+    return diet === undefined ? {} : { diet };
+  };
   const world = createWorld({
     randomSeed: 1,
     width: 400,
     height: 400,
-    species: [blue, coral, amber],
+    species: [
+      { ...blue, seed: { diet: "carnivore" } },
+      { ...coral, seed: seedOf(1) },
+      { ...amber, seed: seedOf(2) },
+    ],
     boids: [{ ...watcher, genome }, ...others],
   });
   world.advance(ticks);
@@ -138,7 +158,7 @@ describe("Attitudes towards other Boids", () => {
       ...aheadNorth,
       headingRadians: WEST,
       speciesId,
-      genome: { size: 2, diet: 0.8 },
+      genome: { size: 2, diet: "carnivore" },
     });
     const observer = { size: 6, smallerAttitude: 2, dietAttitude: -1 };
 
@@ -153,7 +173,7 @@ describe("Attitudes towards other Boids", () => {
         randomSeed: 1,
         width: 400,
         height: 400,
-        species: [blue],
+        species: [{ ...blue, seed: { diet: "carnivore" } }],
         boids: [{ ...watcher, genome: { size: 10, smallerAttitude } }],
       });
       world.submit({ type: "createSpecies", tick: 0, ...coral });
@@ -167,7 +187,7 @@ describe("Attitudes towards other Boids", () => {
 
   it("respond to another Boid's Diet Cue", () => {
     // Same size as the watcher and crossing its path, so only the Diet Cue differs.
-    const coralWithDiet = (diet: number): BoidPlacement => ({
+    const coralWithDiet = (diet: Diet): BoidPlacement => ({
       ...aheadNorth,
       headingRadians: EAST,
       speciesId: 1,
@@ -175,42 +195,50 @@ describe("Attitudes towards other Boids", () => {
     });
     const fearsCarnivores = { dietAttitude: -3 };
 
-    expect(turnFrom(fearsCarnivores, [coralWithDiet(1)])).toBeGreaterThan(0);
-    expect(turnFrom(fearsCarnivores, [coralWithDiet(0)])).toBe(0);
+    expect(turnFrom(fearsCarnivores, [coralWithDiet("carnivore")])).toBeGreaterThan(0);
+    expect(turnFrom(fearsCarnivores, [coralWithDiet("herbivore")])).toBe(0);
   });
 });
 
 describe("Attitude Traits", () => {
-  it("are carried in every Boid's Genome and averaged on its Species' statistics", () => {
-    const attitudes = {
-      smallerAttitude: -1,
-      similarAttitude: -2,
-      largerAttitude: 0.5,
-      dietAttitude: -3,
-      smallFoodAttitude: 2,
-      richFoodAttitude: 2,
-      carcassAttitude: 1.5,
-      playerAttitude: 1,
-      thicketAttitude: -0.5,
-    };
-    const world = createWorld({
-      randomSeed: 1,
-      width: 400,
-      height: 400,
-      species: [{ ...blue, seed: attitudes }],
-      // No Mutation, so the Boid placed without a Genome starts as an exact copy of the Seed.
-      environment: { mutationRate: 0 },
-      boids: [
-        { x: 100, y: 100, headingRadians: EAST },
-        { x: 300, y: 300, headingRadians: EAST, genome: { smallerAttitude: 3 } },
-      ],
-    });
+  const DIETS: readonly Diet[] = ["herbivore", "carnivore"];
+  it.each(DIETS)(
+    "are carried in every %s's Genome and averaged on its Species' statistics",
+    (diet) => {
+      const wanted: Partial<Traits> = {
+        smallerAttitude: -1,
+        similarAttitude: -2,
+        largerAttitude: 0.5,
+        dietAttitude: -3,
+        smallFoodAttitude: 2,
+        richFoodAttitude: 2,
+        carcassAttitude: 1.5,
+        thicketAttitude: -0.5,
+      };
+      // Left out: the Attitudes its Diet has no use for, held at 0 whatever its Seed says.
+      const held: readonly string[] = ATTITUDES_HELD_AT_ZERO[diet];
+      const attitudes: Partial<Traits> = Object.fromEntries(
+        Object.entries(wanted).filter(([name]) => !held.includes(name)),
+      );
+      const world = createWorld({
+        randomSeed: 1,
+        width: 400,
+        height: 400,
+        species: [{ ...blue, seed: { ...attitudes, diet } }],
+        // No Mutation, so the Boid placed without a Genome starts as an exact copy of the Seed.
+        environment: { mutationRate: 0 },
+        boids: [
+          { x: 100, y: 100, headingRadians: EAST },
+          { x: 300, y: 300, headingRadians: EAST, genome: { smallerAttitude: 3 } },
+        ],
+      });
 
-    const { boids, species } = world.snapshot();
-    expect(boids[0]?.genome).toMatchObject(attitudes);
-    expect(species[0]?.seed).toMatchObject(attitudes);
-    expect(species[0]?.averageTraits).toMatchObject({ ...attitudes, smallerAttitude: 1 });
-  });
+      const { boids, species } = world.snapshot();
+      expect(boids[0]?.genome).toMatchObject(attitudes);
+      expect(species[0]?.seed).toMatchObject(attitudes);
+      expect(species[0]?.averageTraits).toMatchObject({ ...attitudes, smallerAttitude: 1 });
+    },
+  );
 });
 
 describe("the Thicket Attitude", () => {

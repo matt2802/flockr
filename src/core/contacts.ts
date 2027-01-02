@@ -36,8 +36,8 @@ export function createContactLedger(): ContactLedger {
  * Whether Boid `i` searches for what it touches: every Bite has a Boid in it that may chase
  * Boids, and every Swallow a Boid that eats meat.
  */
-function searchesForContact(traits: Float64Array, i: number): boolean {
-  return mayChaseBoids(traits, i) || CARCASS_EATING.mayChase(traits, i);
+function searchesForContact(boids: BitingBoids, i: number): boolean {
+  return mayChaseBoids(boids, i) || CARCASS_EATING.mayChase(boids.traits, i);
 }
 
 function recordContact(ledger: ContactLedger, a: number, b: number): void {
@@ -71,7 +71,7 @@ export function findContacts(
   // The biggest Boid now alive sets how far apart two Boids can be and still touch.
   let largestSize = 0;
   for (let i = 0; i < boids.count; i++) {
-    if (searchesForContact(traits, i)) searchers++;
+    if (searchesForContact(boids, i)) searchers++;
     const size = traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0;
     if (size > largestSize) largestSize = size;
   }
@@ -80,7 +80,7 @@ export function findContacts(
   // Read after rebuilding, which may have replaced the buffer to fit more Boids.
   const found = grid.found;
   for (let i = 0; i < boids.count; i++) {
-    if (!searchesForContact(traits, i)) continue;
+    if (!searchesForContact(boids, i)) continue;
     const x = xs[i] ?? 0;
     const y = ys[i] ?? 0;
     const size = traits[i * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0;
@@ -88,7 +88,7 @@ export function findContacts(
     for (let c = 0; c < candidates; c++) {
       const j = found[c] ?? 0;
       if (j === i || species[j] === species[i]) continue;
-      if (j < i && searchesForContact(traits, j)) continue;
+      if (j < i && searchesForContact(boids, j)) continue;
       const dx = bounds.offsetX((xs[j] ?? 0) - x);
       const dy = bounds.offsetY((ys[j] ?? 0) - y);
       const touching = size + (traits[j * TRAIT_COUNT + TRAIT_INDEX.size] ?? 0);

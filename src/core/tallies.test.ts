@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sightOf } from "../../tests/seamHelpers";
+import { LAST_GASP, sightOf } from "../../tests/seamHelpers";
 import {
   createWorld,
   FOOD_RICHNESS_BOUNDS,
@@ -25,7 +25,7 @@ const roomy = {
   environment: { mutationRate: 0 },
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Hunters", colour: "#ff7f7f" },
+    { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
@@ -36,7 +36,7 @@ const HUNTER: Partial<Genome> = {
   largerAttitude: 5,
   herding: 0,
   sprintRating: 0,
-  diet: 1,
+  diet: "carnivore",
   biteRating: ratingOf("biteRating", 2),
   carcassAttitude: 1,
 };
@@ -53,8 +53,7 @@ function placed(
     y,
     headingRadians: EAST,
     speciesId: PREY,
-    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
-    genome: { toughnessRating: 0, feedingStyle: 1, ...genome },
+    genome: { toughnessRating: 0, ...genome },
     ...extra,
   };
 }
@@ -85,7 +84,7 @@ describe("Tallies", () => {
         // Ready to reproduce on its first tick, but not again for a long while.
         placed(200, 200, {}, { energy: reproductionEnergy + 1 }),
         // Starves on its first tick.
-        placed(800, 200, {}, { energy: 0.001 }),
+        placed(800, 200, {}, { ...LAST_GASP }),
         // Bitten to Death on its first tick.
         placed(500, 500, { biteRating: 0, sprintRating: 0 }, { health: 0.5 }),
         placed(494, 500, HUNTER, { speciesId: HUNTERS }),
@@ -104,19 +103,19 @@ describe("Tallies", () => {
     expect(carcasses).toHaveLength(1);
   });
 
-  it("count Mouthfuls of Food and Carcasses, a kill's Carcass among them, and the Energy each took and its eaters kept by their Diet", () => {
+  it("count Mouthfuls of Food and Carcasses, a kill's Carcass among them, and the Energy each took and its eaters kept", () => {
     const pile = { x: 300, y: 300, radius: 0.01, richness: FOOD_RICHNESS_BOUNDS.max };
     const { tallies } = after(
       [
-        // A generalist on rich Food: it keeps a quarter of what it takes.
-        placed(300, 300, { diet: 0.5 }),
+        // A grazer on rich Food.
+        placed(300, 300),
         // Starves on its first tick beside a scavenger, which eats its Carcass on the next.
-        placed(700, 700, {}, { energy: 0.001 }),
+        placed(700, 700, {}, { ...LAST_GASP }),
         placed(
           706,
           700,
           {
-            diet: 1,
+            diet: "carnivore",
             smallFoodAttitude: 0,
             richFoodAttitude: 0,
             carcassAttitude: 1,
@@ -136,7 +135,7 @@ describe("Tallies", () => {
     );
     expect(tallies.foodMouthfuls).toBe(1);
     expect(tallies.foodTaken).toBeGreaterThan(0);
-    expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken / 4, 9);
+    expect(tallies.foodKept).toBeCloseTo(tallies.foodTaken, 9);
     expect(tallies.carcassMouthfuls).toBe(2);
     expect(tallies.carcassKept).toBeCloseTo(tallies.carcassTaken, 9);
   });
@@ -162,20 +161,21 @@ describe("Tallies", () => {
       [pile],
     );
     expect(tallies.bites).toBe(2);
-    // Bites of 2 and 1; Toughness 2 halves the hunter's.
+    // A hunter's Bite of 2, which Toughness 2 halves, and a Bite back of 1.
     expect(tallies.biteStrength).toBeCloseTo(3, 9);
     expect(tallies.wounds).toBeCloseTo(2, 9);
     expect(tallies.mealsInterrupted).toBe(1);
   });
 
   it("count Boid-ticks, and those in which the Turning Circle cut a turn short", () => {
-    // Heavy and fast, it wants to turn round to the Food behind it but turns only a little a tick.
+    // Heavy and fast, it wants to turn to the Food far off to its side but turns only a little a
+    // tick.
     const heavy: Partial<Genome> = {
       size: 12,
       sprintRating: ratingOf("sprintRating", 3),
-      ...sightOf(40, 2 * Math.PI),
+      ...sightOf(40),
     };
-    const food = { x: 470, y: 500, radius: 0.01 };
+    const food = { x: 490, y: 528, radius: 0.01 };
     const turning = after([placed(500, 500, heavy)], 5, [food]).tallies;
     expect(turning.boidTicks).toBe(5);
     expect(turning.turnsCutShort).toBeGreaterThan(0);
@@ -189,7 +189,6 @@ describe("Tallies", () => {
     const still = {
       smallFoodAttitude: 0,
       richFoodAttitude: 0,
-      playerAttitude: 0,
       sprintRating: ratingOf("sprintRating", 1),
     };
     const world = createWorld({
@@ -233,8 +232,8 @@ describe("Tallies", () => {
       ...roomy,
       environment: { ...roomy.environment, carcassFadeTicks: 300 },
       boids: [
-        placed(200, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { energy: 0.001 }),
-        placed(800, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { energy: 0.001 }),
+        placed(200, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { ...LAST_GASP }),
+        placed(800, 500, { smallFoodAttitude: 0, richFoodAttitude: 0 }, { ...LAST_GASP }),
       ],
     });
     world.advance(1);

@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
-import type { Genome, TraitName } from "../core";
+import type { TraitName, Traits } from "../core";
 import {
   BAR_NAMES,
   barsOf,
@@ -16,7 +16,6 @@ const BAR_DISPLAY: Readonly<Record<BarName, { label: string; trait: TraitName }>
   speed: { label: "Speed", trait: "sprintRating" },
   bite: { label: "Bite", trait: "biteRating" },
   sight: { label: "Sight", trait: "sightRating" },
-  stamina: { label: "Stamina", trait: "staminaRating" },
   toughness: { label: "Toughness", trait: "toughnessRating" },
   size: { label: "Size", trait: "size" },
 };
@@ -72,10 +71,10 @@ function fillStyle(value: number, kind: StandoutKind | null): CSSProperties {
 }
 
 /**
- * How `traits` are built at a glance: a word for each standout, or "Unspecialised", then the six
+ * How `traits` are built at a glance: a word for each standout, or "Unspecialised", then the five
  * bars, each growing right or left from a plain Boid's 10.
  */
-export function PhysiqueBars({ traits }: { readonly traits: Genome }) {
+export function PhysiqueBars({ traits }: { readonly traits: Traits }) {
   const bars = barsOf(traits);
   const standouts = standoutsOf(bars);
   return (

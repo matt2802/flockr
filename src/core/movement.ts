@@ -1,5 +1,5 @@
 import { wasHeldThisTick, type EatingTimes } from "./eating";
-import { STAMINA_RECOVERED_SHARE, STAMINA_REFILL_MULTIPLE } from "./tunables";
+import { STAMINA_RECOVERED_SHARE, STAMINA_REFILL_MULTIPLE, STAMINA_TICKS } from "./tunables";
 
 // Movement: the speed a Boid moves at each tick, sprint or cruise, the turn that speed allows, and
 // the Stamina pool sprinting drains and cruising refills. Steering chooses whether a Boid sprints;
@@ -9,14 +9,20 @@ import { STAMINA_RECOVERED_SHARE, STAMINA_REFILL_MULTIPLE } from "./tunables";
 export interface MovingBoids extends EatingTimes {
   /** World units each Boid moves per tick while it sprints, before Thicket slows it. */
   readonly sprintSpeed: Float64Array;
-  /** World units each Boid moves per tick while it cruises: its Cruise speed × its Sprint speed. */
+  /**
+   * World units each Boid moves per tick while it cruises: its Diet's CRUISE_SPEED × its Sprint
+   * speed.
+   */
   readonly cruisingSpeed: Float64Array;
-  /** Ticks of sprinting each Boid's full Stamina pool lasts. */
-  readonly staminaTicks: Float64Array;
-  /** Ticks of sprinting each Boid has left in its Stamina pool: full at birth. */
+  /**
+   * Ticks of sprinting each Boid has left in its Stamina pool: STAMINA_TICKS, a full pool, at
+   * birth.
+   */
   readonly stamina: Float64Array;
   /** 1 for each Boid whose Stamina ran dry and hasn't yet refilled STAMINA_RECOVERED_SHARE of it. */
   readonly tired: Uint8Array;
+  /** Each Boid's store of Energy: with none it can't sprint (ADR 0018). */
+  readonly energy: Float64Array;
   /** 1 for each Boid that sprints this tick, as steering chose. */
   readonly sprinting: Uint8Array;
   /** The most each Boid can turn in one tick while it sprints. */
@@ -39,24 +45,23 @@ export function maxTurnOf(boids: MovingBoids, i: number): number {
     : (boids.cruiseMaxTurnRadiansPerTick[i] ?? 0);
 }
 
-/** Whether Boid i has Stamina to sprint: some left, and not tired. */
+/** Whether Boid i can sprint: it has Energy, and Stamina left, and isn't tired. */
 export function maySprint(boids: MovingBoids, i: number): boolean {
-  return (boids.stamina[i] ?? 0) > 0 && boids.tired[i] !== 1;
+  return (boids.energy[i] ?? 0) > 0 && (boids.stamina[i] ?? 0) > 0 && boids.tired[i] !== 1;
 }
 
 /** Drains a sprinting Boid's pool by one tick, refills any other's by 1 / STAMINA_REFILL_MULTIPLE up to full, marks it tired at empty and rested at STAMINA_RECOVERED_SHARE. */
 export function spendStamina(boids: MovingBoids): void {
-  const { staminaTicks, stamina, tired, sprinting } = boids;
+  const { stamina, tired, sprinting } = boids;
   for (let i = 0; i < boids.count; i++) {
-    const full = staminaTicks[i] ?? 0;
     if (sprinting[i] === 1) {
       const left = Math.max(0, (stamina[i] ?? 0) - 1);
       stamina[i] = left;
       if (left === 0) tired[i] = 1;
     } else {
-      const left = Math.min(full, (stamina[i] ?? 0) + 1 / STAMINA_REFILL_MULTIPLE);
+      const left = Math.min(STAMINA_TICKS, (stamina[i] ?? 0) + 1 / STAMINA_REFILL_MULTIPLE);
       stamina[i] = left;
-      if (left >= STAMINA_RECOVERED_SHARE * full) tired[i] = 0;
+      if (left >= STAMINA_RECOVERED_SHARE * STAMINA_TICKS) tired[i] = 0;
     }
   }
 }

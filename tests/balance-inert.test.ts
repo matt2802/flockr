@@ -36,19 +36,6 @@ describe("the balance harness's flags for mechanisms not in play", () => {
     expect(findInertMeasures([gutFill, sated])).toEqual([gutFill]);
   });
 
-  it("doesn't flag a measure that stays small when its mechanism works, such as generalists", () => {
-    // The Diet curve punishes generalists, so few Boids are one while it is in play.
-    const generalists = {
-      mechanism: "Diet curve",
-      name: "generalist Boids",
-      unit: "% Boids",
-      readings: [0.04, 0.17, 0.09],
-      smallWhenInPlay: true,
-    };
-
-    expect(findInertMeasures([generalists])).toEqual([]);
-  });
-
   it("doesn't flag a measure in play in only some runs, such as Speciations", () => {
     const speciations = {
       mechanism: "Speciation",

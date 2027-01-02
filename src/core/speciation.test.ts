@@ -26,8 +26,8 @@ const EAST = 0;
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
 const coral: SpeciesDefinition = { name: "Coral", colour: "#ff8a7a" };
 
-// Every Boid here stands still unless it chases or flees, so where a test puts it, it stays.
-const STILL: Partial<Genome> = { cruiseSpeed: 0 };
+// Every Boid here is as slow as can be, so it stays near where a test puts it.
+const STILL: Partial<Genome> = { sprintRating: 0 };
 
 /** Boids of one exact Genome: one peak of a Species' Traits. */
 interface Peak {
@@ -261,8 +261,8 @@ describe("Speciation", () => {
     });
 
     it("is numbered when no worded Trait sets it apart", () => {
-      const staying = { playerAttitude: -4 };
-      const founded = { playerAttitude: 4 };
+      const staying = { largerAttitude: -4 };
+      const founded = { largerAttitude: 4 };
 
       expect(foundedName(staying, founded)).toBe("Coral II");
       expect(foundedName(staying, founded, ["Coral II"])).toBe("Coral III");
@@ -278,18 +278,18 @@ describe("Speciation", () => {
 
   it("weighs the Traits that set how a Boid lives more than the rest", () => {
     const bySize = { a: wholeGenome(SMALL), b: wholeGenome(BIG) };
-    const byPlayer = {
-      a: wholeGenome({ playerAttitude: -4 }),
-      b: wholeGenome({ playerAttitude: 4 }),
+    const byLarger = {
+      a: wholeGenome({ largerAttitude: -4 }),
+      b: wholeGenome({ largerAttitude: 4 }),
     };
     const sizeDivergence = divergence(bySize.a, bySize.b);
-    const playerDivergence = divergence(byPlayer.a, byPlayer.b);
-    // With every Trait counted the same, the Player split would be the wider one.
-    expect(divergence(byPlayer.a, byPlayer.b, {})).toBeGreaterThan(
+    const largerDivergence = divergence(byLarger.a, byLarger.b);
+    // With every Trait counted the same, the Attitude split would be the wider one.
+    expect(divergence(byLarger.a, byLarger.b, {})).toBeGreaterThan(
       divergence(bySize.a, bySize.b, {}),
     );
-    expect(sizeDivergence).toBeGreaterThan(playerDivergence);
-    const threshold = (sizeDivergence + playerDivergence) / 2;
+    expect(sizeDivergence).toBeGreaterThan(largerDivergence);
+    const threshold = (sizeDivergence + largerDivergence) / 2;
     const speciesAfterACheck = (a: Partial<Genome>, b: Partial<Genome>) => {
       const world = worldOf(
         speciesOf([
@@ -303,7 +303,7 @@ describe("Speciation", () => {
     };
 
     expect(speciesAfterACheck(SMALL, BIG)).toBe(2);
-    expect(speciesAfterACheck({ playerAttitude: -4 }, { playerAttitude: 4 })).toBe(1);
+    expect(speciesAfterACheck({ largerAttitude: -4 }, { largerAttitude: 4 })).toBe(1);
   });
 
   it("founds a Species from a group at exactly the founding minimum, and not one Boid smaller", () => {
@@ -337,12 +337,11 @@ describe("Speciation", () => {
   it("pauses Speciation in both Species after a split, then resumes", () => {
     // These Boids cruise, to find the Food that keeps them alive this long. Lean regrowth keeps
     // their numbers, and the test, small.
-    const { cruiseSpeed } = PLAIN_HERBIVORE_SEED;
     const world = worldOf(
       speciesOf([
-        { count: 40, genome: { size: 2, cruiseSpeed } },
-        { count: 40, genome: { size: 4, cruiseSpeed } },
-        { count: 40, genome: { size: 13, cruiseSpeed } },
+        { count: 40, genome: { size: 2 } },
+        { count: 40, genome: { size: 4 } },
+        { count: 40, genome: { size: 13 } },
       ]),
       0.03,
       {
@@ -373,12 +372,11 @@ describe("Speciation", () => {
 
   describe("after a split, as both Species live on", () => {
     // These Boids cruise, to find the Food that lets them reproduce; lean regrowth keeps their
-    // numbers, and the test, small, and starves some. Their peaks differ only in Player Attitude,
-    // which nothing steers by while the Player is away, so every peak lives alike.
-    const { cruiseSpeed } = PLAIN_HERBIVORE_SEED;
-    const peakAt = (count: number, playerAttitude: number): Peak => ({
+    // numbers, and the test, small, and starves some. Their peaks differ only in their
+    // Attitude towards larger Boids, and every Boid here is one size, so every peak lives alike.
+    const peakAt = (count: number, largerAttitude: number): Peak => ({
       count,
-      genome: { playerAttitude, cruiseSpeed },
+      genome: { largerAttitude },
     });
     const livingOn = (peaks: readonly Peak[], threshold: number, energyShare = 1) =>
       worldOf(
@@ -414,7 +412,7 @@ describe("Speciation", () => {
         // No Mutation, so a Child has its parent's Genome: the peak it was born to tells its Species.
         for (const boid of snapshot.boids) {
           expect(boid.speciesId).toBe(
-            boid.genome.playerAttitude === split.genome.playerAttitude ? 1 : 0,
+            boid.genome.largerAttitude === split.genome.largerAttitude ? 1 : 0,
           );
         }
       }
@@ -438,8 +436,8 @@ describe("Speciation", () => {
       world.advance(SPECIATION_CHECK_TICKS);
       const atSplit = world.snapshot();
       expect(atSplit.species).toHaveLength(2);
-      expect(new Set(boidsOf(atSplit, 1).map((boid) => boid.genome.playerAttitude))).toEqual(
-        new Set([near.genome.playerAttitude, far.genome.playerAttitude]),
+      expect(new Set(boidsOf(atSplit, 1).map((boid) => boid.genome.largerAttitude))).toEqual(
+        new Set([near.genome.largerAttitude, far.genome.largerAttitude]),
       );
 
       // Not checked again within its Speciation pause…
@@ -576,7 +574,8 @@ describe("Speciation", () => {
   });
 
   describe("a new Species and its parent Species", () => {
-    // Chases and Bites Boids its size and smaller, standing still so it stays touching.
+    // A carnivore: chases and Bites Boids its size and smaller, standing still so it stays
+    // touching.
     const CHASER: Partial<Genome> = {
       sprintRating: 0,
       biteRating: 20,
@@ -607,6 +606,7 @@ describe("Speciation", () => {
           ]),
         ],
         0.05,
+        { species: [{ ...coral, seed: { diet: "carnivore" } }] },
       );
       world.advance(SPECIATION_CHECK_TICKS);
       const before = world.snapshot();

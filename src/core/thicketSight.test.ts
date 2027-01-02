@@ -10,9 +10,9 @@ const SIGHT_RANGE = 50;
 
 // The Boid under test sits at the centre of a roomy walled World, heading east.
 const watcher = { x: 200, y: 200, headingRadians: EAST };
-// It sees all round but behind it, and nothing but the Player steers it.
+// Nothing but the Player steers it.
 const WATCHER_GENOME: Partial<Genome> = {
-  ...sightOf(SIGHT_RANGE, (Math.PI * 4) / 3),
+  ...sightOf(SIGHT_RANGE),
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
 };

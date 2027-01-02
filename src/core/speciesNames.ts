@@ -6,17 +6,11 @@ const TRAIT_WORDS: Partial<Record<TraitName, readonly [higher: string, lower: st
   sprintRating: ["Swift", "Plodding"],
   size: ["Great", "Little"],
   sightRating: ["Keen-eyed", "Dim-eyed"],
-  sightShape: ["Wide-eyed", "Far-eyed"],
   biteRating: ["Fierce", "Gentle"],
   toughnessRating: ["Stout", "Slight"],
-  staminaRating: ["Tireless", "Weary"],
-  cruiseSpeed: ["Restless", "Lurking"],
-  hungerThreshold: ["Patient", "Greedy"],
   alarmResponse: ["Skittish", "Calm"],
   confidenceResponse: ["Bold", "Timid"],
   herding: ["Flocking", "Lone"],
-  diet: ["Ravening", "Meadow"],
-  feedingStyle: ["Savage", "Sipping"],
   thicketAttitude: ["Hedge", "Plains"],
 };
 

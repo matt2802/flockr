@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CARNIVORE_DIET_THRESHOLD,
-  createWorld,
-  DEFAULT_WORLD,
-  ratingOf,
-  type WorldSnapshot,
-} from ".";
+import { createWorld, DEFAULT_WORLD, ratingOf, type WorldSnapshot } from ".";
 import {
   carnivoreGainsFromAKill,
   isCarnivore,
@@ -27,14 +21,14 @@ function population(snapshot: WorldSnapshot, carnivores: boolean): number {
 const CARNIVORE_SEEDS = [1, 2, 3, 4, 5];
 const SEEDS_KEEPING_CARNIVORES = 4;
 
-/** How many Boids, and how many carnivores by their own Diet, the default World has after 20,000 ticks. */
+/** How many Boids, and how many carnivores, the default World has after 20,000 ticks. */
 const endingOf = oncePerRandomSeed((randomSeed) => {
   const world = createWorld({ randomSeed, ...DEFAULT_WORLD });
   world.advance(20_000);
   const { boids } = world.snapshot();
   return {
     boids: boids.length,
-    carnivores: boids.filter((boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD).length,
+    carnivores: boids.filter((boid) => boid.genome.diet === "carnivore").length,
   };
 });
 
@@ -65,10 +59,10 @@ describe("the default World", () => {
     },
   );
 
-  // Carnivore survival, the Balance Bar's condition: carnivores, by their own Diet, alive at the end
-  // in at least 4 of 5 Random Seeds. One seed's ending is chaotic, and the core is not bit-identical
-  // from arm64 to x64 (#105), so it is judged across the seeds, never on one. One World a test, so
-  // that no test runs past the timeout on CI.
+  // Carnivore survival, the Balance Bar's condition: carnivores alive at the end in at least 4 of 5
+  // Random Seeds. One seed's ending is chaotic, and the core is not bit-identical from arm64 to x64
+  // (#105), so it is judged across the seeds, never on one. One World a test, so that no test runs
+  // past the timeout on CI.
   it.each(CARNIVORE_SEEDS)("keeps its Boids for 20,000 ticks, at Random Seed %i", (randomSeed) => {
     expect(endingOf(randomSeed).boids).toBeGreaterThan(0);
   });
@@ -93,9 +87,7 @@ describe("the default World", () => {
       // The default World's Food Patches and carnivores, with herbivores as small and cheap as a Boid
       // can usefully be in place of its own: easy to catch and worth little, but cheap to keep and
       // quick to breed on little Energy.
-      const hunter = species.find(
-        (definition) => (definition.seed?.diet ?? 0) > CARNIVORE_DIET_THRESHOLD,
-      );
+      const hunter = species.find((definition) => definition.seed?.diet === "carnivore");
       if (!hunter) throw new Error("expected the default World to have carnivores");
       const small = {
         name: "Speck",
@@ -106,7 +98,6 @@ describe("the default World", () => {
           toughnessRating: 0,
           sprintRating: ratingOf("sprintRating", 1.2),
           biteRating: 0,
-          sightShape: 1,
           dietAttitude: -4,
         },
       };
@@ -155,11 +146,9 @@ describe("the default World", () => {
   // x64 (#105) decided it. The bar is a third of forty seeds: as far below the rate as half of ten
   // was below the 70% before, to leave room for seed luck, while a carnivore that kills in a quarter
   // of seeds, about 10 of the 40, falls short of it. A kill is now eaten as a Carcass from the next
-  // Tick, and a gain counts only Energy from Boids it killed, by Bites, by drinking dry or by
-  // Swallowing (`carnivoreGainsFromAKill`), never a drink from a Boid it leaves alive: the carnivore
-  // Seed starts between drinking and killing, and drinks would pass it without a kill. So its rate
-  // isn't like for like with stage 3's 49 of 100. After the stage 4 retune it gains in 20 of the 40
-  // on arm64 and 18 on x64 (#105).
+  // Tick, and a gain counts only Energy from Boids it killed, by Bites or by Swallowing
+  // (`carnivoreGainsFromAKill`). So its rate isn't like for like with stage 3's 49 of 100. After the
+  // stage 4 retune it gained in 20 of the 40 on arm64 and 18 on x64 (#105).
   it("its carnivore Seed, among herbivores, gains Energy from what it kills within a bounded time, in at least a third of forty Random Seeds", () => {
     const randomSeeds = Array.from({ length: 40 }, (_, index) => index + 1);
     const gaining = randomSeeds.filter(carnivoreGainsFromAKill);

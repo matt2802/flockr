@@ -16,9 +16,9 @@ import {
   type FoodGround,
   type FoodPatch,
 } from "./food";
-import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome } from "./genome";
+import { constrainGenome, jitterGenome, TRAIT_COUNT, type Genome, type Traits } from "./genome";
 import { clamp, hasPositiveDiscs, TWO_PI, type Disc, type KeptBlob } from "./geometry";
-import { energyCapacityOf, gutCapacityOf, maxHealthOf } from "./mass";
+import { energyCapacityOf, gutCapacityOf } from "./mass";
 import { isHeld } from "./eating";
 import { isSated } from "./gut";
 import { createNeighbourGrid } from "./neighbourGrid";
@@ -53,7 +53,12 @@ import {
   traitSpreadOf,
   type SpeciesAverages,
 } from "./traitStatistics";
-import { DEFAULT_ENVIRONMENT, DEFAULT_SPECIES, STARTING_JITTER_IN_MUTATIONS } from "./tunables";
+import {
+  DEFAULT_ENVIRONMENT,
+  DEFAULT_SPECIES,
+  STAMINA_TICKS,
+  STARTING_JITTER_IN_MUTATIONS,
+} from "./tunables";
 
 export type { Obstacle } from "./obstacles";
 export type { Thicket } from "./thicket";
@@ -95,7 +100,7 @@ export interface SpeciesDefinition {
   readonly colour: string;
   /**
    * The Genome its Spawned Boids start from. Traits it leaves out, or all of them when it is
-   * missing, come from the default Seed.
+   * missing, come from the default Seed, and so does its Diet, which is its Species' for good.
    */
   readonly seed?: Partial<Genome>;
   /**
@@ -113,14 +118,16 @@ export interface BoidPlacement {
   /** Defaults to the first Species. */
   readonly speciesId?: number;
   /**
-   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed. Left out
-   * altogether, the Boid is Spawned like a scattered one: its Species' Seed, jittered.
+   * The Boid's own Genome, kept exactly: Traits it leaves out come from its Species' Seed, and its
+   * Diet can only be its Species'. Left out altogether, the Boid is Spawned like a scattered one:
+   * its Species' Seed, jittered.
    */
   readonly genome?: Partial<Genome>;
   /**
-   * The Energy it starts with; a Spawned Boid's by default. At zero or below it dies on its first
-   * tick. It may be more than the Boid's Energy Capacity, letting a test give it a long run of
-   * Reproductions, but such a Boid gains nothing until it is back under its capacity.
+   * The Energy it starts with; a Spawned Boid's by default. At zero or below it starts with none,
+   * and lives on its Health until it eats. It may be more than the Boid's Energy Capacity, letting a
+   * test give it a long run of Reproductions, but such a Boid gains nothing until it is back under
+   * its capacity.
    */
   readonly energy?: number;
   /**
@@ -263,19 +270,20 @@ export interface BoidSnapshot {
   readonly headingRadians: number;
   readonly genome: Genome;
   /**
-   * How far the Boid sees from where it is: the range its Sight Rating and Sight shape give, cut
-   * while it is in Thicket.
+   * How far the Boid sees from where it is, across a cone of SIGHT_CONE_RADIANS: the range its
+   * Sight Rating gives, cut while it is in Thicket.
    */
   readonly sightRange: number;
-  /** The full width of the Boid's Sight cone, from its Sight shape, whatever the ground. */
-  readonly sightConeWidthRadians: number;
-  /** The Boid's Power: the sum of its Ratings' prices, 100 for a plain Boid (ADR 0010). */
+  /**
+   * The Boid's Power, 100 for a plain Boid: the sum of its Ratings' prices, and the share every
+   * Boid is charged for its Stamina (ADR 0010, ADR 0017).
+   */
   readonly power: number;
-  /** The Boid's store of Energy. Living and moving spend it; it dies when it reaches zero. */
+  /** The Boid's store of Energy. Living and moving spend it; at zero they cost it Health instead. */
   readonly energy: number;
   /**
-   * The Energy the Boid has eaten and not yet digested, already scaled by its Diet. It holds up to
-   * the Boid's Gut capacity (`massLawsOf`), and Digestion turns it into Energy.
+   * The Energy the Boid has eaten and not yet digested. It holds up to the Boid's Gut capacity
+   * (`massLawsOf`), and Digestion turns it into Energy.
    */
   readonly gut: number;
   /** How full the Boid's Gut is, from 0 (empty) to 1 (full). */
@@ -283,16 +291,16 @@ export interface BoidSnapshot {
   /**
    * True while the Boid is Sated: its Gut has no room for a whole Mouthful, whatever it eats, so it
    * takes no Mouthful until Digestion has made room. The same test a Mouthful asks, with no kinds of
-   * target or shares by Diet.
+   * target.
    */
   readonly sated: boolean;
   /**
-   * What Bites have left of the Boid's Health, up to its maximum when whole
-   * (`massLawsOf`). It dies of its wounds when this reaches zero, and heals over time,
-   * paying for it from its Energy.
+   * What Bites have left of the Boid's Health, up to its maximum when whole (`massLawsOf`), less
+   * what it has burnt to pay its Upkeep while it had no Energy. It dies when this reaches zero, and
+   * heals over time, paying for it from its Energy.
    */
   readonly health: number;
-  /** How whole the Boid is, from 0 (dead of its wounds) to 1 (unwounded). */
+  /** How whole the Boid is, from 0 (dead) to 1 (unhurt). */
   readonly healthFraction: number;
   /**
    * True while the Boid is eating: its Eating Time holds it still after a Mouthful of Food or a
@@ -353,13 +361,13 @@ export interface SpeciesSnapshot {
   /** How many living Boids the Species has. */
   readonly population: number;
   /** Each Trait averaged over the Species' living Boids; null when it has none. */
-  readonly averageTraits: Genome | null;
+  readonly averageTraits: Traits | null;
   /**
    * Each Trait's Spread over the Species' living Boids, the standard deviation of its values: 0 when
    * they all share one Genome, growing as Mutation and selection pull them apart. Null when it has
    * no Boids.
    */
-  readonly traitSpread: Genome | null;
+  readonly traitSpread: Traits | null;
   /**
    * The averages over the Species' living Boids of their Mass, Health, Health fraction, Energy
    * Capacity, Gut fill and Power; null when it has none.
@@ -560,8 +568,12 @@ export function createWorld(conditions: InitialConditions): World {
     if (!registry.has(speciesId)) {
       throw new RangeError(`A Boid was placed in Species ${speciesId}, which the World lacks`);
     }
+    const seed = registry.seedOf(speciesId);
+    if ((placement.genome?.diet ?? seed.diet) !== seed.diet) {
+      throw new RangeError("A placed Boid's Diet is its Species'");
+    }
     const genome = placement.genome
-      ? constrainGenome({ ...registry.seedOf(speciesId), ...placement.genome })
+      ? constrainGenome({ ...seed, ...placement.genome, diet: seed.diet })
       : spawnedGenome(speciesId);
     addBoidOutsideObstacles(
       speciesId,
@@ -756,7 +768,7 @@ export function createWorld(conditions: InitialConditions): World {
       const gut = boids.gut[i] ?? 0;
       const health = boids.health[i] ?? 0;
       const gutFill = gut / gutCapacityOf(mass);
-      const healthFraction = health / maxHealthOf(mass);
+      const healthFraction = health / (boids.maxHealth[i] ?? 0);
       const power = boids.power[i] ?? 0;
       gatherAverages(snapshotTraitStatistics, speciesId, {
         mass,
@@ -777,7 +789,6 @@ export function createWorld(conditions: InitialConditions): World {
           isInThicket(thickets, boids.x[i] ?? 0, boids.y[i] ?? 0),
           boids.sightRange[i] ?? 0,
         ),
-        sightConeWidthRadians: boids.sightConeWidthRadians[i] ?? 0,
         power,
         energy: boids.energy[i] ?? 0,
         gut,
@@ -792,7 +803,7 @@ export function createWorld(conditions: InitialConditions): World {
         sprinting: boids.sprinting[i] === 1,
         alarm: boids.alarm[i] ?? 0,
         hunger: hungerOf(boids.energy[i] ?? 0, gut, mass),
-        stamina: (boids.stamina[i] ?? 0) / (boids.staminaTicks[i] ?? 1),
+        stamina: (boids.stamina[i] ?? 0) / STAMINA_TICKS,
       };
     }
     const snapshotSpecies = registry.species.map((entry, id): SpeciesSnapshot => {

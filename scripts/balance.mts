@@ -1,22 +1,22 @@
 // Headless balance harness for Landscapes (#17, #68). It runs the World a Landscape lays out from
 // each Random Seed through the core's public interface for a number of ticks, across several Random
-// Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of its chosen Traits
-// (average ± Spread at every checkpoint), a flag for any Trait whose average is running away to
-// its bound, how many Speciations happened (each founded Species with the Boids it was founded
-// with and its population two minutes later), and one activity measure per mechanism (from the
-// World's Tallies and from snapshots sampled every --sample ticks), with a flag beside the runaway
-// flags for any mechanism whose activity stays near zero in every run, so that "every mechanism is
-// in play" is checked, not assumed. Last it judges the Landscape against the Balance Bar, the gate,
-// printing PASS or FAIL for each condition, and reports how each seed ended: which Species Families survived,
-// and the average sprint Rating, Mass, Diet, Thicket Attitude, Power, Cruise speed and Stamina Rating each of
-// their surviving Species ended with, and each living Species' Niche with the shares of what it kept
-// that it swallowed and drank. Beside the bar it reports the rest of the success criteria, among them
-// Power, Runaway Traits, the foundings, the seeds split by size, the ambush and endurance
-// Species, the swallower and drinker Species, how many Species ended in each role, and the pairs of
-// Species that share a label though their bars are far apart. Niches come from the story module's
-// tracker, which the UI reads too, so both share one set of rules. They take their readings at
-// different ticks, so a Species near a cut-off can occasionally be labelled differently by each.
-// It exits non-zero when the bar fails.
+// Seeds and Food regrowth rates, and prints each Species' population over time, the trajectory of
+// its chosen Traits (average ± Spread at every checkpoint), a flag for any Trait whose average is
+// running away to its bound, how many Speciations happened (each founded Species with the Boids it
+// was founded with and its population two minutes later), and one activity measure per mechanism
+// (from the World's Tallies and from snapshots sampled every --sample ticks), with a flag beside
+// the runaway flags for any mechanism whose activity stays near zero in every run, so that "every
+// mechanism is in play" is checked, not assumed. Last it judges the Landscape against the Balance
+// Bar, the gate, printing PASS or FAIL for each condition, and reports how each seed ended: which
+// Species Families survived, and the Diet and the average sprint Rating, Mass, Thicket Attitude and
+// Power each of their surviving Species ended with, and each living Species' Niche with the shares
+// of what it kept that it swallowed. Beside the bar it reports the rest of the success criteria,
+// among them Power, Runaway Traits, the foundings, the seeds split by size, the swallower Species,
+// how many Species ended in each role, and the pairs of Species that share a label though their
+// bars are far apart, carnivores' largest food share, starvation's share of Deaths and pack kills'
+// share of kills. Niches come from the story module's tracker, which the UI reads too, so both
+// share one set of rules. They take their readings at different ticks, so a Species near a cut-off
+// can occasionally be labelled differently by each. It exits non-zero when the bar fails.
 // Retune the numbers in src/core/tunables.ts, Classic's included, and run it again:
 //
 //   npm run balance
@@ -30,11 +30,8 @@
 //
 // Every run is independent, so runs go to separate processes and use the machine's cores.
 
-import { execFile } from "node:child_process";
-import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
-  CARNIVORE_DIET_THRESHOLD,
   createWorld,
   landscapeConditions,
   landscapeNamed,
@@ -42,20 +39,23 @@ import {
   massLawsOf,
   physiqueOf,
   TRAIT_NAMES,
+  type Diet,
   type Environment,
   type Landscape,
   type Tallies,
   type TraitName,
   type WorldSnapshot,
 } from "../src/core";
-import { STORY_RULES, barsOf, createStoryTracker, type Niche } from "../src/story";
+import { STORY_RULES, barsOf, createStoryTracker } from "../src/story";
 import {
   BALANCE_BAR,
+  deathsOf,
   deepestFallOf,
   familyEndings,
   sizeEndingsOf,
   judgeBalanceBar,
   judgeSuccessCriteria,
+  killsOf,
   nichesAtEnd,
   populationAfter,
   SUCCESS_CRITERIA,
@@ -63,6 +63,7 @@ import {
   type Condition,
   type FoundingRecord,
 } from "./balanceBar";
+import { runChildren } from "./childRuns";
 import { findInertMeasures, summarise, type ActivityMeasure } from "./inert";
 import { findRunaways, type Runaway, type TraitReading, type TraitReadings } from "./runaways";
 
@@ -92,8 +93,8 @@ interface RunResult extends BarRun {
   /** Per checkpoint, per Species. */
   readonly populations: readonly (readonly number[])[];
   /**
-   * Per checkpoint, how many Boids are herbivores and carnivores by their own Diet (above 0.5 is a
-   * carnivore), whichever Species they belong to: Speciation can found either from either.
+   * Per checkpoint, how many Boids are herbivores and carnivores, whichever Species they belong to:
+   * Speciation founds more of both.
    */
   readonly herbivores: readonly number[];
   readonly carnivores: readonly number[];
@@ -112,8 +113,8 @@ interface RunResult extends BarRun {
 }
 
 /**
- * Totals over the activity samples of a run, for herbivores and carnivores by their own Diet. A
- * sample is a snapshot; each Boid in it adds to the counts and sums of its side.
+ * Totals over the activity samples of a run, for herbivores and carnivores. A sample is a snapshot;
+ * each Boid in it adds to the counts and sums of its side.
  */
 interface ActivitySums {
   readonly boids: Pair;
@@ -128,8 +129,6 @@ interface ActivitySums {
   /** Boids with less than their whole Health. */
   readonly wounded: Pair;
   readonly toughness: Pair;
-  /** Boids with a Diet between GENERALIST_DIET.min and .max. */
-  readonly generalists: number;
   /** Herbivores eating rich and poor Food, by its Food Richness, and the sum of their sizes. */
   readonly eatingRich: number;
   readonly eatingPoor: number;
@@ -139,10 +138,8 @@ interface ActivitySums {
   readonly sprinting: Pair;
   /** The sum of the Boids' Alarm. */
   readonly alarm: Pair;
-  /** Boids with any chase Attitude (towards Boids, Food or Carcasses), whose Hunger fades those chases. */
-  readonly chasers: Pair;
-  /** Of those, the Boids whose Hunger is under their Hunger threshold: fed enough to ease off. */
-  readonly fedPastThreshold: Pair;
+  /** Carnivores that have had enough, and so hunt nothing: Sated, or at Hunger 0. */
+  readonly hadEnough: number;
 }
 
 /** [herbivores, carnivores]. */
@@ -155,8 +152,7 @@ interface Founding extends FoundingRecord {
   /** Its largest population at any population sample, and at the end of the run. */
   readonly peak: number;
   readonly end: number;
-  /** Its average Diet at the end of the run, or null if it is Extinct. */
-  readonly diet: number | null;
+  readonly diet: Diet;
 }
 
 // Classic is the default: the Landscape the default World is.
@@ -172,14 +168,11 @@ const DEFAULT_OPTIONS: Omit<Options, "landscape"> = {
   mutation: undefined,
   threshold: undefined,
   traits: [
-    "diet",
     "smallFoodAttitude",
     "richFoodAttitude",
     "biteRating",
     "toughnessRating",
     "sprintRating",
-    "cruiseSpeed",
-    "staminaRating",
     "size",
     "thicketAttitude",
   ],
@@ -249,9 +242,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     populations.push(snapshot.species.map((species) => species.population));
     boidCounts.push(snapshot.boids.length);
     checkpointTicks.push(tick);
-    const carnivoreCount = snapshot.boids.filter(
-      (boid) => boid.genome.diet > CARNIVORE_DIET_THRESHOLD,
-    ).length;
+    const carnivoreCount = snapshot.boids.filter((boid) => boid.genome.diet === "carnivore").length;
     carnivores.push(carnivoreCount);
     herbivores.push(snapshot.boids.length - carnivoreCount);
     food.push(snapshot.food.reduce((total, item) => total + item.energy, 0));
@@ -296,7 +287,7 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
     boidCounts,
     checkpointTicks,
     species: end.species.map(
-      ({ id, name, parentSpeciesId, population, averageTraits, averages }) => ({
+      ({ id, name, seed, parentSpeciesId, population, averageTraits, averages }) => ({
         id,
         name,
         parentSpeciesId,
@@ -307,15 +298,14 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
             : {
                 sprintRating: averageTraits.sprintRating,
                 mass: averages.mass,
-                diet: averageTraits.diet,
+                diet: seed.diet,
                 thicketAttitude: averageTraits.thicketAttitude,
                 power: averages.power,
-                cruiseSpeed: averageTraits.cruiseSpeed,
-                staminaRating: averageTraits.staminaRating,
               },
         // An Extinct Species keeps its last story, but ended the run in no Niche.
         niche: population > 0 ? (stories.get(id)?.niche ?? null) : null,
         bars: averageTraits === null ? null : barsOf(averageTraits),
+        foodShares: population > 0 ? (stories.get(id)?.foodShares ?? null) : null,
       }),
     ),
     speciesNames: end.species.map((species) => species.name),
@@ -339,15 +329,14 @@ function runOnce(seed: number, rate: number, options: Options): RunResult {
       ),
       peak: Math.max(species.population, ...species.populationHistory),
       end: species.population,
-      diet: species.averageTraits?.diet ?? null,
+      diet: species.seed.diet,
     })),
+    deaths: deathsOf(end.tallies),
+    kills: killsOf(end.tallies),
     tallies: end.tallies,
     samples,
   };
 }
-
-// Between these, a Boid's Diet makes it a generalist, which the Diet curve punishes.
-const GENERALIST_DIET = { min: 0.2, max: 0.8 };
 
 function emptySums(): ActivitySums {
   return {
@@ -359,29 +348,14 @@ function emptySums(): ActivitySums {
     eating: [0, 0],
     wounded: [0, 0],
     toughness: [0, 0],
-    generalists: 0,
     eatingRich: 0,
     eatingPoor: 0,
     sizeEatingRich: 0,
     sizeEatingPoor: 0,
     sprinting: [0, 0],
     alarm: [0, 0],
-    chasers: [0, 0],
-    fedPastThreshold: [0, 0],
+    hadEnough: 0,
   };
-}
-
-/** Whether a Genome has any chase Attitude: towards Boids, Food or Carcasses, the pulls Hunger fades. */
-function hasChaseAttitude(genome: WorldSnapshot["boids"][number]["genome"]): boolean {
-  return (
-    genome.smallerAttitude > 0 ||
-    genome.similarAttitude > 0 ||
-    genome.largerAttitude > 0 ||
-    genome.dietAttitude > 0 ||
-    genome.smallFoodAttitude > 0 ||
-    genome.richFoodAttitude > 0 ||
-    genome.carcassAttitude > 0
-  );
 }
 
 /** Adds one snapshot's Boids to a run's activity sums. */
@@ -393,7 +367,7 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   const mutable = sums as { -readonly [K in keyof ActivitySums]: ActivitySums[K] };
   for (const boid of snapshot.boids) {
     const { genome } = boid;
-    const c = genome.diet > CARNIVORE_DIET_THRESHOLD ? 1 : 0;
+    const c = genome.diet === "carnivore" ? 1 : 0;
     const { mass } = massLawsOf(genome);
     sums.boids[c]++;
     sums.mass[c] += mass;
@@ -405,13 +379,9 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
     sums.toughness[c] += physiqueOf(genome).toughness;
     if (boid.sprinting) sums.sprinting[c]++;
     sums.alarm[c] += boid.alarm;
-    if (hasChaseAttitude(genome)) {
-      sums.chasers[c]++;
-      if (boid.hunger < genome.hungerThreshold) sums.fedPastThreshold[c]++;
-    }
-    if (genome.diet > GENERALIST_DIET.min && genome.diet < GENERALIST_DIET.max) {
-      mutable.generalists++;
-    }
+    // The rule of `hasHadEnough` (src/core/drives.ts), which is core-internal, read from the
+    // snapshot: keep the two in step.
+    if (c === 1 && (boid.sated || boid.hunger === 0)) mutable.hadEnough++;
     if (boid.eatingWhat?.type !== "food" || c === 1) continue;
     if (boid.eatingWhat.richness >= richFrom) {
       mutable.eatingRich++;
@@ -423,41 +393,21 @@ function addSample(sums: ActivitySums, snapshot: WorldSnapshot): void {
   }
 }
 
-/** Runs one (seed, rate) in a child process, so that runs share the machine's cores. */
-function runInChild(seed: number, rate: number, options: Options): Promise<RunResult> {
-  const args = [
-    "tsx",
-    fileURLToPath(import.meta.url),
-    "--single",
-    ...["--landscape", options.landscape.name],
-    ...["--seeds", String(seed), "--rates", String(rate)],
-    ...["--ticks", String(options.ticks), "--every", String(options.every)],
-    ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
-    ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
-    ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
-  ];
-  return new Promise((resolve, reject) => {
-    execFile("npx", args, { maxBuffer: 1 << 24 }, (error, stdout) => {
-      if (error) reject(error);
-      else resolve(JSON.parse(stdout) as RunResult);
-    });
-  });
-}
-
-async function runAll(options: Options): Promise<RunResult[]> {
+/** Runs every (rate, seed) in a child process of its own. */
+function runAll(options: Options): Promise<RunResult[]> {
   const jobs = options.rates.flatMap((rate) => options.seeds.map((seed) => ({ seed, rate })));
-  const results = new Array<RunResult>(jobs.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < jobs.length) {
-      const index = next++;
-      const job = jobs[index];
-      if (job) results[index] = await runInChild(job.seed, job.rate, options);
-    }
-  };
-  const workers = Math.max(1, Math.min(jobs.length, availableParallelism() - 1));
-  await Promise.all(Array.from({ length: workers }, worker));
-  return results;
+  return runChildren(
+    fileURLToPath(import.meta.url),
+    jobs.map(({ seed, rate }) => [
+      "--single",
+      ...["--landscape", options.landscape.name],
+      ...["--seeds", String(seed), "--rates", String(rate)],
+      ...["--ticks", String(options.ticks), "--every", String(options.every)],
+      ...["--traits", options.traits.join(","), "--sample", String(options.sample)],
+      ...(options.mutation === undefined ? [] : ["--mutation", String(options.mutation)]),
+      ...(options.threshold === undefined ? [] : ["--threshold", String(options.threshold)]),
+    ]),
+  );
 }
 
 const COLUMN = 6;
@@ -500,26 +450,24 @@ function printReport(results: readonly RunResult[], options: Options): void {
       console.log(
         `seed ${run.seed} Speciations`.padEnd(LABEL) + String(run.speciations).padStart(COLUMN),
       );
-      const { kills, starvations, drunkDry, swallows, drinks } = run.tallies;
+      const { kills, starvations, swallows } = run.tallies;
       // Every Swallow is a Death by Swallowing, so one number counts both.
       console.log(
-        `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations} ` +
-          `(of which drunk dry ${drunkDry}), Swallowing ${swallows} (= Swallows); ` +
-          `drinks ${drinks}`,
+        `seed ${run.seed} Deaths by wounds ${kills}, starvation ${starvations}, ` +
+          `Swallowing ${swallows} (= Swallows)`,
       );
       for (const founding of run.foundings) {
-        const diet = founding.diet === null ? "Extinct" : `Diet ${formatValue(founding.diet)}`;
         const later =
           founding.populationLater === null ? "run ended first" : founding.populationLater;
         console.log(
           `  ${founding.name} from ${founding.parent} at tick ${founding.foundedTick}: ` +
             `founded with ${founding.foundingPopulation}, ${FOUNDING_LATER_MINUTES} minutes later ${later}, ` +
-            `peak ${founding.peak}, end ${founding.end}, ${diet}`,
+            `peak ${founding.peak}, end ${founding.end}, ${founding.diet}`,
         );
       }
     }
     // Speciation adds Species that differ from run to run, so the means are taken over the Species
-    // every run starts with, matched by name, and over herbivores and carnivores by their own Diet.
+    // every run starts with, matched by name, and over herbivores and carnivores.
     // Founded Species are listed run by run above.
     console.log("mean over seeds");
     const meanRow = (label: string, series: (run: RunResult) => readonly number[]): void => {
@@ -550,7 +498,7 @@ function printReport(results: readonly RunResult[], options: Options): void {
     console.log(
       `  Speciations ${(sum(speciations) / runs.length).toFixed(1)} a run (${speciations.join(", ")})`,
     );
-    printFeedingShares(runs);
+    printSwallowedShare(runs);
     const measures = activityMeasures(runs, options);
     printActivity(measures);
     printTrajectories(runs, ticks, options);
@@ -618,14 +566,16 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
   line(success.power);
   line(success.runaways);
   line(success.otherRates);
-  line(success.feeding);
+  line(success.swallowers);
   line(success.roles);
   line(success.sharedLabels);
   line(success.sizeEndings);
   line(success.sizeSplits);
   line(success.foundings);
-  line(success.movement);
   line(success.deepestFall);
+  line(success.specialism);
+  line(success.starvation);
+  line(success.packKills);
   return bar.overall === "fail";
 }
 
@@ -637,8 +587,7 @@ function printBalanceBar(results: readonly RunResult[], options: Options): boole
  */
 function printSeedEndings(runs: readonly RunResult[], rate: number): void {
   console.log(
-    `How each seed ended at Food regrowth ${rate}×, average sprint Rating / Mass / Diet / Thicket Attitude / Power` +
-      " / Cruise speed / Stamina Rating",
+    `How each seed ended at Food regrowth ${rate}×, average sprint Rating / Mass / Diet / Thicket Attitude / Power`,
   );
   for (const run of runs) {
     const endings = familyEndings(run.species);
@@ -649,13 +598,11 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
     );
     for (const { family, species } of endings) {
       for (const { name, averages } of species) {
-        const { sprintRating, mass, diet, thicketAttitude, power, cruiseSpeed, staminaRating } =
-          averages;
+        const { sprintRating, mass, diet, thicketAttitude, power } = averages;
         console.log(
           `    ${family.padEnd(LABEL)}${name.padEnd(LABEL)}` +
-            `${formatValue(sprintRating)} / ${formatValue(mass)} / ${formatValue(diet)}` +
-            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}` +
-            ` / ${formatValue(cruiseSpeed)} / ${formatValue(staminaRating)}`,
+            `${formatValue(sprintRating)} / ${formatValue(mass)} / ${diet}` +
+            ` / ${formatValue(thicketAttitude)} / ${Math.round(power)}`,
         );
       }
     }
@@ -663,7 +610,7 @@ function printSeedEndings(runs: readonly RunResult[], rate: number): void {
       .map(
         ({ name, niche }) =>
           `${name}: ${niche.label} (${niche.closeness.toFixed(1)}; ` +
-          `swallowed ${percentOf(niche.swallowedShare)}, drunk ${percentOf(niche.drunkShare)})`,
+          `swallowed ${percentOf(niche.swallowedShare)})`,
       )
       .join("; ");
     console.log(`    Niches: ${niches || "none"}`);
@@ -721,18 +668,6 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
   add("Gestation", "Boids waiting with Energy enough to reproduce", "% Boid-ticks", (r) =>
     percent(r.tallies.gestationWaits, r.tallies.boidTicks),
   );
-  add("Diet curve", "Energy eaten lost to Diet", "% of taken", (r) => {
-    const t = r.tallies;
-    const taken = t.foodTaken + t.carcassTaken;
-    return 100 - percent(t.foodKept + t.carcassKept, taken);
-  });
-  measures.push({
-    mechanism: "Diet curve",
-    name: "generalist Boids",
-    unit: "% Boids",
-    readings: runs.map((r) => percent(r.samples.generalists, both(r.samples.boids))),
-    smallWhenInPlay: true,
-  });
   add("Gut, Digestion", "herbivore Gut fill", "% capacity", (r) =>
     sampled(r, herbivores, "gutFill"),
   );
@@ -784,18 +719,12 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     }
     return percent(killKept, killKept + carcassKept);
   });
-  // Meat kept: every Carcass Mouthful, a kill's included, and every Swallow and drink.
-  const meatKept = (r: RunResult): number =>
-    r.tallies.carcassKept + r.tallies.swallowKept + r.tallies.drinkKept;
+  // Meat kept: every Carcass Mouthful, a kill's included, and every Swallow.
+  const meatKept = (r: RunResult): number => r.tallies.carcassKept + r.tallies.swallowKept;
   add("Swallowing", "Swallows", "per minute", (r) => r.tallies.swallows / minutes);
   add("Swallowing", "Energy from Swallowing", "% of meat kept", (r) =>
     percent(r.tallies.swallowKept, meatKept(r)),
   );
-  add("Drinking", "drinks", "per minute", (r) => r.tallies.drinks / minutes);
-  add("Drinking", "Energy from drinking", "% of meat kept", (r) =>
-    percent(r.tallies.drinkKept, meatKept(r)),
-  );
-  add("Drinking", "drunk dry", "% of Deaths", (r) => percent(r.tallies.drunkDry, deaths(r)));
   add(
     "Fertile Ground",
     "Fertile Ground left",
@@ -812,11 +741,8 @@ function activityMeasures(runs: readonly RunResult[], options: Options): Activit
     sampled(r, both, "sprinting"),
   );
   add("Alarm", "Alarm", "mean", (r) => ratio(both(r.samples.alarm), both(r.samples.boids)));
-  add("Hunger", "herbivore chasers fed past threshold", "% chasers", (r) =>
-    percent(herbivores(r.samples.fedPastThreshold), herbivores(r.samples.chasers)),
-  );
-  add("Hunger", "carnivore chasers fed past threshold", "% chasers", (r) =>
-    percent(carnivores(r.samples.fedPastThreshold), carnivores(r.samples.chasers)),
+  add("Hunger", "carnivores that have had enough", "% carnivore-samples", (r) =>
+    percent(r.samples.hadEnough, carnivores(r.samples.boids)),
   );
   add("Speciation", "Speciations", "per run", (r) => r.speciations);
   return measures;
@@ -828,27 +754,23 @@ function percentOf(share: number): string {
 }
 
 /**
- * The highest shares of what a living Species kept that it swallowed and that it drank, over the
- * runs at one rate, naming the Species and seed: how near any comes to living by Swallowing or
- * Drinking alone.
+ * The highest share of what a living Species kept that it swallowed, over the runs at one rate,
+ * naming the Species and seed: how near any comes to living by Swallowing alone.
  */
-function printFeedingShares(runs: readonly RunResult[]): void {
+function printSwallowedShare(runs: readonly RunResult[]): void {
   const niches = runs.flatMap((run) =>
     nichesAtEnd(run.species).map((entry) => ({ seed: run.seed, ...entry })),
   );
-  const highest = (share: (niche: Niche) => number): string => {
-    const top = niches.reduce<(typeof niches)[number] | null>(
-      (best, entry) => (best === null || share(entry.niche) > share(best.niche) ? entry : best),
-      null,
-    );
-    return top === null
-      ? "none"
-      : `${(100 * share(top.niche)).toFixed(1)}% (seed ${top.seed} ${top.name})`;
-  };
-  console.log(
-    `  Highest shares a living Species kept: swallowed ${highest((n) => n.swallowedShare)}, ` +
-      `drunk ${highest((n) => n.drunkShare)}`,
+  const top = niches.reduce<(typeof niches)[number] | null>(
+    (best, entry) =>
+      best === null || entry.niche.swallowedShare > best.niche.swallowedShare ? entry : best,
+    null,
   );
+  const highest =
+    top === null
+      ? "none"
+      : `${(100 * top.niche.swallowedShare).toFixed(1)}% (seed ${top.seed} ${top.name})`;
+  console.log(`  Highest share a living Species kept: swallowed ${highest}`);
 }
 
 /** Each activity measure: the mean over the runs, with its lowest and highest run. */

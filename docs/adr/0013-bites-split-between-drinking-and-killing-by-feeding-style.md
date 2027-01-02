@@ -2,6 +2,8 @@
 
 _Reopens ADR 0006._
 
+_Superseded by ADR 0015._
+
 After stage 3, two ways of living the model's Boids should be able to evolve still can't ([the Feeding and breeding spec](../superpowers/specs/2026-12-29-feeding-and-breeding-design.md)): whales and mosquitoes.
 
 - **A whale can't live.** Every meal of meat needs a kill, and every kill a Mouthful that holds the killer still. A big Boid that would eat the flies it touches, with no chase and no fight, has no way to.

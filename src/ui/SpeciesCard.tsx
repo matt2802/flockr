@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Genome, SpeciesSnapshot } from "../core";
+import type { SpeciesSnapshot, Traits } from "../core";
 import { barsOf, FOOD_SOURCES, type FoodSource, type SpeciesStory } from "../story";
 import { PhysiqueBars } from "./PhysiqueBars";
 import { SpeciesDetails } from "./SpeciesDetails";
@@ -16,7 +16,6 @@ const FOOD_SOURCE_LABELS: Readonly<Record<FoodSource, string>> = {
   kills: "Kills",
   carcasses: "Carcasses",
   swallows: "Swallows",
-  drinks: "Drinks",
 };
 
 const TREND_LABELS: Readonly<Record<SpeciesStory["trend"], string>> = {
@@ -61,7 +60,7 @@ function dotStyle(colour: string): CSSProperties {
 }
 
 /** A Boid's shape in its Species' colour, larger for a larger Species. */
-function BoidShape({ colour, traits }: { readonly colour: string; readonly traits: Genome }) {
+function BoidShape({ colour, traits }: { readonly colour: string; readonly traits: Traits }) {
   // The largest size still fits the box, and the smallest can still be made out.
   const r = 3 + barsOf(traits).size * 0.4;
   return (
@@ -82,7 +81,7 @@ function BoidShape({ colour, traits }: { readonly colour: string; readonly trait
 
 /** The shares of the Energy a Species gained lately, as one bar with a key. */
 function FoodBar({ shares }: { readonly shares: SpeciesStory["foodShares"] }) {
-  // A trace, such as a grazer keeps from Biting back, would only clutter the key.
+  // A trace under half a percent, such as a hunter's odd Swallow, would only clutter the key.
   const sources =
     shares === null ? [] : FOOD_SOURCES.filter((source) => percentOf(shares[source]) > 0);
   return (

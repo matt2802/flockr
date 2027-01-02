@@ -20,38 +20,29 @@ const CHASER_SIZE = 8;
 // Chases any Boid that looks carnivorous; Bites nothing, so neither is wounded.
 const CHASER: Partial<Genome> = {
   sprintRating: speed(CHASER_SPEED),
-  // Cruises at its full Sprint speed, as every Boid moved before cruising: this pins the Turning
-  // Circle, not when a Boid sprints.
-  cruiseSpeed: 1,
-  hungerThreshold: 0,
   size: CHASER_SIZE,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   dietAttitude: 5,
   biteRating: 0,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
-  playerAttitude: 0,
-  ...sightOf(50, 2 * Math.PI),
+  ...sightOf(50),
 };
 // Looks carnivorous, so the chaser chases it, and flees anything that does, so it flees the chaser.
 const QUARRY: Partial<Genome> = {
-  cruiseSpeed: 1,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   dietAttitude: -5,
   biteRating: 0,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
-  playerAttitude: 0,
-  ...sightOf(50, 2 * Math.PI),
+  ...sightOf(50),
 };
 
 /**
- * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`, starting right
- * on its tail in an open, wrapping World where nothing else can make either of them turn.
+ * How many of `ticks` ticks the chaser spends touching a Boid grown from `quarry`. They start out
+ * of touch, the quarry to the chaser's right and heading off at an angle to it, so each sees the
+ * other and has to turn: the chaser onto its quarry, and the quarry away. They are in an open,
+ * wrapping World where nothing else can make either of them turn.
  */
-function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
+function ticksCaught(quarry: Partial<Genome>, randomSeed: number, ticks = 300): number {
   const side = 1000;
   // As much Energy as a Boid can have short of reproducing, so both live the whole chase as they are:
   // a small quarry has little, so the chase is kept short enough for it.
@@ -64,19 +55,25 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
   // The shorter way round along one axis of the wrapping World.
   const across = (offset: number) => Math.min(Math.abs(offset), side - Math.abs(offset));
   const world = createWorld({
-    randomSeed: 1,
+    randomSeed,
     width: side,
     height: side,
     wraparound: true,
     // Moving is free, so the chase can't wear out either of them.
     environment: { movementCost: 0 },
     species: [
-      { name: "Chasers", colour: "#ff7f7f" },
-      { name: "Quarry", colour: "#7fd4ff" },
+      { name: "Chasers", colour: "#ff7f7f", seed: { diet: "carnivore" } },
+      { name: "Quarry", colour: "#7fd4ff", seed: { diet: "carnivore" } },
     ],
     boids: [
-      { x: 488, y: 500, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
-      { x: 500, y: 500, headingRadians: EAST, speciesId: 1, ...fed({ ...QUARRY, ...quarry }) },
+      { x: 500, y: 480, headingRadians: EAST, speciesId: 0, ...fed(CHASER) },
+      {
+        x: 500,
+        y: 500,
+        headingRadians: Math.PI / 4,
+        speciesId: 1,
+        ...fed({ ...QUARRY, ...quarry }),
+      },
     ],
   });
   let caught = 0;
@@ -91,14 +88,17 @@ function ticksCaught(quarry: Partial<Genome>, ticks = 700): number {
 }
 
 describe("the Turning Circle", () => {
-  it("lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed", () => {
-    // Faster, the chaser overshoots its light quarry, which turns away inside its Turning Circle.
-    expect(ticksCaught({ sprintRating: speed(1.2), size: 2 })).toBeLessThan(100);
-    // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
-    expect(ticksCaught({ sprintRating: speed(CHASER_SPEED), size: CHASER_SIZE })).toBeGreaterThan(
-      350,
-    );
-  });
+  it.each([1, 2, 3])(
+    "lets a slow, light Boid escape a fast, heavy chaser by turning, but not one of its own Mass and speed, at Random Seed %i",
+    (randomSeed) => {
+      // The light quarry turns away inside the chaser's Turning Circle, so the chaser, though
+      // faster, swings wide and never touches it.
+      expect(ticksCaught({ sprintRating: speed(1.2), size: 2 }, randomSeed)).toBe(0);
+      // A quarry as heavy and fast as the chaser can neither outrun it nor turn tighter than it.
+      const even = { sprintRating: speed(CHASER_SPEED), size: CHASER_SIZE };
+      expect(ticksCaught(even, randomSeed)).toBeGreaterThan(100);
+    },
+  );
 
   it("is wider for a tougher Boid of the same size", () => {
     const tender = hardestTurn({ size: 4, toughnessRating: 0 });
@@ -115,7 +115,7 @@ describe("the Turning Circle", () => {
       { sprintRating: speed(3), size: 12, toughnessRating: toughness(5) },
     ]) {
       expect(hardestTurn(genome)).toBeCloseTo(
-        massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).cruiseMaxTurnRadiansPerTick,
+        massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...genome }).maxTurnRadiansPerTick,
         10,
       );
     }

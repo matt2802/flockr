@@ -1,7 +1,7 @@
 import type { WorldBounds } from "./bounds";
 import { discsOf, discsOverlap, keptBlobOf, type Blob, type Disc, type KeptBlob } from "./geometry";
 import type { Sighting, Viewer } from "./sight";
-import { THICKET_SIGHT_RANGE_FRACTION, TRAIT_BOUNDS } from "./tunables";
+import { SIGHT_CONE_RADIANS, THICKET_SIGHT_RANGE_FRACTION, TRAIT_BOUNDS } from "./tunables";
 
 /**
  * A Thicket: dense ground of any Blob shape, as a Food Patch is, which slows the Boids inside it by
@@ -83,13 +83,15 @@ export function isInThicket(thickets: Thickets, x: number, y: number): boolean {
 /**
  * How many rays a Boid looks along for Thicket each side of straight ahead, spread evenly out to
  * the edges of its Sight cone, and at how many distances, evenly spaced out to its Sight range, it
- * looks along each: rings of points. Enough that, at any Sight Rating and Sight shape, no point of
- * its Sight is as far from one of them as a dab of the Thicket brush reaches, so a Boid doesn't miss
- * a dab it can see (src/ui/thicketBrush.test.ts). The rays each side are four because the gap
- * between them is found by halving twice (findThicketEdgeInSight).
+ * looks along each: rings of points. Enough that, at any Sight Rating, no point of its Sight is as
+ * far from one of them as a dab of the Thicket brush reaches, so a Boid doesn't miss a dab it can
+ * see (src/ui/thicketBrush.test.ts).
  */
 const THICKET_SIGHT_RAYS_EACH_SIDE = 4;
 const THICKET_SIGHT_RINGS = 4;
+// The cosine and sine of the angle between one ray and the next.
+const RAY_GAP_COS = Math.cos(SIGHT_CONE_RADIANS / 2 / THICKET_SIGHT_RAYS_EACH_SIDE);
+const RAY_GAP_SIN = Math.sin(SIGHT_CONE_RADIANS / 2 / THICKET_SIGHT_RAYS_EACH_SIDE);
 
 /**
  * Finds the nearest point in `viewer`'s Sight that lies across a Thicket's edge from it: in Thicket
@@ -106,16 +108,7 @@ export function findThicketEdgeInSight(
   sighting: Sighting,
 ): boolean {
   if (!thickets.cells) return false;
-  const { x, y, forwardX, forwardY, sightRange, sightConeMinCosine } = viewer;
-  // The gap between rays is a quarter of the angle from straight ahead to the cone's edge, reached
-  // from that angle's cosine by halving it twice, which needs no trigonometry, for the hot path:
-  // cos(θ/2) and sin(θ/2) are √((1 + cos θ) / 2) and √((1 − cos θ) / 2) for θ up to π.
-  const halfwayCos = Math.sqrt((1 + sightConeMinCosine) / 2);
-  const gapCos = Math.sqrt((1 + halfwayCos) / 2);
-  const gapSin = Math.sqrt((1 - halfwayCos) / 2);
-  // A cone all the way round has its two edges both straight behind, so that ray is taken once.
-  const lastMinusRay =
-    sightConeMinCosine <= -1 ? THICKET_SIGHT_RAYS_EACH_SIDE - 1 : THICKET_SIGHT_RAYS_EACH_SIDE;
+  const { x, y, forwardX, forwardY, sightRange } = viewer;
   for (let ring = 1; ring <= THICKET_SIGHT_RINGS; ring++) {
     const distance = (sightRange * ring) / THICKET_SIGHT_RINGS;
     // Rays fan out from straight ahead, turning each way in turn a ray gap at a time.
@@ -127,15 +120,14 @@ export function findThicketEdgeInSight(
       return true;
     }
     for (let ray = 1; ray <= THICKET_SIGHT_RAYS_EACH_SIDE; ray++) {
-      const turnedPlusX = plusX * gapCos - plusY * gapSin;
-      plusY = plusX * gapSin + plusY * gapCos;
+      const turnedPlusX = plusX * RAY_GAP_COS - plusY * RAY_GAP_SIN;
+      plusY = plusX * RAY_GAP_SIN + plusY * RAY_GAP_COS;
       plusX = turnedPlusX;
       if (seesEdgeAt(thickets, x, y, plusX, plusY, distance, bounds, inThicket, sighting)) {
         return true;
       }
-      if (ray > lastMinusRay) continue;
-      const turnedMinusX = minusX * gapCos + minusY * gapSin;
-      minusY = -minusX * gapSin + minusY * gapCos;
+      const turnedMinusX = minusX * RAY_GAP_COS + minusY * RAY_GAP_SIN;
+      minusY = -minusX * RAY_GAP_SIN + minusY * RAY_GAP_COS;
       minusX = turnedMinusX;
       if (seesEdgeAt(thickets, x, y, minusX, minusY, distance, bounds, inThicket, sighting)) {
         return true;

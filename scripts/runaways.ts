@@ -35,7 +35,7 @@ export interface Runaway {
 // A Trait is running away when, over the run, its average has moved towards a bound by at least
 // RUNAWAY_MIN_CHANGE of the span between its bounds, and either it ends within RUNAWAY_MARGIN of
 // that bound or keeping up its second-half pace for another half-run would bring it there. A Trait
-// that started at a bound and stayed there, such as a herbivore's Diet, isn't flagged.
+// that started at a bound and stayed there isn't flagged.
 const RUNAWAY_MIN_CHANGE = 0.05;
 const RUNAWAY_MARGIN = 0.2;
 

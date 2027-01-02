@@ -2,36 +2,38 @@ import { smoothstep } from "./geometry";
 import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { FOOD_BANDS, SIZE_BANDS } from "./tunables";
 
-/** What an observing Boid can see of the others: their Traits, in the core's per-Boid buffer. */
+/** What an observing Boid can see of the others, and responds with: the core's per-Boid buffers. */
 export interface CueSource {
   readonly traits: Float64Array;
+  /** 1 for each carnivore, 0 for each herbivore. */
+  readonly carnivore: Uint8Array;
 }
 
 /**
  * Boid `observer`'s Attitude towards Boid `other`, which it can see: negative flees, 0 ignores,
- * positive chases. It is the observer's evolved weighted response to the other's Cues and never
- * to its Species (ADR 0001), so a Species the observer has never met draws a reaction straight
- * away. The relative size Cue is answered by the three Size bands, blended smoothly so the
- * Attitude never jumps as the other's size crosses a band edge. Called in the hot path, so it
- * reads the buffers directly and allocates nothing.
+ * positive chases. It is the observer's evolved weighted response to the other's Cues and never to
+ * its Species (ADR 0001), so a Species the observer has never met draws a reaction straight away.
+ * The relative size Cue is answered by the three Size bands, blended smoothly so the Attitude never
+ * jumps as the other's size crosses a band edge, and the Diet Cue by the whole Diet Attitude when
+ * the other is a carnivore. A herbivore never chases a Boid (ADR 0016): a total above 0 counts as
+ * 0, so its pull towards one Cue only weakens its flight from another. Called in the hot path, so
+ * it reads the buffers directly and allocates nothing.
  */
 export function attitudeTowardsBoid(boids: CueSource, observer: number, other: number): number {
-  const { traits } = boids;
+  const { traits, carnivore } = boids;
   const observerBase = observer * TRAIT_COUNT;
   const otherBase = other * TRAIT_COUNT;
   const relativeSize = relativeSizeOf(traits, observerBase, otherBase);
   const distinct = distinctnessOf(relativeSize);
   const larger = relativeSize > 0 ? distinct : 0;
   const smaller = relativeSize < 0 ? distinct : 0;
-  return (
+  let attitude =
     (traits[observerBase + TRAIT_INDEX.smallerAttitude] ?? 0) * smaller +
     (traits[observerBase + TRAIT_INDEX.similarAttitude] ?? 0) * (1 - distinct) +
-    (traits[observerBase + TRAIT_INDEX.largerAttitude] ?? 0) * larger +
-    // The Diet Cue is the other's Diet itself, from 0 (herbivore) to 1 (carnivore). Appearance
-    // (#16) draws it, so a Boid looks exactly as carnivorous as it is and can't bluff.
-    (traits[observerBase + TRAIT_INDEX.dietAttitude] ?? 0) *
-      (traits[otherBase + TRAIT_INDEX.diet] ?? 0)
-  );
+    (traits[observerBase + TRAIT_INDEX.largerAttitude] ?? 0) * larger;
+  // Appearance (#16) draws the Diet Cue, so a Boid looks like what it is and can't bluff.
+  if (carnivore[other] === 1) attitude += traits[observerBase + TRAIT_INDEX.dietAttitude] ?? 0;
+  return carnivore[observer] === 1 ? attitude : Math.min(0, attitude);
 }
 
 /**
@@ -67,12 +69,12 @@ function distinctnessOf(relativeSize: number): number {
 }
 
 /**
- * Whether Boid `observer`'s Attitude towards some other Boid could be to chase, judged from its
- * Attitudes alone: any Size band Attitude above 0, or the Diet Cue one (which only runs upwards
- * from 0). Lets a mechanic skip the Boids, most of them in a peaceful World, that chase nothing
- * whatever they meet.
+ * Whether Boid `observer`'s Attitude towards some other Boid could be to chase, judged from itself
+ * alone: it is a carnivore, with a Size band Attitude or the Diet one above 0. Lets a mechanic skip
+ * the Boids, most of them in any World, that chase nothing whatever they meet.
  */
-export function mayChaseBoids(traits: Float64Array, observer: number): boolean {
+export function mayChaseBoids({ traits, carnivore }: CueSource, observer: number): boolean {
+  if (carnivore[observer] !== 1) return false;
   const base = observer * TRAIT_COUNT;
   return (
     (traits[base + TRAIT_INDEX.smallerAttitude] ?? 0) > 0 ||

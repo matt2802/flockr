@@ -8,7 +8,13 @@ import {
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createWorld, PLAIN_HERBIVORE_SEED, type Genome, type SpeciesSnapshot } from "../core";
+import {
+  createWorld,
+  PLAIN_CARNIVORE_SEED,
+  PLAIN_HERBIVORE_SEED,
+  type Genome,
+  type SpeciesSnapshot,
+} from "../core";
 import type { FoodSource, SpeciesStory } from "../story";
 import { SpeciesCard } from "./SpeciesCard";
 
@@ -44,6 +50,7 @@ function speciesWith(overrides: Partial<SpeciesSnapshot> = {}): SpeciesSnapshot 
 function storyWith(overrides: Partial<SpeciesStory> = {}): SpeciesStory {
   return {
     speciesId: 0,
+    diet: "herbivore",
     niche: null,
     label: "likely grazer",
     foodShares: null,
@@ -56,7 +63,7 @@ function storyWith(overrides: Partial<SpeciesStory> = {}): SpeciesStory {
 }
 
 function sharesOf(given: Partial<Record<FoodSource, number>>): Record<FoodSource, number> {
-  return { food: 0, kills: 0, carcasses: 0, swallows: 0, drinks: 0, ...given };
+  return { food: 0, kills: 0, carcasses: 0, swallows: 0, ...given };
 }
 
 function cardWith(overrides: Partial<ComponentProps<typeof SpeciesCard>> = {}) {
@@ -125,7 +132,7 @@ describe("the Species Card", () => {
       story: storyWith({
         traits: FAST_AND_FRAGILE,
         label: "pack hunter",
-        foodShares: sharesOf({ kills: 0.61, carcasses: 0.27, drinks: 0.12 }),
+        foodShares: sharesOf({ kills: 0.61, carcasses: 0.39 }),
         hunts: [1],
         trend: "growing",
       }),
@@ -134,8 +141,8 @@ describe("the Species Card", () => {
       "Swift Skimmer",
       "Pack hunter",
       "Very fast · Strong bite · Fragile",
-      "Speed 16 Bite 15 Sight 10 Stamina 10 Toughness 5 Size 10",
-      "Kills 61% Carcasses 27% Drinks 12%",
+      "Speed 16 Bite 15 Sight 10 Toughness 5 Size 10",
+      "Kills 61% Carcasses 39%",
       "Hunts Stout Marrow",
       "Hunted by Nothing",
     ];
@@ -181,7 +188,7 @@ describe("the Species Card", () => {
 
   it("lights a strength, a weakness and an ordinary bar differently, growing right and left", () => {
     const traits = { ...PLAIN, sprintRating: 16, toughnessRating: 5, sightRating: 11 };
-    const [speed, , sight, , toughness] = fillsOf(markupOf({ story: storyWith({ traits }) }));
+    const [speed, , sight, toughness] = fillsOf(markupOf({ story: storyWith({ traits }) }));
 
     expect(speed).toMatchObject({ left: 50, width: 30 });
     expect(sight).toMatchObject({ left: 50, width: 5 });
@@ -234,13 +241,47 @@ describe("the Species Card", () => {
     const species = speciesWith({ parentSpeciesId: 1, foundedTick: 600 });
     const closed = markupOf({ species });
     expect(closed).toContain('aria-expanded="false"');
-    expect(textOf(closed)).not.toContain("Hunger threshold");
+    expect(textOf(closed)).not.toContain("Alarm response");
     expect(textOf(closed)).not.toContain("Split from");
 
     const open = markupOf({ species, advancedShown: true });
     expect(open).toContain('aria-expanded="true"');
-    expect(textOf(open)).toContain("Hunger threshold");
+    expect(textOf(open)).toContain("Alarm response");
     expect(textOf(open)).toContain("Split from Stout Marrow at 10 s");
+  });
+
+  it("shows under Advanced the Species' Diet, and only the Attitudes that Diet can use", () => {
+    const advancedOf = (seed: Genome) =>
+      textOf(markupOf({ species: speciesWith({ seed }), advancedShown: true }));
+    const herbivore = advancedOf(PLAIN_HERBIVORE_SEED);
+    const carnivore = advancedOf(PLAIN_CARNIVORE_SEED);
+
+    expect(herbivore).toContain("Diet: herbivore");
+    expect(herbivore).toContain("Small Food");
+    expect(herbivore).not.toContain("Carcasses");
+    expect(carnivore).toContain("Diet: carnivore");
+    expect(carnivore).toContain("Carcasses");
+    expect(carnivore).not.toContain("Small Food");
+    expect(carnivore).not.toContain("Rich Food");
+  });
+
+  it("never says a herbivore chases Boids: a pull towards them only weakens its flight", () => {
+    const drawnToBoids = {
+      smallerAttitude: 0.4,
+      similarAttitude: 0.4,
+      largerAttitude: 0.4,
+      dietAttitude: 0.4,
+    };
+    const advancedOf = (plain: Genome) => {
+      const seed = { ...plain, ...drawnToBoids };
+      const species = speciesWith({ seed, averageTraits: seed });
+      return textOf(markupOf({ species, advancedShown: true }));
+    };
+    for (const row of ["Smaller Boids", "Boids its size", "Larger Boids", "Carnivores"]) {
+      expect(advancedOf(PLAIN_HERBIVORE_SEED)).toContain(`${row} flees less 0.40`);
+      expect(advancedOf(PLAIN_CARNIVORE_SEED)).toContain(`${row} chase 0.40`);
+    }
+    expect(advancedOf(PLAIN_HERBIVORE_SEED)).toContain("Small Food chase 1.00");
   });
 
   it("shows a created Species that has never had a Boid", () => {

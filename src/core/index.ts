@@ -1,7 +1,7 @@
 // The core's public entry point: the single seam other modules and tests use (ADR 0002).
 export { createWorld } from "./world";
-export { drinkShareOf, killShareOf, TRAIT_NAMES } from "./genome";
-export type { Genome, TraitName } from "./genome";
+export { ATTITUDES_HELD_AT_ZERO, TRAIT_NAMES } from "./genome";
+export type { Diet, Genome, TraitName, Traits } from "./genome";
 export { RATING_NAMES, physiqueOf, ratingOf } from "./ratings";
 export type { Physique, RatingTraits, RatingName } from "./ratings";
 export { massLawsOf } from "./mass";
@@ -20,27 +20,34 @@ export type { Disc, KeptBlob } from "./geometry";
 export {
   ALARM_HALF_LIFE_TICKS,
   ALARM_PASSED_ON_SHARE,
+  BITE_SIZE_FADE,
   CARCASS_ENERGY_PER_MASS,
-  CARNIVORE_DIET_THRESHOLD,
   CONFIDENCE_HALF_COUNT,
+  CRUISE_SPEED,
   DIVERGENCE_WEIGHTS,
-  DRINK_PER_DIGESTION,
   EATING_TIME_FIXED_SHARE,
   ENVIRONMENT_BOUNDS,
-  FEEDING_STYLE_CURVE_EXPONENT,
   FOOD_BANDS,
   FOOD_PATCH_BRUSH_RADIUS,
   FOUNDING_MINIMUM,
   GESTATION_MASS_EXPONENT,
   GESTATION_PER_CAPACITY_FILL,
+  HEALTH_MASS_EXPONENT,
   MAX_LIVING_SPECIES,
   NEWCOMER_JITTER,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
-  SIGHT_CONE_BOUNDS,
+  PLAYER_ATTITUDE,
+  POWER_PRICE_EXPONENT,
+  POWER_PULL_AT_DEFAULT_MUTATION,
+  SIGHT_CONE_RADIANS,
   SPECIATION_CHECK_TICKS,
   SPECIATION_GAP_MULTIPLE,
   SPECIATION_PAUSE_TICKS,
+  STAMINA_POWER,
+  STAMINA_TICKS,
+  STARVING_ENERGY_PER_HEALTH,
+  PACK_KILL_RANGE,
   SWALLOW_MASS_RATIO,
   TRAIT_BOUNDS,
 } from "./tunables";

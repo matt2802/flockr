@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAST_GASP } from "../../tests/seamHelpers";
 import { createWorld } from ".";
 
 const roomy = { randomSeed: 1, width: 1000, height: 1000 } as const;
@@ -13,7 +14,7 @@ describe("the population history", () => {
       boids: [
         { x: 200, y: 200, headingRadians: 0, speciesId: 0 },
         // Starves on the first tick.
-        { x: 300, y: 300, headingRadians: 0, speciesId: 0, energy: 0.001 },
+        { x: 300, y: 300, headingRadians: 0, speciesId: 0, ...LAST_GASP },
       ],
     });
     const interval = world.snapshot().populationSampleIntervalTicks;

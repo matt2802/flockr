@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PLAIN_HERBIVORE_SEED, TRAIT_BOUNDS } from "../core";
 import { barsOf, standoutKindOf, standoutsOf, type Bars } from "./bars";
 
-const PLAIN: Bars = { speed: 10, bite: 10, sight: 10, stamina: 10, toughness: 10, size: 10 };
+const PLAIN: Bars = { speed: 10, bite: 10, sight: 10, toughness: 10, size: 10 };
 const words = (given: Partial<Bars>) => standoutsOf({ ...PLAIN, ...given }).map(({ word }) => word);
 
 describe("bars", () => {
@@ -12,10 +12,9 @@ describe("bars", () => {
       sprintRating: 1,
       biteRating: 2,
       sightRating: 3,
-      staminaRating: 4,
-      toughnessRating: 5,
+      toughnessRating: 4,
     });
-    expect(bars).toMatchObject({ speed: 1, bite: 2, sight: 3, stamina: 4, toughness: 5 });
+    expect(bars).toMatchObject({ speed: 1, bite: 2, sight: 3, toughness: 4 });
   });
 
   it("puts size on the 0–20 scale, each doubling moving it as far", () => {

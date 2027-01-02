@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  BITE_SIZE_FADE,
   createWorld,
+  CRUISE_SPEED,
   massLawsOf,
+  physiqueOf,
+  PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   type BoidPlacement,
@@ -21,12 +25,13 @@ const roomy = {
   height: 1000,
   species: [
     { name: "Prey", colour: "#7fd4ff" },
-    { name: "Biters", colour: "#ff7f7f" },
+    { name: "Biters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
 // Chases any Boid, whatever its size.
 const HUNTER: Partial<Genome> = {
+  diet: "carnivore",
   smallerAttitude: 5,
   similarAttitude: 5,
   largerAttitude: 5,
@@ -62,8 +67,7 @@ function placed(
     headingRadians: EAST,
     speciesId,
     // No Toughness unless a test gives some, so a Bite takes its full strength.
-    // At the kill end, so each Bite wounds and drinks as Bites did before Feeding style.
-    genome: { ...SLOW, toughnessRating: 0, feedingStyle: 1, ...genome },
+    genome: { ...SLOW, toughnessRating: 0, ...genome },
     ...(energy !== undefined && { energy }),
     ...(health !== undefined && { health }),
   };
@@ -102,16 +106,16 @@ function woundsOver(boids: readonly BoidPlacement[], ticks = 5): number[] {
 /**
  * Energy each Boid gained over `ticks` ticks from being beside the others, in placement order
  * (negative for Energy it lost), counting what is still in its Gut: against a run with the same
- * Boids spread far apart, which spends the same on living and moving because that charge never
- * depends on where a Boid goes, as long as it moves at the same speed in both: a Boid that sprints
- * beside the others and cruises apart from them spends more beside them.
+ * Boids spread far apart. Living costs the same in both, and moving is free, because a Boid that
+ * sprints beside the others and cruises apart from them would spend more on moving beside them.
  */
 function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
   const energies = (conditions: InitialConditions) =>
     boidsAfter(conditions, ticks).map((boid) => boid.energy + boid.gut);
-  const together = energies({ ...roomy, boids });
+  const freeToMove = { ...roomy, environment: { movementCost: 0 } };
+  const together = energies({ ...freeToMove, boids });
   const apart = energies({
-    ...roomy,
+    ...freeToMove,
     boids: boids.map((boid, i) => ({ ...boid, x: 100 + 200 * i, y: 100 })),
   });
   return together.map((energy, i) => energy - (apart[i] ?? NaN));
@@ -119,16 +123,11 @@ function energyFromBites(boids: readonly BoidPlacement[], ticks = 5): number[] {
 
 describe("Bites", () => {
   it("a Boid that chases a Boid it touches Bites it, taking Health and moving no Energy", () => {
-    // Both cruise at their full Sprint speed, as every Boid moved before cruising, so the biter
-    // spends as much on moving apart, cruising, as beside its prey, sprinting after it.
     const boids = [
-      placed(PREY, 500, 500, { ...HARMLESS, cruiseSpeed: 1, hungerThreshold: 0 }),
+      placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, {
         ...HUNTER,
-        diet: 1,
         ...bite(1),
-        cruiseSpeed: 1,
-        hungerThreshold: 0,
       }),
     ];
     const [preyWound, biterWound] = woundsOver(boids);
@@ -143,8 +142,30 @@ describe("Bites", () => {
     expect(biterEnergy).toBe(0);
   });
 
+  it("a Bite takes Health and no Energy, and puts nothing in the biter's Gut", () => {
+    const victim = placed(PREY, 500, 500, HARMLESS);
+    const carnivore = { ...PLAIN_CARNIVORE_SEED, ...SLOW };
+    const [prey, biter] = boidsAfter(
+      { ...roomy, boids: [victim, placed(BITER, 494, 500, carnivore)] },
+      1,
+    );
+    // The same prey with its biter out of reach.
+    const [twin] = boidsAfter({ ...roomy, boids: [victim, placed(BITER, 100, 100, carnivore)] }, 1);
+    const { maxHealth, healthHealedPerTick, healingEnergyPerTick } = massLawsOf({
+      ...PLAIN_HERBIVORE_SEED,
+      toughnessRating: 0,
+    });
+    // Into no Toughness, a Bite wounds by the whole of the biter's Bite.
+    const wound = physiqueOf(PLAIN_CARNIVORE_SEED).bite;
+
+    expect(prey?.health).toBeCloseTo(maxHealth - wound + healthHealedPerTick, 9);
+    // The only Energy it is short of its twin is what it spent healing the wound.
+    expect(prey?.energy).toBeCloseTo((twin?.energy ?? NaN) - healingEnergyPerTick, 9);
+    expect(biter?.gut).toBe(0);
+  });
+
   it("two Boids Biting one target wound it twice as fast as one", () => {
-    const biter = { ...PACK, diet: 1, ...bite(1) };
+    const biter = { ...PACK, ...bite(1) };
     const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
       placed(BITER, 494, 500, biter),
@@ -160,7 +181,7 @@ describe("Bites", () => {
   });
 
   it("a tougher Boid loses less Health to the same Bite, with diminishing returns", () => {
-    const biter = placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(3) });
+    const biter = placed(BITER, 494, 500, { ...HUNTER, ...bite(3) });
     const woundAt = (amount: number) =>
       woundsOver([placed(PREY, 500, 500, { ...HARMLESS, ...toughness(amount) }), biter])[0] ?? NaN;
     const [soft, tough, tougher] = [woundAt(0), woundAt(1), woundAt(2)];
@@ -177,11 +198,11 @@ describe("Bites", () => {
     const tough = { ...HARMLESS, ...toughness(2) };
     const [againstWeak] = woundsOver([
       placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
     ]);
     const [againstStrong] = woundsOver([
       placed(PREY, 500, 500, tough),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(3) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(3) }),
     ]);
 
     expect((againstStrong ?? NaN) / (againstWeak ?? NaN)).toBeCloseTo(3, 9);
@@ -190,14 +211,14 @@ describe("Bites", () => {
   it("a very tough grazer: Toughness never makes a Boid immune, even to a Bite weaker than it", () => {
     const [veryTough] = woundsOver([
       placed(PREY, 500, 500, { ...HARMLESS, ...toughness(5) }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(4) }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(4) }),
     ]);
 
     expect(veryTough).toBeGreaterThan(0);
   });
 
   it("pack hunters: Bites that each fall short of the target's Toughness add up", () => {
-    const hunter = { ...PACK, diet: 1, ...bite(1.5) };
+    const hunter = { ...PACK, ...bite(1.5) };
     const tough = { ...HARMLESS, ...toughness(2) };
     const [preyAgainstOne] = woundsOver([
       placed(PREY, 500, 500, tough),
@@ -214,9 +235,15 @@ describe("Bites", () => {
   });
 
   it("several biters overwhelm a tough Boid that a single biter cannot kill", () => {
-    // Tough and big, so it heals faster than a lone weak Bite wounds it.
-    const fortress = { ...HARMLESS, ...toughness(5), size: 6 };
-    const hunter = { ...PACK, diet: 1, ...bite(0.5) };
+    // Tough and big, so it heals faster than a lone weak Bite wounds it, and too slow to get away.
+    const fortress = { ...HARMLESS, ...SLOW, ...toughness(5), size: 6 };
+    // Each cruises as fast as the prey does, so it stays with it once its Stamina runs dry.
+    const preyCruise =
+      CRUISE_SPEED.herbivore * physiqueOf({ ...PLAIN_HERBIVORE_SEED, ...SLOW }).sprintSpeed;
+    const keepingUp = {
+      sprintRating: ratingOf("sprintRating", preyCruise / CRUISE_SPEED.carnivore),
+    };
+    const hunter = { ...PACK, ...bite(0.5), ...keepingUp };
     const survivorsOf = (biters: number) => {
       const world = createWorld({
         ...roomy,
@@ -250,8 +277,8 @@ describe("Bites", () => {
   it("a Bitten Boid Bites its biter back, even when it doesn't chase it", () => {
     // The prey ignores its biter, which it can't even see behind it, and is a herbivore.
     const boids = [
-      placed(PREY, 500, 500, { ...bite(2), diet: 0 }),
-      placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(PREY, 500, 500, { ...bite(2), diet: "herbivore" }),
+      placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
     ];
     const [prey, biter] = woundsOver(boids);
 
@@ -260,7 +287,7 @@ describe("Bites", () => {
   });
 
   it("Boids never Bite their own Species", () => {
-    const boids = [placed(PREY, 500, 500, {}), placed(PREY, 494, 500, { ...HUNTER, ...bite(4) })];
+    const boids = [placed(BITER, 500, 500, {}), placed(BITER, 494, 500, { ...HUNTER, ...bite(4) })];
 
     expect(woundsOver(boids)).toEqual([0, 0]);
     expect(energyFromBites(boids)).toEqual([0, 0]);
@@ -270,7 +297,7 @@ describe("Bites", () => {
     // Close behind its prey and chasing it, but a gap away from touching it.
     const [prey, biter] = woundsOver([
       placed(PREY, 500, 500, HARMLESS),
-      placed(BITER, 490, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 490, 500, { ...HUNTER, ...bite(1) }),
     ]);
 
     expect(prey).toBe(0);
@@ -280,14 +307,153 @@ describe("Bites", () => {
   it("Boids touching across a wrapping edge Bite", () => {
     const boids = [
       placed(PREY, 2, 500, HARMLESS),
-      placed(BITER, 996, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+      placed(BITER, 996, 500, { ...HUNTER, ...bite(1) }),
     ];
     const [walled] = woundsOver(boids);
-    const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 20);
-    const maxHealth = maxHealthOf(wrapped);
+    const [wrapped] = boidsAfter({ ...roomy, wraparound: true, boids }, 5);
 
     expect(walled).toBe(0);
-    expect(wrapped?.health).toBeLessThan(maxHealth);
+    expect(wrapped?.speciesId).toBe(PREY);
+    expect(wrapped?.health).toBeLessThan(maxHealthOf(wrapped));
+  });
+});
+
+describe("How hard a Bite lands", () => {
+  // The two Species again, both carnivores, so that each Boid of a pair can hunt the other.
+  const bothCarnivores = [
+    { name: "Prey", colour: "#7fd4ff", seed: { diet: "carnivore" } },
+    { name: "Biters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
+  ] as const;
+
+  // Swallows nothing, and Bites hard enough to measure.
+  const BITES: Partial<Genome> = { ...bite(2), carcassAttitude: 0 };
+  // A carnivore that hunts nothing.
+  const IGNORES: Partial<Genome> = {
+    diet: "carnivore",
+    smallerAttitude: 0,
+    similarAttitude: 0,
+    largerAttitude: 0,
+  };
+  const LIGHT_SIZE = 3;
+
+  /** A Boid of `size`, hungry: well short of the Energy it needs to reproduce. */
+  function sized(
+    speciesId: number,
+    x: number,
+    genome: Partial<Genome>,
+    size = LIGHT_SIZE,
+  ): BoidPlacement {
+    const energy = justShortOfReproducing({ size }) / 4;
+    return placed(speciesId, x, 500, { ...BITES, ...genome, size }, energy);
+  }
+
+  /** The size whose Mass is `ratio` times that of `LIGHT_SIZE`, with no Toughness on either. */
+  const heavierBy = (ratio: number) => LIGHT_SIZE * Math.sqrt(ratio);
+
+  /** The Health Bites took in one tick, from all of `boids`, before any healing. */
+  function woundsIn(
+    boids: readonly BoidPlacement[],
+    species: InitialConditions["species"] = roomy.species,
+  ): number {
+    const world = createWorld({ ...roomy, species, boids });
+    world.advance(1);
+    return world.snapshot().tallies.wounds;
+  }
+
+  /** A hunter Biting a harmless herbivore, the hunter's Mass `ratio` times its prey's. */
+  const hunterHeavierBy = (ratio: number) => [
+    sized(PREY, 500, HARMLESS),
+    sized(BITER, 496, HUNTER, heavierBy(ratio)),
+  ];
+  /** A herbivore Biting back at a harmless hunter, the herbivore's Mass `ratio` times its hunter's. */
+  const preyHeavierBy = (ratio: number) => [
+    sized(PREY, 500, {}, heavierBy(ratio)),
+    sized(BITER, 496, { ...HUNTER, ...HARMLESS }),
+  ];
+
+  it("a Bite back lands as hard as a hunting Bite", () => {
+    const hunting = woundsIn(hunterHeavierBy(1));
+
+    expect(hunting).toBeGreaterThan(0);
+    // A herbivore's, and that of a carnivore that isn't hunting, whichever of the two comes first.
+    expect(woundsIn(preyHeavierBy(1)) / hunting).toBeCloseTo(1, 9);
+    for (const pair of [
+      [sized(PREY, 500, IGNORES), sized(BITER, 496, { ...HUNTER, ...HARMLESS })],
+      [sized(PREY, 500, { ...HUNTER, ...HARMLESS }), sized(BITER, 496, IGNORES)],
+    ]) {
+      expect(woundsIn(pair, bothCarnivores) / hunting).toBeCloseTo(1, 9);
+    }
+  });
+
+  it("two carnivores hunting each other both Bite in full", () => {
+    const both = woundsIn([sized(PREY, 500, HUNTER), sized(BITER, 496, HUNTER)], bothCarnivores);
+    const one = woundsIn(
+      [sized(PREY, 500, { ...IGNORES, ...HARMLESS }), sized(BITER, 496, HUNTER)],
+      bothCarnivores,
+    );
+
+    expect(one).toBeGreaterThan(0);
+    expect(both).toBeCloseTo(2 * one);
+  });
+
+  it("a Bite fades on a Boid far smaller than the biter, hunting or Biting back", () => {
+    const { fullTo, noneFrom } = BITE_SIZE_FADE;
+    for (const biterHeavierBy of [hunterHeavierBy, preyHeavierBy]) {
+      const share = (ratio: number) =>
+        woundsIn(biterHeavierBy(ratio)) / woundsIn(biterHeavierBy(1));
+
+      expect(share(fullTo)).toBeCloseTo(1);
+      expect(share(Math.sqrt(fullTo * noneFrom))).toBeCloseTo(0.5);
+      expect(share(noneFrom)).toBeCloseTo(0);
+    }
+  });
+
+  it("a Boid far heavier than its biter is still Bitten in full", () => {
+    const hunting = (ratio: number) =>
+      woundsIn([sized(PREY, 500, HARMLESS, heavierBy(ratio)), sized(BITER, 496, HUNTER)]);
+    const back = (ratio: number) =>
+      woundsIn([
+        sized(PREY, 500, {}),
+        sized(BITER, 496, { ...HUNTER, ...HARMLESS }, heavierBy(ratio)),
+      ]);
+
+    for (const targetHeavierBy of [hunting, back]) {
+      expect(targetHeavierBy(1)).toBeGreaterThan(0);
+      expect(targetHeavierBy(4)).toBeCloseTo(targetHeavierBy(1));
+    }
+  });
+
+  it("a Bite faded to nothing is not made: no Alarm, and no Eating Time ended, though the other's is", () => {
+    const pile = { x: 500, y: 500, radius: 0.01 };
+    // A hunter Biting a grazer on Food that Bites back, with a flockmate of the grazer's in Sight.
+    const oneTickAt = (hunterHeavierBy: number) => {
+      const world = createWorld({
+        ...roomy,
+        foodPatches: [pile],
+        boids: [
+          sized(PREY, 500, {}),
+          sized(BITER, 496, HUNTER, heavierBy(hunterHeavierBy)),
+          sized(PREY, 470, {}),
+        ],
+      });
+      world.advance(1);
+      const { tallies, boids } = world.snapshot();
+      const eating = boids[0]?.eating;
+      world.advance(1);
+      return { tallies, eating, flockmateAlarm: world.snapshot().boids[2]?.alarm };
+    };
+
+    const near = oneTickAt(1);
+    expect(near.tallies.bites).toBe(2);
+    expect(near.eating).toBe(false);
+    expect(near.flockmateAlarm).toBeGreaterThan(0.9);
+
+    const far = oneTickAt(2 * BITE_SIZE_FADE.noneFrom);
+    // Only the grazer's Bite back, on a hunter far heavier than it, which it takes in full.
+    expect(far.tallies.bites).toBe(1);
+    expect(far.tallies.mealsInterrupted).toBe(0);
+    expect(far.eating).toBe(true);
+    expect(far.flockmateAlarm).toBe(0);
   });
 });
 
@@ -297,7 +463,7 @@ describe("Death by Bites", () => {
       ...roomy,
       boids: [
         placed(PREY, 500, 500, HARMLESS, justShortOfReproducing(HARMLESS), 3),
-        placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(1) }),
+        placed(BITER, 494, 500, { ...HUNTER, ...bite(1) }),
       ],
     });
     world.advance(2);
@@ -316,7 +482,7 @@ describe("Death by Bites", () => {
       environment: { carcassFadeTicks },
       boids: [
         placed(PREY, 500, 500, HARMLESS, undefined, 1),
-        placed(BITER, 494, 500, { ...HUNTER, diet: 1, ...bite(2), carcassAttitude: 1 }),
+        placed(BITER, 494, 500, { ...HUNTER, ...bite(2), carcassAttitude: 1 }),
       ],
     });
     world.advance(1);

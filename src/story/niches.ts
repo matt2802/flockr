@@ -2,13 +2,14 @@
 // never stored in the World (ADR 0014).
 
 import type { Tallies } from "../core";
+import { STANDOUT_RULES, type Bars } from "./bars";
 
 /** Every number the Niche rules use: the cut-offs of the words, and the stretch and distance they are read over. */
 export const NICHE_RULES = {
   /** How far back the recent Food Web reaches: two minutes at normal speed. */
   windowTicks: 7_200,
-  /** The share of a hunter's kills made with others of its Species that makes it a pack hunter. */
-  packShare: 0.5,
+  /** The share of a hunter's kills that are pack kills that makes it a pack hunter. */
+  packShare: 0.45,
   /** Average Mass below which a Species is small, and above which it is large (a Mass-1 Boid is the default Seed's size). */
   smallMass: 0.5,
   largeMass: 2,
@@ -22,27 +23,9 @@ export const NICHE_RULES = {
    */
   herdingCloseness: 1.4,
   /**
-   * A Species living on live Boids that averages a Cruise speed below this (a share of its Sprint
-   * speed), and a Stamina Rating below a plain Boid's, is an ambusher. The lower of 0.5 and the slowest baseline
-   * hunter's cruise less 0.1, rounded down to 0.05: the 17 hunters ran from 0.81 to 0.98, so no
-   * baseline hunter is an ambusher. Fixed on 2026-12-29 against the stage 3 baseline; see
-   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
-   */
-  ambusherCruiseSpeed: 0.5,
-  /** A plain Boid's Stamina Rating, the default Seed's: an ambusher's average is below it (fixed by the spec). */
-  ambusherStaminaRating: 10,
-  /**
-   * A Species living on live Boids that averages a Stamina Rating above this (a plain Boid's is 10)
-   * has the endurance word. The higher of 13 and the deepest baseline hunter's Stamina Rating plus 1,
-   * rounded up to 0.5: the 17 hunters ran from 4.5 to 11.0, so no baseline hunter is an endurance
-   * hunter. Fixed on 2026-12-29 against the stage 3 baseline; see
-   * docs/superpowers/baselines/2026-12-29-movement-and-drives.md.
-   */
-  enduranceStaminaRating: 13,
-  /**
-   * How far past a size, herding or movement cut-off, as a share of it, an average must be before
-   * the word changes. Without it and holdPoints, a Species near a cut-off changed its label at
-   * almost every reading.
+   * How far past a size, herding or standout cut-off, as a share of it, an average must be before the
+   * word changes; and how far a darter's other bar must pass a tank's, or a tank's a darter's. Without
+   * it and holdPoints, a Species near a cut-off changed its label at almost every reading.
    */
   holdShare: 0.1,
   /**
@@ -57,38 +40,36 @@ export interface RecentFoodWeb {
   readonly foodKept: number;
   readonly killKept: number;
   readonly carcassKept: number;
-  /** Energy kept from Swallowing and from Drinking: meat from live Boids, beside kills. */
+  /** Energy kept from Swallowing: meat from live Boids, beside kills. */
   readonly swallowKept: number;
-  readonly drinkKept: number;
   readonly kills: number;
   readonly packKills: number;
 }
 
-/** What a Species can gain Energy from: Food, its kills, Carcasses, Swallows and drinks. */
-export type FoodSource = "food" | "kills" | "carcasses" | "swallows" | "drinks";
+/** What a Species can gain Energy from: Food, its kills, Carcasses and Swallows. */
+export type FoodSource = "food" | "kills" | "carcasses" | "swallows";
 
 /** Every food source, in the order that settles a tie for the largest. */
-export const FOOD_SOURCES: readonly FoodSource[] = [
-  "food",
-  "kills",
-  "carcasses",
-  "swallows",
-  "drinks",
-];
+export const FOOD_SOURCES: readonly FoodSource[] = ["food", "kills", "carcasses", "swallows"];
+
+/** The roles of a Species living on Food, in the order the first that fits names it. */
+const GRAZER_ROLES = ["herd grazer", "darter", "tank grazer", "grazer"] as const;
+type GrazerRole = (typeof GRAZER_ROLES)[number];
 
 /** Every role, in the order they are reported. */
 export const NICHE_ROLES = [
-  "grazer",
-  "hunter",
+  ...GRAZER_ROLES,
+  "solo hunter",
   "pack hunter",
   "scavenger",
   "swallower",
-  "drinker",
 ] as const;
 export type NicheRole = (typeof NICHE_ROLES)[number];
 
-/** How a Species living on live Boids moves, when it moves unlike a plain Boid. */
-export type NicheMovement = "ambush" | "endurance";
+/** Whether `role` is one of the grazers'; every other role lives on meat. */
+export function isGrazerRole(role: NicheRole): role is GrazerRole {
+  return (GRAZER_ROLES as readonly NicheRole[]).includes(role);
+}
 
 export interface Niche {
   readonly role: NicheRole;
@@ -96,14 +77,12 @@ export interface Niche {
   readonly herding: boolean;
   /** The average others of its own Species near each of its Boids that the herding reading came from. */
   readonly closeness: number;
-  /** "ambush" for a slow cruiser that tires quickly, "endurance" for a deep Stamina pool; null otherwise, and for grazers and scavengers. */
-  readonly movement: NicheMovement | null;
-  /** The shares of what it kept that came from Swallowing and from Drinking. */
+  /** The share of what it kept that came from Swallowing. */
   readonly swallowedShare: number;
-  readonly drunkShare: number;
   /**
-   * "[small|large] [herding] [ambush|endurance] role", e.g. "large herding grazer" or "ambush
-   * drinker": two Species share a Niche when their labels match.
+   * "[small|large] [herding] role", e.g. "large herding scavenger" or "small darter", leaving out a
+   * word the role already says: no grazer's has "herding", and a tank grazer's has no size. Two
+   * Species share a Niche when their labels match.
    */
   readonly label: string;
 }
@@ -113,14 +92,12 @@ function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
   let killKept = 0;
   let carcassKept = 0;
   let swallowKept = 0;
-  let drinkKept = 0;
   let kills = 0;
   let packKills = 0;
   for (const meat of tally.meat) {
     killKept += meat.killKept;
     carcassKept += meat.carcassKept;
     swallowKept += meat.swallowKept;
-    drinkKept += meat.drinkKept;
     kills += meat.kills;
     packKills += meat.packKills;
   }
@@ -129,7 +106,6 @@ function totalFoodWeb(tally: Tallies["foodWeb"][number]): RecentFoodWeb {
     killKept,
     carcassKept,
     swallowKept,
-    drinkKept,
     kills,
     packKills,
   };
@@ -148,7 +124,6 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
       killKept: now.killKept - (then?.killKept ?? 0),
       carcassKept: now.carcassKept - (then?.carcassKept ?? 0),
       swallowKept: now.swallowKept - (then?.swallowKept ?? 0),
-      drinkKept: now.drinkKept - (then?.drinkKept ?? 0),
       kills: now.kills - (then?.kills ?? 0),
       packKills: now.packKills - (then?.packKills ?? 0),
     });
@@ -158,13 +133,13 @@ export function recentFoodWebOf(start: Tallies, end: Tallies): Map<number, Recen
 
 /** All the Energy a Species kept, whatever the food source. */
 export function energyKeptOf(recent: RecentFoodWeb): number {
-  const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
-  return foodKept + killKept + carcassKept + swallowKept + drinkKept;
+  const { foodKept, killKept, carcassKept, swallowKept } = recent;
+  return foodKept + killKept + carcassKept + swallowKept;
 }
 
 /** The share of the Energy a Species kept that came from each food source; null when it kept nothing. */
 export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> | null {
-  const { foodKept, killKept, carcassKept, swallowKept, drinkKept } = recent;
+  const { foodKept, killKept, carcassKept, swallowKept } = recent;
   const kept = energyKeptOf(recent);
   if (kept <= 0) return null;
   return {
@@ -172,18 +147,19 @@ export function foodSharesOf(recent: RecentFoodWeb): Record<FoodSource, number> 
     kills: killKept / kept,
     carcasses: carcassKept / kept,
     swallows: swallowKept / kept,
-    drinks: drinkKept / kept,
   };
 }
 
 /** The food source each role lives on. */
 const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
+  "herd grazer": "food",
+  darter: "food",
+  "tank grazer": "food",
   grazer: "food",
-  hunter: "kills",
+  "solo hunter": "kills",
   "pack hunter": "kills",
   scavenger: "carcasses",
   swallower: "swallows",
-  drinker: "drinks",
 };
 
 /**
@@ -193,6 +169,8 @@ const SOURCE_OF_ROLE: Readonly<Record<NicheRole, FoodSource>> = {
 function roleOf(
   shares: Record<FoodSource, number>,
   recent: RecentFoodWeb,
+  { bars }: NicheAverages,
+  herding: boolean,
   held: NicheRole | null,
 ): NicheRole {
   const largest = FOOD_SOURCES.reduce((best, source) =>
@@ -202,25 +180,51 @@ function roleOf(
   const clearlyLeads = shares[largest] - shares[heldSource] >= NICHE_RULES.holdPoints;
   switch (clearlyLeads ? largest : heldSource) {
     case "food":
-      return "grazer";
+      return grazerRoleOf(bars, herding, held);
     case "kills":
       return recent.kills > 0 && recent.packKills / recent.kills >= packShareFor(held)
         ? "pack hunter"
-        : "hunter";
+        : "solo hunter";
     case "carcasses":
       return "scavenger";
     case "swallows":
       return "swallower";
-    case "drinks":
-      return "drinker";
   }
 }
 
 /** The pack share that makes a hunter a pack hunter: further off for one `held` as either. */
 function packShareFor(held: NicheRole | null): number {
   const { packShare, holdPoints } = NICHE_RULES;
-  if (held === "hunter") return packShare + holdPoints;
+  if (held === "solo hunter") return packShare + holdPoints;
   return held === "pack hunter" ? packShare - holdPoints : packShare;
+}
+
+/**
+ * The first role that fits a Species living on Food: herd grazer when it is herding, then darter or
+ * tank grazer when the bar for it stands out, and plain grazer otherwise. A tank's bar is the higher
+ * of size and Toughness.
+ */
+function grazerRoleOf(bars: Bars, herding: boolean, held: NicheRole | null): GrazerRole {
+  if (herding) return "herd grazer";
+  const fits = (role: GrazerRole, bar: number) =>
+    bar >= heldCutOff(STANDOUT_RULES.strength, held && held === role);
+  const tankBar = Math.max(bars.size, bars.toughness);
+  const darter = fits("darter", bars.speed);
+  const tank = fits("tank grazer", tankBar);
+  if (darter && tank) return darterOrTank(bars.speed, tankBar, held);
+  if (darter) return "darter";
+  return tank ? "tank grazer" : "grazer";
+}
+
+/**
+ * The role of a Species that is both: the higher bar's, darter on a tie. One `held` as either stays
+ * until the other's bar is clearly higher than its own.
+ */
+function darterOrTank(speed: number, tankBar: number, held: NicheRole | null): GrazerRole {
+  const margin = 1 + NICHE_RULES.holdShare;
+  if (held === "darter") return tankBar > speed * margin ? "tank grazer" : "darter";
+  if (held === "tank grazer") return speed > tankBar * margin ? "darter" : "tank grazer";
+  return speed >= tankBar ? "darter" : "tank grazer";
 }
 
 /**
@@ -240,32 +244,12 @@ function sizeOf(mass: number, held: Niche | null): Niche["size"] {
   return mass > heldCutOff(largeMass, held && held.size === "large") ? "large" : null;
 }
 
-/** How a Species living on live Boids moves, from its average Cruise speed and Stamina Rating; null for a grazer or scavenger. */
-function movementOf(
-  role: NicheRole,
-  averages: Pick<NicheAverages, "cruiseSpeed" | "staminaRating">,
-  held: Niche | null,
-): NicheMovement | null {
-  if (role === "grazer" || role === "scavenger") return null;
-  const { ambusherCruiseSpeed, ambusherStaminaRating, enduranceStaminaRating } = NICHE_RULES;
-  // A held grazer or scavenger counts as read without a movement word, so it must be clearly past a cut-off to gain one.
-  const wasNoAmbusher = held && held.movement !== "ambush";
-  if (
-    averages.cruiseSpeed < heldCutOff(ambusherCruiseSpeed, wasNoAmbusher) &&
-    averages.staminaRating < heldCutOff(ambusherStaminaRating, wasNoAmbusher)
-  ) {
-    return "ambush";
-  }
-  const enduranceCutOff = heldCutOff(enduranceStaminaRating, held && held.movement === "endurance");
-  return averages.staminaRating > enduranceCutOff ? "endurance" : null;
-}
-
 /** What a Niche is read from besides the Food Web: a Species' averages over its living Boids. */
 export interface NicheAverages {
   readonly mass: number;
   readonly closeness: number;
-  readonly cruiseSpeed: number;
-  readonly staminaRating: number;
+  /** The bars of its average Traits, as its Species Card shows them. */
+  readonly bars: Bars;
 }
 
 /**
@@ -280,19 +264,22 @@ export function nicheOf(
 ): Niche | null {
   const shares = foodSharesOf(recent);
   if (shares === null) return null;
-  const role = roleOf(shares, recent, held && held.role);
   const size = sizeOf(averages.mass, held);
   const herding =
     averages.closeness >= heldCutOff(NICHE_RULES.herdingCloseness, held && held.herding);
-  const movement = movementOf(role, averages, held);
+  const role = roleOf(shares, recent, averages, herding, held && held.role);
   return {
     role,
     size,
     herding,
     closeness: averages.closeness,
-    movement,
     swallowedShare: shares.swallows,
-    drunkShare: shares.drinks,
-    label: [size, herding ? "herding" : null, movement, role].filter(Boolean).join(" "),
+    label: [
+      role === "tank grazer" ? null : size,
+      herding && !isGrazerRole(role) ? "herding" : null,
+      role,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }

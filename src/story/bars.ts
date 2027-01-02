@@ -1,11 +1,11 @@
-// The six bars that show a Species' build against a plain Boid's, and the words for the ones that
+// The five bars that show a Species' build against a plain Boid's, and the words for the ones that
 // stand out.
 
 import { PLAIN_HERBIVORE_SEED, TRAIT_BOUNDS } from "../core";
-import type { Genome } from "../core";
+import type { Traits } from "../core";
 
 /** The bars, in the order they are always shown. */
-export const BAR_NAMES = ["speed", "bite", "sight", "stamina", "toughness", "size"] as const;
+export const BAR_NAMES = ["speed", "bite", "sight", "toughness", "size"] as const;
 export type BarName = (typeof BAR_NAMES)[number];
 /** Each bar from 0 to 20, where a plain Boid's is 10. */
 export type Bars = Readonly<Record<BarName, number>>;
@@ -20,8 +20,11 @@ export interface Standout {
 const PLAIN_BAR = 10;
 const TOP_BAR = 2 * PLAIN_BAR;
 
-/** The bar values at which a standout, and then its stronger word, begin, and how many words are given. */
-const STANDOUT_RULES = {
+/**
+ * The bar values at which a standout, and then its stronger word, begin, and how many words are
+ * given. The Niche rules name a darter and a tank grazer at the same `strength` (ADR 0019).
+ */
+export const STANDOUT_RULES = {
   strength: 12.5,
   weakness: 7.5,
   strongStrength: 16,
@@ -33,7 +36,6 @@ const WORDS: Readonly<Record<BarName, Record<StandoutKind, readonly [string, str
   speed: { strength: ["Fast", "Very fast"], weakness: ["Slow", "Very slow"] },
   bite: { strength: ["Strong bite", "Ferocious bite"], weakness: ["Weak bite", "Feeble bite"] },
   sight: { strength: ["Keen-eyed", "Eagle-eyed"], weakness: ["Short-sighted", "Nearly blind"] },
-  stamina: { strength: ["Enduring", "Tireless"], weakness: ["Tires quickly", "Always tired"] },
   toughness: { strength: ["Tough", "Very tough"], weakness: ["Fragile", "Very fragile"] },
   size: { strength: ["Large", "Huge"], weakness: ["Small", "Tiny"] },
 };
@@ -50,13 +52,12 @@ function sizeBarOf(size: number): number {
     : PLAIN_BAR + (TOP_BAR - PLAIN_BAR) * (Math.log(size / plain) / Math.log(max / plain));
 }
 
-/** The bars of a Genome, or of the average Traits of a Species' Boids. */
-export function barsOf(traits: Genome): Bars {
+/** The bars of a Boid's Traits, or of the average Traits of a Species' Boids. */
+export function barsOf(traits: Traits): Bars {
   return {
     speed: traits.sprintRating,
     bite: traits.biteRating,
     sight: traits.sightRating,
-    stamina: traits.staminaRating,
     toughness: traits.toughnessRating,
     size: sizeBarOf(traits.size),
   };

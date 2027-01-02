@@ -1,12 +1,13 @@
 import { recordBittenToDeath, type BiteLedger } from "./bites";
 import { keepBoids, type BoidBuffers } from "./boids";
+import type { WorldBounds } from "./bounds";
 import { growInt32 } from "./buffers";
 import type { ContactLedger } from "./contacts";
 import { CARCASS_EATING, isHeld } from "./eating";
-import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import { fillGut, hasRoomFor } from "./gut";
-import { worthAtDeathOf } from "./mass";
-import { tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
+import { worthOfBoid } from "./mass";
+import type { NeighbourGrid } from "./neighbourGrid";
+import { packAt, tallyKill, tallySwallowKept, type RunningTallies } from "./tallies";
 import type { TickSpecies } from "./tick";
 import { SWALLOW_MASS_RATIO } from "./tunables";
 
@@ -50,7 +51,7 @@ function considerSwallow(
   if (!((boids.health[prey] ?? 0) > 0)) return;
   const preyMass = mass[prey] ?? 0;
   if (preyMass > SWALLOW_MASS_RATIO * (mass[swallower] ?? 0)) return;
-  const worth = worthAtDeathOf(preyMass, boids.energy[prey] ?? 0, boids.gut[prey] ?? 0);
+  const worth = worthOfBoid(boids, prey);
   if (!hasRoomFor(boids, swallower, worth)) return;
   if (candidates.count === candidates.swallower.length) {
     const capacity = candidates.count * 2;
@@ -107,8 +108,8 @@ function sortCandidates(boids: BoidBuffers, candidates: SwallowLedger): void {
 
 /**
  * Settles this tick's Swallows from `contacts` (spec §2). Each one: flags the prey `swallowed`;
- * puts its whole worth, scaled by the carnivore end of the swallower's Diet, into the swallower's
- * Gut with no Eating Time; tallies it.
+ * puts its whole worth into the swallower's Gut with no Eating Time; tallies it, as a pack kill if
+ * the swallower's pack is about the prey (`packAt`, from `grid` as the contact search filed it).
  *
  * Every candidate is judged on the Boids as they stood before any Swallow, then they go by Mass,
  * never by the order Boids or pairs are visited in: the heaviest swallower takes its heaviest prey
@@ -119,6 +120,8 @@ function sortCandidates(boids: BoidBuffers, candidates: SwallowLedger): void {
 export function swallowBoids(
   boids: BoidBuffers,
   contacts: ContactLedger,
+  grid: NeighbourGrid,
+  bounds: WorldBounds,
   candidates: SwallowLedger,
   tallies: Pick<RunningTallies, "swallowing" | "foodWeb">,
 ): void {
@@ -135,7 +138,7 @@ export function swallowBoids(
   if (candidates.count === 0) return;
   sortCandidates(boids, candidates);
   const { swallower, prey } = candidates;
-  const { traits, species, mass, energy, gut } = boids;
+  const { species } = boids;
   let current = -1;
   let done = false;
   for (let k = 0; k < candidates.count; k++) {
@@ -148,16 +151,15 @@ export function swallowBoids(
     if (done || swallowed[s] === 1 || swallowed[p] === 1) continue;
     done = true;
     swallowed[p] = 1;
-    const worth = worthAtDeathOf(mass[p] ?? 0, energy[p] ?? 0, gut[p] ?? 0);
-    const share = CARCASS_EATING.shareOf(traits[s * TRAIT_COUNT + TRAIT_INDEX.diet] ?? 0);
-    const kept = fillGut(boids, s, worth * share);
+    const worth = worthOfBoid(boids, p);
+    const kept = fillGut(boids, s, worth);
     tallies.swallowing.taken += worth;
     tallies.swallowing.kept += kept;
     const eater = species[s] ?? 0;
     const eaten = species[p] ?? 0;
     tallySwallowKept(tallies.foodWeb, eater, eaten, kept);
-    // A Swallow is a lone kill.
-    tallyKill(tallies.foodWeb, eater, eaten, 1);
+    const pack = packAt(grid, boids, bounds, boids.x[p] ?? 0, boids.y[p] ?? 0, eater);
+    tallyKill(tallies.foodWeb, eater, eaten, pack);
   }
 }
 

@@ -114,10 +114,12 @@ describe("eating Food", () => {
   // Energy from is one it ate. It starts with little Energy and the run is short, so that eating
   // doesn't take it to the Reproduction threshold.
   function energyGainedFromFood(genome: Partial<Genome>, ticks = 150): number {
+    const { diet = "herbivore" } = genome;
     const boid: BoidPlacement = { x: 500, y: 500, headingRadians: EAST, genome, energy: 20 };
     // Moving is free, so that standing still to eat saves the eater nothing.
     const conditions = {
       ...empty,
+      species: [{ name: "Eaters", colour: "#7fd4ff", seed: { diet } }],
       boids: [boid],
       environment: { foodRegrowthRate: 0, movementCost: 0 },
     };
@@ -131,10 +133,10 @@ describe("eating Food", () => {
     return fedEnergy - (unfed.snapshot().boids[0]?.energy ?? NaN);
   }
 
-  it("a herbivore-Diet Boid gains Energy from the Food it touches, and the Food is gone", () => {
+  it("a herbivore gains Energy from the Food it touches, and the Food is gone", () => {
     const world = createWorld({
       ...empty,
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { diet: 0 } }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: { diet: "herbivore" } }],
       foodPatches: [{ x: 500, y: 500, radius: 150 }],
       environment: { foodRegrowthRate: 0 },
     });
@@ -142,27 +144,16 @@ describe("eating Food", () => {
     world.advance(600);
 
     expect(world.snapshot().food.length).toBeLessThan(foodAtStart);
-    expect(energyGainedFromFood({ diet: 0 })).toBeGreaterThan(0);
+    expect(energyGainedFromFood({ diet: "herbivore" })).toBeGreaterThan(0);
   });
 
-  it("a carnivore-Diet Boid gains no Energy from Food", () => {
-    expect(energyGainedFromFood({ diet: 1 })).toBeCloseTo(0, 9);
-  });
-
-  it("a generalist gains less than half the Energy from Food that a herbivore does", () => {
-    // Diet steers nothing here, so both Boids take the same path and eat the same Food.
-    const herbivore = energyGainedFromFood({ diet: 0 });
-    const generalist = energyGainedFromFood({ diet: 0.5 });
-    const leaningHerbivore = energyGainedFromFood({ diet: 0.25 });
-    expect(generalist).toBeGreaterThan(0);
-    expect(generalist).toBeLessThan(herbivore / 2);
-    expect(leaningHerbivore).toBeGreaterThan(generalist);
-    expect(leaningHerbivore).toBeLessThan(herbivore);
+  it("a carnivore gains no Energy from Food", () => {
+    expect(energyGainedFromFood({ diet: "carnivore" })).toBeCloseTo(0, 9);
   });
 
   it("a Boid that doesn't chase Food leaves it uneaten", () => {
     expect(
-      energyGainedFromFood({ diet: 0, smallFoodAttitude: 0, richFoodAttitude: 0 }),
+      energyGainedFromFood({ diet: "herbivore", smallFoodAttitude: 0, richFoodAttitude: 0 }),
     ).toBeCloseTo(0, 9);
   });
 
@@ -174,13 +165,13 @@ describe("eating Food", () => {
       x: 497,
       y: 500,
       headingRadians: EAST,
-      genome: { sprintRating: 0, diet: 0, size: 4 },
+      genome: { sprintRating: 0, diet: "herbivore", size: 4 },
     };
     const east: BoidPlacement = {
       x: 503,
       y: 500,
       headingRadians: Math.PI,
-      genome: { sprintRating: 0, diet: 0, size: 8 },
+      genome: { sprintRating: 0, diet: "herbivore", size: 8 },
     };
     /** Energy each Boid gained from the Food in one tick, counting its Gut, by its x position. */
     function gains(boids: BoidPlacement[]): Map<number, number> {
@@ -204,7 +195,7 @@ describe("eating Food", () => {
       );
     }
 
-    // A pure herbivore keeps all it takes, whatever the Diet curve.
+    // A herbivore keeps all it takes.
     const mouthful = gains([west]).get(497) ?? NaN;
     expect(mouthful).toBeGreaterThan(0);
     expect(mouthful).toBeLessThan(20);
@@ -266,8 +257,8 @@ describe("Food bands", () => {
   const plainMouthful = plainLaws.mouthful / plainLaws.mass;
   const crumb = 0.5 * plainMouthful;
   const bush = 10 * plainMouthful;
-  // Sees far enough for the bush, in a cone wide enough for both.
-  const farSight: Partial<Genome> = { sightRating: 20, sightShape: 0.2 };
+  // Sees far enough for the bush.
+  const farSight: Partial<Genome> = { sightRating: 20 };
 
   /** Where a lone Boid with `genome` ends up after `ticks`, among the given Food Patches. */
   function boidAmong(genome: Partial<Genome>, foodPatches: FoodPatch[], ticks: number) {
@@ -292,7 +283,7 @@ describe("Food bands", () => {
       x: 500,
       y: 500,
       headingRadians: EAST,
-      genome: { sprintRating: 0, diet: 0, ...genome },
+      genome: { sprintRating: 0, diet: "herbivore", ...genome },
     };
     const conditions = {
       ...empty,
@@ -315,13 +306,13 @@ describe("Food bands", () => {
   }
 
   it("heads for rich Food over nearer small Food when it flees small Food and chases rich Food", () => {
-    // A single crumb 40 units ahead and a little to the right, and a single bush 80 units ahead
+    // A single crumb 40 units ahead and a little to the right, and a single bush 70 units ahead
     // and further right. Fleeing the crumb turns the Boid away from the bush, so only heading for
     // the bush past the nearer crumb takes it there. A plain speed covers 1.5 units a tick, so it
     // takes 40 ticks to close most of the way.
     const crumbTowards = Math.PI / 9;
     const crumbAt = { x: 500 + 40 * Math.cos(crumbTowards), y: 500 + 40 * Math.sin(crumbTowards) };
-    const bushAt = { x: 500 + 80 * Math.SQRT1_2, y: 500 + 80 * Math.SQRT1_2 };
+    const bushAt = { x: 500 + 70 * Math.SQRT1_2, y: 500 + 70 * Math.SQRT1_2 };
     const patches: FoodPatch[] = [
       { ...crumbAt, radius: 2, richness: crumb },
       { ...bushAt, radius: 2, richness: bush },
@@ -329,16 +320,15 @@ describe("Food bands", () => {
     const distanceTo = (at: { x: number; y: number }, to: { x: number; y: number }) =>
       Math.hypot(at.x - to.x, at.y - to.y);
 
-    // Both cruise at their full Sprint speed, as every Boid moved before cruising.
     const banded = boidAmong(
-      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 2 },
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 2 },
       patches,
       40,
     );
     expect(distanceTo(banded, bushAt)).toBeLessThan(distanceTo(banded, crumbAt));
     // Fleeing the crumb alone doesn't take it there: the bush draws it.
     const fleeingOnly = boidAmong(
-      { ...farSight, cruiseSpeed: 1, smallFoodAttitude: -2, richFoodAttitude: 0 },
+      { ...farSight, smallFoodAttitude: -2, richFoodAttitude: 0 },
       patches,
       40,
     );

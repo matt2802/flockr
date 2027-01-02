@@ -4,6 +4,7 @@ import {
   createWorld,
   massLawsOf,
   PLAIN_HERBIVORE_SEED,
+  STARVING_ENERGY_PER_HEALTH,
   SWALLOW_MASS_RATIO,
   type BoidPlacement,
   type Genome,
@@ -23,33 +24,28 @@ const roomy = {
   height: 1000,
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
   species: [
-    { name: "Whales", colour: "#7f9fff" },
+    { name: "Whales", colour: "#7f9fff", seed: { diet: "carnivore" } },
     { name: "Flies", colour: "#d4ff7f" },
-    { name: "Mids", colour: "#ff7f7f" },
+    { name: "Mids", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
-// Stands still, so Boids placed touching stay touching, and moves as Boids did before Movement and
-// Drives.
+// All but stands still, so Boids placed touching stay touching, and steers by no drive.
 const STILL: Partial<Genome> = {
   sprintRating: 0,
-  cruiseSpeed: 0,
-  hungerThreshold: 0,
   confidenceResponse: 0,
   alarmResponse: 0,
   herding: 0,
 };
 
-/** Eats meat and nothing else, and Bites nothing: every Attitude towards Boids 0, Bite 0. */
+/** Eats meat, and Bites nothing: every Attitude towards Boids 0, Bite 0. */
 const WHALE: Genome = {
   ...PLAIN_HERBIVORE_SEED,
   ...STILL,
   size: 5,
   toughnessRating: 0,
-  diet: 1,
+  diet: "carnivore",
   carcassAttitude: 1,
-  smallFoodAttitude: 0,
-  richFoodAttitude: 0,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -76,11 +72,20 @@ function placed(speciesId: number, x: number, genome: Genome, energy = 1, y = 50
   return { x, y, headingRadians: EAST, speciesId, genome, energy };
 }
 
-/** The Boids in `snapshot`, sorted by where they are, so placement order can't show. */
+/**
+ * The Boids in `snapshot`, sorted by where they are, so placement order can't show. Their exact
+ * places are left out: each Boid's wander is drawn in placement order, so they shift a little.
+ */
 function byPosition(snapshot: WorldSnapshot) {
-  return snapshot.boids
-    .map(({ speciesId, x, y, energy, gut, health }) => ({ speciesId, x, y, energy, gut, health }))
-    .sort((a, b) => a.x - b.x || a.y - b.y);
+  return [...snapshot.boids]
+    .sort((a, b) => a.x - b.x || a.y - b.y)
+    .map(({ speciesId, genome, energy, gut, health }) => ({
+      speciesId,
+      size: genome.size,
+      energy,
+      gut,
+      health,
+    }));
 }
 
 describe("Swallowing", () => {
@@ -106,6 +111,65 @@ describe("Swallowing", () => {
     expect(meat?.swallowKept).toBeGreaterThan(0);
     expect(meat?.kills).toBe(1);
     expect(meat?.packKills).toBe(0);
+  });
+
+  it("a starving Boid swallowed is worth what its Carcass would have been", () => {
+    const world = createWorld({
+      ...roomy,
+      species: [{ ...roomy.species[WHALES], seed: WHALE }, roomy.species[FLIES]],
+      boids: [placed(FLIES, 500, FLY, 0)],
+    });
+    const { maxHealth } = massLawsOf(FLY);
+    // Starving until half its Health is burnt.
+    while ((world.snapshot().boids[0]?.health ?? 0) > maxHealth / 2) world.advance(1);
+    const [fly] = world.snapshot().boids;
+    const healthBurnt = maxHealth - (fly?.health ?? NaN);
+    expect(healthBurnt).toBeGreaterThan(0);
+
+    world.submit({
+      type: "spawn",
+      tick: world.snapshot().tick,
+      speciesId: WHALES,
+      x: fly?.x ?? NaN,
+      y: fly?.y ?? NaN,
+    });
+    world.advance(1);
+    const { tallies } = world.snapshot();
+    const burnt = healthBurnt * STARVING_ENERGY_PER_HEALTH;
+    expect(tallies.swallows).toBe(1);
+    expect(tallies.swallowTaken).toBeCloseTo(massOf(FLY) * CARCASS_ENERGY_PER_MASS - burnt, 9);
+  });
+
+  it("a starving Boid fits a Gut by what it is worth now, less what it has burnt", () => {
+    // The first fly leaves the whale's Gut too full for the second by a few Energy, which Digestion
+    // and the Health the second burns then make up between them.
+    const { gutCapacity } = massLawsOf(WHALE);
+    const meat = massOf(FLY) * CARCASS_ENERGY_PER_MASS;
+    const tooMuch = 4;
+    const world = createWorld({
+      ...roomy,
+      boids: [
+        placed(WHALES, 500, WHALE),
+        placed(FLIES, 500, FLY, gutCapacity - 2 * meat + tooMuch, 497),
+        placed(FLIES, 500, FLY, 0, 503),
+      ],
+    });
+
+    let ticksWaited = 0;
+    while (world.snapshot().tallies.swallows < 2 && ticksWaited < 200) {
+      const { boids, tallies } = world.snapshot();
+      const whale = boids.find((boid) => boid.speciesId === WHALES);
+      const starving = boids.find((boid) => boid.speciesId === FLIES && boid.energy === 0);
+      const healthBurnt = massLawsOf(FLY).maxHealth - (starving?.health ?? NaN);
+      const worth = meat - healthBurnt * STARVING_ENERGY_PER_HEALTH;
+      const fits = worth <= gutCapacity - (whale?.gut ?? NaN);
+      world.advance(1);
+      if (tallies.swallows === 0) continue;
+      expect(world.snapshot().tallies.swallows).toBe(fits ? 2 : 1);
+      if (!fits) ticksWaited++;
+    }
+    expect(world.snapshot().tallies.swallows).toBe(2);
+    expect(ticksWaited).toBeGreaterThan(5);
   });
 
   it("shows in the Food Web snapshot a Species whose only meat is from Swallows", () => {
@@ -275,28 +339,46 @@ describe("Swallowing", () => {
   });
 
   it("a Boid held by its Eating Time swallows nothing", () => {
-    const grazing = { ...WHALE, diet: 0.5, smallFoodAttitude: 1, richFoodAttitude: 1 };
-    const world = createWorld({
-      ...roomy,
-      foodPatches: [{ x: 500, y: 500, radius: 0.01 }],
-      boids: [placed(WHALES, 500, grazing), placed(FLIES, 504, FLY)],
-    });
-    world.advance(1);
-    const { boids, tallies } = world.snapshot();
+    // A fly Spawned touching a whale that, with a Carcass beside it, eats from that on the same
+    // Tick.
+    function whenTheFlyArrives(withCarcass: boolean): WorldSnapshot {
+      const [whales, flies, mids] = roomy.species;
+      const world = createWorld({
+        ...roomy,
+        species: [whales, { ...flies, seed: FLY }, mids],
+        boids: [
+          placed(WHALES, 500, WHALE),
+          // Dies of its wounds on the first Tick.
+          ...(withCarcass ? [{ ...placed(MIDS, 492, WHALE), health: 0 }] : []),
+        ],
+      });
+      world.submit({ type: "spawn", tick: 1, speciesId: FLIES, x: 504, y: 500 });
+      world.advance(2);
+      return world.snapshot();
+    }
 
-    expect(boids[0]?.eating).toBe(true);
-    expect(tallies.swallows).toBe(0);
+    const held = whenTheFlyArrives(true);
+    expect(held.boids[0]?.eating).toBe(true);
+    expect(held.tallies.swallows).toBe(0);
+    expect(whenTheFlyArrives(false).tallies.swallows).toBe(1);
   });
 
   describe("on a Tick that also has a Death by wounds", () => {
     const KILLERS = 3;
-    const species = [...roomy.species, { name: "Killers", colour: "#bf7fff" }];
-    /** Chases every Boid and Bites at the kill end; it neither eats meat nor swallows. */
+    const species = [
+      ...roomy.species,
+      { name: "Killers", colour: "#bf7fff", seed: { diet: "carnivore" as const } },
+    ];
+    /**
+     * Chases and Bites every Boid; it ignores Carcasses, so it swallows none. Little bigger than a
+     * fly, so that its Bite hasn't faded on one.
+     */
     const KILLER: Genome = {
       ...PLAIN_HERBIVORE_SEED,
       ...STILL,
+      size: 2.5,
+      diet: "carnivore",
       toughnessRating: 0,
-      feedingStyle: 1,
       smallerAttitude: 5,
       similarAttitude: 5,
       largerAttitude: 5,
@@ -348,9 +430,12 @@ describe("Swallowing", () => {
   });
 
   it("a swallowed Boid never Bites back", () => {
-    const biting = { ...FLY, largerAttitude: 1, biteRating: 10 };
+    // A carnivore, so that it chases the whale and would Bite it.
+    const biting: Genome = { ...FLY, diet: "carnivore", largerAttitude: 1, biteRating: 10 };
+    const [whales, flies] = roomy.species;
     const world = createWorld({
       ...roomy,
+      species: [whales, { ...flies, seed: { diet: "carnivore" } }],
       boids: [placed(WHALES, 500, WHALE), placed(FLIES, 504, biting)],
     });
     world.advance(1);

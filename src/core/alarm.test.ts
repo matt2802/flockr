@@ -5,6 +5,7 @@ import {
   createWorld,
   PLAIN_CARNIVORE_SEED,
   PLAIN_HERBIVORE_SEED,
+  TRAIT_BOUNDS,
   type BoidPlacement,
   type Genome,
 } from ".";
@@ -22,28 +23,27 @@ const roomy = {
   environment: { foodRegrowthRate: 0, mutationRate: 0 },
   species: [
     { name: "Herd", colour: "#7fd4ff" },
-    { name: "Hunters", colour: "#ff7f7f" },
+    { name: "Hunters", colour: "#ff7f7f", seed: { diet: "carnivore" } },
   ],
 } as const;
 
-// Moves as Boids did before Movement and Drives, apart from the Alarm response a test sets.
-const NEUTRAL: Partial<Genome> = { cruiseSpeed: 1, hungerThreshold: 0, confidenceResponse: 0 };
+// Ignores Confidence, so only the Alarm response a test sets is at work.
+const NEUTRAL: Partial<Genome> = { confidenceResponse: 0 };
 
 /** A herbivore with the Alarm response given, that keeps to its own line rather than flocking. */
 function herbivore(alarmResponse: number, extra: Partial<Genome> = {}): Genome {
   return { ...PLAIN_HERBIVORE_SEED, ...NEUTRAL, herding: 0, alarmResponse, ...extra };
 }
 
-/** A herbivore that stands still and ignores Alarm: the Boid the hunter Bites. */
-const VICTIM: Genome = herbivore(0, { sprintRating: 0, cruiseSpeed: 0 });
+/** A herbivore that all but stands still and ignores Alarm: the Boid the hunter Bites. */
+const VICTIM: Genome = herbivore(0, { sprintRating: 0 });
 
-/** A carnivore that stands still and Bites whatever about its size it touches. */
+/** A carnivore that all but stands still and Bites whatever about its size it touches. */
 const HUNTER: Genome = {
   ...PLAIN_CARNIVORE_SEED,
   ...NEUTRAL,
   alarmResponse: 0,
   sprintRating: 0,
-  cruiseSpeed: 0,
 };
 
 /** The victim at (x, y) and the hunter touching it on its east side, which Bites it on tick 1. */
@@ -156,11 +156,15 @@ describe("Alarm", () => {
     // drawn twice as hard to a Food beyond it: without Alarm the Food outweighs the flight, and with
     // a strong response the flight outweighs the Food.
     function flight(alarmResponse: number, dietAttitude: number) {
+      // The victim is as tough as the bounds allow, so the Bites that keep Alarm up last the run.
+      const [victim, biter] = bite(500, 500) as [BoidPlacement, BoidPlacement];
+      const toughVictim = { ...VICTIM, toughnessRating: TRAIT_BOUNDS.toughnessRating.max };
       const world = createWorld({
         ...roomy,
         foodPatches: [{ x: 520, y: 500, radius: 0.01 }],
         boids: [
-          ...bite(500, 500),
+          { ...victim, genome: toughVictim },
+          biter,
           {
             x: 480,
             y: 500,
@@ -182,6 +186,7 @@ describe("Alarm", () => {
         sprinted ||= self?.sprinting === true;
         alarm = Math.max(alarm, self?.alarm ?? NaN);
       }
+      expect(world.snapshot().boids).toHaveLength(3);
       const [, hunter, self] = world.snapshot().boids;
       const distance = Math.hypot(
         (self?.x ?? NaN) - (hunter?.x ?? NaN),

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { ratingForPower } from "../../tests/seamHelpers";
 import {
   createWorld,
+  CRUISE_SPEED,
   FOOD_RICHNESS_BOUNDS,
   massLawsOf,
+  physiqueOf,
   PLAIN_HERBIVORE_SEED,
   ratingOf,
   TRAIT_BOUNDS,
@@ -21,23 +24,18 @@ const roomy = {
 } as const;
 
 // Mass 0.25 and 4: a sixteenfold difference. Slow, so each turns tightly enough to keep finding
-// the Food of a small Patch. Each cruises at its full Sprint speed, as every Boid moved before
-// cruising.
+// the Food of a small Patch.
 const SLOW_SPEED_RATING = ratingOf("sprintRating", 0.5);
 const SMALL: Partial<Genome> = {
   size: 2,
   toughnessRating: 0,
   sprintRating: SLOW_SPEED_RATING,
-  cruiseSpeed: 1,
 };
 const BIG: Partial<Genome> = {
   size: 8,
   toughnessRating: 0,
   sprintRating: SLOW_SPEED_RATING,
-  cruiseSpeed: 1,
 };
-// Sight all round: every Sight shape at its widest.
-const ALL_ROUND = 1;
 
 /** A small, poor Food Patch round the middle of the World: about a dozen Food. */
 const smallPatch = { x: 500, y: 500, radius: 40, richness: 10 };
@@ -52,12 +50,13 @@ describe("the Gut", () => {
         boids: [{ x: 500, y: 500, headingRadians: EAST, genome, energy: 1 }],
       });
       expect(world.snapshot().food).toHaveLength(12);
-      world.advance(400);
+      world.advance(500);
       expect(world.snapshot().boids).toHaveLength(1);
       return world.snapshot().food.length;
     }
 
-    expect(foodLeftAfter(BIG)).toBe(0);
+    // Each sees the whole Patch from anywhere in it, so the big one finds the last of its Food.
+    expect(foodLeftAfter({ ...BIG, sightRating: 20 })).toBe(0);
     // Sated after a few Mouthfuls, it spends most of its time digesting: it eats under a third. Its
     // Sight and Bite at the top of their Ratings make it pay enough Power to live that it doesn't
     // reproduce while this runs, and change nothing of its Gut.
@@ -88,74 +87,16 @@ describe("Sated", () => {
   // left out of the checks below.
   const NEAR_EDGE = 1e-6;
 
-  it("a generalist with room for what it keeps of a Mouthful, but not a whole one, is Sated and takes no Mouthful", () => {
-    // A tiny, slow generalist on a pile of the richest Food, which keeps about half of each
-    // Mouthful by its Diet. It sees all round, so it circles back to the pile once it has room
-    // again. It starts hungry, and is followed only until it reproduces, so it eats alone.
-    const generalist = {
+  it("a Boid is Sated by the same test whatever it eats: no room for a whole Mouthful", () => {
+    // Tiny, slow Boids, each followed as the first Boid. The herbivore eats Food, from a pile of
+    // the richest; the carnivore eats the Carcass of a big Boid of another Species, which dies of
+    // its wounds on the first tick and lasts far longer than the run.
+    const tiny = {
       size: 1.5,
       toughnessRating: 0,
       sprintRating: 0,
-      sightShape: ALL_ROUND,
-      diet: 0.3,
     };
-    const world = createWorld({
-      ...roomy,
-      foodPatches: Array.from({ length: 5 }, () => ({
-        x: 500,
-        y: 500,
-        radius: 0.01,
-        richness: FOOD_RICHNESS_BOUNDS.max,
-      })),
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: generalist, energy: 1 }],
-    });
-    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...generalist });
-    const foodEnergy = () => world.snapshot().food.reduce((total, food) => total + food.energy, 0);
-
-    let mouthfuls = 0;
-    let withRoomForWhatItKeepsOnly = 0;
-    for (let t = 0; t < 1000; t++) {
-      const before = world.snapshot();
-      const boid = before.boids[0];
-      const foodBefore = foodEnergy();
-      world.advance(1);
-      if (world.snapshot().boids.length > 1 || boid === undefined) break;
-      const tookAMouthful = foodBefore - foodEnergy() > 1e-9;
-      if (tookAMouthful) mouthfuls++;
-      if (before.tallies.foodTaken === 0) continue;
-      // What it keeps of each Mouthful by its Diet, from what it has eaten so far.
-      const kept = (mouthful * before.tallies.foodKept) / before.tallies.foodTaken;
-      const room = gutCapacity - boid.gut;
-      if (room >= kept && room < mouthful - NEAR_EDGE) {
-        withRoomForWhatItKeepsOnly++;
-        expect(boid.sated).toBe(true);
-        expect(tookAMouthful).toBe(false);
-      }
-    }
-    expect(mouthfuls).toBeGreaterThan(3);
-    expect(withRoomForWhatItKeepsOnly).toBeGreaterThan(10);
-  });
-
-  it("a generalist is Sated by the same test whatever it eats: no room for a whole Mouthful", () => {
-    // Tiny, slow generalists, each followed as the first Boid. One eats only Food, from a pile of
-    // the richest; the other only Carcasses, from the Carcass of a big Boid of another Species,
-    // which dies of its wounds on the first tick and lasts far longer than the run. Each keeps a
-    // different part of what it takes by its Diet: the Carcass eater only about a fifth, so it
-    // fills slowly, and may reproduce first.
-    const generalist = {
-      size: 1.5,
-      toughnessRating: 0,
-      sprintRating: 0,
-      sightShape: ALL_ROUND,
-      diet: 0.45,
-    };
-    const eatsFood = { ...generalist, carcassAttitude: 0 };
-    const eatsCarcasses = {
-      ...generalist,
-      smallFoodAttitude: 0,
-      richFoodAttitude: 0,
-      carcassAttitude: 1,
-    };
+    const scavenger = { ...tiny, diet: "carnivore", carcassAttitude: 1 } as const;
     const foodWorld = createWorld({
       ...roomy,
       foodPatches: Array.from({ length: 5 }, () => ({
@@ -164,23 +105,23 @@ describe("Sated", () => {
         radius: 0.01,
         richness: FOOD_RICHNESS_BOUNDS.max,
       })),
-      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: eatsFood, energy: 1 }],
+      boids: [{ x: 500, y: 500, headingRadians: EAST, genome: tiny, energy: 1 }],
     });
     const carcassWorld = createWorld({
       ...roomy,
       environment: { ...roomy.environment, carcassFadeTicks: 18000 },
       species: [
         { name: "Prey", colour: "#ff8a7a" },
-        { name: "Scavenger", colour: "#7fd4ff" },
+        { name: "Scavenger", colour: "#7fd4ff", seed: { diet: "carnivore" } },
       ],
       boids: [
         { x: 500, y: 500, headingRadians: EAST, genome: { size: 15 }, health: 0 },
-        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: eatsCarcasses, energy: 1 },
+        { x: 500, y: 500, headingRadians: EAST, speciesId: 1, genome: scavenger, energy: 1 },
       ],
     });
     carcassWorld.advance(1);
     expect(carcassWorld.snapshot().carcasses).toHaveLength(1);
-    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...generalist });
+    const { gutCapacity, mouthful } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...tiny });
 
     for (const world of [foodWorld, carcassWorld]) {
       const speciesId = world.snapshot().boids[0]?.speciesId;
@@ -231,7 +172,7 @@ describe("Digestion", () => {
     const grown = fed.snapshot().food[0]?.energy ?? NaN;
     fed.advance(1);
     const eater = fed.snapshot().boids[0];
-    // A pure herbivore's Mouthful went in whole, and only part of it has been digested.
+    // A herbivore's Mouthful went in whole, and only part of it has been digested.
     const eaten = grown - (fed.snapshot().food[0]?.energy ?? 0);
     expect(eater?.gut).toBeGreaterThan(0);
     expect(eater?.gut).toBeLessThan(eaten);
@@ -249,15 +190,15 @@ describe("Digestion", () => {
   });
 
   it("takes a Mouthful only when its Gut has room for a whole one, so a sated Boid stops eating until it has digested one", () => {
-    // A tiny, slow Boid on a pile of the richest Food, where it eats far faster than it digests and
-    // no Mouthful ever finds a Food too small for it. It sees all round, so it circles back to the
-    // pile once it has room again. It starts hungry, and is followed only until it reproduces, so it
-    // eats alone.
-    const tiny = { size: 1.5, toughnessRating: 0, sprintRating: 0, sightShape: ALL_ROUND };
+    // A tiny, slow Boid at the start of a row of the richest Food, where it eats far faster than it
+    // digests and no Mouthful ever finds a Food too small for it. The row runs on ahead of it, so
+    // it is still on Food once it has room again. It starts hungry, and is followed only until it
+    // reproduces, so it eats alone.
+    const tiny = { size: 1.5, toughnessRating: 0, sprintRating: 0 };
     const world = createWorld({
       ...roomy,
-      foodPatches: Array.from({ length: 5 }, () => ({
-        x: 500,
+      foodPatches: Array.from({ length: 40 }, (_, k) => ({
+        x: 500 + 3 * k,
         y: 500,
         radius: 0.01,
         richness: FOOD_RICHNESS_BOUNDS.max,
@@ -315,7 +256,7 @@ describe("Digestion", () => {
     }
     const { energyCapacity } = massLawsOf({ ...PLAIN_HERBIVORE_SEED, toughnessRating: 0 });
 
-    // A pure herbivore puts all it eats in its Gut.
+    // A herbivore puts all it eats in its Gut.
     const hungry = gutAfterEatingWith(20);
     expect(hungry.gut).toBeLessThan(hungry.eaten);
     const sated = gutAfterEatingWith(energyCapacity + 50);
@@ -337,10 +278,14 @@ describe("the foraging design quantities", () => {
 
   it("are scaled from the Upkeep the World charges a Boid of Mass 1, whatever shape Upkeep takes", () => {
     // The default Seed's size and speed with no Toughness: Mass 1, the Boid the foraging rates are
-    // scaled from. The Power its Toughness Rating gave is made up in Bite, which adds no Mass, so its
-    // Power is a plain Boid's 100. It cruises at its full Sprint speed, the speed those rates are
-    // scaled at.
-    const massOne = { toughnessRating: 0, biteRating: 10 * 2 ** (2 / 3), cruiseSpeed: 1 };
+    // scaled from. Those rates are scaled at a plain Boid's Sprint speed, so it is fast enough to
+    // cruise at that. Its Bite, which adds no Mass, makes its Power up to a plain Boid's 100.
+    const { sprintSpeed } = physiqueOf(PLAIN_HERBIVORE_SEED);
+    const unarmed = {
+      toughnessRating: 0,
+      sprintRating: ratingOf("sprintRating", sprintSpeed / CRUISE_SPEED.herbivore),
+    };
+    const massOne = { ...unarmed, biteRating: ratingForPower(unarmed, "biteRating", 100) };
     expect(massLawsOf({ ...PLAIN_HERBIVORE_SEED, ...massOne }).mass).toBe(1);
     const world = createWorld({
       ...roomy,

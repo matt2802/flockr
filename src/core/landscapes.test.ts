@@ -20,8 +20,8 @@ import {
 function landscapeOf(
   foodPatches: readonly FoodPatch[],
   species: readonly SpeciesDefinition[] = [
-    { name: "Grazer", colour: "#88cc88", seed: { diet: 0 } },
-    { name: "Hunter", colour: "#cc4444", seed: { diet: 1 } },
+    { name: "Grazer", colour: "#88cc88", seed: { diet: "herbivore" } },
+    { name: "Hunter", colour: "#cc4444", seed: { diet: "carnivore" } },
   ],
 ): Landscape {
   return { name: "test", label: "Test", layOut: () => ({ foodPatches }), lineUp: () => species };
@@ -150,15 +150,15 @@ describe("every Landscape but Classic", () => {
         const [herbivore, carnivore] = lineUp;
 
         expect(lineUp).toHaveLength(2);
-        expect(herbivore?.seed?.diet).toBe(0);
+        expect(herbivore?.seed?.diet).toBe("herbivore");
         expect(herbivore?.seed?.smallFoodAttitude).toBe(1);
         expect(herbivore?.seed?.richFoodAttitude).toBe(1);
-        expect(carnivore?.seed?.diet).toBe(1);
+        expect(carnivore?.seed?.diet).toBe("carnivore");
         expect(carnivore?.seed?.smallFoodAttitude).toBe(0);
         expect(carnivore?.seed?.richFoodAttitude).toBe(0);
         // The same build but for Bite traded for Sight: the carnivore differs from the herbivore in
         // what it eats, how it fights and how far it sees, not how it moves or what it can take.
-        for (const trait of ["size", "sprintRating", "toughnessRating", "sightShape"] as const) {
+        for (const trait of ["size", "sprintRating", "toughnessRating"] as const) {
           expect(carnivore?.seed?.[trait], trait).toBe(herbivore?.seed?.[trait]);
         }
         expect(new Set(lineUp.map(({ name }) => name)).size).toBe(lineUp.length);
@@ -191,10 +191,10 @@ describe("a Landscape's starting counts", () => {
   });
 
   it("share the herbivores evenly between its herbivore Species, by their Seeds' Diet", () => {
-    const species = [
+    const species: SpeciesDefinition[] = [
       { name: "Grazer", colour: "#88cc88" },
-      { name: "Browser", colour: "#88cccc", seed: { diet: 0.2 } },
-      { name: "Hunter", colour: "#cc4444", seed: { diet: 0.9 } },
+      { name: "Browser", colour: "#88cccc", seed: { diet: "herbivore" } },
+      { name: "Hunter", colour: "#cc4444", seed: { diet: "carnivore" } },
     ];
 
     expect(startingCounts(landscapeOf([patchOfBudgetShare(1)], species))).toEqual([150, 150, 40]);

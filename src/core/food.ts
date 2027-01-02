@@ -1,6 +1,6 @@
 import { growFloat64, growInt32 } from "./buffers";
 import { foodBandAttitudeOf, mayChaseFood } from "./attitudes";
-import { foodShareOf, TRAIT_COUNT, TRAIT_INDEX } from "./genome";
+import { TRAIT_COUNT, TRAIT_INDEX } from "./genome";
 import {
   blobOf,
   clamp,
@@ -551,14 +551,12 @@ export function indexFood(supply: FoodSupply): void {
 
 /**
  * Food as eating sees it (ADR 0005). A Boid eats the nearest Food it touches towards which its Food
- * bands' blended Attitude is to chase (`foodBandAttitudeOf`), whatever its Species, keeping the
- * herbivore end of its Diet's curve: a Food it ignores or flees it leaves, even with another it
- * chases out of reach. A Food eaten to nothing goes at once, and its Patch's Energy is totalled
- * afresh.
+ * bands' blended Attitude is to chase (`foodBandAttitudeOf`), whatever its Species, which no
+ * carnivore's ever is: a Food it ignores or flees it leaves, even with another it chases out of
+ * reach. A Food eaten to nothing goes at once, and its Patch's Energy is totalled afresh.
  */
 export const FOOD_SOURCE: TargetSource<FoodSupply> = {
   mayChase: mayChaseFood,
-  shareOf: foodShareOf,
   nearestReached(supply, eaters, i, bounds) {
     const { x: foodXs, y: foodYs, grid, energyWhenGrown } = supply;
     const { traits } = eaters;

@@ -1,31 +1,30 @@
 import type { Environment } from "./environment";
-import type { Genome, TraitName } from "./genome";
+import type { Diet, Genome, TraitName } from "./genome";
 import type { Disc } from "./geometry";
 import type { Range } from "./random";
 import type { Thicket } from "./thicket";
 import type { Obstacle, SpeciesDefinition } from "./world";
 
 /**
+ * The width of every Boid's forward-facing Sight cone: it sees ahead and well round to both sides,
+ * but not behind it (ADR 0017).
+ */
+export const SIGHT_CONE_RADIANS = (4 / 3) * Math.PI; // 240 degrees
+
+/**
  * A plain Boid's physical quantities, the quantities at Rating 10: speed and Sight range are in
- * World units (per tick for speed), cone width in radians, Bite in Health per Bite before
- * Toughness. The default Seed's Ratings, all at 10, give these.
+ * World units (per tick for speed), Bite in Health per Bite before Toughness. The default Seed's
+ * Ratings, all at 10, give these.
  */
 export const PLAIN_PHYSIQUE = {
   sprintSpeed: 1.5,
-  // Ticks of sprinting a plain Boid's full Stamina pool lasts: a second and a half at normal
-  // speed, a burst rather than a run. At three seconds 15 of 17 hunters shed Stamina below a
-  // plain Boid's for its Power, and carnivores died out at 2× Food regrowth in most seeds of
-  // Archipelago and Canyons (the stage 3 retune).
-  staminaTicks: 90,
   sightRange: 50,
-  sightConeWidthRadians: (Math.PI * 4) / 3,
   bite: 1,
   toughness: 1,
 } as const;
 
 /** The area, in square World units, a plain Boid's Sight spans (range² × cone width / 2). */
-export const PLAIN_SIGHT_AREA =
-  (PLAIN_PHYSIQUE.sightRange ** 2 * PLAIN_PHYSIQUE.sightConeWidthRadians) / 2;
+export const PLAIN_SIGHT_AREA = (PLAIN_PHYSIQUE.sightRange ** 2 * SIGHT_CONE_RADIANS) / 2;
 
 /** The lowest and highest a Rating can be. */
 export const RATING_BOUNDS = { min: 0, max: 20 } as const;
@@ -40,12 +39,6 @@ export const RATING_SCALES = {
     atZero: 0.2 * PLAIN_PHYSIQUE.sprintSpeed,
     atTen: PLAIN_PHYSIQUE.sprintSpeed,
     atTwenty: 2 * PLAIN_PHYSIQUE.sprintSpeed,
-  },
-  // Relative to a plain Boid's Stamina pool: a quarter of it at 0, three times it at 20.
-  staminaRating: {
-    atZero: 0.25 * PLAIN_PHYSIQUE.staminaTicks,
-    atTen: PLAIN_PHYSIQUE.staminaTicks,
-    atTwenty: 3 * PLAIN_PHYSIQUE.staminaTicks,
   },
   // Relative to a plain Boid's Sight area: a quarter of it at 0, twice it at 20.
   sightRating: {
@@ -75,47 +68,33 @@ export const POWER_PULL_AT_DEFAULT_MUTATION = 0.1;
 /** The Power of a plain Boid, every Rating at 10: the Power the Ratings' prices are scaled to. */
 export const PLAIN_POWER = 100;
 
-/** The lowest and highest Sight shape: 0 sees narrow and far, 1 wide and near. */
-export const SIGHT_SHAPE_BOUNDS = { min: 0, max: 1 } as const;
-
-/** The narrowest and widest Sight cone, in radians. */
-export const SIGHT_CONE_BOUNDS = { min: Math.PI / 6, max: Math.PI * 2 } as const;
-
-/** The shortest and longest Sight range, in World units, whatever the Sight Rating and shape. */
-export const SIGHT_RANGE_BOUNDS = { min: 10, max: 150 } as const;
-
-/** The Sight shape that gives a plain Boid's cone width. */
-export const PLAIN_SIGHT_SHAPE =
-  (PLAIN_PHYSIQUE.sightConeWidthRadians - SIGHT_CONE_BOUNDS.min) /
-  (SIGHT_CONE_BOUNDS.max - SIGHT_CONE_BOUNDS.min);
+/**
+ * The Power every Boid is charged for its Stamina, which is the same for all: a fifth of a plain
+ * Boid's, what its Stamina cost when that was a Rating. The four Ratings share the rest, so they
+ * trade off as they did (ADR 0017).
+ */
+export const STAMINA_POWER = PLAIN_POWER / 5;
 
 /**
  * The Seed a Species starts from when it is given none, and the Traits a partial Seed leaves out:
- * a plain Boid, every Rating at 10 (Power 100) and the Sight shape that gives a plain Boid's Sight.
+ * a plain Boid, every Rating at 10 (Power 100).
  */
 export const DEFAULT_SEED: Genome = {
+  diet: "herbivore",
   sprintRating: 10,
   size: 4,
   sightRating: 10,
-  sightShape: PLAIN_SIGHT_SHAPE,
   // A herbivore chases nothing, so its Bite serves only to Bite back at what attacks it.
   biteRating: 10,
   // Some Toughness from the start, so that its first units already count against Bites (ADR 0006).
   // It makes a default Seed's Boid a little heavier than Mass 1, the Boid the foraging rates are
   // scaled from.
   toughnessRating: 10,
-  staminaRating: 10,
-  // The Movement and Drives Traits start near their neutral values, not on them, so every
-  // mechanism is In Play and evolution can move them. Neutral is cruise speed 1, Hunger threshold
-  // 0, and Alarm and Confidence response 0. PLAIN_CARNIVORE_SEED inherits them but its Cruise speed.
-  cruiseSpeed: 0.9,
-  hungerThreshold: 0.1,
+  // The Drives' Traits start near their neutral value, 0, not on it, so every mechanism is In Play
+  // and evolution can move them. PLAIN_CARNIVORE_SEED inherits them.
   alarmResponse: 0.2,
   confidenceResponse: 0.1,
   herding: 1,
-  diet: 0,
-  // Near the kill end and not on it, so evolution has a slope towards drinking.
-  feedingStyle: 0.95,
   smallerAttitude: 0,
   similarAttitude: 0,
   largerAttitude: 0,
@@ -126,13 +105,17 @@ export const DEFAULT_SEED: Genome = {
   smallFoodAttitude: 1,
   richFoodAttitude: 1,
   carcassAttitude: 0,
-  // Boids start wary of the Player, as the Scare mode suggests; evolution may teach them otherwise.
-  playerAttitude: -2,
   // Boids start indifferent to Thicket, so evolution discovers whether to seek it out.
   thicketAttitude: 0,
 };
 
-/** The bounds of every Attitude, from chasing hard to fleeing hard. */
+/**
+ * How every Boid responds to the Player it sees, on the Attitudes' scale (ATTITUDE_BOUNDS): it
+ * flees, as Scare mode suggests, as hard as a plain Boid did when this was a Trait (ADR 0017).
+ */
+export const PLAYER_ATTITUDE = -2;
+
+/** The bounds of every Attitude, from fleeing hard to chasing hard. */
 const ATTITUDE_BOUNDS = { min: -5, max: 5 };
 
 /** The bounds of the Alarm response: 0 ignores Alarm, 2 doubles what it adds to a flight. */
@@ -149,17 +132,11 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   sprintRating: RATING_BOUNDS,
   size: { min: 1, max: 15 },
   sightRating: RATING_BOUNDS,
-  sightShape: SIGHT_SHAPE_BOUNDS,
   biteRating: RATING_BOUNDS,
   toughnessRating: RATING_BOUNDS,
-  staminaRating: RATING_BOUNDS,
-  cruiseSpeed: { min: 0, max: 1 },
-  hungerThreshold: { min: 0, max: 1 },
   alarmResponse: ALARM_RESPONSE_BOUNDS,
   confidenceResponse: CONFIDENCE_RESPONSE_BOUNDS,
   herding: ATTITUDE_BOUNDS,
-  diet: { min: 0, max: 1 },
-  feedingStyle: { min: 0, max: 1 },
   smallerAttitude: ATTITUDE_BOUNDS,
   similarAttitude: ATTITUDE_BOUNDS,
   largerAttitude: ATTITUDE_BOUNDS,
@@ -167,7 +144,6 @@ export const TRAIT_BOUNDS: { readonly [Name in TraitName]: { min: number; max: n
   smallFoodAttitude: ATTITUDE_BOUNDS,
   richFoodAttitude: ATTITUDE_BOUNDS,
   carcassAttitude: ATTITUDE_BOUNDS,
-  playerAttitude: ATTITUDE_BOUNDS,
   thicketAttitude: ATTITUDE_BOUNDS,
 };
 
@@ -178,14 +154,14 @@ export const DEFAULT_ENVIRONMENT: Environment = {
   // Lively enough that Traits visibly evolve and Species split within ten minutes, with the
   // default World's herbivores and carnivores both still alive at the end (npm run balance).
   mutationRate: 0.05,
-  // 90 seconds at normal speed.
-  carcassFadeTicks: 5400,
+  // 45 seconds at normal speed, so a kill is food for whoever is near, not a store to live off.
+  carcassFadeTicks: 2700,
   // Below the Divergence of two groups a quarter of size's range apart and alike in every other
-  // Trait (0.08, ADR 0012), so groups apart in Feeding style or Diet as well as size can split.
+  // Trait (ADR 0012), so groups less far apart in size, but apart in speed too, can split.
   // With many Traits, two-means finds false gaps in small single-peaked Species, and at 0.08 this,
   // not the gap test, kept plain Species from splitting falsely (ADR 0012). That guard was measured
-  // at 0.08, with 22 Traits; it was not re-measured at 0.06, nor with Feeding style as a 23rd. The
-  // stage 4 retune lowered it from 0.08: more Species ended in different Niches.
+  // at 0.08, with 22 Traits; it was not re-measured at 0.06. The stage 4 retune lowered it from
+  // 0.08: more Species ended in different Niches.
   speciationThreshold: 0.06,
 };
 
@@ -228,15 +204,6 @@ export const FOOD_ENERGY_PER_SQUARE_UNIT = 10 / 400;
  */
 export const FOOD_REGROWTH_TICKS = 450;
 
-/**
- * How sharply Diet punishes a generalist (ADR 0003). Energy from Food is scaled by
- * (1 − diet)^this and Energy from Carcasses by diet^this. Above 1, the two shares add up to less than
- * 1 anywhere between the ends, so a generalist earns less from either source than a specialist
- * does from its own: at 2, a Diet of 0.5 keeps a quarter of each. Pure herbivores and pure
- * carnivores keep everything from their own source whatever its value.
- */
-export const DIET_CURVE_EXPONENT = 2;
-
 /** How far, in World units, a Food reaches from its centre: a Boid touching that eats it. */
 export const FOOD_RADIUS = 1.5;
 
@@ -249,10 +216,11 @@ export const FOOD_PATCH_BRUSH_RADIUS = 30;
 
 /**
  * The meat of a dead Boid: the Energy it is worth per unit of its Mass, on top of what was in its
- * Gut and whatever Energy it had left (ADR 0006). A Boid of Mass 1 is worth at
- * least 40, as it was when a Carcass's worth was set by size.
+ * Gut and whatever Energy it had left (ADR 0006), and less what it burnt of its Health while it
+ * starved (ADR 0018). Near the Energy a Mass 1 Boid's Reproduction needs, so a kill all but pays for
+ * a Child and hunting pays.
  */
-export const CARCASS_ENERGY_PER_MASS = 40;
+export const CARCASS_ENERGY_PER_MASS = 55;
 
 /**
  * The heaviest Boid a Boid can swallow, as a share of its own Mass. By Mass, so Toughness, which
@@ -261,23 +229,10 @@ export const CARCASS_ENERGY_PER_MASS = 40;
 export const SWALLOW_MASS_RATIO = 0.2;
 
 /**
- * How Feeding style's curve bends, as Diet's does: a Bite's kill part is style^this and its drink
- * part (1 − style)^this. Above 1, so a mixed style is weaker at each job than a specialist, its
- * parts add to less than one Bite, most of all in the middle, and neither part is flat anywhere,
- * so selection has a slope from kill towards drink. The nearer this is to 1, the less a mixed
- * style loses: the herbivore Seed, near the kill end, keeps nearly all of its wound, and the
- * carnivore Seed, between the ends, wounds more than it drinks. The stage 4 retune lowered it
- * from 1.5: at 1.5 the slope near the kill end was too shallow for drinking to pay.
+ * How near the prey a Boid of the killer's Species must be when it dies to be with the pack, in World
+ * units: a few Boids' widths, so a flockmate counts for being about, whether or not it Bit.
  */
-export const FEEDING_STYLE_CURVE_EXPONENT = 1.2;
-/**
- * What a drink-end Bite of Bite Rating 10 drinks per tick from a Boid of no Toughness, in a Mass-1
- * Boid's Digestion per tick: as fast as a Mass-1 Boid takes in a Mouthful (INTAKE_PER_DIGESTION),
- * so a drinker that stays on its victim fills its Gut as fast as an eater, but never takes a kill's
- * big meal, and its victim flees, heals and Bites back. At 1, the spec's start, Drinking was under
- * 1% of the meat Boids kept and never paid (the stage 4 retune).
- */
-export const DRINK_PER_DIGESTION = 8;
+export const PACK_KILL_RANGE = 25;
 
 /**
  * The Energy at which a Mass 1 Boid splits off a Child (Reproduction), sharing its Energy with it;
@@ -314,7 +269,7 @@ export const ENERGY_CAPACITY_PER_REPRODUCTION_ENERGY = 1.3;
 /**
  * A Mass-1 Boid's gestation time, as a multiple of the ticks it takes to go from the Energy a
  * parent keeps (half its Reproduction Energy) to its Energy Capacity, digesting flat out while
- * cruising at the plain herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
+ * cruising at a herbivore's Cruise speed. Above 1, so a Boid netting more than 1 / this of
  * that rate reaches its capacity before its gestation ends and banks there, and one netting too
  * little to make up the other half of its Reproduction Energy within its gestation never waits on
  * it. The stage 4 retune raised it from 1 so that Energy Capacity binds; at 2 and over, fewer
@@ -440,8 +395,7 @@ export const DIGESTION_MASS_EXPONENT = 0.75;
 /**
  * The Food richness of a Patch painted without one, in a Mass 1 Boid's Mouthfuls: a default
  * Boid eats a default Food in two. Counting richness in Mouthfuls keeps "rich" and "poor" relative to
- * how Boids eat. A Boid's Diet scales what it eats by (1 − diet)^DIET_CURVE_EXPONENT, so a pure
- * carnivore gains none.
+ * how Boids eat.
  */
 export const DEFAULT_FOOD_RICHNESS_MOUTHFULS = 2;
 
@@ -453,12 +407,24 @@ export const DEFAULT_FOOD_RICHNESS_MOUTHFULS = 2;
 export const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
 
 /**
- * The Health a Boid has when whole, per unit of Mass (ADR 0006). Against the default World's
- * carnivores' Bite, cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a
- * carnivore must stay in contact to kill a herbivore of its Seed. At 45 the carnivores starved in
- * the opening minutes in some Random Seeds; at 30 hunting pushed herbivores small and fast.
+ * The Health a Boid of Mass 1 has when whole (ADR 0006). It is per unit of Mass only there: other
+ * Boids have this times Mass to HEALTH_MASS_EXPONENT. Against the default World's carnivores' Bite,
+ * cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a carnivore must stay
+ * in contact to kill a herbivore of its Seed. Low enough that hunting pays, and high enough that
+ * kills come slowly. Before the retune moved BITE_SIZE_FADE, more Health kept more swallowers from
+ * turning into scavengers, and made Classic's boom and bust milder when Food was plentiful. With the
+ * fade where it is now, 15 passed every gate on Random Seeds 1–5, but swallowers were viable in only
+ * 12 of 25 Worlds on 11–15, one short. A change of 4 or less in 25 is within chance.
  */
-export const HEALTH_PER_MASS = 35;
+export const HEALTH_PER_MASS = 20;
+
+/**
+ * The power of Mass that maximum Health grows with. Above 1, so a big Boid is harder to kill for its
+ * Mass and size protects (ADR 0018). Its meat grows only in proportion to Mass, so it must stay low
+ * enough that the heaviest Boid starved from whole still leaves some
+ * (STARVING_ENERGY_PER_HEALTH).
+ */
+export const HEALTH_MASS_EXPONENT = 1.6;
 
 /**
  * The Toughness that halves the Health every Bite on a Boid takes (ADR 0006): a Bite of strength
@@ -469,6 +435,15 @@ export const HEALTH_PER_MASS = 35;
 export const TOUGHNESS_HALVING_BITES = 2;
 
 /**
+ * A Bite lands in full up to `fullTo` times its target's Mass, and not at all from `noneFrom`,
+ * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom`
+ * falls short of where Swallowing starts (SWALLOW_MASS_RATIO), so between the two a small Boid is
+ * safe from both. That refuge helps keep carnivores from eating a World empty. Ending the fade lower
+ * still leaves a tank grazer unable to Bite back at a small hunter, which may cost tanks.
+ */
+export const BITE_SIZE_FADE = { fullTo: 2, noneFrom: 4 } as const;
+
+/**
  * The Health a wounded Boid heals each tick, per unit of Mass raised to HEALING_MASS_EXPONENT
  * (ADR 0006): a small share of HEALTH_PER_MASS, so healing from nothing to whole takes far longer
  * than a hunt, and a Boid that gets away from a hunter is still weak if caught again soon.
@@ -477,26 +452,47 @@ export const HEALTH_HEALED_PER_MASS = 0.05;
 
 /**
  * The power of Mass that healing grows with. Below 1, like living costs and Digestion, so a big Boid
- * heals more per tick but takes longer to heal from nothing to whole.
+ * heals more per tick but takes longer to heal from nothing to whole, the more so as its maximum
+ * Health grows faster than its Mass (HEALTH_MASS_EXPONENT).
  */
 export const HEALING_MASS_EXPONENT = 0.75;
 
 /**
  * The Energy a Boid spends on each unit of Health it heals (ADR 0006), so wounds cost food: with
- * HEALTH_PER_MASS against REPRODUCTION_ENERGY_PER_MASS, healing from nothing to whole costs a Boid
- * over half the Energy its Reproduction needs.
+ * HEALTH_PER_MASS against REPRODUCTION_ENERGY_PER_MASS, healing from nothing to whole costs a Mass 1
+ * Boid a real share of the Energy its Reproduction needs, and a bigger Boid a larger share.
  */
 export const HEALING_ENERGY_PER_HEALTH = 1;
+
+/**
+ * The Energy a starving Boid gets from each unit of Health it burns to pay its Upkeep (ADR 0018),
+ * which its Carcass is then short of. Less than HEALING_ENERGY_PER_HEALTH, so burning Health and
+ * healing it back is a loss, and low enough that a Boid starved from whole still leaves meat.
+ */
+export const STARVING_ENERGY_PER_HEALTH = 0.5;
 
 /** Largest random change to a Boid's heading in one tick, so it drifts instead of flying straight. */
 export const BOID_WANDER_RADIANS_PER_TICK = 0.05;
 
-/** How many times longer a Stamina pool takes to refill, cruising, than it lasts sprinting: so a deeper pool is slower to fill but never worse. */
+/**
+ * The speed a Boid cruises at, when it isn't sprinting, as a share of its Sprint speed. Moving
+ * costs speed², so a carnivore, which cruises slower, saves Energy for the chase. These are the
+ * speeds the plain herbivore and carnivore started at when Cruise speed was a Trait (ADR 0017).
+ */
+export const CRUISE_SPEED: Readonly<Record<Diet, number>> = { herbivore: 0.9, carnivore: 0.6 };
+
+/**
+ * The ticks of sprinting a full Stamina pool lasts: a second and a half at normal speed, a burst
+ * rather than a run. At three seconds 15 of 17 hunters shed Stamina for its Power, when it was a
+ * Rating, and carnivores died out at 2× Food regrowth in most seeds of Archipelago and Canyons (the
+ * stage 3 retune).
+ */
+export const STAMINA_TICKS = 90;
+
+/** How many times longer a Stamina pool takes to refill, cruising, than it lasts sprinting. */
 export const STAMINA_REFILL_MULTIPLE = 3;
 /** The share of a full pool a Boid whose Stamina ran dry must refill before it sprints again, so it doesn't flicker between the two, and a tired hunter gives up the chase. */
 export const STAMINA_RECOVERED_SHARE = 0.5;
-/** How far below its Hunger threshold a Boid's chase Attitudes start to fade in (smoothstep from threshold − this to threshold), so their pull never jumps, and a threshold of 0 never fades a chase. */
-export const HUNGER_FADE_WIDTH = 0.2;
 /** The pull from other Boids' Attitudes, chase or flee, that makes a Boid sprint: a third of the plain carnivore's chase, so its chase does and a faint mutated Attitude doesn't. */
 export const SPRINT_PULL_LEVEL = 0.1;
 /** Ticks for a Boid's Alarm to halve with nothing to renew it: two seconds at normal speed. */
@@ -644,9 +640,7 @@ export const SPECIATION_PAUSE_TICKS = 3600;
  */
 export const DIVERGENCE_WEIGHTS: Partial<Record<TraitName, number>> = {
   size: 4,
-  diet: 4,
   sprintRating: 4,
-  cruiseSpeed: 4,
 };
 
 /** The Species a World starts with when it is given none. */
@@ -680,12 +674,6 @@ interface FoodPatchInMouthfuls extends Disc {
  * only in what is in the World.
  */
 export const LANDSCAPE_WORLD_SIZE = { width: 1600, height: 900 } as const;
-
-/**
- * The Diet above which a Boid or Species counts as a carnivore, and at or below which as a
- * herbivore: halfway along Diet, where Food and Carcasses feed it equally.
- */
-export const CARNIVORE_DIET_THRESHOLD = 0.5;
 
 /**
  * The herbivores a World starts with when its Food Patches regrow the Food Budget, shared evenly
@@ -733,25 +721,13 @@ const PLAIN_CARNIVORE_SIGHT_RATING =
   (2 - (PLAIN_CARNIVORE_BITE_RATING / 10) ** POWER_PRICE_EXPONENT) ** (1 / POWER_PRICE_EXPONENT);
 
 /**
- * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it keeps all of
- * a meat Mouthful, ignores Food, eats Carcasses and kills, and chases the smaller and
- * about-its-size bands. It Bites twice as hard as the plain herbivore, paid for by less Sight, at
- * the same Power.
+ * The plain carnivore: the plain herbivore's build, with just enough to live on meat: it eats
+ * Carcasses and kills, and chases the smaller and about-its-size bands. It Bites twice as hard as
+ * the plain herbivore, paid for by less Sight, at the same Power.
  */
 export const PLAIN_CARNIVORE_SEED: Genome = {
   ...DEFAULT_SEED,
-  diet: 1,
-  // Cruises at three fifths of its sprint, slower than a plain herbivore, so a slow cruise is in
-  // reach of selection: started at the herbivore's 0.9, no hunter cruised below 0.81 in ten minutes
-  // (the stage 3 retune), and evolution can still speed it back up. This bends the stage 3 spec's
-  // call that Plain Seeds start near the neutral value of each new Trait (a Cruise speed of 1).
-  cruiseSpeed: 0.6,
-  // Between the ends of Feeding style, a little nearer the kill end, so evolution can take a
-  // carnivore Species either way, towards drinking or towards killing, and the curve's weak middle
-  // pushes groups apart. Started near the kill end with the herbivore, no carnivore moved far
-  // towards drinking in ten minutes (the stage 4 retune). It bends the spec's call that the Plain
-  // Seeds start near the kill end, as the Cruise speed above bends stage 3's.
-  feedingStyle: 0.6,
+  diet: "carnivore",
   smallFoodAttitude: 0,
   richFoodAttitude: 0,
   carcassAttitude: 1,

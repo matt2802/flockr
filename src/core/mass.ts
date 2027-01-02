@@ -1,12 +1,12 @@
-import { drinkShareOf, type Genome } from "./genome";
+import type { Genome } from "./genome";
 import { physiqueOf, type RatingName } from "./ratings";
 import {
   CARCASS_ENERGY_PER_MASS,
+  CRUISE_SPEED,
   DEFAULT_ENVIRONMENT,
   DEFAULT_SEED,
   DIGESTION_MASS_EXPONENT,
   DIGESTION_PER_UPKEEP,
-  DRINK_PER_DIGESTION,
   EATING_TIME_FIXED_SHARE,
   EATING_TIME_MASS_EXPONENT,
   EATING_TIME_TICKS_PER_MASS,
@@ -17,6 +17,7 @@ import {
   HEALING_ENERGY_PER_HEALTH,
   HEALING_MASS_EXPONENT,
   HEALTH_HEALED_PER_MASS,
+  HEALTH_MASS_EXPONENT,
   HEALTH_PER_MASS,
   INTAKE_PER_DIGESTION,
   LIGHTEST_TURN_RADIANS_PER_TICK,
@@ -104,13 +105,13 @@ export function upkeepEnergyPerTickOf(
 
 /**
  * The Upkeep of a Boid of Mass 1, the default Seed's size with no Toughness Mass, at a plain Boid's
- * Power and Sprint speed, moving at the default movement cost. It is worked out at the Sprint speed,
- * though a plain Boid cruises a little slower, so the foraging rates stay anchored where they were
- * before Boids cruised. The foraging rates below are scaled from it (ADR 0005), so Digestion,
- * Mouthfuls, the Gut and Food richness follow Upkeep however living and moving costs are tuned, and
- * stay put when Power's share of living is. It is worked out by the
- * same Upkeep law the World charges, so it can't differ from what such a Boid pays. A default
- * Seed's own Boid, with its Toughness, is a little heavier.
+ * Power and Sprint speed, moving at the default movement cost. It is worked out at the Sprint
+ * speed, though a plain Boid cruises a little slower, so the foraging rates stay anchored where
+ * they were before Boids cruised. The foraging rates below are scaled from it (ADR 0005), so
+ * Digestion, Mouthfuls, the Gut and Food richness follow Upkeep however living and moving costs are
+ * tuned, and stay put when Power's share of living is. It is worked out by the same Upkeep law the
+ * World charges, so it can't differ from what such a Boid pays. A default Seed's own Boid, with its
+ * Toughness, is a little heavier.
  */
 const MASS_1_UPKEEP = (() => {
   const mass = massOf(DEFAULT_SEED.size, 0);
@@ -161,8 +162,8 @@ export function energyCapacityOf(mass: number): number {
 /**
  * The spec's GESTATION_TICKS: a Mass-1 Boid's gestation time, GESTATION_PER_CAPACITY_FILL times the
  * ticks it takes to go from the half of its Reproduction Energy a parent keeps to its Energy
- * Capacity, digesting flat out while it cruises. It cruises at the plain herbivore's Cruise speed
- * with a plain Boid's Power, at the default movement cost, and pays its Upkeep by the same law the
+ * Capacity, digesting flat out while it cruises. It cruises at a herbivore's Cruise speed with
+ * a plain Boid's Power, at the default movement cost, and pays its Upkeep by the same law the
  * World charges, so the design ratio holds however living, moving and Digestion are tuned.
  */
 const GESTATION_TICKS = (() => {
@@ -170,7 +171,7 @@ const GESTATION_TICKS = (() => {
   const cruisingUpkeep = upkeepEnergyPerTickOf(
     livingEnergyPerTickOf(mass, PLAIN_POWER),
     mass,
-    DEFAULT_SEED.cruiseSpeed * PLAIN_PHYSIQUE.sprintSpeed,
+    CRUISE_SPEED.herbivore * PLAIN_PHYSIQUE.sprintSpeed,
     DEFAULT_ENVIRONMENT.movementCost,
   );
   const energyToFill =
@@ -200,20 +201,6 @@ export function gutCapacityOf(mass: number): number {
 /** The most Energy Digestion moves from the Gut of a Boid of `mass` into its Energy each tick. */
 export function digestionEnergyPerTickOf(mass: number): number {
   return DIGESTION_ENERGY_PER_MASS * mass ** DIGESTION_MASS_EXPONENT;
-}
-
-/** What a drink-end Bite of a plain Bite drinks per tick from a Boid of no Toughness. */
-const PLAIN_DRINK = DRINK_PER_DIGESTION * digestionEnergyPerTickOf(1);
-
-/**
- * The Energy a Bite asks to drink before its victim's Energy caps it:
- * drinkShareOf(style) × through × DRINK_PER_DIGESTION × a Mass-1 Boid's Digestion per tick.
- * `through` is what got past the victim's Toughness (`woundOf`): 1 for a plain Bite into no
- * Toughness. A drink is counted in Digestion, not in the Bite's Health, so a drinker's trickle stays
- * in step with what Boids eat however Bites are tuned (ADR 0013).
- */
-export function drinkOf(through: number, feedingStyle: number): number {
-  return drinkShareOf(feedingStyle) * (through / PLAIN_PHYSIQUE.bite) * PLAIN_DRINK;
 }
 
 /**
@@ -254,9 +241,12 @@ export function heldTicksOf(mass: number, taken: number, mouthful: number): numb
   return EATING_TIME_FIXED_TICKS + (scaling * taken) / mouthful;
 }
 
-/** The Health a Boid of `mass` has when whole (ADR 0006). */
+/**
+ * The Health a Boid of `mass` has when whole (ADR 0006). It grows faster than Mass, so a big Boid is
+ * harder to kill for its size (ADR 0018).
+ */
 export function maxHealthOf(mass: number): number {
-  return HEALTH_PER_MASS * mass;
+  return HEALTH_PER_MASS * mass ** HEALTH_MASS_EXPONENT;
 }
 
 /**
@@ -269,12 +259,40 @@ export function healthHealedPerTickOf(mass: number): number {
 
 /**
  * The Energy a Boid of `mass` that dies with `energyLeft` and `gut` in its Gut is worth: its meat,
- * in proportion to its Mass, plus what was in its Gut (a full Gut makes a richer meal), plus
- * whatever Energy it had left, which is nothing after starvation but may be plenty after Death by
- * wounds (ADR 0006). The same for every Death.
+ * in proportion to its Mass, less the Energy it has `burnt` from its Health while starving and not
+ * healed back (ADR 0018), plus what was in its Gut (a full Gut makes a richer meal), plus whatever
+ * Energy it had left, which is nothing after starvation but may be plenty after Death by wounds
+ * (ADR 0006). The same for every Death.
  */
-export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): number {
-  return mass * CARCASS_ENERGY_PER_MASS + Math.max(0, gut) + Math.max(0, energyLeft);
+export function worthAtDeathOf(
+  mass: number,
+  energyLeft: number,
+  gut: number,
+  burnt: number,
+): number {
+  const meat = Math.max(0, mass * CARCASS_ENERGY_PER_MASS - burnt);
+  return meat + Math.max(0, gut) + Math.max(0, energyLeft);
+}
+
+/** The buffers that say what a Boid is worth when it dies. */
+interface WorthBuffers {
+  readonly mass: Float64Array;
+  readonly energy: Float64Array;
+  readonly gut: Float64Array;
+  readonly burnt: Float64Array;
+}
+
+/**
+ * What Boid `i` is worth if it dies as it stands (`worthAtDeathOf`). A Death and a Swallow both
+ * read it here, so a Swallow's check for room in the Gut and what it then takes can't disagree.
+ */
+export function worthOfBoid(boids: WorthBuffers, i: number): number {
+  return worthAtDeathOf(
+    boids.mass[i] ?? 0,
+    boids.energy[i] ?? 0,
+    boids.gut[i] ?? 0,
+    boids.burnt[i] ?? 0,
+  );
 }
 
 /**
@@ -287,18 +305,19 @@ export function worthAtDeathOf(mass: number, energyLeft: number, gut: number): n
  * - its living cost, the part of its Upkeep its Genome sets, charged every tick (a power of Mass,
  *   scaled by its Power);
  * - its Digestion, run every tick it has anything in its Gut (a power of Mass);
+ * - its maximum Health, checked every tick to see whether it is wounded (a power of Mass);
  * - its healing, run every tick it is wounded (a power of Mass).
  *
  * The rest are worked out from the cached Mass where they are read. Most are one multiplication
- * (Gut capacity, the Mouthful, maximum Health, the Energy it is worth at Death), which costs about
- * what reading a buffer does, and every cached buffer has to be grown and copied as Boids are added
- * and die. Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a
- * power of Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each
- * with anything in its Gut), yet they are not cached, so they break the rule above until a profile
- * shows the cost matters. Eating Time and gestation time are powers but are read once per Mouthful
- * or Reproduction, not every tick, and Thicket's slowing is read only for the Boids in Thicket.
- * Either way a law gives the same number cached or not, since both are worked out by the same law
- * from the same Mass.
+ * (Gut capacity, the Mouthful, the Energy it is worth at Death), which costs about what reading a
+ * buffer does, and every cached buffer has to be grown and copied as Boids are added and die.
+ * Reproduction Energy and Energy Capacity are the exception: since ADR 0011 each is a power of
+ * Mass, worked out every tick for every Boid (Reproduction checks each one, Digestion each with
+ * anything in its Gut), yet they are not cached, so they break the rule above until a profile shows
+ * the cost matters. Eating Time and gestation time are powers but are read once per Mouthful or
+ * Reproduction, not every tick, and Thicket's slowing is read only for the Boids in Thicket. Either
+ * way a law gives the same number cached or not, since both are worked out by the same law from the
+ * same Mass.
  */
 export interface MassLawCache {
   readonly mass: Float64Array;
@@ -314,6 +333,8 @@ export interface MassLawCache {
   readonly livingEnergyPerTick: Float64Array;
   /** How much each Boid digests per tick. */
   readonly digestionEnergyPerTick: Float64Array;
+  /** The Health each Boid has when whole. */
+  readonly maxHealth: Float64Array;
   /** How much Health each Boid heals per tick. */
   readonly healthHealedPerTick: Float64Array;
 }
@@ -338,6 +359,7 @@ export function cacheMassLaws(
   cache.sprintMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   cache.cruiseMaxTurnRadiansPerTick[i] = maxTurnRadiansPerTickOf(cruisingSpeed, mass);
   cache.digestionEnergyPerTick[i] = digestionEnergyPerTickOf(mass);
+  cache.maxHealth[i] = maxHealthOf(mass);
   cache.healthHealedPerTick[i] = healthHealedPerTickOf(mass);
 }
 
@@ -371,7 +393,7 @@ export interface MassLaws {
   readonly digestionEnergyPerTick: number;
   /**
    * The Energy of Food or Carcass it takes in a whole Mouthful. It starts one only when its Gut has
-   * room for all of it, before its Diet scales it.
+   * room for all of it.
    */
   readonly mouthful: number;
   /** The ticks a whole Mouthful holds it still. */
@@ -388,20 +410,19 @@ export interface MassLaws {
 
 /**
  * Everything Mass sets for a Boid with `genome`, worked out by the same laws the core runs, so it
- * can't disagree with a Boid in a World. It needs only the Traits those laws read: size, the
- * Ratings and Sight shape its Toughness and Sprint speed come from, and its Cruise speed.
+ * can't disagree with a Boid in a World. It needs only what those laws read: size, the Ratings its
+ * Toughness and Sprint speed come from, and the Diet that sets its Cruise speed.
  */
-export function massLawsOf(
-  genome: Pick<Genome, "size" | RatingName | "sightShape" | "cruiseSpeed">,
-): MassLaws {
+export function massLawsOf(genome: Pick<Genome, "size" | "diet" | RatingName>): MassLaws {
   const { sprintSpeed, toughness } = physiqueOf(genome);
   const mass = massOf(genome.size, toughness);
+  const cruisingSpeed = CRUISE_SPEED[genome.diet] * sprintSpeed;
   const maxTurnRadiansPerTick = maxTurnRadiansPerTickOf(sprintSpeed, mass);
   const healthHealedPerTick = healthHealedPerTickOf(mass);
   return {
     mass,
     maxTurnRadiansPerTick,
-    cruiseMaxTurnRadiansPerTick: maxTurnRadiansPerTickOf(genome.cruiseSpeed * sprintSpeed, mass),
+    cruiseMaxTurnRadiansPerTick: maxTurnRadiansPerTickOf(cruisingSpeed, mass),
     // Each tick the Boid turns, then moves its Sprint speed in a straight line: a chord of the
     // circle that subtends the turn.
     turningCircleRadius: sprintSpeed / (2 * Math.sin(maxTurnRadiansPerTick / 2)),
