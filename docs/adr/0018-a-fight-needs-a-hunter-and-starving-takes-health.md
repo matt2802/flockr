@@ -2,15 +2,18 @@
 
 _Amends ADR 0006, its separate pools, its two ways to die and its Health in proportion to Mass among them, and the Bite in full of ADR 0015._
 
-ADR 0006 made fights mutual: any Boid that was Bitten Bit back in full. That still holds. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) ask for herds that are tough enough for their Bites back to hurt, and for pack and solo hunters that can still live on them. So hunting has to pay for fights that cut both ways: a hunter can stop, a kill is worth more, and a Boid far smaller than its biter is spared.
+ADR 0006 made fights mutual: any Boid that was Bitten Bit back in full. That still holds. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) ask for herds that are tough enough for their Bites back to hurt, and for pack and solo hunters that can still live on them. So hunting has to pay for fights that cut both ways: a hunter can stop, and a kill is worth more. Separately, a Boid far smaller than its biter is spared.
 
 ADR 0006 also kept Energy and Health apart, so that running out of one never drained the other. One pool had made a well-fed Boid hard to kill and a starving one easy, and it wanted a hungry Boid to be no easier to kill than a fed one. So a Boid died, whole, on the Tick its Energy ran out: a famine gave no sign on the Boids it was killing and nothing to the hunters among them, and the Boid left as much meat as a fed one.
 
 ## Decision
 
-### A carnivore that has had enough stops hunting
+### A fight needs a hunter
 
 - A Boid **hunts** the Boid it touches when it is a carnivore, its Attitude towards that Boid is to chase, and it hasn't had enough. Two Boids of different Species fight only when at least one is hunting the other, and then both Bite. The Bite of one that isn't hunting is a **Bite back**, and lands as hard.
+
+### A carnivore that has had enough stops hunting
+
 - A carnivore has **had enough** when it is Sated or already holds, in Energy and Gut together, what Reproduction needs. It then chases no Boid and no Carcass and its touch starts no fight, but it Bites back, and eats a Carcass or swallows a Boid it touches when its Gut has room.
 - It replaces the Hunger threshold, a Trait that faded every chase. A herbivore has no such limit.
 

@@ -155,12 +155,12 @@ function settleBites(ledger: BiteLedger, boids: BitingBoids, tally: BiteTally): 
  * Every Bite between Boids this tick, from the pairs touching (`findContacts`). Two Boids of
  * different Species that touch fight when either is hunting the other: each Bites the other, so a
  * Boid that is Bitten Bites back with whatever Bite it has, unless it is far the heavier
- * (`recordBite`). A Bite takes Health and moves no Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid feels what
- * touches it from behind. A Boid swallowed this tick fights no one, so it never Bites back. Any
- * Bite on an eating Boid ends its Eating Time at once, even one its Toughness all but absorbs, so
- * it can flee; a Bite never holds its biter. Leaves this tick's Bites written down in `ledger`, and
- * counts them in `tally`. Flags every Boid Bitten this tick, after clearing last tick's flags and
- * its record of Boids Bitten to Death.
+ * (`recordBite`). A Bite takes Health and moves no Energy (ADR 0006). A Boid never Bites its own
+ * Species. Contact needs no Sight: a Boid feels what touches it from behind. A Boid swallowed this
+ * tick fights no one, so it never Bites back. Any Bite on an eating Boid ends its Eating Time at
+ * once, even one its Toughness all but absorbs, so it can flee; a Bite never holds its biter.
+ * Leaves this tick's Bites written down in `ledger`, and counts them in `tally`. Flags every Boid
+ * Bitten this tick, after clearing last tick's flags and its record of Boids Bitten to Death.
  */
 export function biteBoids(
   boids: BitingBoids,

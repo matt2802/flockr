@@ -153,7 +153,17 @@ Two numbers moved and one rule went, and all three gates pass together. Everythi
   | Oasis       | 42%         | 72%        | 5 of 5                      |
   | Riverlands  | 47%         | 85%        | 5 of 5                      |
 
-  **Archipelago's boom and bust is the worst of these,** and worse than with a Bite back at nine tenths, which had a median fall of 64%, a worst of 77% and carnivores alive in 5 of 5. One of its Worlds emptied, at Random Seed 4. The other four Landscapes have milder median falls than they had then. On Random Seeds 11–15 at 2×, no Classic or Archipelago World emptied.
+  **Archipelago's boom and bust is the worst of these** on Random Seeds 1–5. Against a Bite back at nine tenths it is worse there and better on 11–15. These figures for both sets are falls taken from samples every 1,000 ticks, so they differ slightly from the harness's above:
+
+  | Archipelago at 2×                    | Bite back at nine tenths | Full strength |
+  | ------------------------------------ | ------------------------ | ------------- |
+  | Median fall, Random Seeds 1–5        | 67%                      | 99%           |
+  | Median fall, Random Seeds 11–15      | 89%                      | 74%           |
+  | Median fall, all 10                  | 72%                      | 96%           |
+  | Worlds that emptied, of 10           | 2                        | 1             |
+  | Worlds without carnivores at the end | 2 of 10                  | 3 of 10       |
+
+  So fewer emptied over the ten, but the pooled median fall is deeper. At nine tenths the two that emptied were Random Seeds 11 and 15, and now it is Random Seed 4; Random Seed 11 now ends with only 11 Boids. On 1–5, the other four Landscapes have milder median falls than they had at nine tenths. No Classic World emptied on 11–15.
 
 | Landscape   | Mean largest food share of living carnivore Species | Starvation's share of Deaths | Pack kills' share of kills |
 | ----------- | --------------------------------------------------- | ---------------------------- | -------------------------- |
@@ -252,11 +262,11 @@ With `HEALTH_PER_MASS` 20 as well, the Balance Bar failed on Archipelago, where 
 | 0.9   | 20     | Cruise speed 0.5     | 19, 15, 20, 21, 22, 16, 21 | 12, 19, 20, 13, 16 | the Balance Bar on Canyons |
 | 0.9   | 20     | fade 2 to 4          | 16, 15, 19, 20, 16, 19, 13 | 18, 16, 15, 18, 16 | –                          |
 
-**A fade of 2 to 4 with Health left at 15** was dropped after its screens, and given the full gates only after the weaker Bite back went. The Balance Bar and the long run passed, and viability passed on Random Seeds 1–5, but swallowers were viable in only 12 of 25 Worlds on 11–15, one short. So Health stays at 20, though a change of 4 or less in 25 is within chance. In its screens it did well: swallowers 17, packs 18, and carnivores lost in 1 of 45 Archipelago Worlds.
+**A fade of 2 to 4 with Health left at 15** was dropped after its screens, and given the full gates later, at a share of 1. The Balance Bar and the long run passed, and viability passed on Random Seeds 1–5, but swallowers were viable in only 12 of 25 Worlds on 11–15, one short. So Health stays at 20, though a change of 4 or less in 25 is within chance. In its screens it did well: swallowers 17, packs 18, and carnivores lost in 1 of 45 Archipelago Worlds.
 
 Ending the fade at 3 leaves a tank unable to Bite back at a small hunter. At a share of 0.9 tanks scored 13 with it against 19 with a fade ending at 4, but 16 against 16 at a share of 1, so the cost to tanks is likely rather than shown. With that fade and Health, shares of 0.8 and 0.75 gave herds 15 and 19, and lost Archipelago's carnivores in 1 and 2 of 45 Worlds. With that fade and Health at 15, a share of 0.9 gave herds 17 and lost them in 1.
 
-**Why the weaker Bite back went.** Full strength passes every gate with the other numbers as the retune left them, so the rule did little, and the fight is simpler without it. Its cost is the boom and bust in Archipelago at 2× above. In the viability counts, neither nine tenths nor full strength is ahead for every way: on Random Seeds 1–5 packs fell from 19 to 14 and solo hunters rose from 13 to 18.
+**Why the weaker Bite back went.** Full strength passes every gate with the other numbers as the retune left them, so the rule did little, and the fight is simpler without it. Its cost may be in Archipelago at 2×, where the pooled median fall above is deeper, though fewer Worlds emptied. In the viability counts, neither nine tenths nor full strength is ahead for every way: on Random Seeds 1–5 packs fell from 19 to 14 and solo hunters rose from 13 to 18.
 
 **Hunters on tough herds.** Bites back were first weakened so that packs and lone hunters could live where the only starting grazers are the designed herd grazers. Viable, of 25, with the lineage alive in brackets:
 
