@@ -11,7 +11,7 @@ ADR 0006 also kept Energy and Health apart, so that running out of one never dra
 ### A Bite back is weaker
 
 - A Boid **hunts** the Boid it touches when it is a carnivore, its Attitude towards that Boid is to chase, and it hasn't had enough. A hunting Boid Bites in full.
-- One that isn't hunting **Bites back** at three quarters of its strength (`BITE_BACK_SHARE`). Two Boids hunting each other both Bite in full, and two where neither hunts don't fight, as before.
+- One that isn't hunting **Bites back** at nine tenths of its strength (`BITE_BACK_SHARE`). Two Boids hunting each other both Bite in full, and two where neither hunts don't fight, as before.
 
 ### A carnivore that has had enough stops hunting
 
@@ -20,7 +20,7 @@ ADR 0006 also kept Energy and Health apart, so that running out of one never dra
 
 ### A Boid hardly hits one far smaller than itself
 
-- A Bite, hunting or back, lands in full while the biter's Mass is up to 3 times its target's, fades smoothly from there, and is nothing from 5 times (`BITE_SIZE_FADE`), where Swallowing starts. A far smaller Boid is taken whole or not at all.
+- A Bite, hunting or back, lands in full while the biter's Mass is up to 2 times its target's, fades smoothly from there, and is nothing from 4 times (`BITE_SIZE_FADE`). Swallowing starts at 5 times, so a far smaller Boid is taken whole or not at all, and one between the two is safe from both.
 - A Bite faded to nothing is not made: its target isn't Bitten, no flockmate is alarmed and no Eating Time ends. The smaller Boid's Bite on the larger still lands in full.
 
 ### A starving Boid weakens before it dies
@@ -44,8 +44,9 @@ The same spec asks that hunting pays, and that big prey is what a pack is for. A
 - **Leaving when to stop to the Hunger threshold.** Replaced by one rule for every carnivore, and one Trait fewer.
 - **Stopping only when Sated.** Rejected: it made overhunting worse, so both halves are needed.
 - **The same limit on herbivores.** Rejected: in trials it cost darters, which lived in 11 Worlds with it and 17 without.
-- **Bites back in full** (ADR 0006). Dropped: neither packs nor lone hunters lived on tough herds.
-- **Bites back at half strength.** Rejected: lone hunters lived on tough herds then as well as packs, and prey too tough for one is meant to be what a pack lives on. At three quarters, in trials, packs lived in 14 of 25 Worlds and lone hunters in 4.
+- **Bites back in full** (ADR 0006). Dropped: in the first trials neither packs nor lone hunters lived on tough herds. With the other numbers as the retune left them, full strength passes the same gates as nine tenths, so this rule now does little, and is the first to take out if the fight is simplified further.
+- **Bites back at half strength.** Rejected: lone hunters lived on tough herds then as well as packs, and prey too tough for one is meant to be what a pack lives on. In the retune it also left herds viable in 1 of 25 Worlds.
+- **Bites back at three quarters,** the starting number. Moved by the retune: herds were viable in only 8 of 25 Worlds, and carnivores overhunted Archipelago until 3 of 15 Worlds emptied.
 - **Dying the Tick its Energy runs out** (ADR 0006). Dropped: ADR 0006 rejected burning Health because it blurs the two ways to die, and a starving Boid would linger. The cause is still told apart, by what took the last of its Health, and the lingering is now the point: it is something to see, and a chance for a hunter or a late meal.
 - **A starved Boid leaving a whole Carcass.** Rejected: the Energy it lived on while starving would come from nowhere.
 - **Health in proportion to Mass** (ADR 0006). Dropped: size then bought no protection for what it cost.
@@ -54,8 +55,8 @@ The same spec asks that hunting pays, and that big prey is what a pack is for. A
 
 - Which Boid is hunting now matters: a herd's Bites back still add up, but each lands for less than a hunter's Bite of the same strength.
 - A Bite's strength now depends on both Boids: how the biter regards its target, and how much heavier it is, before Toughness cuts it.
-- The share and the fade's two ends are tunables, judged by the retune that ends the spec.
+- The share and the fade's two ends are tunables, judged by the retune that ended the spec ([its baseline](../superpowers/baselines/2027-01-01-seven-ways-of-life.md)). It raised the share, and ended the fade short of where Swallowing starts, so that prey between the two has a refuge.
 - A Boid lives longer without food, by what its whole Health is worth in Upkeep, so a famine kills more slowly and hunters take some of what starvation would have.
-- A small Boid dies to fewer Bites than before, and only a very big one takes more.
+- A small Boid dies to fewer Bites than before, and only a big one takes more.
 - A Boid's maximum Health is a power of its Mass, so the core keeps it per Boid with the other laws through Mass.
 - Each Boid remembers the Energy it has burnt, since its Health alone can't tell Bites from starving.

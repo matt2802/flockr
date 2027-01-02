@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BITE_SIZE_FADE,
   CARCASS_ENERGY_PER_MASS,
   createWorld,
   EATING_TIME_FIXED_SHARE,
@@ -127,7 +128,7 @@ describe("A kill leaves a Carcass", () => {
   });
 
   it("a killer's Mouthful of its kill keeps the whole fixed part of Eating Time", () => {
-    // A small Boid, worth a little over one Mouthful of its big killer, so the killer's second
+    // A small Boid, worth one Mouthful and a half of its big killer, so the killer's second
     // Mouthful of it is cut short by what is left.
     const killerGenome = { ...HUNTER, ...EATS_KILLS, size: 8 };
     const killerLaws = massLawsOf({
@@ -135,13 +136,14 @@ describe("A kill leaves a Carcass", () => {
       ...killerGenome,
       toughnessRating: 0,
     });
-    // Meat for 1.2 of the killer's Mouthfuls: Mass grows with the square of size, and a Boid of
-    // size 4 is of Mass 1. Heavier than it could swallow, so it is killed.
-    const preyMass = (1.2 * killerLaws.mouthful) / CARCASS_ENERGY_PER_MASS;
+    // Meat for 1.5 of the killer's Mouthfuls: Mass grows with the square of size, and a Boid of
+    // size 4 is of Mass 1. Heavier than it could swallow, and than a Bite fades to nothing on, so it
+    // is killed.
+    const preyMass = (1.5 * killerLaws.mouthful) / CARCASS_ENERGY_PER_MASS;
     expect(preyMass).toBeGreaterThan(SWALLOW_MASS_RATIO * killerLaws.mass);
     const preySize = 4 * Math.sqrt(preyMass);
-    // So little Health that the killer's Bite, nearly faded to nothing on a Boid so much smaller,
-    // still kills it.
+    expect(preyMass).toBeGreaterThan(killerLaws.mass / BITE_SIZE_FADE.noneFrom);
+    // So little Health that the killer's Bite, faded on a Boid so much smaller, still kills it.
     const prey = placed(PREY, 500, 500, { ...DOOMED, size: preySize }, 0.001, 0.001);
     const world = createWorld({ ...roomy, boids: [prey, placed(KILLERS, 494, 500, killerGenome)] });
     world.advance(1);
@@ -150,7 +152,7 @@ describe("A kill leaves a Carcass", () => {
     expect(world.snapshot().carcasses).toHaveLength(1);
     const { eatingTicks, mouthful } = massLawsOf(killer()?.genome ?? PLAIN_HERBIVORE_SEED);
     expect(world.snapshot().carcasses[0]?.energy).toBeGreaterThan(mouthful);
-    expect(world.snapshot().carcasses[0]?.energy).toBeLessThan(1.5 * mouthful);
+    expect(world.snapshot().carcasses[0]?.energy).toBeLessThan(2 * mouthful);
 
     // The whole Mouthful first, then the crumb left, once that has let it go.
     for (let ticks = 0; ticks < 2 * eatingTicks && world.snapshot().carcasses.length > 0; ticks++) {

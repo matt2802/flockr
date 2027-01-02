@@ -410,9 +410,11 @@ export const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
  * The Health a Boid of Mass 1 has when whole (ADR 0006). It is per unit of Mass only there: other
  * Boids have this times Mass to HEALTH_MASS_EXPONENT. Against the default World's carnivores' Bite,
  * cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a carnivore must stay
- * in contact to kill a herbivore of its Seed.
+ * in contact to kill a herbivore of its Seed. Low enough that hunting pays, and high enough that
+ * kills come slowly: with less, swallowers turned into scavengers, and in Classic the carnivores
+ * overhunted when Food was plentiful (the seven ways of life retune).
  */
-export const HEALTH_PER_MASS = 15;
+export const HEALTH_PER_MASS = 20;
 
 /**
  * The power of Mass that maximum Health grows with. Above 1, so a big Boid is harder to kill for its
@@ -432,17 +434,21 @@ export const TOUGHNESS_HALVING_BITES = 2;
 
 /**
  * The share of its strength a Bite lands with when its biter isn't hunting the Boid it Bites, and so
- * only Bites back (ADR 0018). In full, neither packs nor lone hunters lived on tough herds.
+ * only Bites back (ADR 0018). A little under 1, so the hunter keeps an edge. At half strength hardly
+ * a herd lasted, and the weaker it is, the more carnivores overhunt and then starve (the retune of
+ * the seven ways of life).
  */
-export const BITE_BACK_SHARE = 0.75;
+export const BITE_BACK_SHARE = 0.9;
 
 /**
  * A Bite lands in full up to `fullTo` times its target's Mass, and not at all from `noneFrom`,
  * fading smoothly between (ADR 0018): a Boid hardly hits one far smaller than itself. `noneFrom`
- * starts where Swallowing does, but is a number of its own: the retune may move it while
- * SWALLOW_MASS_RATIO stays.
+ * falls short of where Swallowing starts (SWALLOW_MASS_RATIO), so between the two a small Boid is
+ * safe from both. That refuge helps keep carnivores from eating a World empty. Ending the fade lower
+ * still leaves a tank grazer unable to Bite back at a small hunter, and fewer tanks lasted (the
+ * seven ways of life retune).
  */
-export const BITE_SIZE_FADE = { fullTo: 3, noneFrom: 5 } as const;
+export const BITE_SIZE_FADE = { fullTo: 2, noneFrom: 4 } as const;
 
 /**
  * The Health a wounded Boid heals each tick, per unit of Mass raised to HEALING_MASS_EXPONENT

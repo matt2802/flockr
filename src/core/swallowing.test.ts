@@ -369,10 +369,14 @@ describe("Swallowing", () => {
       ...roomy.species,
       { name: "Killers", colour: "#bf7fff", seed: { diet: "carnivore" as const } },
     ];
-    /** Chases and Bites every Boid; it ignores Carcasses, so it swallows none. */
+    /**
+     * Chases and Bites every Boid; it ignores Carcasses, so it swallows none. Little bigger than a
+     * fly, so that its Bite hasn't faded on one.
+     */
     const KILLER: Genome = {
       ...PLAIN_HERBIVORE_SEED,
       ...STILL,
+      size: 2.5,
       diet: "carnivore",
       toughnessRating: 0,
       smallerAttitude: 5,
