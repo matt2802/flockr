@@ -274,9 +274,9 @@ describe("Hunger", () => {
     expect(rivalsWound(holding)).toBeGreaterThan(0);
   });
 
-  it("its Bite back is weaker than the Bite of one that is hunting", () => {
-    expect(rivalsWound("sated")).toBeLessThan(rivalsWound("hungry"));
-    expect(rivalsWound("fedBetweenThem")).toBeLessThan(rivalsWound("hungry"));
+  it("its Bite back lands as hard as the Bite of one that is hunting", () => {
+    expect(rivalsWound("sated")).toBeCloseTo(rivalsWound("hungry"), 9);
+    expect(rivalsWound("fedBetweenThem")).toBeCloseTo(rivalsWound("hungry"), 9);
   });
 
   it.each(["fedBetweenThem", "inGestation"] as const)(

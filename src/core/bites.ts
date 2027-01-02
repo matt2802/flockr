@@ -5,7 +5,6 @@ import { hasHadEnough, type HungerBoids } from "./drives";
 import { endEatingTime, type EatingTimes } from "./eating";
 import { biteSizeShareOf, woundOf } from "./health";
 import type { BiteTally } from "./tallies";
-import { BITE_BACK_SHARE } from "./tunables";
 
 // Room for a few Bites a tick before the ledger first has to grow.
 const MIN_LEDGER_CAPACITY = 16;
@@ -107,9 +106,8 @@ function isHunting(boids: BitingBoids, i: number, j: number): boolean {
 
 /**
  * Writes down that `biter` Bites `target` this tick, with the Health it takes once the target's
- * Toughness has cut it, and says whether it did. A `hunting` biter Bites in full and another only
- * Bites back, and either hardly hits a Boid far smaller than itself. A Bite left with no strength is
- * not made.
+ * Toughness has cut it, and says whether it did. It hardly hits a Boid far smaller than itself, and
+ * a Bite left with no strength is not made.
  */
 function recordBite(
   ledger: BiteLedger,
@@ -117,12 +115,9 @@ function recordBite(
   tally: BiteTally,
   biter: number,
   target: number,
-  hunting: boolean,
 ): boolean {
   const strength =
-    (boids.bite[biter] ?? 0) *
-    (hunting ? 1 : BITE_BACK_SHARE) *
-    biteSizeShareOf(boids.mass[biter] ?? 0, boids.mass[target] ?? 0);
+    (boids.bite[biter] ?? 0) * biteSizeShareOf(boids.mass[biter] ?? 0, boids.mass[target] ?? 0);
   if (!(strength > 0)) return false;
   if (ledger.count === ledger.biter.length) {
     const capacity = ledger.count * 2;
@@ -158,10 +153,9 @@ function settleBites(ledger: BiteLedger, boids: BitingBoids, tally: BiteTally): 
 
 /**
  * Every Bite between Boids this tick, from the pairs touching (`findContacts`). Two Boids of
- * different Species that touch fight when either is hunting the other: each Bites the other, the
- * one hunting in full and one that isn't only back (`recordBite`), so a Boid that is Bitten Bites
- * back with whatever Bite it has, unless it is far the heavier. A Bite takes Health and moves no
- * Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid feels what
+ * different Species that touch fight when either is hunting the other: each Bites the other, so a
+ * Boid that is Bitten Bites back with whatever Bite it has, unless it is far the heavier
+ * (`recordBite`). A Bite takes Health and moves no Energy (ADR 0006). A Boid never Bites its own Species. Contact needs no Sight: a Boid feels what
  * touches it from behind. A Boid swallowed this tick fights no one, so it never Bites back. Any
  * Bite on an eating Boid ends its Eating Time at once, even one its Toughness all but absorbs, so
  * it can flee; a Bite never holds its biter. Leaves this tick's Bites written down in `ledger`, and
@@ -183,11 +177,9 @@ export function biteBoids(
     const i = lower[p] ?? 0;
     const j = higher[p] ?? 0;
     if (swallowed[i] === 1 || swallowed[j] === 1) continue;
-    const iHunts = isHunting(boids, i, j);
-    const jHunts = isHunting(boids, j, i);
-    if (!iHunts && !jHunts) continue;
-    const iBites = recordBite(ledger, boids, tally, i, j, iHunts);
-    const jBites = recordBite(ledger, boids, tally, j, i, jHunts);
+    if (!isHunting(boids, i, j) && !isHunting(boids, j, i)) continue;
+    const iBites = recordBite(ledger, boids, tally, i, j);
+    const jBites = recordBite(ledger, boids, tally, j, i);
     // Ending it twice is the same as once, so the order pairs are visited in can't matter.
     if (iBites && endEatingTime(boids, j)) tally.mealsInterrupted++;
     if (jBites && endEatingTime(boids, i)) tally.mealsInterrupted++;

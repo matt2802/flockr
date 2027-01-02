@@ -20,7 +20,6 @@ export type { Disc, KeptBlob } from "./geometry";
 export {
   ALARM_HALF_LIFE_TICKS,
   ALARM_PASSED_ON_SHARE,
-  BITE_BACK_SHARE,
   BITE_SIZE_FADE,
   CARCASS_ENERGY_PER_MASS,
   CONFIDENCE_HALF_COUNT,

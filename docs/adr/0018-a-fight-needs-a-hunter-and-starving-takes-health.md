@@ -1,20 +1,16 @@
-# Fights favour the hunter, starving takes Health, and size protects
+# A fight needs a hunter, starving takes Health, and size protects
 
 _Amends ADR 0006, its separate pools, its two ways to die and its Health in proportion to Mass among them, and the Bite in full of ADR 0015._
 
-ADR 0006 made fights mutual and equal: any Boid that was Bitten Bit back in full. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) ask for herds that are tough enough for their Bites back to hurt, and for pack and solo hunters that can still live on them. Equal Bites left the hunters too little.
+ADR 0006 made fights mutual: any Boid that was Bitten Bit back in full. That still holds. The [seven ways of life](../superpowers/specs/2027-01-01-seven-ways-of-life-design.md) ask for herds that are tough enough for their Bites back to hurt, and for pack and solo hunters that can still live on them. So hunting has to pay for fights that cut both ways: a hunter can stop, a kill is worth more, and a Boid far smaller than its biter is spared.
 
 ADR 0006 also kept Energy and Health apart, so that running out of one never drained the other. One pool had made a well-fed Boid hard to kill and a starving one easy, and it wanted a hungry Boid to be no easier to kill than a fed one. So a Boid died, whole, on the Tick its Energy ran out: a famine gave no sign on the Boids it was killing and nothing to the hunters among them, and the Boid left as much meat as a fed one.
 
 ## Decision
 
-### A Bite back is weaker
-
-- A Boid **hunts** the Boid it touches when it is a carnivore, its Attitude towards that Boid is to chase, and it hasn't had enough. A hunting Boid Bites in full.
-- One that isn't hunting **Bites back** at nine tenths of its strength (`BITE_BACK_SHARE`). Two Boids hunting each other both Bite in full, and two where neither hunts don't fight, as before.
-
 ### A carnivore that has had enough stops hunting
 
+- A Boid **hunts** the Boid it touches when it is a carnivore, its Attitude towards that Boid is to chase, and it hasn't had enough. Two Boids of different Species fight only when at least one is hunting the other, and then both Bite. The Bite of one that isn't hunting is a **Bite back**, and lands as hard.
 - A carnivore has **had enough** when it is Sated or already holds, in Energy and Gut together, what Reproduction needs. It then chases no Boid and no Carcass and its touch starts no fight, but it Bites back, and eats a Carcass or swallows a Boid it touches when its Gut has room.
 - It replaces the Hunger threshold, a Trait that faded every chase. A herbivore has no such limit.
 
@@ -44,18 +40,16 @@ The same spec asks that hunting pays, and that big prey is what a pack is for. A
 - **Leaving when to stop to the Hunger threshold.** Replaced by one rule for every carnivore, and one Trait fewer.
 - **Stopping only when Sated.** Rejected: it made overhunting worse, so both halves are needed.
 - **The same limit on herbivores.** Rejected: in trials it cost darters, which lived in 11 Worlds with it and 17 without.
-- **Bites back in full** (ADR 0006). Dropped: in the first trials neither packs nor lone hunters lived on tough herds. With the other numbers as the retune left them, full strength passes the same gates as nine tenths, so this rule now does little, and is the first to take out if the fight is simplified further.
-- **Bites back at half strength.** Rejected: lone hunters lived on tough herds then as well as packs, and prey too tough for one is meant to be what a pack lives on. In the retune it also left herds viable in 1 of 25 Worlds.
-- **Bites back at three quarters,** the starting number. Moved by the retune: herds were viable in only 8 of 25 Worlds, and carnivores overhunted Archipelago until 3 of 15 Worlds emptied.
+- **A weaker Bite back,** so that fights favour the hunter. Tried at a half, three quarters and nine tenths of a hunting Bite, then deleted (user): with the other numbers as the retune left them, full strength passes every gate. Early trials had wanted it, since at full strength neither packs nor lone hunters lived on tough herds.
 - **Dying the Tick its Energy runs out** (ADR 0006). Dropped: ADR 0006 rejected burning Health because it blurs the two ways to die, and a starving Boid would linger. The cause is still told apart, by what took the last of its Health, and the lingering is now the point: it is something to see, and a chance for a hunter or a late meal.
 - **A starved Boid leaving a whole Carcass.** Rejected: the Energy it lived on while starving would come from nowhere.
 - **Health in proportion to Mass** (ADR 0006). Dropped: size then bought no protection for what it cost.
 
 ## Consequences
 
-- Which Boid is hunting now matters: a herd's Bites back still add up, but each lands for less than a hunter's Bite of the same strength.
-- A Bite's strength now depends on both Boids: how the biter regards its target, and how much heavier it is, before Toughness cuts it.
-- The share and the fade's two ends are tunables, judged by the retune that ended the spec ([its baseline](../superpowers/baselines/2027-01-01-seven-ways-of-life.md)). It raised the share, and ended the fade short of where Swallowing starts, so that prey between the two has a refuge.
+- Which Boid is hunting decides only whether there is a fight. Once there is, a herd's Bites back add up at full strength.
+- A Bite's strength now depends on both Boids: how much heavier the biter is than its target, before Toughness cuts it.
+- The fade's two ends are tunables, judged by the retune that ended the spec ([its baseline](../superpowers/baselines/2027-01-01-seven-ways-of-life.md)). It ended the fade short of where Swallowing starts, so that prey between the two has a refuge.
 - A Boid lives longer without food, by what its whole Health is worth in Upkeep, so a famine kills more slowly and hunters take some of what starvation would have.
 - A small Boid dies to fewer Bites than before, and only a big one takes more.
 - A Boid's maximum Health is a power of its Mass, so the core keeps it per Boid with the other laws through Mass.

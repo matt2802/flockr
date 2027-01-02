@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAST_GASP, sightOf } from "../../tests/seamHelpers";
 import {
-  BITE_BACK_SHARE,
   createWorld,
   FOOD_RICHNESS_BOUNDS,
   massLawsOf,
@@ -162,9 +161,9 @@ describe("Tallies", () => {
       [pile],
     );
     expect(tallies.bites).toBe(2);
-    // A hunter's Bite of 2, which Toughness 2 halves, and a Bite back of 1 at BITE_BACK_SHARE.
-    expect(tallies.biteStrength).toBeCloseTo(2 + BITE_BACK_SHARE, 9);
-    expect(tallies.wounds).toBeCloseTo(1 + BITE_BACK_SHARE, 9);
+    // A hunter's Bite of 2, which Toughness 2 halves, and a Bite back of 1.
+    expect(tallies.biteStrength).toBeCloseTo(3, 9);
+    expect(tallies.wounds).toBeCloseTo(2, 9);
     expect(tallies.mealsInterrupted).toBe(1);
   });
 

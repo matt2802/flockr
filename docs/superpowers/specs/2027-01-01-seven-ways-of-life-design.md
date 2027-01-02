@@ -74,7 +74,7 @@ If one of the seven can't be made viable, the builder brings the user the choice
 
 When two Boids touch and a meat eater is hunting, both Bite. A Bite takes Health, cut by the target's Toughness as today.
 
-- **A Bite back lands at three quarters strength** (`BITE_BACK_SHARE`, 0.75). At full strength neither packs nor lone hunters lived on tough herds; at half, both did. At 0.75 packs lived in 14 of 25 Worlds and lone hunters in 4.
+- **A Bite back lands at three quarters strength** (`BITE_BACK_SHARE`, 0.75). At full strength neither packs nor lone hunters lived on tough herds; at half, both did. At 0.75 packs lived in 14 of 25 Worlds and lone hunters in 4. _(2027-01-02, user: the retune ended with this rule deleted, so a Bite back lands as hard as a hunting Bite. See ADR 0018.)_
 - **A Boid hardly hits one far smaller than itself,** hunting or Biting back: in full up to 3 times the target's Mass, fading smoothly to nothing at 5 times, where Swallowing starts (a fifth).
 - **Feeding style and drinking go** (user), with drunk dry, the drink part of a Bite, and the drinker role.
 
@@ -187,7 +187,7 @@ In ordinary Worlds, those three cuts took Worlds with meat eaters alive from 50 
 - **Decisions this reopens,** each with an ADR saying so:
   - **ADR 0001** rejected fixed roles, so that Boids could _learn_ to hunt. A Boid's kind is now fixed, because Diet hardly evolved and the fixed kind replaces several exceptions. Whom it hunts, and every role, still emerges.
   - **ADR 0003:** the Diet curve goes.
-  - **ADR 0006:** running out of Energy now drains Health; Health no longer grows in proportion to Mass; a Bite back is weaker than a Bite.
+  - **ADR 0006:** running out of Energy now drains Health; Health no longer grows in proportion to Mass; a Bite back is weaker than a Bite (deleted in the end, see §2).
   - **ADR 0010:** four Ratings in place of five.
   - **ADR 0013** is superseded: no Feeding style, no drinking.
   - **ADR 0014:** the new labels, and no drinker role.

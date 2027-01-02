@@ -412,8 +412,9 @@ export const FOOD_RICHNESS_BOUNDS_MOUTHFULS = { min: 0.1, max: 20 } as const;
  * cut by the herbivores' Toughness (TOUGHNESS_HALVING_BITES), it sets how long a carnivore must stay
  * in contact to kill a herbivore of its Seed. Low enough that hunting pays, and high enough that
  * kills come slowly. Before the retune moved BITE_SIZE_FADE, more Health kept more swallowers from
- * turning into scavengers, and made Classic's boom and bust milder when Food was plentiful. That
- * wasn't measured again with the fade where it is now.
+ * turning into scavengers, and made Classic's boom and bust milder when Food was plentiful. With the
+ * fade where it is now, 15 passed every gate on Random Seeds 1–5, but swallowers were viable in only
+ * 12 of 25 Worlds on 11–15, one short. A change of 4 or less in 25 is within chance.
  */
 export const HEALTH_PER_MASS = 20;
 
@@ -432,14 +433,6 @@ export const HEALTH_MASS_EXPONENT = 1.6;
  * every Bite. Tuned together with the Seeds' starting Toughness.
  */
 export const TOUGHNESS_HALVING_BITES = 2;
-
-/**
- * The share of its strength a Bite lands with when its biter isn't hunting the Boid it Bites, and so
- * only Bites back (ADR 0018). A little under 1, so the hunter keeps an edge. At half strength hardly
- * a herd lasted, and the weaker it is, the more carnivores overhunt and then starve (the retune of
- * the seven ways of life).
- */
-export const BITE_BACK_SHARE = 0.9;
 
 /**
  * A Bite lands in full up to `fullTo` times its target's Mass, and not at all from `noneFrom`,

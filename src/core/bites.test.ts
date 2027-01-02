@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BITE_BACK_SHARE,
   BITE_SIZE_FADE,
   createWorld,
   CRUISE_SPEED,
@@ -284,7 +283,7 @@ describe("Bites", () => {
     const [prey, biter] = woundsOver(boids);
 
     expect(prey).toBeCloseTo(5, 9);
-    expect(biter).toBeCloseTo(10 * BITE_BACK_SHARE, 9);
+    expect(biter).toBeCloseTo(10, 9);
   });
 
   it("Boids never Bite their own Species", () => {
@@ -372,17 +371,17 @@ describe("How hard a Bite lands", () => {
     sized(BITER, 496, { ...HUNTER, ...HARMLESS }),
   ];
 
-  it("a Bite back lands at BITE_BACK_SHARE of a hunting Bite", () => {
+  it("a Bite back lands as hard as a hunting Bite", () => {
     const hunting = woundsIn(hunterHeavierBy(1));
 
     expect(hunting).toBeGreaterThan(0);
     // A herbivore's, and that of a carnivore that isn't hunting, whichever of the two comes first.
-    expect(woundsIn(preyHeavierBy(1)) / hunting).toBeCloseTo(BITE_BACK_SHARE);
+    expect(woundsIn(preyHeavierBy(1)) / hunting).toBeCloseTo(1, 9);
     for (const pair of [
       [sized(PREY, 500, IGNORES), sized(BITER, 496, { ...HUNTER, ...HARMLESS })],
       [sized(PREY, 500, { ...HUNTER, ...HARMLESS }), sized(BITER, 496, IGNORES)],
     ]) {
-      expect(woundsIn(pair, bothCarnivores) / hunting).toBeCloseTo(BITE_BACK_SHARE);
+      expect(woundsIn(pair, bothCarnivores) / hunting).toBeCloseTo(1, 9);
     }
   });
 
